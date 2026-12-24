@@ -761,7 +761,9 @@ positions (§10.3).
   quaternion is amplified by the FK chain); keep `slerp(I, q, 0.5)` in quaternion form, with
   the sign flipped so `q.w ≥ 0` (`q` and `−q` are the same rotation):
   `q_half = slerp_half(q) = normalize(q.x, q.y, q.z, 1 + q.w) = (v, 1 + w) / sqrt(2(1 + w))`
-  for unit `q = (v, w)`. The normaliser is `sqrt(2(1 + w))` because `|v|² + (1 + w)² = 2(1 + w)`;
+  for unit `q = (v, w)`; here `normalize(...)` covers the whole quaternion (all four components
+  of `(v, 1 + w)`), not the vector part alone. The normaliser is `sqrt(2(1 + w))` because
+  `|v|² + (1 + w)² = 2(1 + w)`;
   the vector part keeps its magnitude `sin(θ/2)` and must **not** be normalised on its own —
   the wrong form `normalize(v/|v|, 1 + w)` changes the angle: for 90° about Y,
   `q = (0, 0.70711, 0, 0.70711)`, the correct half is `(0, 0.38268, 0, 0.92388)` (45° about Y)
@@ -917,8 +919,19 @@ d = (R00, R10, R20,  R01, R11, R21)   = (R·e_x, R·e_y)                    (E23
 
 ```
 x_raw = d[0:3]; y_raw = d[3:6]
-x = x_raw / |x_raw|
-z = normalize( cross(x, y_raw) )
+degenerate = false
+if any d[i] is NaN or ±Infinity:  degenerate = true; R = I; stop       // non-finite policy
+if |x_raw|^2 is not finite or |x_raw|^2 < 1e-24:
+    degenerate = true; x = (1, 0, 0); use_fallback_z = true            // zero-length guard first
+else:
+    x = x_raw / |x_raw|; use_fallback_z = false
+z_cross = cross(x, y_raw);  c = |z_cross|
+if c < 1e-8 or c is not finite:  degenerate = true; use_fallback_z = true   // cross-product guard
+if use_fallback_z:
+    fallback = |x.x| < 0.9 ? (1, 0, 0) : (0, 1, 0)
+    z = normalize( cross(x, fallback) )
+else:
+    z = z_cross / c
 y = cross(z, x)
 R = [x  y  z]        (columns)                                            (E24)
 ```
@@ -937,8 +950,22 @@ decodes to `I` (`||A − I||_F = 1.000`), while its Frobenius-nearest proper rot
 not a Frobenius nearest-rotation projection; feeding 5-decimal-rounded 6D values (max 5e-6 per
 component) reconstructs to ≤ 4.9e-4°.
 
-Guard: if `|cross(x, y_raw)| < 1e-8` (degenerate input, never valid SO(3) data because col1 ⊥
-col0), pick a deterministic unit vector perpendicular to `x` and continue; record a diagnostic.
+Guards, in the order the implementation applies them (`Rotation6D.ToMatrix`): (1) **non-finite
+input** — if any of the six values is NaN or ±Infinity the input is degenerate; the decoder
+returns the identity rotation (`R = I`, `degenerate = true`, det +1) and does not throw, so a
+malformed tensor never poisons downstream math with NaN. (2) **zero-length first column** —
+`|x_raw|² < 1e-24` (equivalently `|x_raw| < 1e-12`; also taken when `|x_raw|²` is not finite) is
+checked **before** the normalisation, sets `degenerate = true` and substitutes `x = (1, 0, 0)`,
+so a zero vector never divides by zero. (3) **cross-product degeneracy** — if
+`|cross(x, y_raw)| < 1e-8` (never valid SO(3) data because col1 ⊥ col0; covers a zero second
+column and a cross length that is not finite), pick the deterministic unit vector `z ⊥ x` from
+the fallback rule above and continue. The `degenerate` flag is `true` when any guard fired and
+`false` on a regular reconstruction; the returned matrix is always a proper rotation
+(determinant +1), and the adapters record a diagnostic for a degenerate input (§12.5 T6).
+**[NUM]**: a zero first column (`{0,0,0, 0,1,0}`), a zero second column (`{1,0,0, 0,0,0}`), both
+columns zero, a NaN component and an infinity component each reconstruct to a finite proper
+rotation with `degenerate = true` (the non-finite cases to `I`); the parallel-column case is
+unchanged.
 
 ### 8.2 Quaternion conversion and packing
 
@@ -1470,7 +1497,8 @@ heading alignment default (1, 0) in (x, z) = +X
 contact tolerances (proposed, E31a–d): h_tol = 0.02 m, p_tol = 0.03 m, v_tol = 0.15 m/s
 ground alignment policy (default, E32): Δ = −min_{j∈C} gap_j over C = {PLANTED joints}; C empty → no shift
 root scaling policy (E19–E21): hip-height ratio (VRM Animation guidance; alternatives §7.4)
-6D orthonormalisation singular guard: |x × y_raw| < 1e-8
+6D orthonormalisation guards, in order: any NaN/±Infinity value → R = I; |x_raw|² < 1e-24 (zero first column) → x = (1,0,0);
+  |x × y_raw| < 1e-8 (parallel columns) → deterministic perpendicular; degenerate flag set
 table tolerance: 1e-4 per quaternion / position / 6D component; angle assertions 1e-3°
 pass bars: DESIGN §4.5 (quoted in §11.4)
 ```
@@ -1514,7 +1542,9 @@ for b in VRM (non-root): N_v[b] = transpose(Delta_v[parent(b)]) * Delta_v[b]   /
 for mapped (v, s): N_s[s] = N_v[v]
 for unmapped s: N_s[s] = I
 N_h = N_v[head]
-N_s[Neck2] = slerp_half(N_h);  N_s[Head] = slerp_half(N_h)      // both = normalize(q.x,q.y,q.z, 1+q.w), q sign-flipped to q.w>=0
+N_s[Neck2] = slerp_half(N_h);  N_s[Head] = slerp_half(N_h)       // both = slerp_half(N_h)
+    // normalize(q.x, q.y, q.z, 1 + q.w) normalises the WHOLE quaternion (all four components), not the
+    // vector part alone; q is sign-flipped first so that q.w >= 0
 Delta_s[j]: by hierarchy Delta_s[root] = N_s[root] (root: N = Delta); Delta_s[j] = Delta_s[parent] * N_s[j]
 for j in SOMA30: Wm_s[j] = Delta_s[j] * O_s[j]; rot6d[j] = cols 0,1 of Wm_s[j]
 P_s[Hips] = P_s_rest[Hips] + sigma * (P_v[Hips] - P_v_rest[Hips]), sigma = h_s_hips_rest / h_v_hips_rest
@@ -1522,7 +1552,7 @@ P_s[j] = P_s[parent] + Wm_s[parent] * t_s[j]                    // FK on the 30-
 encode frame: g = (P_s[Hips].x, 0, P_s[Hips].z); pos = P_s[j]-g (j=1..29); root features (E29)-(E30)
 
 // ---- SOMA pose -> VRM pose ----
-Wm_s[j] = 6D->R(rot6d[j]) or given global rotation     // (E24)
+Wm_s[j] = 6D->R(rot6d[j]) or given global rotation     // (E24; guards in §8.1: non-finite -> I, degenerate flag)
 Delta_s[j] = Wm_s[j] * transpose(O_s[j])
 for mapped (v, s): Delta_v[v] = Delta_s[s]
 for topo VRM bones: N_v[b] = (parent mapped ? Delta_v[p] : I or nearest mapped ancestor Delta) ^T * Delta_v[b]
@@ -1585,7 +1615,8 @@ coincide (`O_s = O_t` for all bones), (E12) and (E13) agree to 1e-9°.
 **T6 — 6D conversions.** 2000 random rotations: `6D→R→q→R→6D` error ≤ 1e-4 rad (2.1e-6° measured);
 180° rotations about X, Y, Z, (1,1,1) reconstruct exactly with det +1; left-handed input
 diag(1,1,−1) reconstructs to `I` (det +1); 5-decimal 6D reconstructs to ≤ 1e-3°; degenerate guard
-triggers on `y_raw ∥ x_raw`; shear `d = (1,0,0, 1,1,0)` decodes to `I` (Gram–Schmidt, not the
+triggers on a zero `x_raw` or `y_raw` column, on `y_raw ∥ x_raw`, and on a NaN or infinity
+component (det +1, no NaN; a non-finite input returns `I`); shear `d = (1,0,0, 1,1,0)` decodes to `I` (Gram–Schmidt, not the
 Frobenius-nearest −26.565° Z rotation).
 
 **T7 — Round trips.** VRM → SOMA → VRM on T4: mapped rotation error ≤ 1e-3° (measured 1.2e-6°,
@@ -1655,7 +1686,8 @@ tolerances.
    intermediate nodes exist (§3.1; eyes in default).
 3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with
    `slerp_half(q) = normalize(q.x, q.y, q.z, 1 + q.w) = (v, 1 + w) / sqrt(2(1 + w))` after
-   flipping the sign so `q.w ≥ 0`; never normalise `v` on its own (§6.4).
+   flipping the sign so `q.w ≥ 0`; `normalize(...)` covers the whole quaternion (all four
+   components `q.x, q.y, q.z, 1 + q.w`), never the vector part `v` alone (§6.4).
 4. **Never scale bone lengths with a single height ratio** (§7.2). Rotations transfer without
    scale; positions come from target FK; root motion uses `σ = hip-height ratio` (E19–E21), a
    policy choice from the VRM Animation guidance, with alternatives listed in §7.4.
