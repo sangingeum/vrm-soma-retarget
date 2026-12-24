@@ -1,0 +1,61 @@
+namespace VrmSomaRetarget.Canonical;
+
+/// <summary>Severity of a <see cref="Diagnostic"/>.</summary>
+public enum DiagnosticSeverity
+{
+    Info,
+    Warning,
+    Error,
+}
+
+/// <summary>
+/// A named, non-fatal diagnostic produced while reading a rig or transferring a pose.
+/// Adapters and the retarget core report missing optional joints, folded or interpolated
+/// joints and invalid rig data as diagnostics instead of throwing.
+/// </summary>
+/// <param name="Code">Stable machine-readable code, see <see cref="DiagnosticCodes"/>.</param>
+/// <param name="Severity">Severity of the finding.</param>
+/// <param name="Message">Human-readable description.</param>
+/// <param name="Joint">The joint the diagnostic refers to, when it refers to one.</param>
+public readonly record struct Diagnostic(
+    string Code,
+    DiagnosticSeverity Severity,
+    string Message,
+    HumanoidJoint? Joint = null)
+{
+    public override string ToString()
+        => Joint is { } joint ? $"{Severity} {Code} [{joint}]: {Message}" : $"{Severity} {Code}: {Message}";
+}
+
+/// <summary>Stable diagnostic codes used by the adapters, the mapping and the retarget core.</summary>
+public static class DiagnosticCodes
+{
+    // GLB container and VRM adapter.
+    public const string InvalidGlb = "GLB_INVALID_CONTAINER";
+    public const string MissingVrmExtension = "VRM_MISSING_EXTENSION";
+    public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE";
+    public const string MissingOptionalBone = "VRM_MISSING_OPTIONAL_BONE";
+    public const string UnknownBoneName = "VRM_UNKNOWN_BONE_NAME";
+    public const string NonPositiveScale = "VRM_NON_POSITIVE_SCALE";
+    public const string NonUniformScale = "VRM_NON_UNIFORM_SCALE";
+    public const string Handedness = "VRM_HANDEDNESS";
+    public const string ForwardAxis = "VRM_FORWARD_AXIS";
+    public const string MatrixNode = "VRM_MATRIX_NODE";
+    public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE";
+    public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION";
+    public const string VrmaEyeBone = "VRMA_EYE_BONE";
+    public const string VrmaChannelIgnored = "VRMA_CHANNEL_IGNORED";
+
+    // SOMA adapter.
+    public const string Degenerate6D = "SOMA_DEGENERATE_6D";
+    public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE";
+
+    // Retarget core.
+    public const string DroppedJoint = "RETARGET_DROPPED_JOINT";
+    public const string FoldedJoint = "RETARGET_FOLDED_JOINT";
+    public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT";
+    public const string TargetOnlyJointAtRest = "RETARGET_TARGET_ONLY_JOINT_AT_REST";
+
+    // VRMA export.
+    public const string VrmaExport = "VRMA_EXPORT";
+}
