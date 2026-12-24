@@ -3,6 +3,15 @@
 > Status: design document for v0.1. This is the document an implementation builds from; it is
 > meant to be read top to bottom before writing code, and to be edited when the code teaches us
 > something the document got wrong.
+>
+> Implementation status: Phase 1 and Phase 2 (section 5.1-5.2) are implemented in
+> `src/VrmSomaRetarget` and tested in `tests/VrmSomaRetarget.Tests`. Three points of this document
+> are superseded by `docs/MATH.md` where the code follows it: the rotation transfer is the
+> world-delta / rest-normalized form of MATH section 5.4 (the bone-local product of section 4.4 is
+> not used cross-rig); the missing `upperChest` fold puts the SOMA `Chest` rotation into the local
+> rotation of the next mapped descendant, not into VRM `chest` (MATH section 6.3 step 3); and the
+> VRMA exporter leaves eye bones out of the exported node hierarchy because the format forbids
+> them in `humanBones` and in animation channels.
 
 ## 1. Charter
 

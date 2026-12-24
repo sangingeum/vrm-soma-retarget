@@ -2,7 +2,10 @@
 
 Bidirectional skeleton, pose and animation retargeting between **VRM 1.0** humanoid avatars and the **NVIDIA SOMA** 30-joint motion representation — a reusable, engine-independent humanoid retargeting library.
 
-> **Status:** early development. The design lives in [docs/DESIGN.md](docs/DESIGN.md).
+> **Status:** early development. The Phase 1-2 slice — canonical humanoid model, VRM 1.0 and SOMA
+> adapters, retarget core, validation metrics and VRMA export — is implemented and tested against
+> the two CC0 fixtures. The design lives in [docs/DESIGN.md](docs/DESIGN.md); the formulas, the
+> constants and the worked numbers are in [docs/MATH.md](docs/MATH.md).
 
 ## Why
 
@@ -33,18 +36,67 @@ Planned later: two-bone IK and foot/hand contact preservation, automatic and man
 ## Repository layout
 
 ```
-src/        the library (C#/.NET, System.Numerics, no Unity dependency)
-tests/      unit and round-trip tests
-docs/       design notes
-fixtures/   small test assets (CC0 or original)
+src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity dependency)
+  Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath
+  Mapping/                   the VRM 1.0 <-> SOMA mapping table
+  Vrm/                       VrmAdapter (VRM 1.0 from the glTF JSON), VrmaReader (a .vrma read back)
+  Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame)
+  Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion)
+  Validation/                metrics, pass bars, contact rules, ground alignment
+  Vrma/                      VrmaExporter (a .vrma written)
+tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
+fixtures/                    the two CC0 VRM 1.0 characters with provenance records and licences
+docs/                        DESIGN.md and MATH.md
 ```
 
 ## Building
+
+Requirements: .NET 8 SDK. No Unity, no third-party runtime dependency in the core.
 
 ```bash
 dotnet build
 dotnet test
 ```
+
+## Quick start
+
+Use the library from another project with a project reference (a NuGet package is planned once
+the API is stable):
+
+```xml
+<ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
+```
+
+### A SOMA pose on a VRM avatar, written as a VRMA clip
+
+```csharp
+using System.Numerics;
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Retarget;
+using VrmSomaRetarget.Soma;
+using VrmSomaRetarget.Vrm;
+using VrmSomaRetarget.Vrma;
+
+// 1. Read a VRM 1.0 avatar: the humanoid bone map and the rest pose become a canonical skeleton.
+var avatar = VrmAdapter.ReadFile("fixtures/humanis-default.vrm");
+Skeleton vrm = avatar.Skeleton!;                      // avatar.Diagnostics names what was missing
+
+// 2. Take a SOMA 30-joint pose: 30 model-space positions and 30 model-space rotations
+//    (6D in the motion format; SomaAdapter.FromRotation6D rebuilds one from 6D values).
+var somaPose = new SomaPose(positions, globalRotations);
+Pose soma = SomaAdapter.Decode(somaPose);
+
+// 3. Retarget onto the avatar. Diagnostics name every joint that was interpolated (SOMA Neck2),
+//    folded (a missing upperChest) or dropped (a missing jaw, eyes or finger bones).
+RetargetResult retargeted = RetargetCore.Transfer(soma, SomaAdapter.Skeleton, vrm);
+
+// 4. Write a VRM Animation 1.0 file that a VRM runtime can play.
+byte[] vrma = VrmaExporter.Export(vrm, retargeted.Pose);
+```
+
+Read a `.vrma` back with `VrmaReader.Read(bytes)`. Quantify any conversion with
+`ValidationMetrics.Compare(...)` — a round trip is reported as numbers in degrees and metres
+against the pass bars of [docs/DESIGN.md](docs/DESIGN.md) section 4.5, never asserted identical.
 
 ## License
 
