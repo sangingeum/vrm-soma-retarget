@@ -1,0 +1,20 @@
+{
+  "model": "Seed-san.vrm",
+  "vrmVersion": "1.0",
+  "skeleton": {
+    "boneCount": 51,
+    "hasUpperChest": false,
+    "hasToes": true,
+    "hasFingerBones": true
+  },
+  "proportions": {
+    "height": 1.58014,
+    "armSpan": 1.23271,
+    "legLength": 0.73026,
+    "headToBodyRatio": 0.15692
+  },
+  "features": {
+    "springBone": true,
+    "blendShapes": true
+  }
+}

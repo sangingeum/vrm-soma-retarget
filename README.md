@@ -1,17 +1,17 @@
 # vrm-soma-retarget
 
-Bidirectional skeleton, pose and animation retargeting between **VRM 1.0** humanoid avatars and the **NVIDIA SOMA** 30-joint motion representation — a reusable, engine-independent humanoid retargeting library.
+Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 0.x) humanoid avatars and the **NVIDIA SOMA** 30-joint motion representation — a reusable, engine-independent humanoid retargeting library.
 
-> **Status:** early development. The Phase 1-2 slice — canonical humanoid model, VRM 1.0 and SOMA
+> **Status:** early development. The Phase 1-2 slice — canonical humanoid model, VRM 0.x/1.0 and SOMA
 > adapters, retarget core, validation metrics and VRMA export — is implemented and tested against
-> the two CC0 fixtures. The design lives in [docs/DESIGN.md](docs/DESIGN.md); the formulas, the
+> seven fixtures — the home-made humanis pair and five public VRM files (VRM 1.0 and VRM 0.x). The design lives in [docs/DESIGN.md](docs/DESIGN.md); the formulas, the
 > constants and the worked numbers are in [docs/MATH.md](docs/MATH.md).
 
 ## Why
 
 Two ecosystems are both built on humanoid skeletons and cannot talk to each other:
 
-- **VRM** (VRM 1.0 / glTF) ships humanoid avatars with a standard humanoid bone map and VRMA animation clips.
+- **VRM** (VRM 1.0 / VRM 0.x / glTF) ships humanoid avatars with a standard humanoid bone map and VRMA animation clips.
 - **NVIDIA SOMA** is the 30-joint skeleton used by NVIDIA's motion models (e.g. MotionBricks), whose generated motion is expressed as SOMA joint positions and rotations.
 
 VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOMA → robots). This project fills that gap: a small, well-tested library that maps a VRM humanoid onto a canonical humanoid representation, retargets poses and animation to and from SOMA, and exports VRM Animation (`.vrma`) clips.
@@ -19,7 +19,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 ## Scope (first release)
 
 - A **canonical humanoid representation**: joint semantics, hierarchy, rest pose, local/global transform conventions (not one fixed skeleton).
-- **VRM 1.0 adapter** — humanoid bone mapping and rest pose read straight from the glTF JSON (no Unity dependency in the core).
+- **VRM adapter (1.0 and 0.x)** — humanoid bone mapping, metadata and rest pose read straight from the glTF JSON (no Unity dependency in the core); VRM 0.x bone names, the thumb-chain rename and the 180-degree Y frame conversion are handled.
 - **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
 - **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
 - **Validation framework** — pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency (VRM → SOMA → VRM).
@@ -39,13 +39,13 @@ Planned later: two-bone IK and foot/hand contact preservation, automatic and man
 src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity dependency)
   Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
-  Vrm/                       VrmAdapter (VRM 1.0 from the glTF JSON), VrmaReader (a .vrma read back)
+  Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
   Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame)
   Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion)
   Validation/                metrics, pass bars, contact rules, ground alignment
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
-fixtures/                    the two CC0 VRM 1.0 characters with provenance records and licences
+fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
 docs/                        DESIGN.md and MATH.md
 ```
 
@@ -77,8 +77,8 @@ using VrmSomaRetarget.Soma;
 using VrmSomaRetarget.Vrm;
 using VrmSomaRetarget.Vrma;
 
-// 1. Read a VRM 1.0 avatar: the humanoid bone map and the rest pose become a canonical skeleton.
-var avatar = VrmAdapter.ReadFile("fixtures/humanis-default.vrm");
+// 1. Read a VRM avatar (1.0 or 0.x): the humanoid bone map and the rest pose become a canonical skeleton.
+var avatar = VrmAdapter.ReadFile("fixtures/Seed-san.vrm");
 Skeleton vrm = avatar.Skeleton!;                      // avatar.Diagnostics names what was missing
 
 // 2. Take a SOMA 30-joint pose: 30 model-space positions and 30 model-space rotations

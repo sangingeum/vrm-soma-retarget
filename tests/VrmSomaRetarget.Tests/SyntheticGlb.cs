@@ -112,6 +112,102 @@ internal static class SyntheticGlb
         return root;
     }
 
+    /// <summary>
+    /// A minimal VRM 0.x file authored in the VRM 0.x frame (model faces -Z, left limbs at -X),
+    /// with the 15 required bones and the thumb chain under the VRM 0.x names
+    /// (<c>leftThumbProximal</c>, <c>leftThumbIntermediate</c>, <c>leftThumbDistal</c>). The toes
+    /// sit 0.1 m behind the ankle in the file frame, so only the adapter's 180-degree yaw into
+    /// the VRM 1.0 frame puts them forward (+Z) of the ankle. Optional edits go through
+    /// <paramref name="tweak"/> before serialisation.
+    /// </summary>
+    public static JsonObject MinimalVrm0(Action<JsonObject>? tweak = null)
+    {
+        var nodes = new JsonArray();
+        var humanBones = new JsonArray();
+        var children = new Dictionary<int, List<int>>();
+
+        void AddNode(string name, int parent, float x, float y, float z, string? bone = null)
+        {
+            var index = nodes.Count;
+            nodes.Add(new JsonObject
+            {
+                ["name"] = name,
+                ["translation"] = new JsonArray(x, y, z),
+            });
+            if (parent >= 0)
+            {
+                if (!children.TryGetValue(parent, out var list))
+                {
+                    list = new List<int>();
+                    children[parent] = list;
+                }
+
+                list.Add(index);
+            }
+
+            if (bone is not null)
+            {
+                humanBones.Add(new JsonObject { ["bone"] = bone, ["node"] = index });
+            }
+        }
+
+        AddNode("hips", -1, 0f, 1f, 0f, "hips");
+        AddNode("spine", 0, 0f, 0.1f, 0f, "spine");
+        AddNode("head", 1, 0f, 0.2f, 0f, "head");
+        AddNode("leftUpperArm", 1, -0.1f, 0.15f, 0f, "leftUpperArm");
+        AddNode("leftLowerArm", 3, -0.2f, 0f, 0f, "leftLowerArm");
+        AddNode("leftHand", 4, -0.2f, 0f, 0f, "leftHand");
+        AddNode("leftThumbProximal", 5, -0.05f, 0f, 0f, "leftThumbProximal");
+        AddNode("leftThumbIntermediate", 6, -0.03f, 0f, 0f, "leftThumbIntermediate");
+        AddNode("leftThumbDistal", 7, -0.02f, 0f, 0f, "leftThumbDistal");
+        AddNode("rightUpperArm", 1, 0.1f, 0.15f, 0f, "rightUpperArm");
+        AddNode("rightLowerArm", 9, 0.2f, 0f, 0f, "rightLowerArm");
+        AddNode("rightHand", 10, 0.2f, 0f, 0f, "rightHand");
+        AddNode("leftUpperLeg", 0, -0.1f, 0f, 0f, "leftUpperLeg");
+        AddNode("leftLowerLeg", 12, 0f, -0.4f, 0f, "leftLowerLeg");
+        AddNode("leftFoot", 13, 0f, -0.4f, 0f, "leftFoot");
+        AddNode("leftToes", 14, 0f, 0f, -0.1f, "leftToes");
+        AddNode("rightUpperLeg", 0, 0.1f, 0f, 0f, "rightUpperLeg");
+        AddNode("rightLowerLeg", 16, 0f, -0.4f, 0f, "rightLowerLeg");
+        AddNode("rightFoot", 17, 0f, -0.4f, 0f, "rightFoot");
+        AddNode("rightToes", 18, 0f, 0f, -0.1f, "rightToes");
+
+        foreach (var (parent, list) in children)
+        {
+            var array = new JsonArray();
+            foreach (var child in list)
+            {
+                array.Add(child);
+            }
+
+            nodes[parent]!["children"] = array;
+        }
+
+        var root = new JsonObject
+        {
+            ["asset"] = new JsonObject { ["version"] = "2.0" },
+            ["nodes"] = nodes,
+            ["extensions"] = new JsonObject
+            {
+                ["VRM"] = new JsonObject
+                {
+                    ["exporterVersion"] = "UniGLTF-test",
+                    ["meta"] = new JsonObject
+                    {
+                        ["title"] = "Synthetic VRM 0.x",
+                        ["author"] = "Test Author",
+                        ["licenseName"] = "CC0",
+                        ["otherLicenseUrl"] = "https://creativecommons.org/publicdomain/zero/1.0/",
+                    },
+                    ["humanoid"] = new JsonObject { ["humanBones"] = humanBones },
+                },
+            },
+        };
+
+        tweak?.Invoke(root);
+        return root;
+    }
+
     private static void WriteChunk(byte[] target, ref int offset, uint type, byte[] data)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(offset), (uint)data.Length);

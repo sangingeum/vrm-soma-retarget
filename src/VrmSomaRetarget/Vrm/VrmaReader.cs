@@ -139,7 +139,7 @@ public static class VrmaReader
 
             var graph = GltfNodeGraph.Read(root);
             var definition = VrmHumanoidSkeletonBuilder.Build(
-                graph, humanBones, name ?? "VRMA", 0f, diagnostics, validateRequiredBones: true);
+                graph, humanBones, VrmVersion.Vrm1, name ?? "VRMA", 0f, diagnostics, validateRequiredBones: true);
             if (definition is null)
             {
                 return new VrmaClip(null, emptySamples, emptyTimes, diagnostics, nodeMap, 0, 0);

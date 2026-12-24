@@ -1,0 +1,20 @@
+{
+  "model": "humanis-default.vrm",
+  "vrmVersion": "1.0",
+  "skeleton": {
+    "boneCount": 54,
+    "hasUpperChest": true,
+    "hasToes": true,
+    "hasFingerBones": true
+  },
+  "proportions": {
+    "height": 1.70343,
+    "armSpan": 1.10252,
+    "legLength": 0.7602,
+    "headToBodyRatio": 0.15838
+  },
+  "features": {
+    "springBone": true,
+    "blendShapes": true
+  }
+}

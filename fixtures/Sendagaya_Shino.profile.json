@@ -1,0 +1,20 @@
+{
+  "model": "Sendagaya_Shino.vrm",
+  "vrmVersion": "0.x",
+  "skeleton": {
+    "boneCount": 54,
+    "hasUpperChest": true,
+    "hasToes": true,
+    "hasFingerBones": true
+  },
+  "proportions": {
+    "height": 1.64522,
+    "armSpan": 1.08252,
+    "legLength": 0.79164,
+    "headToBodyRatio": 0.13895
+  },
+  "features": {
+    "springBone": true,
+    "blendShapes": true
+  }
+}

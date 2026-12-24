@@ -112,4 +112,30 @@ public class MappingTests
         Assert.False(HumanoidMapping.IsVrmVocabulary(HumanoidJoint.Neck1));
         Assert.False(HumanoidMapping.IsVrmVocabulary(HumanoidJoint.Neck2));
     }
+
+    [Fact]
+    public void Vrm0BoneNames_Map_ToTheCanonicalSemantics()
+    {
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("hips", out var hips));
+        Assert.Equal(HumanoidJoint.Hips, hips);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("upperChest", out var upperChest));
+        Assert.Equal(HumanoidJoint.UpperChest, upperChest);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("leftThumbProximal", out var leftMetacarpal));
+        Assert.Equal(HumanoidJoint.LeftThumbMetacarpal, leftMetacarpal);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("leftThumbIntermediate", out var leftProximal));
+        Assert.Equal(HumanoidJoint.LeftThumbProximal, leftProximal);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("leftThumbDistal", out var leftDistal));
+        Assert.Equal(HumanoidJoint.LeftThumbDistal, leftDistal);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("rightThumbProximal", out var rightMetacarpal));
+        Assert.Equal(HumanoidJoint.RightThumbMetacarpal, rightMetacarpal);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("rightThumbIntermediate", out var rightProximal));
+        Assert.Equal(HumanoidJoint.RightThumbProximal, rightProximal);
+        Assert.True(HumanoidMapping.TryParseVrm0BoneName("rightThumbDistal", out var rightDistal));
+        Assert.Equal(HumanoidJoint.RightThumbDistal, rightDistal);
+
+        // A VRM 1.0-only name is not accepted as a VRM 0.x bone name.
+        Assert.False(HumanoidMapping.TryParseVrm0BoneName("leftThumbMetacarpal", out _));
+        Assert.False(HumanoidMapping.TryParseVrm0BoneName("rightThumbMetacarpal", out _));
+        Assert.False(HumanoidMapping.TryParseVrm0BoneName("notABone", out _));
+    }
 }
