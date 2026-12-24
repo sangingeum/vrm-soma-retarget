@@ -102,7 +102,7 @@ are not redistributed by SOMA-X and are not used here.
 both VRM versions: the home-made pair covers a synthetic sparse rig and a deliberately
 short-legged, large-headed proportion, the public files cover VRoid-style proportions. A
 contributed public character of a genuinely different *shape* (long-limbed, child-proportioned)
-is still welcome; the repository should say so and invite one (see §7, open question 2).
+is still welcome; the repository should say so and invite one.
 
 ## 3. The canonical humanoid model
 
@@ -469,7 +469,7 @@ home-made humanis models and the three VRoid Studio beta samples are CC0 1.0; th
 samples are redistributed under the VRM Public License 1.0 with their required credit lines
 (`fixtures/README.md` lists them). The home-made pair is the project's own and covers a sparse
 1.42 m proportion; the public set proves the same numbers on well-known files of both VRM
-versions. A public character of a genuinely different shape is still owed (§7). The cross-rig
+versions. A public character of a genuinely different shape is still owed as a contribution. The cross-rig
 transfer matrix over every ordered pair of the seven fixtures, with the measured fixture
 differences and rest-orientation variety, is in
 [`docs/validation/cross-rig.md`](validation/cross-rig.md) (mathematics document §11.6).
@@ -518,26 +518,3 @@ docs/                           this document
   round-trip test".
 - A short "good first contribution" section in `CONTRIBUTING.md` pointing at those issues.
 - `fixtures/README.md` with the provenance and licence of each fixture.
-
-## 6. Open questions for the owner
-
-**Q1 — which fixtures to ship in the public repository (1-3-1).**
-Problem: the round-trip test needs VRM characters of different proportions, and the tests must
-stay offline and reproducible.
-
-**Resolved: option A — ship both fixture sets under `fixtures/` with provenance, licences and
-measured profiles.** The repository ships the two home-made CC0 humanis models (humanis-default,
-humanis-wick — the project's own, the sparse 1.42 m proportion) and five public characters: two
-VRM 1.0 samples from the VRM specification repository (VRM Public License 1.0, redistribution
-allowed, credit lines kept) and three CC0 VRoid Studio beta samples. Together they cover VRM 0.x
-and VRM 1.0 and 1.42 m to 1.92 m. The files are pinned by URL commit and SHA-256; a download at
-test time is not needed.
-
-**Q2 — a character of a different shape.** The fixtures cover height, optional-bone coverage,
-VRM version and one deliberately short-legged, large-headed home-made rig, but no real public
-character of fundamentally different shape. A contributed public character of a different
-*shape* (long-limbed, child, heavy) is still welcome as a good-first-issue contribution; the
-round trip and proportion stress use the current set.
-
-**Q3 — package identity.** Whether the library ships as a NuGet package (`VrmSomaRetarget`)
-or only as source. Recommendation: source first, NuGet once the API is stable after Phase 2.
