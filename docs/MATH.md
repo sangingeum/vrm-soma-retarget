@@ -751,13 +751,23 @@ positions (§10.3).
 
 ### 6.4 Degenerate cases
 
-- **slerp split, 180° head rotation**: at exactly π the half-angle axis sign is ambiguous, but
-  `R(u, π/2) · R(u, π/2) = R(u, π)` either way, so the head still round-trips; choose `q` from the
-  matrix with `w ≥ 0` for determinism, or use the matrix-log/sqrt form.
+- **slerp split, 180° head rotation**: at exactly π the axis sign is ambiguous (`R(u, π) =
+  R(−u, π)`), but both `R(u, π/2)²` and `R(−u, π/2)²` equal `R(u, π)`, so the head still
+  round-trips; the sign rule `w ≥ 0` cannot distinguish `q` from `−q` when `w = 0`, so the
+  implementation returns the half whose axis has the sign of the incoming quaternion's vector
+  part (deterministic for a given input, not canonical over the rotation; §10.1). The
+  matrix-log/sqrt form is an alternative.
 - **Numerical hygiene**: normalize every quaternion after every composition (error in a rest
-  quaternion is amplified by the FK chain); keep `slerp(I, q, 0.5)` in quaternion form
-  `q_half = normalize(1 + q)` when `q.w ≥ 0` (`q_half = (q.xyz/|q|, 1+|q.w|)` normalized), which is
-  exact and branch-free; a rotation of exactly 180° gives `q.w = 0` and `q_half = (q.xyz, 1)/√2`.
+  quaternion is amplified by the FK chain); keep `slerp(I, q, 0.5)` in quaternion form, with
+  the sign flipped so `q.w ≥ 0` (`q` and `−q` are the same rotation):
+  `q_half = slerp_half(q) = normalize(q.x, q.y, q.z, 1 + q.w) = (v, 1 + w) / sqrt(2(1 + w))`
+  for unit `q = (v, w)`. The normaliser is `sqrt(2(1 + w))` because `|v|² + (1 + w)² = 2(1 + w)`;
+  the vector part keeps its magnitude `sin(θ/2)` and must **not** be normalised on its own —
+  the wrong form `normalize(v/|v|, 1 + w)` changes the angle: for 90° about Y,
+  `q = (0, 0.70711, 0, 0.70711)`, the correct half is `(0, 0.38268, 0, 0.92388)` (45° about Y)
+  while the wrong form gives `(0, 0.50545, 0, 0.86286)` (60.72° about Y, whose square is
+  121.44°) **[NUM]**. A rotation of exactly 180° gives `q.w = 0` and
+  `q_half = (v, 1)/√2` (90° about `v`). Exact and branch-free **[DERIVED, NUM]**.
 - **Scale**: VRM forbids zero/negative scale on humanoid bones (scale components must be positive)
   and requires positive uniform scale on the T-pose hierarchy; neither fixture has non-unit scale
   on a humanoid bone. The adapter refuses non-positive or non-uniform humanoid scale with a named
@@ -916,11 +926,16 @@ R = [x  y  z]        (columns)                                            (E24)
 (E24) is Gram–Schmidt on the first two columns **[DERIVED]**: `|x| = 1`, `z ⊥ x`, `y = z × x` is a
 unit vector with `y = normalize(y_raw − (y_raw·x)x)`, and `x × y = z`, so `R ∈ SO(3)` with
 determinant `+1` (right-handed). The sign convention is the cross product `z = x × y_raw`, not
-`y × x`; a left-handed input matrix is projected onto the nearest proper rotation instead of being
-reproduced. **[NUM]**: 2000 random rotations, round-trip max angle error 2.1e-6°; 180° rotations about
-X, Y, Z and (1,1,1) reconstruct exactly (0°, det +1); the left-handed matrix `diag(1,1,−1)`
-reconstructs to a det +1 matrix 90° from the mirrored rotation; feeding 5-decimal-rounded 6D values
-(max 5e-6 per component) reconstructs to ≤ 4.9e-4°.
+`y × x`. Degenerate or invalid 6D inputs (e.g. a left-handed or non-orthogonal matrix) are
+orthonormalised into a deterministic proper rotation; the procedure does not guarantee the
+nearest rotation under a general matrix-distance metric. **[NUM]**: 2000 random rotations,
+round-trip max angle error 2.1e-6°; 180° rotations about X, Y, Z and (1,1,1) reconstruct exactly
+(0°, det +1); the left-handed matrix `diag(1,1,−1)` reconstructs to `I` (det +1; it is a
+reflection, not a rotation); the shear matrix with columns `(1,0,0)`, `(1,1,0)`, `(0,0,1)`
+decodes to `I` (`||A − I||_F = 1.000`), while its Frobenius-nearest proper rotation is a
+−26.565° rotation about Z at `||A − R||_F = 0.72654` — Gram–Schmidt on the first two columns is
+not a Frobenius nearest-rotation projection; feeding 5-decimal-rounded 6D values (max 5e-6 per
+component) reconstructs to ≤ 4.9e-4°.
 
 Guard: if `|cross(x, y_raw)| < 1e-8` (degenerate input, never valid SO(3) data because col1 ⊥
 col0), pick a deterministic unit vector perpendicular to `x` and continue; record a diagnostic.
@@ -1061,10 +1076,17 @@ middle) over the 1140-frame idle clip (every 3rd frame) **[NUM]**. This is a pro
   factorizations `N_h = R(a, φ)·R(b, φ)` exist for every half-angle `φ ∈ [θ/2, π]` (for
   `φ > θ/2` the axes differ; e.g. `Rz(60°) = R(a, 90°)·R(b, 90°)` with
   `a = (0.96343, 0, 0.26795)`, `b = (−0.83436, 0.48172, 0.26795)` **[NUM]**). The symmetric split
-  is the unique factorization in which both factors have angle `θ/2` — equivalently the unique
-  minimax factorization, because `θ = angle(A·B) ≤ angle(A) + angle(B) ≤ 2·max(angle(A), angle(B))`
-  forces `max ≥ θ/2`, with equality only when both angles are `θ/2` and the axes coincide with
-  `u`. Keeping `w = ½` is an interface choice, not forced by the algebra: any
+  is, for `0 ≤ θ < π`, the unique factorization in which both factors have angle `θ/2` —
+  equivalently the unique minimax factorization, because
+  `θ = angle(A·B) ≤ angle(A) + angle(B) ≤ 2·max(angle(A), angle(B))` forces `max ≥ θ/2`, with
+  equality only when both angles are `θ/2` and the axes coincide with `u`. At `θ = π` (the cut
+  locus of SO(3), where `R(u, π) = R(−u, π)`) there are two minimax decompositions,
+  `R(u, π/2)·R(u, π/2)` and `R(−u, π/2)·R(−u, π/2)`, 180° apart as rotations and both equal to
+  `N_h`; the sign rule `w ≥ 0` does not distinguish `q` from `−q` when `w = 0`, so the
+  implementation returns the half whose axis has the sign of the incoming quaternion's vector
+  part (deterministic for a given input, not canonical over the rotation; the product still
+  equals `N_h` and the round trip still holds) **[DERIVED, NUM]**. Keeping `w = ½` is an
+  interface choice, not forced by the algebra: any
   `N_s(Neck2) = slerp(I, N_h, w)`, `N_s(Head) = slerp(I, N_h, 1−w)` gives the same product `N_h`
   and the same exact round trip for the head. **[DERIVED, NUM]**
   On SOMA → VRM: `N_v(neck) = N_s(Neck1)`, `N_v(head) = N_s(Neck2) N_s(Head)`; if the VRM has no
@@ -1492,7 +1514,7 @@ for b in VRM (non-root): N_v[b] = transpose(Delta_v[parent(b)]) * Delta_v[b]   /
 for mapped (v, s): N_s[s] = N_v[v]
 for unmapped s: N_s[s] = I
 N_h = N_v[head]
-N_s[Neck2] = slerp_half(N_h);  N_s[Head] = slerp_half(N_h)      // both = normalize(1 + q) if q.w>=0
+N_s[Neck2] = slerp_half(N_h);  N_s[Head] = slerp_half(N_h)      // both = normalize(q.x,q.y,q.z, 1+q.w), q sign-flipped to q.w>=0
 Delta_s[j]: by hierarchy Delta_s[root] = N_s[root] (root: N = Delta); Delta_s[j] = Delta_s[parent] * N_s[j]
 for j in SOMA30: Wm_s[j] = Delta_s[j] * O_s[j]; rot6d[j] = cols 0,1 of Wm_s[j]
 P_s[Hips] = P_s_rest[Hips] + sigma * (P_v[Hips] - P_v_rest[Hips]), sigma = h_s_hips_rest / h_v_hips_rest
@@ -1562,11 +1584,16 @@ coincide (`O_s = O_t` for all bones), (E12) and (E13) agree to 1e-9°.
 
 **T6 — 6D conversions.** 2000 random rotations: `6D→R→q→R→6D` error ≤ 1e-4 rad (2.1e-6° measured);
 180° rotations about X, Y, Z, (1,1,1) reconstruct exactly with det +1; left-handed input
-diag(1,1,−1) reconstructs to det +1; 5-decimal 6D reconstructs to ≤ 1e-3°; degenerate guard
-triggers on `y_raw ∥ x_raw`.
+diag(1,1,−1) reconstructs to `I` (det +1); 5-decimal 6D reconstructs to ≤ 1e-3°; degenerate guard
+triggers on `y_raw ∥ x_raw`; shear `d = (1,0,0, 1,1,0)` decodes to `I` (Gram–Schmidt, not the
+Frobenius-nearest −26.565° Z rotation).
 
 **T7 — Round trips.** VRM → SOMA → VRM on T4: mapped rotation error ≤ 1e-3° (measured 1.2e-6°,
-float `acos` floor), mapped position error ≤ 1e-9 m (measured 0, 2.2e-17 m). SOMA → VRM → SOMA on
+float `acos` floor), mapped position error ≤ 1e-9 m (measured 0, 2.2e-17 m). Half split:
+`slerp_half` of 90° about Y, `q = (0, 0.70711, 0, 0.70711)`, gives `(0, 0.38268, 0, 0.92388)`
+(45° about Y) whose square is `q`; of 180° about Y, `(0, 1, 0, 0)`, gives `(0, 0.70711, 0,
+0.70711)` (90° about Y), squared 180°; `slerp_half` of a rotated sign `−q` gives the other half
+(axis `−u`), whose square is the same 180° rotation. SOMA → VRM → SOMA on
 the sample clip frame 0 (or synthetic
 pose): mapped rotation error 0; `Neck2` local rotation difference equals
 `angle(N_s(Neck2), slerp(I, N_s(Neck2) N_s(Head), ½))` (frame 0: 2.405°; max over clip 4.930°);
@@ -1626,8 +1653,9 @@ tolerances.
    test must be restated as T5(b); a code comment should cite §5.4.
 2. **Compute canonical `t` and `L` from world rest transforms**, never by copying node TRS when
    intermediate nodes exist (§3.1; eyes in default).
-3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with `slerp_half(q) = normalize(1 + q)`
-   for `q.w ≥ 0`.
+3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with
+   `slerp_half(q) = normalize(q.x, q.y, q.z, 1 + q.w) = (v, 1 + w) / sqrt(2(1 + w))` after
+   flipping the sign so `q.w ≥ 0`; never normalise `v` on its own (§6.4).
 4. **Never scale bone lengths with a single height ratio** (§7.2). Rotations transfer without
    scale; positions come from target FK; root motion uses `σ = hip-height ratio` (E19–E21), a
    policy choice from the VRM Animation guidance, with alternatives listed in §7.4.
