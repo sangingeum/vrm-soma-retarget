@@ -54,5 +54,11 @@ internal static class TestRigs
 
 internal static class TestPaths
 {
-    public static string Fixture(string fileName) => Path.Combine(AppContext.BaseDirectory, "fixtures", fileName);
+    public static string Fixture(string fileName)
+    {
+        var model = fileName.EndsWith(".profile.json", StringComparison.Ordinal)
+            ? fileName[..^".profile.json".Length]
+            : Path.GetFileNameWithoutExtension(fileName);
+        return Path.Combine(AppContext.BaseDirectory, "fixtures", model, fileName);
+    }
 }

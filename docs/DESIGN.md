@@ -462,8 +462,9 @@ The exporter writes one sample (a static pose) in v0.1; a clip is a list of samp
 | `Sendagaya_Shino.vrm` (public) | VRM 0.x, 54 humanoid bones, 1.64522 m | CC0 1.0 | public VRM 0.x sample |
 | A SOMA rest pose + a few SOMA poses | 30 joints, positions + 6D rotations in SOMA model space | original / CC0 | The SOMA side of every test |
 
-Every fixture ships with a provenance record and licence under `fixtures/<name>/`, and a measured
-profile `fixtures/<name>.profile.json` generated from the file by the test project. The two
+Every fixture lives in `fixtures/<name>/` with its VRM file, provenance record and licence, and a
+measured profile `fixtures/<name>/<name>.profile.json` generated from the file by the test
+project. The two
 home-made humanis models and the three VRoid Studio beta samples are CC0 1.0; the two VRM 1.0
 samples are redistributed under the VRM Public License 1.0 with their required credit lines
 (`fixtures/README.md` lists them). The home-made pair is the project's own and covers a sparse

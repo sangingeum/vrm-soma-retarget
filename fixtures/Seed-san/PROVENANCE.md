@@ -8,6 +8,6 @@
 - **Download URL (pinned):** <https://raw.githubusercontent.com/vrm-c/vrm-specification/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/Seed-san/vrm/Seed-san.vrm>
 - **Licence:** VRM Public License 1.0 — <https://vrm.dev/licenses/1.0/>; required credit: "Seed-san by VirtualCast, Inc. — https://vrm.dev/licenses/1.0/". See [`LICENCE.md`](LICENCE.md).
 - **Rig (measured):** 51 humanoid bones (no upperChest, no eyes, no jaw; neck, shoulders, toes and all 30 finger bones present), 1.58014 m mesh height, T-pose, faces +Z
-- **Profile:** [`Seed-san.profile.json`](../Seed-san.profile.json)
+- **Profile:** [`Seed-san.profile.json`](Seed-san.profile.json)
 
-The file is shipped unmodified. `sha256sum fixtures/Seed-san.vrm` reproduces the hash above.
+The file is shipped unmodified. `sha256sum fixtures/Seed-san/Seed-san.vrm` reproduces the hash above.

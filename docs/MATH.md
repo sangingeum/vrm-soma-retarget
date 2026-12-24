@@ -1972,7 +1972,7 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
    1.70343 m) and `humanis-wick.vrm` SHA-256 `2b78c99c…` (21 bones, 1.42 m), and for the five
    public fixtures of §1 (VRM1_Constraint_Twist_Sample, Seed-san, Sendagaya_Shibu,
    Sakurada_Fumiriya, Sendagaya_Shino; hashes in §1). A different export changes the numbers;
-   regenerate the tables and `fixtures/<name>.profile.json` if a fixture changes. **[DATA]**
+   regenerate the tables and `fixtures/<name>/<name>.profile.json` if a fixture changes. **[DATA]**
 7. **Neck2 split weight.** The design uses the symmetric split `w = 0.5` in `N` space (§10.1); it
    is one factorization of `N_h` among many. Any `w` works (the product is always `N_h`); a
    rest-position-weighted split would be
