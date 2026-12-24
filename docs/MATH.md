@@ -1557,9 +1557,10 @@ not measured.
 | SOMA → VRM → SOMA (public, complete) | VRM1_Constraint_Twist_Sample, moderate SOMA pose | mapped rotation 2.28e-5°; head position error 1.51 mm; contact 0; **PASS** |
 | SOMA → VRM → SOMA (public, sparse) | Seed-san, moderate SOMA pose | 25 mapped rotations 3.0e-5° (RightUpperArm); 11 position joints 0; Neck1 shifted 0.018369 m (predicted 0.018369 m), above the 1 cm bar because of the `upperChest` fold (§10.2); bone length deviation 1.7e-6; contact 0; rotations/bone lengths/contact **PASS**; Neck1 position excluded with the documented reason |
 | Proportion stress (public) | Seed-san → Sakurada_Fumiriya, 0.30 m root step | root scale 1.44178, scaled root exact to 1e-5 m, bone length deviation 3.0e-6, world deltas ≤ 1e-3°; SOMA → Fumiriya → SOMA 1.86e-5°; **PASS** |
-| Bone-length preservation | any mapped target pose | 0 (target rest offsets fixed; FK is rigid); **PASS** ≤ 1e-4 |
+| Bone-length preservation | any mapped target pose | float floor (0 in exact arithmetic — target rest offsets fixed, FK is rigid; ≤ 2.74e-6 measured over the cross-rig matrix, §11.6); **PASS** ≤ 1e-4 |
 | Rest FK consistency | Appendix A and B rest tables | max position residual 2.1e-7 m (SOMA), 5.4e-7 m (default), 1.2e-16 m (wick), 0 m (all five public fixtures, single precision); **PASS** |
 | 6D round trip | 2000 random rotations | ≤ 2.1e-6°; **PASS** |
+| Cross-rig transfer matrix (§11.6, §12.5 T11) | all 42 ordered pairs of the 7 fixtures + 7 self-pairs, 3 deterministic poses each, VRM → SOMA tensor → VRM | world-delta rotation ≤ 4.42e-5° (Seed-san → humanis-default, leftMiddleDistal), FK consistency 0 m, bone-length deviation ≤ 2.74e-6, root displacement error ≤ 7.64e-8 m, root scale 0.50565–1.97767 equal to the hip-height ratio; **PASS** (tables in `docs/validation/cross-rig.md`) |
 
 Note the bars that fail a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`
 can move the Head joint 3.33 cm (> 1 cm) because of the interpolated `Neck2` rule, and on Seed-san
@@ -1567,6 +1568,70 @@ the missing `upperChest` moves Neck1 by 1.84 cm with the 4° chest bend of the m
 available idle clip the error is ≤ 5.52 mm, inside the bar. A test with a large head rotation should
 either allow the documented worst case or carry `Neck2` separately (Phase 3); the `upperChest` fold
 is a property of any VRM without `upperChest` (both `humanis-wick` and `Seed-san`).
+
+### 11.6 Cross-rig validation matrix [NUM]
+
+`tests/VrmSomaRetarget.Tests/CrossRigTests.cs` transfers a fixed three-pose set (the worked arm
+pose, the moderate full-body pose and a seeded random pose, seed 20261225, applied to the mapped
+joints) through the public path source VRM → canonical pose → `RetargetCore.Transfer` to SOMA →
+`SomaAdapter.Encode` → `ToRotation6D` / `FromRotation6D` (the 180-value tensor) →
+`SomaAdapter.Decode` → `RetargetCore.Transfer` to the target VRM, for every ordered pair of the
+seven fixtures: 42 distinct source → target pairs plus the 7 self-pairs. The full 42-row matrix,
+the fixture difference table and the 21-pair rest-orientation table are in
+[`docs/validation/cross-rig.md`](validation/cross-rig.md) **[NUM]**.
+
+Bars asserted on every pair and the measured worst rows over the 42 pairs **[NUM]**:
+
+| Metric | Bar | Measured worst | Row |
+| --- | --- | --- | --- |
+| World-delta rotation on every shared mapped joint | ≤ 1e-3° | 4.42e-5° | Seed-san → humanis-default (`leftMiddleDistal`) |
+| Target FK consistency (stored joints = FK of local rotations) | ≤ 1e-6 m | 0 m | every pair |
+| Target bone-length deviation | ≤ 1e-5 (float floor) | 2.74e-6 | humanis-default → VRM1_Constraint_Twist_Sample |
+| Root displacement vs hip-height ratio | ≤ 1e-6 m | 7.64e-8 m | Sendagaya_Shibu → Sakurada_Fumiriya |
+| Each transfer leg's `RootScale` equals `h_target_hips_rest / h_source_hips_rest` | ≤ 1e-6 | satisfied on both legs for every pair | every pair |
+| Overall root scale range | — | 0.50565 (Sakurada_Fumiriya → humanis-wick) to 1.97767 (humanis-wick → Sakurada_Fumiriya) | — |
+
+The 7×7 matrix (row = source, column = target; cell = max rotation error ° / max FK position
+error m / root scale / shared mapped joints) **[NUM]**:
+
+| source \ target | humanis-default | humanis-wick | VRM1_Constraint_Twist_Sample | Seed-san | Sendagaya_Shibu | Sakurada_Fumiriya | Sendagaya_Shino |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| humanis-default | 2.51e-5 / 0 / 1.00000 / 28 | 2.58e-5 / 0 / 0.62055 / 21 | 2.52e-5 / 0 / 0.97156 / 28 | 2.91e-5 / 0 / 0.85120 / 25 | 2.87e-5 / 0 / 0.97333 / 28 | 2.87e-5 / 0 / 1.22724 / 28 | 2.87e-5 / 0 / 1.00040 / 28 |
+| humanis-wick | 3.17e-5 / 0 / 1.61148 / 21 | 3.36e-5 / 0 / 1.00000 / 21 | 3.49e-5 / 0 / 1.56565 / 21 | 3.06e-5 / 0 / 1.37169 / 21 | 3.26e-5 / 0 / 1.56850 / 21 | 3.26e-5 / 0 / 1.97767 / 21 | 3.26e-5 / 0 / 1.61212 / 21 |
+| VRM1_Constraint_Twist_Sample | 2.65e-5 / 0 / 1.02927 / 28 | 2.60e-5 / 0 / 0.63871 / 21 | 2.16e-5 / 0 / 1.00000 / 28 | 2.58e-5 / 0 / 0.87612 / 25 | 2.76e-5 / 0 / 1.00182 / 28 | 2.76e-5 / 0 / 1.26316 / 28 | 2.76e-5 / 0 / 1.02968 / 28 |
+| Seed-san | 4.42e-5 / 0 / 1.17481 / 25 | 3.83e-5 / 0 / 0.72903 / 21 | 3.13e-5 / 0 / 1.14140 / 25 | 2.65e-5 / 0 / 1.00000 / 25 | 3.10e-5 / 0 / 1.14348 / 25 | 3.10e-5 / 0 / 1.44178 / 25 | 3.10e-5 / 0 / 1.17528 / 25 |
+| Sendagaya_Shibu | 3.68e-5 / 0 / 1.02740 / 28 | 2.63e-5 / 0 / 0.63755 / 21 | 3.13e-5 / 0 / 0.99818 / 28 | 2.56e-5 / 0 / 0.87452 / 25 | 2.95e-5 / 0 / 1.00000 / 28 | 2.95e-5 / 0 / 1.26087 / 28 | 2.95e-5 / 0 / 1.02781 / 28 |
+| Sakurada_Fumiriya | 3.68e-5 / 0 / 0.81484 / 28 | 2.63e-5 / 0 / 0.50565 / 21 | 3.13e-5 / 0 / 0.79166 / 28 | 2.56e-5 / 0 / 0.69359 / 25 | 2.95e-5 / 0 / 0.79310 / 28 | 2.95e-5 / 0 / 1.00000 / 28 | 2.95e-5 / 0 / 0.81516 / 28 |
+| Sendagaya_Shino | 3.68e-5 / 0 / 0.99960 / 28 | 2.63e-5 / 0 / 0.62030 / 21 | 3.13e-5 / 0 / 0.97117 / 28 | 2.56e-5 / 0 / 0.85086 / 25 | 2.95e-5 / 0 / 0.97294 / 28 | 2.95e-5 / 0 / 1.22675 / 28 | 2.95e-5 / 0 / 1.00000 / 28 |
+
+**Structural differences [NUM].** The shared mapped joint count is 21 whenever `humanis-wick` is
+involved (the sparse 21-bone rig), 25 whenever `Seed-san` is involved (no `upperChest`, eyes or
+jaw) and 28 for the five complete 54-bone rigs (all without `jaw`, so 28 of the 29 mapped pairs).
+Per pair the diagnostics record: `Neck2` interpolated in both legs (always); `upperChest` folded
+into the VRM neck whenever the target is `humanis-wick` or `Seed-san` (§10.2); `jaw` dropped
+whenever the target lacks it (all seven fixtures), and the eyes dropped when the target is
+`humanis-wick` or `Seed-san`; the four SOMA finger end markers dropped when the target is
+`humanis-wick`; target-only joints held at rest when the source lacks them (`upperChest`, eyes,
+jaw, finger end markers). The SOMA `Neck2` half-split angle over the pose set is α ≤ 65.25° for
+the complete sources and ≤ 64.15° for `humanis-wick` / `Seed-san`, giving the equivalent SOMA →
+VRM → SOMA Head position bound `2 L sin(α/2)` ≤ 0.0694 m with `L = 0.06433 m` (§10.1); on the
+VRM → SOMA → VRM path the split is recombined exactly, so this is a recorded structural cost of
+the 30-joint layout, not an error of the matrix.
+
+**Fixture differences and rest-pose variety [NUM].** The seven profiles span 1.42 m
+(`humanis-wick`) to 1.9214 m (`Sakurada_Fumiriya`), arm spans 1.08252–1.23271 m, leg lengths
+0.505–0.98383 m, head-to-body ratios 0.12353–0.21127, 21–54 bones, two fixtures without
+`upperChest` and three VRM 0.x files (tables in
+[`docs/validation/cross-rig.md`](validation/cross-rig.md)). The rest *posture* is a T-pose in all
+seven files (§3.1), but the rest *world orientations* `O` of the shared mapped joints differ
+substantially: the pairwise mean angle is 0.0°–175.8° with a maximum of 180.0° over the 21
+pairs, and even between the three VRM 1.0 files the mean is 21.0°–115.1° and the maximum 180.0°.
+The three VRM 0.x files agree with each other (0.000°: identity local rotations plus the global
+`Ry(180)`), while any VRM 1.0 ↔ VRM 0.x pair differs by 144.2°–175.8° in the mean; removing the
+global hips frame (`O(hips)^T O(joint)`) leaves 0.0°–111.1° mean and up to 180.0° max, i.e. the
+per-file bone-axis conventions (hips, spine, chest, shoulders, upper legs, eyes, fingers). So the
+fixtures genuinely exercise rest-pose-normalised transfer (E8–E12); the local-rotation form (E13)
+would be off by these angles.
 
 </br>
 
@@ -1827,6 +1892,22 @@ by **node index**, with no `leftEye`/`rightEye` keys; `animations[0]` has rotati
 the mapped humanoid bones and a translation channel for `hips` only; no scale channel; humanoid
 node hierarchy at the VRM T-pose; re-reading the file reproduces T3/T4 values to the table
 tolerances.
+
+**T11 — Cross-rig matrix.** Every ordered pair of the seven fixtures (42 pairs) and the seven
+self-pairs, three deterministic poses (worked, moderate, seeded random seed 20261225), through
+the public path VRM → canonical → SOMA tensor (`Encode` → `ToRotation6D` / `FromRotation6D` →
+`Decode`) → canonical → target VRM: world-delta rotation ≤ 1e-3° (measured 4.42e-5° max, Seed-san
+→ humanis-default, `leftMiddleDistal`), FK consistency ≤ 1e-6 m (measured 0), target bone-length
+deviation ≤ 1e-5 (measured 2.74e-6), root translation scaled by the hip-height ratio with
+displacement error ≤ 1e-6 m (measured 7.64e-8 m) and each leg's `RootScale` equal to its own
+hip-height ratio, overall scales 0.50565 (Sakurada_Fumiriya → humanis-wick) to 1.97767
+(humanis-wick → Sakurada_Fumiriya); shared mapped joints 21 (`humanis-wick`), 25 (`Seed-san`) or
+28 (complete rigs, no jaw); structural diagnostics recorded per pair (folded `upperChest` on
+targets without it, dropped `jaw` / eyes / end markers on targets without them, interpolated
+`Neck2` on every pair, `Neck2` split α ≤ 65.25°, bound `2 L sin(α/2)` ≤ 0.0694 m, `L = 0.06433
+m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–175.8°, max 180.0°
+(VRM 0.x pairs 0.000°, VRM 1.0 pairs mean 21.0°–115.1°). All 42 pairs and 7 self-pairs **PASS**
+(tables in `docs/validation/cross-rig.md`, §11.6).
 
 ### 12.6 Notes for the implementer
 

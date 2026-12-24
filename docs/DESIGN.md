@@ -468,7 +468,10 @@ home-made humanis models and the three VRoid Studio beta samples are CC0 1.0; th
 samples are redistributed under the VRM Public License 1.0 with their required credit lines
 (`fixtures/README.md` lists them). The home-made pair is the project's own and covers a sparse
 1.42 m proportion; the public set proves the same numbers on well-known files of both VRM
-versions. A public character of a genuinely different shape is still owed (§7).
+versions. A public character of a genuinely different shape is still owed (§7). The cross-rig
+transfer matrix over every ordered pair of the seven fixtures, with the measured fixture
+differences and rest-orientation variety, is in
+[`docs/validation/cross-rig.md`](validation/cross-rig.md) (mathematics document §11.6).
 
 Test matrix (v0.1):
 
@@ -482,6 +485,7 @@ Test matrix (v0.1):
 | Static pose transfer | SOMA pose → every fixture (home-made and public) | joint position error ≤ 1 cm, rotation ≤ 1° |
 | Round trip | SOMA → VRM A → SOMA → VRM B → SOMA (both fixture pairs) | §4.5 bars |
 | Proportion stress | 1.70 m vs 1.42 m and 1.58 m vs 1.92 m | root translation scaled by hip-height ratio; bone lengths preserved |
+| Cross-rig matrix | every ordered pair of the seven fixtures (42 pairs) plus the 7 self-pairs, a fixed 3-pose set per source, through VRM → SOMA tensor → VRM | world-delta rotation ≤ 1e-3°, FK consistency ≤ 1e-6 m, bone lengths ≤ 1e-5, root scale = hip-height ratio; structural diagnostics recorded (`docs/validation/cross-rig.md`) |
 | VRMA export | retargeted pose | file re-reads as VRM Animation 1.0 with the expected channels |
 
 ### 5.5 Repository layout, build and CI

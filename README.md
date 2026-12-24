@@ -4,8 +4,12 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 
 > **Status:** early development. The Phase 1-2 slice — canonical humanoid model, VRM 0.x/1.0 and SOMA
 > adapters, retarget core, validation metrics and VRMA export — is implemented and tested against
-> seven fixtures — the home-made humanis pair and five public VRM files (VRM 1.0 and VRM 0.x). The design lives in [docs/DESIGN.md](docs/DESIGN.md); the formulas, the
-> constants and the worked numbers are in [docs/MATH.md](docs/MATH.md).
+> seven fixtures — the home-made humanis pair and five public VRM files (VRM 1.0 and VRM 0.x). Every
+> ordered pair of the seven fixtures (42 cross-rig pairs) transfers a deterministic pose set through
+> the SOMA tensor and meets the measured bars; the matrix is in
+> [docs/validation/cross-rig.md](docs/validation/cross-rig.md). The design lives in
+> [docs/DESIGN.md](docs/DESIGN.md); the formulas, the constants and the worked numbers are in
+> [docs/MATH.md](docs/MATH.md).
 
 ## Why
 
@@ -46,7 +50,7 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md and MATH.md
+docs/                        DESIGN.md, MATH.md and validation/cross-rig.md (measured cross-rig matrix)
 ```
 
 ## Building
