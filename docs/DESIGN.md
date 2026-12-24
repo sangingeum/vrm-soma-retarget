@@ -1,3 +1,504 @@
 # Design
 
-Placeholder — the charter, canonical humanoid model, adapters, retarget core, validation framework and phased plan will be written here.
+> Status: design document for v0.1. This is the document an implementation builds from; it is
+> meant to be read top to bottom before writing code, and to be edited when the code teaches us
+> something the document got wrong.
+
+## 1. Charter
+
+**Mission.** A small, well-tested, engine-independent library that moves humanoid poses and
+animations between VRM 1.0 avatars and the NVIDIA SOMA 30-joint motion representation — and
+between any two humanoid rigs that can be described in one canonical humanoid model.
+
+**What it is.**
+
+- A **canonical humanoid model**: shared joint semantics, hierarchy, rest pose and transform
+  conventions. It is *not* one fixed skeleton — it is the vocabulary and the conventions that
+  let two different skeletons be compared and converted.
+- **Adapters** that read a rig into that model (VRM 1.0 from a `.vrm`/`.glb` file; SOMA from its
+  30-joint pose layout) and write poses back out.
+- A **retarget core** that transfers rotations between rigs of different proportions and rest
+  poses, compensates for proportion, carries root motion, and reconstructs joints a rig does
+  not have.
+- A **validation** layer that quantifies every conversion (reconstruction error, joint position
+  error, bone length, contact, round-trip consistency) instead of asserting that two poses are
+  "the same".
+- A **VRMA exporter** that writes a retargeted pose or clip as a VRM Animation (`.vrma`) file
+  any VRM 1.0 runtime can play.
+
+**What it is not.**
+
+- Not a generative motion model. It moves motion between representations; it does not create it.
+- Not a Unity package (v0.1). The core is plain C# on .NET 8 with `System.Numerics`; a Unity
+  adapter is a later phase and a separate package.
+- Not a converter for every rig on earth. A conversion is *quantified*, not exact: SOMA has no
+  finger chains and VRM rigs carry extra bones, so some information is intentionally lost and
+  the loss is reported as a number.
+- Not a bundler of third-party model weights or datasets. No checkpoints, no sample motions, no
+  licensed assets are shipped in this repository.
+
+**v0.1 scope** (see §5 for the build order):
+
+1. The canonical humanoid model and the VRM ↔ SOMA mapping table.
+2. `VrmAdapter` (reads VRM 1.0 humanoid bone map and rest pose straight from the glTF JSON) and
+   `SomaAdapter` (the 30-joint layout, positions + 6D rotations in and out).
+3. `RetargetCore`: VRM → SOMA and SOMA → VRM pose conversion with rest-pose normalization and
+   proportion compensation.
+4. A round-trip test on at least two VRM characters of different proportions, and a `.vrma`
+   export of the retargeted pose.
+5. The validation metrics of §4.5, wired into the test suite as pass bars.
+
+**Non-goals for v0.1.** Two-bone IK and contact preservation (Phase 3), animation-sequence
+retargeting beyond a single clip (Phase 3), automatic bone mapping for arbitrary rigs (the VRM
+humanoid map is the mapping; a manual override table is Phase 3), Mixamo/BVH/Unity Humanoid
+adapters, a Unity package, and any facial expression or finger animation beyond what the
+mapping table in §3.3 states.
+
+**Licence.** Apache-2.0 (see `LICENSE`). Code contributions are accepted under the same licence.
+The Apache-2.0 patent grant is the reason it was chosen over MIT: this library will be used by
+commercial games and tooling, and an explicit patent grant removes a question.
+
+**Contribution stance.** Any contribution is welcome — bug reports, a test character with
+different proportions, a wrong retarget with numbers, documentation fixes, code. The repository
+will ship issue and pull-request templates and a short list of good first issues; see
+`CONTRIBUTING.md` and §5.6 for what is still to be added.
+
+## 2. Ecosystem and licences
+
+Everything this project builds on, and what each piece allows. Licences were checked against
+the upstream repositories and documentation at the time of writing; re-check before vendoring
+anything.
+
+| Project | What it is | Licence | What we take from it |
+| --- | --- | --- | --- |
+| [UniVRM](https://github.com/vrm-c/UniVRM) | The reference VRM 1.0 / glTF implementation for Unity (C#) | MIT | The VRM 1.0 humanoid bone vocabulary and the `.vrma` format definition; read as a specification, not linked |
+| [VRM specification](https://github.com/vrm-c/vrm-specification) (`VRMC_vrm` 1.0, `VRMC_vrm_animation` 1.0) | The normative JSON schema and prose for the humanoid map and VRM Animation | no separate licence file in the repository; cited as the normative specification | The bone names, parent rules, T-pose requirement, and the minimal `.vrma` structure in §4.2 |
+| UniHumanoid / `HumanPoseTransfer` (part of the UniVRM distribution) | Unity-side humanoid mapping and pose transfer helpers | MIT | Prior art for pose transfer; not used by the core (Unity dependency) |
+| [NVIDIA SOMA Retargeter](https://github.com/nvidia/soma-retargeter) | SOMA-skeleton BVH → humanoid **robot** CSV (Unitree G1/H2, Booster T1, AGIBot) | Apache-2.0 code; bundled motions under the NVIDIA Sample Data Evaluation License | Direction reference only: it goes SOMA → robot, not SOMA ↔ VRM. Its contact/IK ideas inform Phase 3 |
+| [NVlabs/SOMA-X](https://github.com/NVlabs/SOMA-X) | Parametric human body model with the canonical SOMA skeleton (78 public joints, 30-joint motion subset) | Apache-2.0; optional identity backends (SMPL, MANO, MHR, Anny) keep their own licences and are user-supplied | The SOMA joint names, hierarchy and conventions (Y-up, +Z forward, right-handed, metres output, centimetres native) cited in §3.2–§3.3 |
+| [MotionBricks](https://github.com/NVlabs/motionbricks) / [nvidia/MotionBricks](https://huggingface.co/nvidia/MotionBricks) | Pose-conditioned motion generation on the 30-joint SOMA skeleton | Code Apache-2.0; **weights under the NVIDIA Open Model Agreement**; bundled BONES sample motions under the NVIDIA Sample Data Evaluation License | The 30-joint list and the pose representation (joint positions + 6D rotations, SOMA model space). **Not vendored**: no weights, no sample motions |
+| [saori-eth/vrm-mixamo-retargeter](https://github.com/saori-eth/vrm-mixamo-retargeter) | Three.js library retargeting Mixamo FBX animations to VRM avatars | MIT | Prior art for the bone-map + height-scaling approach in JavaScript; not a dependency |
+| Humanis default (`humanis-default.vrm`) | VRM 1.0 character, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | Candidate test fixture (see §5.4) |
+| Humanis Wick (`humanis-wick.vrm`) | VRM 1.0 character, 21 humanoid bones, 1.420 m, deliberately short-legged and large-headed | CC0 1.0 | Candidate test fixture — the second proportion |
+
+**What the SOMA-X licence allows.** SOMA-X is Apache-2.0, including the skeleton definition and
+the joint naming. We do not copy SOMA-X code or assets; we restate the joint names and
+conventions in our own adapter, with a citation. The optional identity backends (SMPL, MANO)
+are not redistributed by SOMA-X and are not used here.
+
+**What a third VRM of a different proportion could be.** The first two fixtures are 1.70 m and
+1.42 m; a third should be a different *shape*, not just a different height — for example a
+1.90 m long-limbed character or a child-proportioned one. No such character is in hand; the
+repository should say so and invite one as a contribution (see §7, open question 2).
+
+## 3. The canonical humanoid model
+
+The canonical model is the union of the semantics VRM 1.0 and SOMA both use, expressed as data:
+a list of joint definitions (semantic, parent, rest position, rest rotation) plus a pose
+(local rotations, root translation, optional joint positions). It is a *description* of a
+skeleton, not a skeleton: any rig that can be described this way can be retargeted to any
+other.
+
+### 3.1 Types
+
+```csharp
+// The union of VRM 1.0 humanoid bones and the SOMA 30-joint semantics.
+public enum HumanoidJoint
+{
+    Hips, Spine, Chest, UpperChest, Neck, Head, Jaw, LeftEye, RightEye,
+    LeftShoulder, LeftUpperArm, LeftLowerArm, LeftHand,
+    RightShoulder, RightUpperArm, RightLowerArm, RightHand,
+    LeftUpperLeg, LeftLowerLeg, LeftFoot, LeftToes,
+    RightUpperLeg, RightLowerLeg, RightFoot, RightToes,
+    // Fingers (VRM 1.0 vocabulary; SOMA has end markers only)
+    LeftThumbMetacarpal, LeftThumbProximal, LeftThumbDistal,
+    LeftIndexProximal, LeftIndexIntermediate, LeftIndexDistal,
+    LeftMiddleProximal, LeftMiddleIntermediate, LeftMiddleDistal,
+    LeftRingProximal, LeftRingIntermediate, LeftRingDistal,
+    LeftLittleProximal, LeftLittleIntermediate, LeftLittleDistal,
+    RightThumbMetacarpal, RightThumbProximal, RightThumbDistal,
+    RightIndexProximal, RightIndexIntermediate, RightIndexDistal,
+    RightMiddleProximal, RightMiddleIntermediate, RightMiddleDistal,
+    RightRingProximal, RightRingIntermediate, RightRingDistal,
+    RightLittleProximal, RightLittleIntermediate, RightLittleDistal,
+    // SOMA-only semantics that have no VRM 1.0 bone
+    Neck1, Neck2,
+    LeftHandThumbEnd, LeftHandMiddleEnd, RightHandThumbEnd, RightHandMiddleEnd,
+}
+
+public readonly record struct JointDefinition(
+    HumanoidJoint Semantic,
+    int ParentIndex,            // -1 for the root (Hips)
+    Vector3 RestPosition,       // local to parent, metres
+    Quaternion RestRotation);   // local to parent, unit
+
+public sealed class SkeletonDefinition
+{
+    public string Name { get; init; }
+    public IReadOnlyList<JointDefinition> Joints { get; init; }
+    public int RootIndex { get; init; }          // index of Hips
+    public float Height { get; init; }           // rest-pose height, metres (informative)
+}
+
+public sealed class Pose
+{
+    public Quaternion[] LocalRotations { get; init; }   // per joint, relative to parent
+    public Vector3 RootTranslation { get; init; }       // model space, metres
+    public Vector3[]? JointPositions { get; init; }     // optional, model space, metres
+}
+```
+
+`SkeletonDefinition` is the static description; `Pose` is the per-frame data. A `Skeleton` is a
+`SkeletonDefinition` plus the forward-kinematics helpers that turn a `Pose` into world joint
+transforms and joint positions. Invariants: `Joints` is ordered parents-before-children;
+`Joints[RootIndex].Semantic == Hips` and its parent is -1; every other `ParentIndex` is less
+than the joint's own index; semantics are unique.
+
+### 3.2 Coordinate and unit conventions
+
+- **glTF / VRM 1.0**: right-handed, +Y up, +Z forward, metres. A VRM model faces +Z; the
+  humanoid bones are in a T-pose at rest (VRM 1.0 requires it).
+- **SOMA**: right-handed, +Y up, +Z forward, metres in the motion representation (the SOMA-X
+  rig itself is authored in centimetres and converts to metres on output). The 30-joint motion
+  layout is a subset of SOMA-X's 78-joint skeleton.
+- **The canonical model uses glTF conventions**: right-handed, +Y up, +Z forward, metres.
+  SOMA poses therefore need no axis swap — only a unit check (metres, not centimetres) and a
+  forward-axis check (SOMA +Z forward, same as VRM).
+- **Handedness and axis check.** The adapters assert handedness by a determinant test on the
+  rest rotations (all +1) and by a forward test: the toe joint must sit at a greater +Z than
+  the ankle on both rigs. A rig that fails either is refused with a named diagnostic rather
+  than silently mirrored.
+- **Rotations** are unit quaternions in `System.Numerics` order (x, y, z, w). SOMA 6D
+  rotations are the first two columns of the joint's rotation matrix in SOMA model space
+  (row-major, column 0 then column 1); the conversion is Gram-Schmidt orthonormalization
+  followed by a matrix-to-quaternion conversion.
+
+### 3.3 The VRM ↔ SOMA mapping table
+
+Every SOMA joint (30) mapped to a VRM 1.0 humanoid bone. "VRM bone" is the `humanBones` key in
+`VRMC_vrm.humanoid`; "SOMA joint" is the name in the 30-joint motion layout. Where the two
+skeletons disagree in structure, the mapping choice and the interpolation rule are stated.
+
+| # | SOMA joint | VRM 1.0 bone | Note |
+| --- | --- | --- | --- |
+| 0 | Hips | `hips` | Root on both sides. VRM `hips` is the only bone allowed a translation channel in `.vrma` |
+| 1 | Spine1 | `spine` | SOMA's first spine joint maps to VRM `spine` |
+| 2 | Spine2 | `chest` | SOMA's second spine joint maps to VRM `chest` |
+| 3 | Chest | `upperChest` | SOMA's `Chest` maps to VRM `upperChest`; if the VRM has no `upperChest`, fold into `chest` (see below) |
+| 4 | Neck1 | `neck` | SOMA's first neck joint maps to VRM `neck` |
+| 5 | Neck2 | (interpolated) | No VRM bone. Half-rotation between `neck` and `head` (see below) |
+| 6 | Head | `head` | |
+| 7 | Jaw | `jaw` | Optional on VRM; absent on many avatars — drop with a diagnostic |
+| 8 | LeftEye | `leftEye` | Optional on VRM; eye bones are not animated in `.vrma` (LookAt handles gaze) |
+| 9 | RightEye | `rightEye` | As above |
+| 10 | LeftShoulder | `leftShoulder` | Optional on VRM |
+| 11 | LeftArm | `leftUpperArm` | |
+| 12 | LeftForeArm | `leftLowerArm` | |
+| 13 | LeftHand | `leftHand` | |
+| 14 | LeftHandThumbEnd | `leftThumbDistal` | SOMA end marker ↔ VRM thumb distal bone; if absent, drop |
+| 15 | LeftHandMiddleEnd | `leftMiddleDistal` | SOMA end marker ↔ VRM middle distal bone; if absent, drop |
+| 16 | RightShoulder | `rightShoulder` | Optional on VRM |
+| 17 | RightArm | `rightUpperArm` | |
+| 18 | RightForeArm | `rightLowerArm` | |
+| 19 | RightHand | `rightHand` | |
+| 20 | RightHandThumbEnd | `rightThumbDistal` | As left |
+| 21 | RightHandMiddleEnd | `rightMiddleDistal` | As left |
+| 22 | LeftLeg | `leftUpperLeg` | |
+| 23 | LeftShin | `leftLowerLeg` | |
+| 24 | LeftFoot | `leftFoot` | Foot contact joint on SOMA |
+| 25 | LeftToeBase | `leftToes` | Toe contact joint on SOMA; optional on VRM |
+| 26 | RightLeg | `rightUpperLeg` | |
+| 27 | RightShin | `rightLowerLeg` | |
+| 28 | RightFoot | `rightFoot` | Foot contact joint on SOMA |
+| 29 | RightToeBase | `rightToes` | Toe contact joint on SOMA; optional on VRM |
+
+**What is absent on each side, and the rule.**
+
+- **Fingers.** SOMA's 30-joint layout has no finger chains: `LeftHandThumbEnd` and
+  `LeftHandMiddleEnd` are end markers, not articulated joints. They map to the VRM distal
+  bones (`leftThumbDistal`, `leftMiddleDistal`) so the hand's overall orientation is carried;
+  the intermediate finger bones (metacarpal, proximal, intermediate) keep their rest rotation
+  and are not animated by a SOMA pose. A VRM with no finger bones simply drops these two
+  joints per hand.
+- **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM
+  has `spine`, `chest`, `upperChest` (the last two optional). The mapping is positional: first
+  → first, second → second, third → third. If the VRM has no `upperChest`, the `Chest`
+  rotation is composed into `chest` (the VRM's last torso bone); if it has no `chest` either,
+  the whole torso bend composes into `spine`. Nothing is dropped.
+- **Neck chain.** SOMA has `Neck1`, `Neck2`, `Head`; VRM has `neck`, `head` (`neck` optional).
+  `Neck1` → `neck`, `Head` → `head`. `Neck2` has no VRM bone: converting VRM → SOMA splits the
+  head's local rotation in half, `Neck2 = slerp(I, R_head, 0.5)` and `Head = slerp(I, R_head,
+  0.5)` (their product is `R_head`); converting SOMA → VRM composes `head = Neck2 · Head` and
+  `neck = Neck1`. If the VRM has no `neck`, the whole neck bend composes into `head`
+  (`head = Neck1 · Neck2 · Head`). This is the "half-rotation between Neck1 and Head" rule and
+  it round-trips exactly.
+- **Face.** SOMA has `Jaw`, `LeftEye`, `RightEye`; VRM has `jaw`, `leftEye`, `rightEye` as
+  optional bones. They are mapped one-to-one and dropped with a diagnostic when the VRM lacks
+  them. `.vrma` does not animate eye bones (gaze is LookAt), so the exporter writes them as
+  rest rotations.
+- **Toes.** `LeftToeBase`/`RightToeBase` ↔ `leftToes`/`rightToes`; optional on VRM, required
+  for SOMA's foot-contact features. A VRM without toes reports the contact joints as absent.
+- **VRM-only bones** (the 26 finger bones that have no SOMA counterpart — everything except
+  the four distal bones mapped to the end markers — and any non-humanoid bones) are carried
+  unchanged: the retarget core writes rest rotations for them and never touches them.
+
+## 4. The components
+
+Six components, each a separate C# namespace in one library assembly. The dependency direction
+is one-way: `Skeleton` and the canonical model at the bottom, adapters on top of it, the
+retarget core on top of the adapters, validation and export on top of the core.
+
+### 4.1 `Skeleton` — the canonical model
+
+- `SkeletonDefinition` (§3.1) is the immutable description: joint semantics, parent indices,
+  rest positions and rotations local to each joint's parent.
+- `Skeleton` wraps a definition with forward kinematics: `WorldTransforms(Pose) -> Matrix4x4[]`,
+  `JointPositions(Pose) -> Vector3[]`, `LocalFromWorld(...)`, and the inverse rest transform
+  `RestWorldRotation(joint)` used by the retarget core.
+- It also answers the structural questions the core needs: `Has(HumanoidJoint)`, `IndexOf`,
+  `AncestorsOf(joint)`, `BoneLength(parent, child)` and `LimbLengthRatio(other, joint)`.
+- Nothing in `Skeleton` knows about VRM or SOMA. It is the only type the retarget core sees.
+
+### 4.2 `VrmAdapter` — reading VRM 1.0 from the glTF JSON
+
+No Unity, no UniVRM: a VRM 1.0 file is a glTF 2.0 binary (`.vrm`/`.glb`) whose JSON chunk
+carries `extensions.VRMC_vrm.humanoid.humanBones`. The adapter:
+
+1. Parses the GLB container (12-byte header, JSON chunk, BIN chunk) and reads the JSON chunk.
+2. Reads `extensions.VRMC_vrm.humanoid.humanBones`: a map from VRM bone name (`hips`, `spine`,
+   `leftUpperArm`, …) to `{ "node": <glTF node index> }`.
+3. For each mapped node, reads its TRS (`translation`, `rotation`, `scale`; defaults identity)
+   and walks the node's parent chain to compute the **world rest transform** of every humanoid
+   bone. The rest pose is the file's bind pose; VRM 1.0 requires it to be a T-pose.
+4. Builds a `SkeletonDefinition` in canonical `HumanoidJoint` terms: the parent of each joint is
+   the nearest humanoid ancestor in the node chain (non-humanoid nodes between humanoid bones
+   are skipped, as the VRM specification allows), and the rest position/rotation are the world
+   rest transform of the node.
+5. Validates: required bones present (`hips`, `spine`, `head`, both arm and leg chains), scale
+   components positive, handedness and forward-axis check (§3.2). Failures are named
+   diagnostics, not exceptions.
+
+**Minimal `.vrma` (VRM Animation 1.0).** A `.vrma` is a glTF 2.0 file with no mesh: a node
+hierarchy in the VRM T-pose, an `animations[0]` with rotation channels for the humanoid bones
+(and a translation channel for `hips` only), and the root-level extension
+`VRMC_vrm_animation` with `specVersion: "1.0"` and `humanoid.humanBones` mapping each bone name
+to its node index. The specification's rules the exporter must honour: no scale channels on
+humanoid bones, no translation channels on bones other than `hips`, eye bones carry no
+animation (gaze is `lookAt`), and 30 fps is the recommended sampling rate. The adapter's
+reader is the inverse of this: it reads a `.vrma` into a `Pose` on the canonical skeleton.
+
+### 4.3 `SomaAdapter` — the 30-joint layout
+
+The SOMA motion representation is a fixed 30-joint list (the order is part of the format):
+
+```
+Hips, Spine1, Spine2, Chest, Neck1, Neck2, Head, Jaw, LeftEye, RightEye,
+LeftShoulder, LeftArm, LeftForeArm, LeftHand, LeftHandThumbEnd, LeftHandMiddleEnd,
+RightShoulder, RightArm, RightForeArm, RightHand, RightHandThumbEnd, RightHandMiddleEnd,
+LeftLeg, LeftShin, LeftFoot, LeftToeBase, RightLeg, RightShin, RightFoot, RightToeBase
+```
+
+- **In**: joint positions (30 × 3, metres, SOMA model space) and 6D rotations (30 × 6, the
+  first two columns of each joint's rotation matrix in SOMA model space). The adapter
+  orthonormalizes each 6D rotation to a quaternion and converts the model-space rotations to
+  local rotations on the SOMA `SkeletonDefinition` (rest pose from SOMA-X's template rig,
+  restated in our own data: the hierarchy is `Hips → Spine1 → Spine2 → Chest → Neck1 → Neck2 →
+  Head`, `Chest → LeftShoulder → LeftArm → LeftForeArm → LeftHand`, `Hips → LeftLeg → LeftShin
+  → LeftFoot → LeftToeBase`, mirrored right; `Jaw`, `LeftEye`, `RightEye` are children of
+  `Head`).
+- **Out**: the same two arrays, written from a canonical `Pose` on the SOMA skeleton: world
+  rotations to 6D columns, joint positions from forward kinematics.
+- The foot-contact joints are `LeftFoot`, `LeftToeBase`, `RightFoot`, `RightToeBase`; the
+  adapter exposes them by name for the validation layer.
+- The SOMA skeleton's rest pose is SOMA-X's T-pose; the adapter carries it as data so the
+  retarget core's rest-pose normalization has a reference on both sides.
+
+### 4.4 `RetargetCore` — transferring a pose
+
+**Rotation transfer.** For each mapped joint, the motion's local rotation is expressed relative
+to its rest local rotation and re-applied on the target's rest local rotation:
+
+```
+ΔR_local(b)      = R_local_rest_source(b)⁻¹ · R_local_motion_source(b)
+R_local_target(b) = R_local_rest_target(b) · ΔR_local(b)
+                  = R_local_rest_target(b) · R_local_rest_source(b)⁻¹ · R_local_motion_source(b)
+```
+
+`R_local_rest` and `R_local_motion` are the joint's local rotations relative to its parent
+(rest and posed). The delta is expressed in the bone's own rest frame, so a 90° bend about the
+source bone's local X becomes a 90° bend about the target bone's local X — that is the
+rest-pose normalization. **The order of multiplication is the whole content of the formula**:
+`R_rest_target⁻¹ · R_motion_source · R_rest_source` is a different rotation and is not the
+local transfer. The test suite pins the convention with a known-answer test: a 90° bend about
+local X on a target whose rest is rotated 90° about Z must bend about the target's own local X,
+not about world X. Quaternions are normalized and sign-continuous (shortest arc) between
+frames.
+
+**Proportion compensation.** Rotations transfer exactly; translations do not. The root
+translation is scaled by the ratio of the two rigs' hip heights (`height_target / height_source`,
+measured from the rest pose), and every joint position the core emits is recomputed by forward
+kinematics on the target's own bone lengths — the target's limb lengths are never borrowed from
+the source. A per-limb length ratio (`LimbLengthRatio`) is exposed for Phase 3 IK; v0.1 uses the
+uniform height ratio for root motion only.
+
+**Root motion.** `Hips` is the only joint whose translation is carried; its rest height is
+replaced by the target's rest height, and horizontal displacement is scaled by the height
+ratio. Heading is preserved (both rigs are +Z forward).
+
+**Pose reconstruction.** After transfer, the core runs forward kinematics on the target
+skeleton to produce joint positions, and (for validation) can reconstruct the source pose from
+the transferred pose to measure the round-trip error.
+
+**Missing-joint rules.** A joint present on the source but absent on the target is dropped and
+a diagnostic names it. A joint present on the target but absent on the source keeps its rest
+rotation (VRM-only fingers, non-humanoid bones). The interpolated joints of §3.3 (`Neck2`,
+and `Chest` folded into `chest` when `upperChest` is absent) are computed by the rules stated
+there. No joint is invented beyond those rules in v0.1.
+
+### 4.5 `Validation` — metrics, units and pass bars
+
+Every metric is computed in metres or degrees on the canonical skeleton, and every test
+asserts a bar rather than an identity.
+
+| Metric | Definition | Unit | v0.1 pass bar |
+| --- | --- | --- | --- |
+| Pose reconstruction error | Max angle between the source joint's world rotation and the pose reconstructed after a round trip (VRM → SOMA → VRM), over the mapped joints | degrees | ≤ 1.0° |
+| Joint position error | Max distance between a joint's source world position and its round-trip position, over the mapped joints | metres | ≤ 0.01 m (1 cm) |
+| Bone length preservation | Max relative change of any parent→child bone length between rest and posed target | ratio | ≤ 1e-4 |
+| Contact preservation | For each SOMA contact joint (foot, toe), the change in height (Y) of the joint between source and target pose when the source marks it in contact | metres | ≤ 0.01 m (v0.1: measured, reported; bar enforced in Phase 3) |
+| Round-trip consistency | The above three metrics computed on the round trip, reported per joint and as a maximum | degrees / metres | same bars |
+| Rest-pose identity | Retargeting a rest pose to another rig and back returns the rest pose | degrees | ≤ 1e-3° |
+
+Metrics are reported as a `ValidationReport` (per-joint values plus the maxima) so a failing
+test prints which joint failed and by how much.
+
+### 4.6 `VrmaExporter` — writing a `.vrma`
+
+Takes a canonical `Pose` on a VRM skeleton and writes a minimal glTF 2.0 binary: one node per
+humanoid bone in the VRM T-pose hierarchy, `animations[0]` with rotation channels for every
+mapped bone and one translation channel for `hips`, and the `VRMC_vrm_animation` extension
+with `specVersion: "1.0"` and the `humanBones` map. Eye bones are written as rest rotations;
+finger bones present on the VRM are written as rest rotations unless the pose carries them.
+The exporter writes one sample (a static pose) in v0.1; a clip is a list of samples at 30 fps.
+
+## 5. Phases and the first slice
+
+### 5.1 Phase 1 — skeleton abstraction, canonical model, adapters, mapping
+
+1. `SkeletonDefinition`, `JointDefinition`, `HumanoidJoint`, `Pose`, `Skeleton` (FK, rest
+   transforms, bone lengths).
+2. `VrmAdapter`: GLB parse, `humanBones` read, world rest transforms, validation diagnostics.
+3. `SomaAdapter`: 30-joint definition, 6D rotation conversion, positions in/out.
+4. The mapping table of §3.3 as code (`HumanoidMapping.VrmToSoma`, `SomaToVrm`) with the
+   interpolation rules.
+5. Tests: a VRM fixture parses to the expected joint count and rest heights; a SOMA pose
+   round-trips through 6D ↔ quaternion to ≤ 1e-4; the mapping table covers all 30 SOMA joints.
+
+### 5.2 Phase 2 — retarget core, round trip, VRMA export (the first implementation target)
+
+1. `RetargetCore.Transfer(sourcePose, sourceSkeleton, targetSkeleton)` for both directions
+   (VRM → SOMA and SOMA → VRM), with rest-pose normalization, root motion and missing-joint
+   rules.
+2. `Validation` metrics and `ValidationReport`.
+3. Round-trip test on **two VRM characters of different proportions** (the two CC0 fixtures
+   of §5.4, 1.70 m and 1.42 m): a SOMA pose → VRM A → SOMA → VRM B → SOMA, with the §4.5 bars.
+4. `VrmaExporter`: write the retargeted pose as a `.vrma` and re-read it with `VrmAdapter` to
+   prove the file is well-formed.
+
+### 5.3 Phase 3 and later
+
+- Phase 3: two-bone IK and foot/hand contact preservation, ground alignment, joint limits,
+  animation-sequence retargeting (a clip of poses), manual bone-mapping override, per-limb
+  proportion compensation.
+- Phase 4: a Unity package/adapter (UniVRM-based), Mixamo and BVH adapters, a Unity Editor
+  visualization tool, a MotionBricks integration example (SOMA frames → `.vrma`).
+
+### 5.4 Fixtures and the test matrix
+
+| Fixture | What it is | Licence | Role |
+| --- | --- | --- | --- |
+| `humanis-default.vrm` | VRM 1.0, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | VRM A (the tall rig) |
+| `humanis-wick.vrm` | VRM 1.0, 21 humanoid bones, 1.420 m, short-legged, large-headed | CC0 1.0 | VRM B (the different proportion) |
+| A SOMA rest pose + a few SOMA poses | 30 joints, positions + 6D rotations in SOMA model space | original / CC0 | The SOMA side of every test |
+
+Both VRM fixtures are CC0 and may be shipped in `fixtures/` with their provenance record. A
+third character of a different shape is owed (§7).
+
+Test matrix (v0.1):
+
+| Test | Input | Assertion |
+| --- | --- | --- |
+| VRM parse | each fixture | joint count, rest hip height, handedness, forward axis |
+| SOMA 6D round trip | synthetic 30-joint pose | rotation error ≤ 1e-4 rad |
+| Mapping coverage | mapping table | all 30 SOMA joints mapped; every VRM bone either mapped or declared VRM-only |
+| Rest-pose identity | rest pose → other rig → back | ≤ 1e-3° |
+| Static pose transfer | SOMA pose → VRM A, VRM B | joint position error ≤ 1 cm, rotation ≤ 1° |
+| Round trip | SOMA → VRM A → SOMA → VRM B → SOMA | §4.5 bars |
+| Proportion stress | 1.70 m vs 1.42 m | root translation scaled by height ratio; bone lengths preserved |
+| VRMA export | retargeted pose | file re-reads as VRM Animation 1.0 with the expected channels |
+
+### 5.5 Repository layout, build and CI
+
+```
+src/VrmSomaRetarget/            the library (net8.0, System.Numerics, no Unity dependency)
+  Canonical/                    HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton
+tests/VrmSomaRetarget.Tests/    unit and round-trip tests
+fixtures/                       the CC0 VRM characters and SOMA pose data
+docs/                           this document
+.github/workflows/ci.yml        dotnet build + dotnet test on push and pull request
+```
+
+- **.NET 8** (`net8.0`), `System.Numerics` for vectors and quaternions, no third-party runtime
+  dependency in the core.
+- **Test framework: xUnit.** Chosen over NUnit because it is the default template for `dotnet
+  new xunit`, has first-class `[Theory]`/`[MemberData]` for the per-joint and per-fixture test
+  matrix above, and needs no adapter package. NUnit would work equally well; the choice is
+  made once and not revisited.
+- **CI**: GitHub Actions, one job on `ubuntu-latest`: `dotnet restore`, `dotnet build -c
+  Release`, `dotnet test -c Release`. No secrets, no network beyond NuGet.
+
+### 5.6 What the repository still needs for contributors
+
+- `.github/ISSUE_TEMPLATE/bug_report.md` and `feature_request.md`, and
+  `.github/pull_request_template.md`.
+- A `good first issue` label and three to five seeded issues: "add a third test character",
+  "document the SOMA 6D conversion", "add a per-joint validation report", "add a `.vrma`
+  round-trip test".
+- A short "good first contribution" section in `CONTRIBUTING.md` pointing at those issues.
+- `fixtures/README.md` with the provenance and licence of each fixture.
+
+## 6. How Vivarium uses it
+
+Vivarium (a separate project) consumes this library as an **independent dependency** — a NuGet
+package or a git submodule — and vendors nothing from it. The path Vivarium needs is
+SOMA → VRM → `.vrma`: generated or authored SOMA motion is retargeted onto a VRM humanoid rig
+and exported as a VRM Animation clip that the existing VRM runtime plays. That path is the
+retarget spike of Vivarium's motion-generation evaluation; this library is the reusable piece
+that spike needs, and it is deliberately kept general (VRM ↔ SOMA, not Vivarium-specific).
+Vivarium's own architecture decision defers cross-skeleton retargeting until two licensed
+humanoid rigs of differing proportions exist in its fixtures; this library is the tool that
+decision's reopening would use, and it does not change that decision by itself.
+
+## 7. Open questions for the owner
+
+**Q1 — which fixtures to ship in the public repository (1-3-1).**
+Problem: the round-trip test needs two VRM characters of different proportions. Both
+candidates are CC0, but one is a 9.6 MB binary and the other is 45 KB.
+
+- **Option A** — ship both CC0 characters under `fixtures/` with their provenance records and
+  licence text. Tests are offline and reproducible in CI.
+- **Option B** — ship only the small character (`humanis-wick`) and document how to obtain the
+  second. Keeps the repository small; the main test then depends on a download.
+- **Option C** — ship neither; generate a synthetic humanoid fixture in the test project.
+  Fully offline and tiny, but tests a skeleton nobody uses.
+
+**Pick: A.** A test that needs a network download fails in CI for the wrong reason, and
+9.6 MB is not a problem for a repository that ships test assets.
+
+**Q2 — a third character of a different shape.** The first two differ in height and limb
+proportion (1.70 m vs 1.42 m); a third should differ in *shape* (long-limbed, child, heavy).
+No such CC0 character is in hand. Recommendation: invite one as a good-first-issue
+contribution and keep the two-rig round trip as the v0.1 bar.
+
+**Q3 — package identity.** Whether the library ships as a NuGet package (`VrmSomaRetarget`)
+or only as source. Recommendation: source first, NuGet once the API is stable after Phase 2.

@@ -9,6 +9,10 @@ Thanks for taking a look. Contributions of every size are welcome: bug reports, 
 - **Improve the retargeting** — proportion compensation, rest-pose normalization, IK and contact preservation are the hard parts.
 - **Add an adapter** — Mixamo, BVH, Unity Humanoid and other motion models are on the roadmap after VRM ↔ SOMA.
 
+## Good first contributions
+
+New here? Start with [docs/DESIGN.md](docs/DESIGN.md) — it states the canonical humanoid model, the VRM ↔ SOMA mapping table and the phase plan. Issues labelled `good first issue` are scoped to be picked up without prior context: adding a test character, documenting the SOMA 6D conversion, a per-joint validation report, a `.vrma` round-trip test.
+
 ## Development
 
 Requirements: .NET 8 SDK.
@@ -20,8 +24,10 @@ dotnet test
 
 Guidelines:
 
+- Read [docs/DESIGN.md](docs/DESIGN.md) before changing a public API; the design document is the reference and should be updated with the code.
 - The core library has **no Unity dependency** (engine-independent C#, `System.Numerics`).
 - Every behaviour change comes with a test. Round-trip tests are first-class: VRM → SOMA → VRM must be quantified, not asserted as identical.
+- Test characters need a provenance record and a licence (CC0, CC-BY or your own); see `fixtures/README.md`.
 - Keep public APIs small and documented.
 - Conventional Commits for messages (`feat:`, `fix:`, `docs:`, `test:` …).
 - By contributing you agree that your contributions are licensed under Apache-2.0 (see [LICENSE](LICENSE)).
