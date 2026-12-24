@@ -7,7 +7,10 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 > seven fixtures — the home-made humanis pair and five public VRM files (VRM 1.0 and VRM 0.x). Every
 > ordered pair of the seven fixtures (42 cross-rig pairs) transfers a deterministic pose set through
 > the SOMA tensor and meets the measured bars; the matrix is in
-> [docs/validation/cross-rig.md](docs/validation/cross-rig.md). The design lives in
+> [docs/validation/cross-rig.md](docs/validation/cross-rig.md). One real inference request of the
+> public MotionBricks SOMA ONNX model was compared field by field with the SOMA feature layout and
+> conventions in [docs/validation/motionbricks.md](docs/validation/motionbricks.md) (the check
+> script needs onnxruntime and the model download; it is not part of CI). The design lives in
 > [docs/DESIGN.md](docs/DESIGN.md); the formulas, the constants and the worked numbers are in
 > [docs/MATH.md](docs/MATH.md).
 
@@ -50,7 +53,7 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md and validation/cross-rig.md (measured cross-rig matrix)
+docs/                        DESIGN.md, MATH.md and validation/ (cross-rig matrix, MotionBricks ONNX check)
 ```
 
 ## Building
