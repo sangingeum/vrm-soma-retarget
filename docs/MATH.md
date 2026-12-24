@@ -831,10 +831,14 @@ target, bone lengths are constant by construction (validation §11).
 
 ### 7.4 Root translation scaling
 
-The VRM Animation spec's rule applies to the hips translation: `σ = y_dst / y_src`, where `y` is
+**Classification: engineering-policy decision.** The VRM Animation specification's guidance for
+scaling a hips translation between models of different sizes is `σ = y_dst / y_src`, where `y` is
 the T-pose hips height, motivated by "the amount of movement will be proportional to the leg
-length; consider the height of the hips as the length of the leg" **[DOC how_to_transform_
-human_pose.md]**. In our terms (E19)–(E21):
+length; consider the height of the hips as the length of the leg" **[DOC
+how_to_transform_human_pose.md]**. We adopt this formula as a simple, documented, rig-independent
+policy; it is **not** a universal biomechanically optimal scaling rule — it ignores per-limb
+proportions, stride geometry and foot contact, and on the measured rigs the hip-height,
+leg-length and body-height ratios differ (§7.1). In our terms (E19)–(E21):
 
 ```
 σ_{s→t} = h_t,rest(hips) / h_s,rest(hips)
@@ -844,14 +848,35 @@ P_t(t) = P_t,rest(hips) + σ_{s→t} · (P_s(t) − P_s,rest(hips))
 - `humanis-default → SOMA`: σ = 1.01282 / 0.93466 = **1.0836**.
 - `humanis-wick → SOMA`: σ = 1.01282 / 0.58 = **1.7462**.
 - `humanis-default → humanis-wick`: σ = 0.58 / 0.93466 = **0.6205**.
-- `humanis-default ↔ humanis-wick` height ratio would be 0.8336; the leg ratio 0.6641. For root
-  motion the hip-height ratio is the documented choice; the height ratio is wrong by 34% for wick
-  and the leg ratio by 7%. Horizontal displacement uses the same σ (uniform scaling of the
-  displacement, not of the rest height): a 0.30 m step of a wick-sized character maps to
-  0.524 m of SOMA root translation under σ = 1.7462.
+- On these rigs the alternative scalar ratios differ from the adopted one: default→wick body
+  height ratio 0.8336 (34% above 0.6205) and leg-length ratio 0.6641 (7% above). Horizontal
+  displacement uses the same σ (uniform scaling of the displacement, not of the rest height):
+  a 0.30 m step of a wick-sized character maps to 0.524 m of SOMA root translation under
+  σ = 1.7462.
 - Vertical: the target's rest hip height replaces the source's; vertical root displacement is
   scaled by the same σ. For ground-planted poses, §11's ground alignment sets the height
   explicitly instead.
+- Scaling the displacement by any constant preserves the shape of the root path and scales its
+  length and endpoints; it does not preserve contact timing or foot positions — those are the
+  job of contact preservation and IK (§11.3, Phase 3).
+
+**Alternative scaling policies (future extensions, not in v0.1).** Each changes only the root
+translation policy; rotations and target bone lengths are unaffected (§7.2):
+
+- **Body-height ratio** `σ = h_t / h_s` (mesh height): simplest; wrong when proportions differ
+  (leg/height 0.356 on wick, 0.446 on default, 0.483 on SOMA; §7.1).
+- **Leg-length ratio** `σ = (thigh + shin)_t / (thigh + shin)_s` (measured 0.6641 default→wick,
+  1.6936 wick→SOMA): closer to stride length than hip height for a short-legged rig.
+- **Per-limb ratios** (`LimbLengthRatio`, §7.3): scale the root path per limb or per gait phase,
+  or drive translations from per-bone ratios in a Phase-3 IK pass.
+- **Foot-contact-preserving root motion**: derive the root translation from the planted contact
+  joints (a no-slip constraint) instead of scaling a displacement; this is a constraint solve,
+  not a scalar policy.
+- **IK-based ground snapping**: solve two-bone IK to the contact targets with the root height
+  adjusted so the soles meet the ground plane; handles unequal heel/toe gaps that no scalar
+  policy can (§11.3).
+
+The rest of this document uses (E19) (hip-height ratio) wherever a scalar `σ` is required.
 
 ### 7.5 Position consequences
 
@@ -1026,7 +1051,18 @@ middle) over the 1140-frame idle clip (every 3rd frame) **[NUM]**. This is a pro
   `N_s(Neck2) = slerp(I, N_h, ½)`, `N_s(Head) = slerp(I, N_h, ½)`. Because a rotation is a
   one-parameter subgroup, `N_s(Neck2) N_s(Head) = N_h`, so
   `Δ_s(Head) = Δ_s(Neck1) N_h = Δ_v(head)` exactly, and `Δ_s(Neck1) = Δ_v(neck)` exactly. The half
-  split is the equal-angle split about the axis of `N_h`; it is the only split with equal angles.
+  split is the symmetric equal-angle decomposition along the axis `u` of `N_h`: for
+  `N_h = R(u, θ)`, both halves are `R(u, θ/2)`. This is one specific factorization of `N_h`, not
+  the only possible one: any `A ∈ SO(3)` with `B = Aᵀ N_h` satisfies `A·B = N_h`, and equal-angle
+  factorizations `N_h = R(a, φ)·R(b, φ)` exist for every half-angle `φ ∈ [θ/2, π]` (for
+  `φ > θ/2` the axes differ; e.g. `Rz(60°) = R(a, 90°)·R(b, 90°)` with
+  `a = (0.96343, 0, 0.26795)`, `b = (−0.83436, 0.48172, 0.26795)` **[NUM]**). The symmetric split
+  is the unique factorization in which both factors have angle `θ/2` — equivalently the unique
+  minimax factorization, because `θ = angle(A·B) ≤ angle(A) + angle(B) ≤ 2·max(angle(A), angle(B))`
+  forces `max ≥ θ/2`, with equality only when both angles are `θ/2` and the axes coincide with
+  `u`. Keeping `w = ½` is an interface choice, not forced by the algebra: any
+  `N_s(Neck2) = slerp(I, N_h, w)`, `N_s(Head) = slerp(I, N_h, 1−w)` gives the same product `N_h`
+  and the same exact round trip for the head. **[DERIVED, NUM]**
   On SOMA → VRM: `N_v(neck) = N_s(Neck1)`, `N_v(head) = N_s(Neck2) N_s(Head)`; if the VRM has no
   `neck`, the product goes onto `head`: `N_v(head) = Δ_v(chest)⁻¹ Δ_v(Head) = N_s(Chest) N_s(Neck1)
   N_s(Neck2) N_s(Head)` (with `N_s(Chest) = I` when the torso is 1:1). **[DERIVED]**, verified as exact
@@ -1134,6 +1170,38 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
 
 ## 11. Contact, ground alignment and validation metrics
 
+### 11.0 Validation scope: three levels, kept separate
+
+Every quantitative claim in this document sits on one of three levels. They are not
+interchangeable, and only the first two have evidence here:
+
+1. **Mathematical round-trip correctness.** The transfer operators invert within tolerances on
+   the canonical skeletons (E10–E12, E16–E17, E23–E24): §11.5 measures VRM → SOMA → VRM at
+   1.2e-6° (the `acos` floor) and ≤ 2.3e-17 m, SOMA → VRM → SOMA mapped-joint rotations at
+   0.000000° (six decimals) on the sample clip, and the 6D round trip at ≤ 2.1e-6°. This is
+   evidence about the formulas and the implementation on the sampled poses and frames; it is
+   not a proof for all inputs, and it says nothing about whether a pose is physically plausible
+   or looks right. **[DERIVED, NUM]**
+2. **Real-skeleton compatibility.** The two VRM fixtures (`humanis-default.vrm`,
+   `humanis-wick.vrm`), the SOMA-X `t_pose_world__v0.2.0` reference and the 30-joint hierarchy
+   of one MotionBricks sample clip were parsed and measured: bone counts, rest transforms,
+   T-pose checks, proportions, contact heights and the idle-clip gaps/speeds (§1, §3, §7, §11).
+   These measurements support statements about **these files only**; no claim is made for other
+   VRM rigs, A-pose rigs, other SOMA reference versions, or other clips. **[DATA, NUM]**
+3. **Perceptual animation quality.** Foot sliding, naturalness, timing, style, transition
+   quality and physical plausibility have **not** been measured and no claim is made. A pose that
+   passes the bars in §11.4 can still skate or look wrong; a visually plausible clip can exceed
+   a bar.
+
+**Model-inference limitation (explicit).** MotionBricks inference has **not** been validated with
+actual predicted output tensors in this work: no `pred_global_motions` / `local_poses` sample from
+the model was available (§1, §13 item 3). The 267/366 layouts, the 6D convention and the decoding
+behaviour are taken from the vendor code and documentation **[DOC]**, and every worked feature
+number in §9 and §12 comes from applying those formulas to the measured skeleton and our own
+poses **[NUM]**, not from a model output. No claim is made about the numeric agreement of this
+adapter with MotionBricks inference, end-to-end generated motion, or the learned foot-contact
+confidences. **[ASSUMPTION]**
+
 ### 11.1 Ground plane and contact-joint rest heights
 
 Both formats define the ground as Y = 0 in model space: VRM 1.0 requires the T-pose model grounded at
@@ -1158,48 +1226,134 @@ Consequence: a fixed world-Y threshold such as `y < 0.02 m` is wrong across rigs
 MotionBricks's foot-contact columns are learned confidences in [0, 1] clamped by the engine, with
 column order left heel, left toe, right heel, right toe mapped to `LeftFoot`, `LeftToeBase`,
 `RightFoot`, `RightToeBase` **[DOC]**. They are not a thresholded function of height/velocity. For
-validation we define our own rule **[DERIVED]**:
+validation we define our own four-state rule **[DERIVED]** with a signed gap
+`gap_j(t) = y_j(t) − h_c(j)` (positive = above the reference height, negative = below it):
 
 ```
-planted(j, t)  ⇔  y_j(t) − h_c(j) ≤ h_tol   AND   |P_j(t) − P_j(t−Δt)| / Δt ≤ v_tol     (E31)
-h_tol = 0.02 m, v_tol = 0.15 m/s   (proposed defaults)
+−p_tol ≤ gap_j(t) ≤ h_tol  AND  |P_j(t) − P_j(t−Δt)| / Δt ≤ v_tol   ⇒ PLANTED     (E31a)
+gap_j(t) < −p_tol                                                   ⇒ PENETRATED  (E31b)
+gap_j(t) >  h_tol                                                   ⇒ ELEVATED    (E31c)
+in the band but speed > v_tol                                      ⇒ MOVING      (E31d)
+h_tol = 0.02 m, p_tol = 0.03 m, v_tol = 0.15 m/s   (proposed defaults)
 ```
 
-Evidence from the real sample clip (1140 frames, 120 fps) **[NUM]**:
+- **Why a lower bound (classification: mathematical error in the earlier one-sided form).** The
+  earlier predicate `gap_j ≤ h_tol` alone has no lower bound and accepts arbitrary penetration: a
+  stationary foot at `y = 0.03000 m` with `h_c = 0.07347 m` (`gap = −0.04347 m`, speed 0) was
+  classified planted; E31b now returns PENETRATED. The band is bounded on both sides; `p_tol` is
+  the compression allowance for a planted foot (the idle clip rests slightly below the T-pose
+  reference height), and `gap < −p_tol` is a defect to report, not contact.
+- **Why separate `h_tol` and `p_tol` (engineering-policy choice).** A symmetric rule
+  `|gap| ≤ h_tol` with `h_tol = 0.02` would also reject the old counterexample, but it gives
+  compression and lift-off the same allowance and cannot distinguish "below the floor" from
+  "above the floor". Separate tolerances keep the penetration diagnostic and let the compression
+  allowance match the measured stance; a symmetric rule is the special case `p_tol = h_tol`.
+- **Order and edges.** Classification precedence is E31b → E31c → E31d → E31a: penetration wins
+  over elevation and motion, elevation over motion, and PLANTED requires both the band and the
+  velocity test. Band edges are inclusive (`−p_tol ≤ gap ≤ h_tol`); comparisons use computed
+  doubles, so boundary tests use margins of at least 1e-4 m. A joint below `−p_tol` that is moving
+  upward out of the floor remains PENETRATED until it leaves the band (report depth and speed
+  separately if both matter).
+
+**Evidence from the real sample clip (1140 frames, 120 fps) [NUM]:** all gaps lie inside
+[−p_tol, h_tol] and all speeds are far below `v_tol`:
 
 ```
-joint          rest_y   y min     y p50     y max     speed p50   speed p95   speed max   planted (E31)
-LeftFoot       0.07347  0.05839   0.05884   0.05970   0.0034      0.0089      0.0156      1140/1140
-LeftToeBase    0.02287  0.01415   0.01437   0.01468   0.0033      0.0083      0.0142      1140/1140
-RightFoot      0.07383  0.05774   0.05830   0.05928   0.0035      0.0088      0.0174      1140/1140
-RightToeBase   0.02304  0.01221   0.01247   0.01278   0.0034      0.0089      0.0150      1140/1140
+joint          rest_y   y min    y max    gap min..max         speed p50  speed p95  speed max   state (E31)
+LeftFoot       0.07347  0.05839  0.05970  −0.01508 .. −0.01377  0.0034     0.0089     0.0156      PLANTED 1140/1140
+LeftToeBase    0.02287  0.01415  0.01468  −0.00872 .. −0.00819  0.0033     0.0083     0.0142      PLANTED 1140/1140
+RightFoot      0.07383  0.05774  0.05928  −0.01609 .. −0.01455  0.0035     0.0088     0.0174      PLANTED 1140/1140
+RightToeBase   0.02304  0.01221  0.01278  −0.01083 .. −0.01026  0.0034     0.0089     0.0150      PLANTED 1140/1140
 ```
 
-(y in metres above the ground plane; speed in m/s.) The idle clip stands 1.2–1.5 cm below the
-T-pose contact heights (Hips 0.99099–0.99417 m vs rest 1.01282 m) and is planted throughout; the
-proposed tolerance covers it. A clip with real lift-off would separate from these thresholds; a
-producer that uses a different tolerance must state it. Note that the grounding shift below should
-use the contact joints that are already near contact, not the absolute minimum only.
+(y and gap in metres, gap = y − h_c(j); speed in m/s.) **Unit cases for E31** (SOMA `LeftFoot`,
+`h_c = 0.07347 m`, the same tolerances) **[NUM]**:
+
+```
+case (LeftFoot)                          y        gap       speed   old rule     new state
+planted, stationary                      0.06000  −0.01347  0.005   planted      PLANTED
+deeply penetrated, stationary            0.03000  −0.04347  0.000   planted      PENETRATED
+slightly penetrated, inside p_tol        0.05500  −0.01847  0.010   planted      PLANTED
+elevated, stationary                     0.11000  +0.03653  0.000   not planted  ELEVATED
+near contact height, moving              0.06000  −0.01347  0.400   not planted  MOVING
+just above the upper edge (h_tol+1e-5)   0.09348  +0.02001  0.010   not planted  ELEVATED
+just below the lower edge (−p_tol−1e-5)  0.04346  −0.03001  0.010   planted      PENETRATED
+```
+
+The idle clip rests 0.8–1.6 cm below the T-pose contact heights (Hips 0.99099–0.99417 m vs rest
+1.01282 m); the band covers it. A clip with real lift-off would separate from these thresholds;
+a producer that uses different tolerances must state them. These thresholds are a validation
+policy proposed here, not a calibrated sole/contact model; the model's own contact output is the
+learned confidence described above, and the two must not be compared as if one predicted the
+other without calibration.
 
 ### 11.3 Ground alignment
 
-For a pose in model space, with `C` the set of planted contact joints (or all four contact joints
-when none is flagged):
+Let `C` be the set of contact joints to align: the PLANTED joints from §11.2 (E31a). If `C` is
+empty the pose is airborne and no root shift is applied. For `j ∈ C` let
+`gap_j = y_j − h_c(j)` (the E31 gap). Every joint is rigidly attached to the root, so a root shift
+`Δ` adds `Δ` to every joint's height: `g'_j = gap_j + Δ`. Two facts follow **[DERIVED]**:
+
+1. **The spread is invariant.** `g'_j − g'_k = gap_j − gap_k` for every pair `j, k ∈ C`: a rigid
+   root translation cannot make two contact joints with different gaps both touch their reference
+   heights. Simultaneous alignment by a root shift is possible only when all gaps in `C` are equal.
+2. **The minimum-gap shift.** Adopting
 
 ```
-Δy = − min_{j∈C} ( y_j − h_c(j) )            (shift root, then re-run FK)   (E32)
-P(Hips).y ← P(Hips).y + Δy
+Δ_min = − min_{j∈C} gap_j   ;   P(Hips).y ← P(Hips).y + Δ_min      (E32)
 ```
 
-Because every joint is rigidly attached to the root, shifting the root translates all joints by
-(E32), leaves all rotations unchanged, and moves each contact joint to its reference height minus
-any relative offset. For SOMA features, the shift changes `global_root_values[1]` (and
-`local_root_values[3]`); it must be applied before computing the 29 positions if they are
-relative to the shifted root (the `g` XZ projection is unaffected). The round-trip error of the
-alignment itself is zero on a rig whose rest heights are the reference. VRM's mesh sole height is
-not readable from bones alone (the spec says the sole depends on the mesh appearance; for these
-fixtures mesh min y is 0 within 0.135 mm **[DATA]**). **Ground alignment and contact preservation
-are Phase 3 in DESIGN.md; v0.1 measures contact preservation but does not enforce it.**
+   gives `g'_j = gap_j − min_k gap_k ≥ 0` for all `j ∈ C`, with `g'_j = 0` exactly for the argmin
+   joints. **Guarantee of (E32):** after the shift no joint in `C` is below its reference height,
+   at least one joint touches its reference (`min_j g'_j = 0`), and the shift is the
+   smallest-magnitude shift that achieves `min_j g'_j = 0`. It does **not** make every joint in
+   `C` touch: the residual `g'_j` of the other joints is their gap difference from the lowest one.
+   **[NUM]** verified over 1000 random 6-joint gap sets (`min g' = 0`, all `g' ≥ 0`).
+
+**Single-contact vs multiple-contact cases.**
+
+- `|C| = 1`: (E32) aligns the single joint exactly (`g' = 0`); there is nothing else to align.
+- `|C| ≥ 2` with unequal gaps: exact simultaneous alignment is impossible by fact 1; the policy
+  must choose where the residual goes. The alternative documented here is weighted least squares:
+
+```
+Δ_wls = − (Σ_{j∈C} w_j gap_j) / (Σ_{j∈C} w_j),   w_j > 0   (equal weights w_j = 1 by default)   (E32b)
+```
+
+  which minimises `Σ w_j (gap_j + Δ)²`; the weighted mean of the shifted gaps is then zero and
+  individual residuals may be positive or negative (some contacts below their reference).
+  A one-sided variant `min_Δ Σ w_j max(0, −(gap_j + Δ))²` penalises penetration only.
+
+**Worked cases [NUM].**
+
+- Single contact, gap = +0.013 m: `Δ_min = −0.013 m` → `g' = 0` (exact alignment).
+- Two contacts, gaps `(0, +0.020)` m (a heel at reference, a toe 2 cm high): `Δ_min = 0` →
+  `g' = (0, +0.020)` (the toe stays 2 cm high); equal-weight WLS `Δ_wls = −0.010` →
+  `g' = (−0.010, +0.010)` (splits the error: heel 1 cm below reference, toe 1 cm above).
+- Real clip frame 0, `C` = all four joints, gaps = `(−0.01400, −0.00827, −0.01483, −0.01029)` m
+  (left ankle, left toe, right ankle, right toe): `Δ_min = +0.01483` →
+  `g' = (+0.00083, +0.00656, 0, +0.00454)` m — the right ankle touches and the left toe ends
+  6.56 mm above its reference (the spread at that frame). Equal-weight WLS gives
+  `Δ_wls = +0.01185` → `g' = (−0.00215, +0.00358, −0.00298, +0.00156)` m: no residual beyond
+  ±3.6 mm, but two joints penetrate.
+
+**Adopted policy (v0.1 and Phase-3 default): min-gap (E32).** It guarantees no penetration of
+`C` (the physically worst failure), needs no weights, coincides with exact alignment for a single
+contact or equal gaps, and is the "put the lowest contact joint on the ground" rule. WLS (E32b)
+is the Phase-3 alternative when `C` spans a sole (heel + toe) and a mean-contact fit is
+preferred; the one-sided variant trades worst penetration against mean gap. None of these
+policies changes rotations or bone lengths; each is one root-Y shift. **Classification:** the
+(E32) formula was correct, but the earlier wording overstated what it aligns (it suggested every
+contact joint is moved to its reference); the choice of min-gap over WLS is an
+**engineering-policy decision**.
+
+For SOMA features the shift changes `global_root_values[1]` (and `local_root_values[3]`); it
+must be applied before computing the 29 positions if they are relative to the shifted root (the
+`g` XZ projection is unaffected). On a pose whose gaps are all zero (e.g. the T-pose)
+`Δ_min = 0`. VRM's mesh sole height is not readable from bones alone (the spec says the sole
+depends on the mesh appearance; for these fixtures mesh min y is 0 within 0.135 mm **[DATA]**).
+**Ground alignment and contact preservation are Phase 3 in DESIGN.md; v0.1 measures contact
+preservation but does not enforce it.**
 
 ### 11.4 Validation metrics and pass bars (DESIGN.md §4.5)
 
@@ -1231,6 +1385,10 @@ rest identity       = max_b rotation error(b) for rest → other → rest
   ≤ 4.9e-4°; choose 1e-3° (or compare at full precision from the fixtures) rather than 1e-6°.
 
 ### 11.5 Measured validation results (real data)
+
+All rows are level-1 (round-trip mathematics) or level-2 (fixture measurement) evidence in the
+sense of §11.0; level 3 (perceptual quality) and agreement with MotionBricks model inference are
+not measured.
 
 | Test | Input | Result |
 | --- | --- | --- |
@@ -1283,7 +1441,9 @@ SOMA sample rate 30 Hz; poses per token 4; context 4; target capacity 4; tokens 
 local_poses size 267:  positions 0..86 (joint j=1..29 at 3*(j-1)), rot6d 87..266 (joint j at 87+6*j)
 pred_global_motions size 366: root 0..4, positions 5..91, rot6d 92..271, velocities 272..361, contacts 362..365
 heading alignment default (1, 0) in (x, z) = +X
-contact thresholds (proposed): h_tol = 0.02 m, v_tol = 0.15 m/s
+contact tolerances (proposed, E31a–d): h_tol = 0.02 m, p_tol = 0.03 m, v_tol = 0.15 m/s
+ground alignment policy (default, E32): Δ = −min_{j∈C} gap_j over C = {PLANTED joints}; C empty → no shift
+root scaling policy (E19–E21): hip-height ratio (VRM Animation guidance; alternatives §7.4)
 6D orthonormalisation singular guard: |x × y_raw| < 1e-8
 table tolerance: 1e-4 per quaternion / position / 6D component; angle assertions 1e-3°
 pass bars: DESIGN §4.5 (quoted in §11.4)
@@ -1300,12 +1460,13 @@ pass bars: DESIGN §4.5 (quoted in §11.4)
 | E13 | `A_t = L_t L_s⁻¹ A_s` (DESIGN §4.4; only when `K δ = δ K`) | **do not use cross-rig** |
 | E14 | `Δ_t = U Δ_s U⁻¹` with rest correspondence `U` | A-pose/T-pose rest alignment |
 | E15–E18 | rest FK; pose FK; `Δ = W_m Oᵀ` | skeleton/pose |
-| E19–E21 | `σ = h_target_hips_rest / h_source_hips_rest`; root scaling both ways | root motion |
+| E19–E21 | `σ = h_target_hips_rest / h_source_hips_rest` (policy, §7.4); root scaling both ways | root motion |
 | E22 | `t_t(b) = (L_t/L_s) O_t(p)ᵀ O_s(p) t_s(b)` | per-bone translation scaling |
 | E23–E24 | 6D ↔ rotation matrix | SOMA transfer |
 | E25 | `A(b) = W_m(p)ᵀ W_m(b)` | local from world |
 | E26–E30 | SOMA ground position, positions, 6D, root features | tensor encode |
-| E31–E32 | contact rule; ground alignment shift | contacts |
+| E31a–d | signed-gap contact states: band [−p_tol, h_tol] + speed; penetration < −p_tol; elevation > h_tol; moving | contacts |
+| E32, E32b | min-gap ground shift (adopted); weighted least-squares alternative | ground alignment |
 | §8.2 | `q` order `(x,y,z,w)`; sign continuity; angle metric | quaternions |
 
 ### 12.4 Pseudo-code for the core
@@ -1416,13 +1577,36 @@ short; for wick (1.2477) 26.3% and 15.1%. A root displacement `u = (0.30, 0, 0)`
 `(0.52386, 0, 0)` on SOMA; rest hip height maps to 1.01282. Segment length ratios default→SOMA:
 thigh 1.2036, shin 1.0541, upper arm 1.2815, forearm 1.2517.
 
-**T9 — Contacts.** Rest heights from §11.1 (default ankle 0.13525, toe 0.07621; wick 0.055,
-0.020; SOMA 0.07347, 0.02287). Sample clip: 1140 frames, all four contact joints planted under
-(E31) with `h_tol = 0.02`, `v_tol = 0.15`; speed p95 ≤ 0.0089 m/s, max ≤ 0.0174 m/s; Hips
-height in [0.99099, 0.99417] m. Ground shift on frame 0: the four contact joints' offsets
-from their rest heights are (−0.01400, −0.00827, −0.01483, −0.01029) m (left ankle, left toe,
-right ankle, right toe), so (E32) shifts the root up by **0.01483 m** (the right ankle is the
-lowest).
+**T9 — Contacts and ground alignment.** Rest heights from §11.1 (default ankle 0.13525, toe
+0.07621; wick 0.055, 0.020; SOMA `LeftFoot` 0.07347, `LeftToeBase` 0.02287). Tolerances (E31):
+`h_tol = 0.02 m`, `p_tol = 0.03 m`, `v_tol = 0.15 m/s`; gap = y − h_c(j).
+
+(a) State classification on SOMA `LeftFoot` (`h_c = 0.07347 m`): assert the expected state for
+each row (band edges inclusive; the last two rows use 1e-5 m margins):
+
+```
+case (LeftFoot)                          y        gap       speed   expected state
+planted, stationary                      0.06000  −0.01347  0.005   PLANTED
+deeply penetrated, stationary            0.03000  −0.04347  0.000   PENETRATED
+slightly penetrated, inside p_tol        0.05500  −0.01847  0.010   PLANTED
+elevated, stationary                     0.11000  +0.03653  0.000   ELEVATED
+near contact height, moving              0.06000  −0.01347  0.400   MOVING
+just above the upper edge                0.09348  +0.02001  0.010   ELEVATED
+just below the lower edge                0.04346  −0.03001  0.010   PENETRATED
+```
+
+The one-sided rule this replaces would have returned "planted" for the deeply penetrated row.
+
+(b) Sample clip: 1140 frames; every joint's gap stays in [−0.01609, −0.00819] m and every speed
+is ≤ 0.0174 m/s → all four joints are PLANTED on all 1140 frames; Hips height in
+[0.99099, 0.99417] m.
+
+(c) Ground alignment (E32) on frame 0: gaps (−0.01400, −0.00827, −0.01483, −0.01029) m (left
+ankle, left toe, right ankle, right toe) → Δ_min = **+0.01483 m** → shifted gaps
+(+0.00083, +0.00656, 0, +0.00454) m (min 0 at the right ankle, all ≥ 0). Equal-weight WLS
+(E32b): Δ_wls = +0.01185 m → shifted gaps (−0.00215, +0.00358, −0.00298, +0.00156) m. Two-joint
+gaps (0, +0.020) m: Δ_min = 0 → (0, +0.020); WLS Δ = −0.010 → (−0.010, +0.010). Single-contact
+gap +0.013 m: Δ_min = −0.013 → 0.
 
 **T10 — VRMA export.** Exported file: `extensionsUsed` includes `VRMC_vrm_animation`;
 `extensions.VRMC_vrm_animation.specVersion == "1.0"`; `humanoid.humanBones` maps required bones
@@ -1441,7 +1625,8 @@ tolerances.
 3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with `slerp_half(q) = normalize(1 + q)`
    for `q.w ≥ 0`.
 4. **Never scale bone lengths with a single height ratio** (§7.2). Rotations transfer without
-   scale; positions come from target FK; root motion uses `σ = hip-height ratio` (E19–E21).
+   scale; positions come from target FK; root motion uses `σ = hip-height ratio` (E19–E21), a
+   policy choice from the VRM Animation guidance, with alternatives listed in §7.4.
 5. **Handle the torso fold by preserving mapped world deltas** (§6.3 step 3), which makes the
    missing-joint rules automatic for any subset of optional bones.
 6. **Keep the SOMA rest constants (Appendix A) as data** in the SomaAdapter (from SOMA-X
@@ -1450,6 +1635,12 @@ tolerances.
 7. **Report diagnostics, not exceptions**, for missing optional bones (Jaw, eyes, fingers, toes,
    upperChest, neck) and for dropped rotations; the validation report records which joints were
    dropped/interpolated.
+8. **Use the four-state contact rule (E31a–d) and min-gap alignment (E32).** Report PENETRATED /
+   ELEVATED / MOVING rather than only a boolean; restrict `C` to PLANTED joints (empty → no
+   shift) and state the policy if WLS (E32b) is ever substituted.
+9. **Do not claim level-3 (perceptual) or model-inference validation.** The evidence in this
+   document is level 1 (round-trip mathematics) and level 2 (the two fixtures, one SOMA
+   reference, one clip); see §11.0 and §13 item 3 for the explicit limits.
 
 </br>
 
@@ -1469,11 +1660,13 @@ tolerances.
 3. **No `pred_global_motions` sample was available**, so the 366-feature output, the 29 predicted
    positions and the 90 velocities were not cross-checked numerically against a model output; the
    layouts are from the vendor code and card. All worked numbers are from our own encoding of the
-   real skeleton/poses. **[ASSUMPTION]**
-4. **Foot-contact thresholds** (`h_tol = 0.02 m`, `v_tol = 0.15 m/s`) are proposed by us; the model
-   emits learned confidences in [0, 1]. The sample clip is planted throughout and 1.2–1.5 cm below
-   the T-pose contact heights; a clip with real lift-off would calibrate a different tolerance.
-   **[ASSUMPTION]**
+   real skeleton/poses. MotionBricks inference fidelity and perceptual animation quality are
+   therefore unverified (§11.0). **[ASSUMPTION]**
+4. **Foot-contact tolerances** (`h_tol = 0.02 m`, `p_tol = 0.03 m`, `v_tol = 0.15 m/s`, E31a–d)
+   and the min-gap ground-alignment policy (E32) are proposed by us; the model emits learned
+   confidences in [0, 1] that are not calibrated against a geometric rule. The sample clip is
+   planted throughout and its four contact joints sit 0.8–1.6 cm below the T-pose heights; a clip
+   with real lift-off would calibrate different tolerances. **[ASSUMPTION]**
 5. **Root channels in clips.** The sample BVH has a static `Root` node and animated `Hips`
    translation channels; a general clip may animate `Root` too. In the 30-joint model the root is
    `Hips` at index 0; when reading a BVH with a `Root` node, compose `Root` × `Hips` into the Hips
@@ -1482,8 +1675,9 @@ tolerances.
 6. **Fixture identity.** The tables are for `humanis-default.vrm` SHA-256 `b02cbfbf…` (54 bones,
    1.70343 m) and `humanis-wick.vrm` SHA-256 `2b78c99c…` (21 bones, 1.42 m). A different export
    changes the numbers; regenerate the tables if the fixture changes. **[DATA]**
-7. **Neck2 split weight.** The design uses the equal split `w = 0.5` in `N` space. Any `w` works
-   (the product is always `N_h`); a rest-position-weighted split would be
+7. **Neck2 split weight.** The design uses the symmetric split `w = 0.5` in `N` space (§10.1); it
+   is one factorization of `N_h` among many. Any `w` works (the product is always `N_h`); a
+   rest-position-weighted split would be
    `w = 0.08046 / (0.08046 + 0.06433) = 0.5557` (Neck1→Neck2 vs Neck2→Head rest lengths), which
    places the interpolated joint's share proportionally to the segment lengths. There is no data
    preferring one; the equal split is the design's rule and round-trips exactly either way.
@@ -1497,6 +1691,13 @@ tolerances.
 10. **Centre-of-mass / mesh height.** Height ratios used in this document are defined on joint
     heights (hips, HeadEnd); the meshes differ (SOMA mesh 1.684 m vs HeadEnd 1.7717 m). Use the
     named measure, not an unspecified "height". **[DATA]**
+11. **Root translation scaling is a policy.** `σ = h_t,rest(hips) / h_s,rest(hips)` (E19–E21)
+    follows the VRM Animation guidance **[DOC]**; it is not a biomechanically optimal rule, and the
+    alternatives (body-height ratio, leg-length ratio, per-limb ratios, contact-preserving root
+    motion, IK ground snapping) are listed in §7.4 as future extensions. **[ASSUMPTION]**
+12. **Validation scope.** Round-trip mathematics and real-skeleton compatibility are the only
+    levels with evidence (§11.0); perceptual quality and MotionBricks inference agreement are not
+    measured and no claim is made. **[ASSUMPTION]**
 
 </br>
 
