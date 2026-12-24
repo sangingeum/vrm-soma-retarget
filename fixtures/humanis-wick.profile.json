@@ -1,0 +1,20 @@
+{
+  "model": "humanis-wick.vrm",
+  "vrmVersion": "1.0",
+  "skeleton": {
+    "boneCount": 21,
+    "hasUpperChest": false,
+    "hasToes": true,
+    "hasFingerBones": false
+  },
+  "proportions": {
+    "height": 1.42,
+    "armSpan": 1.08,
+    "legLength": 0.505,
+    "headToBodyRatio": 0.21127
+  },
+  "features": {
+    "springBone": false,
+    "blendShapes": true
+  }
+}

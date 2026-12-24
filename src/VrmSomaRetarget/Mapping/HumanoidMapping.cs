@@ -218,6 +218,46 @@ public static class HumanoidMapping
     public static bool TryParseVrmBoneName(string name, out HumanoidJoint semantic)
         => VrmNameMap.TryGetValue(name, out semantic);
 
+    /// <summary>
+    /// Parses a VRM 0.x humanoid bone name (<c>extensions.VRM.humanoid.humanBones[].bone</c>) into
+    /// its canonical VRM 1.0 semantic.
+    /// </summary>
+    /// <remarks>
+    /// VRM 0.x (specification/0.0/README.md, "Defined bones") uses the same names as VRM 1.0
+    /// except for the thumb chain: the 0.x bones <c>ThumbProximal</c>, <c>ThumbIntermediate</c>
+    /// and <c>ThumbDistal</c> were renamed in VRM 1.0 to <c>ThumbMetacarpal</c>,
+    /// <c>ThumbProximal</c> and <c>ThumbDistal</c>. This mapping is the one UniVRM's migration
+    /// applies (UniVRM <c>Packages/VRM10/Runtime/Migration/MigrationVrmHumanoid.cs</c>:
+    /// <c>leftThumbProximal</c> -&gt; <c>LeftThumbMetacarpal</c>, <c>leftThumbIntermediate</c> -&gt;
+    /// <c>LeftThumbProximal</c>, <c>leftThumbDistal</c> -&gt; <c>LeftThumbDistal</c>, and the
+    /// right-hand equivalents). Names that exist only in VRM 1.0 (<c>ThumbMetacarpal</c>) are
+    /// rejected here so a mislabelled file is reported instead of silently accepted.
+    /// </remarks>
+    public static bool TryParseVrm0BoneName(string name, out HumanoidJoint semantic)
+    {
+        switch (name)
+        {
+            case "leftThumbProximal":
+                semantic = HumanoidJoint.LeftThumbMetacarpal;
+                return true;
+            case "leftThumbIntermediate":
+                semantic = HumanoidJoint.LeftThumbProximal;
+                return true;
+            case "rightThumbProximal":
+                semantic = HumanoidJoint.RightThumbMetacarpal;
+                return true;
+            case "rightThumbIntermediate":
+                semantic = HumanoidJoint.RightThumbProximal;
+                return true;
+            case "leftThumbMetacarpal":
+            case "rightThumbMetacarpal":
+                semantic = default;
+                return false;
+            default:
+                return TryParseVrmBoneName(name, out semantic);
+        }
+    }
+
     /// <summary>Whether the semantic is one of the 55 VRM 1.0 humanoid bones.</summary>
     public static bool IsVrmVocabulary(HumanoidJoint semantic) => VrmSemanticToName.ContainsKey(semantic);
 

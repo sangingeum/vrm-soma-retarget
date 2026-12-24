@@ -80,25 +80,29 @@ anything.
 
 | Project | What it is | Licence | What we take from it |
 | --- | --- | --- | --- |
-| [UniVRM](https://github.com/vrm-c/UniVRM) | The reference VRM 1.0 / glTF implementation for Unity (C#) | MIT | The VRM 1.0 humanoid bone vocabulary and the `.vrma` format definition; read as a specification, not linked |
-| [VRM specification](https://github.com/vrm-c/vrm-specification) (`VRMC_vrm` 1.0, `VRMC_vrm_animation` 1.0) | The normative JSON schema and prose for the humanoid map and VRM Animation | no separate licence file in the repository; cited as the normative specification | The bone names, parent rules, T-pose requirement, and the minimal `.vrma` structure in §4.2 |
+| [UniVRM](https://github.com/vrm-c/UniVRM) | The reference VRM 1.0 / glTF implementation for Unity (C#) | MIT | The VRM 1.0 humanoid bone vocabulary, the VRM 0.x → 1.0 migration rules (the thumb-chain rename and the 180-degree Y rotation) and the `.vrma` format definition; read as a specification, not linked |
+| [VRM specification](https://github.com/vrm-c/vrm-specification) (`VRMC_vrm` 1.0, `VRMC_vrm_animation` 1.0, VRM 0.x) | The normative JSON schema and prose for the 0.x and 1.0 humanoid maps and VRM Animation | no separate licence file in the repository; cited as the normative specification | The bone names, parent rules, T-pose requirement, the VRM 0.x rules (faces -Z, no local rotation or scale for bones) and the minimal `.vrma` structure in §4.2 |
 | UniHumanoid / `HumanPoseTransfer` (part of the UniVRM distribution) | Unity-side humanoid mapping and pose transfer helpers | MIT | Prior art for pose transfer; not used by the core (Unity dependency) |
 | [NVIDIA SOMA Retargeter](https://github.com/nvidia/soma-retargeter) | SOMA-skeleton BVH → humanoid **robot** CSV (Unitree G1/H2, Booster T1, AGIBot) | Apache-2.0 code; bundled motions under the NVIDIA Sample Data Evaluation License | Direction reference only: it goes SOMA → robot, not SOMA ↔ VRM. Its contact/IK ideas inform Phase 3 |
 | [NVlabs/SOMA-X](https://github.com/NVlabs/SOMA-X) | Parametric human body model with the canonical SOMA skeleton (78 public joints, 30-joint motion subset) | Apache-2.0; optional identity backends (SMPL, MANO, MHR, Anny) keep their own licences and are user-supplied | The SOMA joint names, hierarchy and conventions (Y-up, +Z forward, right-handed, metres output, centimetres native) cited in §3.2–§3.3 |
 | [MotionBricks](https://github.com/NVlabs/motionbricks) / [nvidia/MotionBricks](https://huggingface.co/nvidia/MotionBricks) | Pose-conditioned motion generation on the 30-joint SOMA skeleton | Code Apache-2.0; **weights under the NVIDIA Open Model Agreement**; bundled BONES sample motions under the NVIDIA Sample Data Evaluation License | The 30-joint list and the pose representation (joint positions + 6D rotations, SOMA model space). **Not vendored**: no weights, no sample motions |
 | [saori-eth/vrm-mixamo-retargeter](https://github.com/saori-eth/vrm-mixamo-retargeter) | Three.js library retargeting Mixamo FBX animations to VRM avatars | MIT | Prior art for the bone-map + height-scaling approach in JavaScript; not a dependency |
-| Humanis default (`humanis-default.vrm`) | VRM 1.0 character, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | Candidate test fixture (see §5.4) |
-| Humanis Wick (`humanis-wick.vrm`) | VRM 1.0 character, 21 humanoid bones, 1.420 m, deliberately short-legged and large-headed | CC0 1.0 | Candidate test fixture — the second proportion |
+| Humanis default (`humanis-default.vrm`) — home-made | VRM 1.0 character, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | Test fixture (see §5.4) |
+| Humanis Wick (`humanis-wick.vrm`) — home-made | VRM 1.0 character, 21 humanoid bones, 1.420 m, deliberately short-legged and large-headed | CC0 1.0 | Test fixture — the sparse short rig (see §5.4) |
+| Seed-san (`Seed-san.vrm`) — VRM specification sample | VRM 1.0 character, 51 humanoid bones, 1.58014 m, T-pose, faces +Z | VRM Public License 1.0 (credit: VirtualCast, Inc.) | Test fixture (see §5.4) |
+| VRM1_Constraint_Twist_Sample (`VRM1_Constraint_Twist_Sample.vrm`) — VRM specification sample | VRM 1.0 character, 54 humanoid bones, 1.61542 m, T-pose, faces +Z | VRM Public License 1.0, (c) 2022 pixiv Inc. | Test fixture (see §5.4) |
+| VRoid Studio beta samples (`Sendagaya_Shibu.vrm`, `Sendagaya_Shino.vrm`, `Sakurada_Fumiriya.vrm`) | VRM 0.x characters, 54 humanoid bones each, 1.61596 m / 1.64522 m / 1.9214 m, T-pose, faces -Z in the file | CC0 1.0 | Test fixtures (see §5.4) |
 
 **What the SOMA-X licence allows.** SOMA-X is Apache-2.0, including the skeleton definition and
 the joint naming. We do not copy SOMA-X code or assets; we restate the joint names and
 conventions in our own adapter, with a citation. The optional identity backends (SMPL, MANO)
 are not redistributed by SOMA-X and are not used here.
 
-**What a third VRM of a different proportion could be.** The first two fixtures are 1.70 m and
-1.42 m; a third should be a different *shape*, not just a different height — for example a
-1.90 m long-limbed character or a child-proportioned one. No such character is in hand; the
-repository should say so and invite one as a contribution (see §7, open question 2).
+**What another VRM of a different shape could be.** The fixture set spans 1.42 m to 1.92 m across
+both VRM versions: the home-made pair covers a synthetic sparse rig and a deliberately
+short-legged, large-headed proportion, the public files cover VRoid-style proportions. A
+contributed public character of a genuinely different *shape* (long-limbed, child-proportioned)
+is still welcome; the repository should say so and invite one (see §7, open question 2).
 
 ## 3. The canonical humanoid model
 
@@ -165,8 +169,16 @@ than the joint's own index; semantics are unique.
 
 ### 3.2 Coordinate and unit conventions
 
-- **glTF / VRM 1.0**: right-handed, +Y up, +Z forward, metres. A VRM model faces +Z; the
+- **glTF / VRM 1.0**: right-handed, +Y up, +Z forward, metres. A VRM 1.0 model faces +Z; the
   humanoid bones are in a T-pose at rest (VRM 1.0 requires it).
+- **glTF / VRM 0.x**: right-handed, +Y up, metres, but the model faces **-Z**, the bones carry
+  no local rotation and no scale, and the model is placed at the origin (VRM 0.x specification,
+  "VRM rules"). The adapter converts a VRM 0.x rig into the canonical VRM 1.0 frame with a
+  180-degree rotation about Y on the rest world transforms (`P' = R P`, `O' = R O`,
+  `R = Ry(180)`; the VRM 1.0 migration's Y-axis 180-degree rotation). Because `R` is a
+  rotation, every non-root canonical local transform is unchanged and only the Hips rest
+  transform carries `R`. The VRM 0.x thumb chain names `ThumbProximal`, `ThumbIntermediate`,
+  `ThumbDistal` map onto the VRM 1.0 `ThumbMetacarpal`, `ThumbProximal`, `ThumbDistal`.
 - **SOMA**: right-handed, +Y up, +Z forward, metres in the motion representation (the SOMA-X
   rig itself is authored in centimetres and converts to metres on output). The 30-joint motion
   layout is a subset of SOMA-X's 78-joint skeleton.
@@ -268,24 +280,36 @@ retarget core on top of the adapters, validation and export on top of the core.
   `AncestorsOf(joint)`, `BoneLength(parent, child)` and `LimbLengthRatio(other, joint)`.
 - Nothing in `Skeleton` knows about VRM or SOMA. It is the only type the retarget core sees.
 
-### 4.2 `VrmAdapter` — reading VRM 1.0 from the glTF JSON
+### 4.2 `VrmAdapter` — reading VRM 1.0 and VRM 0.x from the glTF JSON
 
-No Unity, no UniVRM: a VRM 1.0 file is a glTF 2.0 binary (`.vrm`/`.glb`) whose JSON chunk
-carries `extensions.VRMC_vrm.humanoid.humanBones`. The adapter:
+No Unity, no UniVRM: a VRM file is a glTF 2.0 binary (`.vrm`/`.glb`) whose JSON chunk carries
+`extensions.VRMC_vrm.humanoid.humanBones` (VRM 1.0, an object map) or
+`extensions.VRM.humanoid.humanBones` (VRM 0.x, an array of `{ bone, node }`). The adapter:
 
 1. Parses the GLB container (12-byte header, JSON chunk, BIN chunk) and reads the JSON chunk.
-2. Reads `extensions.VRMC_vrm.humanoid.humanBones`: a map from VRM bone name (`hips`, `spine`,
-   `leftUpperArm`, …) to `{ "node": <glTF node index> }`.
-3. For each mapped node, reads its TRS (`translation`, `rotation`, `scale`; defaults identity)
+2. Detects the version: `VRMC_vrm` (VRM 1.0) takes precedence, then `VRM` (VRM 0.x); a file
+   with neither is refused with a named diagnostic that names both extensions.
+3. Reads the humanoid bone map into `(bone name, node index)` entries. VRM 1.0 names parse as
+   they are; VRM 0.x names map onto the VRM 1.0 vocabulary — the thumb chain is
+   `leftThumbProximal` → `LeftThumbMetacarpal`, `leftThumbIntermediate` → `LeftThumbProximal`,
+   `leftThumbDistal` → `LeftThumbDistal` (right likewise), which is the UniVRM migration's
+   mapping; every other bone name is shared.
+4. For each mapped node, reads its TRS (`translation`, `rotation`, `scale`; defaults identity)
    and walks the node's parent chain to compute the **world rest transform** of every humanoid
-   bone. The rest pose is the file's bind pose; VRM 1.0 requires it to be a T-pose.
-4. Builds a `SkeletonDefinition` in canonical `HumanoidJoint` terms: the parent of each joint is
+   bone. The rest pose is the file's bind pose; both VRM versions require it to be a T-pose.
+   For VRM 0.x the rest world transforms are rotated by `R = Ry(180)` into the VRM 1.0 frame
+   (`P' = R P`, `O' = R O`): the model faces -Z in VRM 0.x and +Z in VRM 1.0, and because `R`
+   is a rotation the non-root canonical local transforms are unchanged.
+5. Builds a `SkeletonDefinition` in canonical `HumanoidJoint` terms: the parent of each joint is
    the nearest humanoid ancestor in the node chain (non-humanoid nodes between humanoid bones
    are skipped, as the VRM specification allows), and the rest position/rotation are the world
-   rest transform of the node.
-5. Validates: required bones present (`hips`, `spine`, `head`, both arm and leg chains), scale
-   components positive, handedness and forward-axis check (§3.2). Failures are named
-   diagnostics, not exceptions.
+   rest transform of the node (the yawed one for VRM 0.x).
+6. Validates: required bones present (`hips`, `spine`, `head`, both arm and leg chains), scale
+   components positive, handedness and forward-axis check (§3.2). For VRM 0.x the two rules
+   "no local rotation for bone" and "no scale for bone" are checked and reported as warnings.
+   Failures are named diagnostics, not exceptions.
+7. Reads the meta block into the canonical metadata: VRM 0.x `meta.title`, `author`,
+   `licenseName`, `otherLicenseUrl` and VRM 1.0 `meta.name`, `authors`, `licenseUrl`.
 
 **Minimal `.vrma` (VRM Animation 1.0).** A `.vrma` is a glTF 2.0 file with no mesh: a node
 hierarchy in the VRM T-pose, an `animations[0]` with rotation channels for the humanoid bones
@@ -409,9 +433,12 @@ The exporter writes one sample (a static pose) in v0.1; a clip is a list of samp
    (VRM → SOMA and SOMA → VRM), with rest-pose normalization, root motion and missing-joint
    rules.
 2. `Validation` metrics and `ValidationReport`.
-3. Round-trip test on **two VRM characters of different proportions** (the two CC0 fixtures
-   of §5.4, 1.70 m and 1.42 m): a SOMA pose → VRM A → SOMA → VRM B → SOMA, with the §4.5 bars.
-4. `VrmaExporter`: write the retargeted pose as a `.vrma` and re-read it with `VrmAdapter` to
+3. Round-trip test on **two VRM characters of different proportions**: the home-made pair
+   of §5.4 (humanis-default at 1.70 m and humanis-wick at 1.42 m) and the public pair
+   (Seed-san at 1.58 m and Sakurada_Fumiriya at 1.92 m): a SOMA pose → VRM A → SOMA →
+   VRM B → SOMA, with the §4.5 bars, and a proportion-stress transfer between the short and
+   the tall rig of each pair.
+4. `VrmaExporter`: write the retargeted pose as a `.vrma` and re-read it with `VrmaReader` to
    prove the file is well-formed.
 
 ### 5.3 Phase 3 and later
@@ -426,24 +453,35 @@ The exporter writes one sample (a static pose) in v0.1; a clip is a list of samp
 
 | Fixture | What it is | Licence | Role |
 | --- | --- | --- | --- |
-| `humanis-default.vrm` | VRM 1.0, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | VRM A (the tall rig) |
-| `humanis-wick.vrm` | VRM 1.0, 21 humanoid bones, 1.420 m, short-legged, large-headed | CC0 1.0 | VRM B (the different proportion) |
+| `humanis-default.vrm` (home-made) | VRM 1.0, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | home-made VRM A (the tall rig) |
+| `humanis-wick.vrm` (home-made) | VRM 1.0, 21 humanoid bones, 1.420 m, short-legged, large-headed | CC0 1.0 | home-made VRM B (the different proportion) |
+| `VRM1_Constraint_Twist_Sample.vrm` (public) | VRM 1.0, 54 humanoid bones (no jaw), 1.61542 m, T-pose, faces +Z | VRM Public License 1.0, (c) 2022 pixiv Inc. | public VRM 1.0 (the complete mapped set) |
+| `Seed-san.vrm` (public) | VRM 1.0, 51 humanoid bones (no upperChest, eyes or jaw), 1.58014 m, T-pose, faces +Z | VRM Public License 1.0, credit VirtualCast, Inc. | public VRM 1.0 (sparse optional bones, the short rig) |
+| `Sakurada_Fumiriya.vrm` (public) | VRM 0.x, 54 humanoid bones, 1.9214 m, T-pose, faces -Z in the file | CC0 1.0 | public VRM 0.x (the tall rig, proportion stress) |
+| `Sendagaya_Shibu.vrm` (public) | VRM 0.x, 54 humanoid bones, 1.61596 m | CC0 1.0 | public VRM 0.x reader fixture |
+| `Sendagaya_Shino.vrm` (public) | VRM 0.x, 54 humanoid bones, 1.64522 m | CC0 1.0 | public VRM 0.x sample |
 | A SOMA rest pose + a few SOMA poses | 30 joints, positions + 6D rotations in SOMA model space | original / CC0 | The SOMA side of every test |
 
-Both VRM fixtures are CC0 and may be shipped in `fixtures/` with their provenance record. A
-third character of a different shape is owed (§7).
+Every fixture ships with a provenance record and licence under `fixtures/<name>/`, and a measured
+profile `fixtures/<name>.profile.json` generated from the file by the test project. The two
+home-made humanis models and the three VRoid Studio beta samples are CC0 1.0; the two VRM 1.0
+samples are redistributed under the VRM Public License 1.0 with their required credit lines
+(`fixtures/README.md` lists them). The home-made pair is the project's own and covers a sparse
+1.42 m proportion; the public set proves the same numbers on well-known files of both VRM
+versions. A public character of a genuinely different shape is still owed (§7).
 
 Test matrix (v0.1):
 
 | Test | Input | Assertion |
 | --- | --- | --- |
-| VRM parse | each fixture | joint count, rest hip height, handedness, forward axis |
+| VRM parse (1.0 and 0.x) | each fixture (home-made and public) | bone count, height, rest positions, handedness, forward axis, metadata; VRM 0.x yaw and thumb-chain names |
+| Fixture profiles | each fixture (home-made and public) | the committed profile matches a fresh measurement |
 | SOMA 6D round trip | synthetic 30-joint pose | rotation error ≤ 1e-4 rad |
 | Mapping coverage | mapping table | all 30 SOMA joints mapped; every VRM bone either mapped or declared VRM-only |
 | Rest-pose identity | rest pose → other rig → back | ≤ 1e-3° |
-| Static pose transfer | SOMA pose → VRM A, VRM B | joint position error ≤ 1 cm, rotation ≤ 1° |
-| Round trip | SOMA → VRM A → SOMA → VRM B → SOMA | §4.5 bars |
-| Proportion stress | 1.70 m vs 1.42 m | root translation scaled by height ratio; bone lengths preserved |
+| Static pose transfer | SOMA pose → every fixture (home-made and public) | joint position error ≤ 1 cm, rotation ≤ 1° |
+| Round trip | SOMA → VRM A → SOMA → VRM B → SOMA (both fixture pairs) | §4.5 bars |
+| Proportion stress | 1.70 m vs 1.42 m and 1.58 m vs 1.92 m | root translation scaled by hip-height ratio; bone lengths preserved |
 | VRMA export | retargeted pose | file re-reads as VRM Animation 1.0 with the expected channels |
 
 ### 5.5 Repository layout, build and CI
@@ -452,7 +490,7 @@ Test matrix (v0.1):
 src/VrmSomaRetarget/            the library (net8.0, System.Numerics, no Unity dependency)
   Canonical/                    HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton
 tests/VrmSomaRetarget.Tests/    unit and round-trip tests
-fixtures/                       the CC0 VRM characters and SOMA pose data
+fixtures/                       the home-made and public VRM characters, provenance, licences and measured profiles
 docs/                           this document
 .github/workflows/ci.yml        dotnet build + dotnet test on push and pull request
 ```
@@ -491,23 +529,22 @@ decision's reopening would use, and it does not change that decision by itself.
 ## 7. Open questions for the owner
 
 **Q1 — which fixtures to ship in the public repository (1-3-1).**
-Problem: the round-trip test needs two VRM characters of different proportions. Both
-candidates are CC0, but one is a 9.6 MB binary and the other is 45 KB.
+Problem: the round-trip test needs VRM characters of different proportions, and the tests must
+stay offline and reproducible.
 
-- **Option A** — ship both CC0 characters under `fixtures/` with their provenance records and
-  licence text. Tests are offline and reproducible in CI.
-- **Option B** — ship only the small character (`humanis-wick`) and document how to obtain the
-  second. Keeps the repository small; the main test then depends on a download.
-- **Option C** — ship neither; generate a synthetic humanoid fixture in the test project.
-  Fully offline and tiny, but tests a skeleton nobody uses.
+**Resolved: option A — ship both fixture sets under `fixtures/` with provenance, licences and
+measured profiles.** The repository ships the two home-made CC0 humanis models (humanis-default,
+humanis-wick — the project's own, the sparse 1.42 m proportion) and five public characters: two
+VRM 1.0 samples from the VRM specification repository (VRM Public License 1.0, redistribution
+allowed, credit lines kept) and three CC0 VRoid Studio beta samples. Together they cover VRM 0.x
+and VRM 1.0 and 1.42 m to 1.92 m. The files are pinned by URL commit and SHA-256; a download at
+test time is not needed.
 
-**Pick: A.** A test that needs a network download fails in CI for the wrong reason, and
-9.6 MB is not a problem for a repository that ships test assets.
-
-**Q2 — a third character of a different shape.** The first two differ in height and limb
-proportion (1.70 m vs 1.42 m); a third should differ in *shape* (long-limbed, child, heavy).
-No such CC0 character is in hand. Recommendation: invite one as a good-first-issue
-contribution and keep the two-rig round trip as the v0.1 bar.
+**Q2 — a character of a different shape.** The fixtures cover height, optional-bone coverage,
+VRM version and one deliberately short-legged, large-headed home-made rig, but no real public
+character of fundamentally different shape. A contributed public character of a different
+*shape* (long-limbed, child, heavy) is still welcome as a good-first-issue contribution; the
+round trip and proportion stress use the current set.
 
 **Q3 — package identity.** Whether the library ships as a NuGet package (`VrmSomaRetarget`)
 or only as source. Recommendation: source first, NuGet once the API is stable after Phase 2.

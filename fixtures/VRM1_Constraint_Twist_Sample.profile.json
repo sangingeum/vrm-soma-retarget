@@ -1,0 +1,20 @@
+{
+  "model": "VRM1_Constraint_Twist_Sample.vrm",
+  "vrmVersion": "1.0",
+  "skeleton": {
+    "boneCount": 54,
+    "hasUpperChest": true,
+    "hasToes": true,
+    "hasFingerBones": true
+  },
+  "proportions": {
+    "height": 1.61542,
+    "armSpan": 1.08619,
+    "legLength": 0.76833,
+    "headToBodyRatio": 0.14185
+  },
+  "features": {
+    "springBone": true,
+    "blendShapes": true
+  }
+}
