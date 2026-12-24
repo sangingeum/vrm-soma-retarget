@@ -8,6 +8,6 @@
 - **Download URL (pinned):** <https://raw.githubusercontent.com/vrm-c/vrm-specification/94e82dd346fa6cf0337c4421728640e5252dd38e/samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm>
 - **Licence:** VRM Public License 1.0 — <https://vrm.dev/licenses/1.0/>; (c) 2022 pixiv Inc. See [`LICENCE.md`](LICENCE.md).
 - **Rig (measured):** 54 humanoid bones (no jaw; upperChest, eyes, neck, shoulders, toes and all 30 finger bones present), 1.61542 m mesh height, T-pose, faces +Z
-- **Profile:** [`VRM1_Constraint_Twist_Sample.profile.json`](../VRM1_Constraint_Twist_Sample.profile.json)
+- **Profile:** [`VRM1_Constraint_Twist_Sample.profile.json`](VRM1_Constraint_Twist_Sample.profile.json)
 
-The file is shipped unmodified. `sha256sum fixtures/VRM1_Constraint_Twist_Sample.vrm` reproduces the hash above.
+The file is shipped unmodified. `sha256sum fixtures/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm` reproduces the hash above.

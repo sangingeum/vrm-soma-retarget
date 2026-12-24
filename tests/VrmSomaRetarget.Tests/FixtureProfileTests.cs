@@ -18,7 +18,7 @@ internal sealed record FixtureProfileProportions(double Height, double ArmSpan, 
 internal sealed record FixtureProfileFeatures(bool SpringBone, bool BlendShapes);
 
 /// <summary>
-/// Measures the committed fixture profiles (fixtures/&lt;name&gt;.profile.json) from the actual VRM files.
+/// Measures the committed fixture profiles (fixtures/&lt;name&gt;/&lt;name&gt;.profile.json) from the actual VRM files.
 /// The numbers are measured, not authored: run with VRM_WRITE_PROFILES=1 to regenerate the
 /// committed files (see fixtures/README.md for the definitions).
 /// </summary>
@@ -75,7 +75,9 @@ public class FixtureProfileTests
         {
             var profile = Measure(file);
             var json = JsonSerializer.Serialize(profile, JsonOptions).Replace("\r\n", "\n") + "\n";
-            File.WriteAllText(Path.Combine(fixturesDir, ProfileFileName(file)), json);
+            var modelDir = Path.Combine(fixturesDir, Path.GetFileNameWithoutExtension(file));
+            Directory.CreateDirectory(modelDir);
+            File.WriteAllText(Path.Combine(modelDir, ProfileFileName(file)), json);
         }
     }
 

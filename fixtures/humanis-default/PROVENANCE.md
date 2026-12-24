@@ -3,7 +3,7 @@
 - **File:** `humanis-default.vrm` (VRM 1.0, glTF 2.0 binary)
 - **Size:** 9,585,840 bytes
 - **SHA-256:** `b02cbfbff2b77f06817aa37a7ce30bdf0eb6750122fec0899fd5162d4d73ba42`
-- **Licence:** CC0 1.0 Universal — see [`LICENSE.txt`](LICENSE.txt)
+- **Licence:** CC0 1.0 Universal — see [`LICENCE.md`](LICENCE.md)
 - **Rig:** 54 humanoid bones (25 body bones, both eyes, all 30 finger bones, toes; no jaw), 1.70343 m, T-pose, faces +Z
 
 ## Origin

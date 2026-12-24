@@ -82,7 +82,7 @@ using VrmSomaRetarget.Vrm;
 using VrmSomaRetarget.Vrma;
 
 // 1. Read a VRM avatar (1.0 or 0.x): the humanoid bone map and the rest pose become a canonical skeleton.
-var avatar = VrmAdapter.ReadFile("fixtures/Seed-san.vrm");
+var avatar = VrmAdapter.ReadFile("fixtures/Seed-san/Seed-san.vrm");
 Skeleton vrm = avatar.Skeleton!;                      // avatar.Diagnostics names what was missing
 
 // 2. Take a SOMA 30-joint pose: 30 model-space positions and 30 model-space rotations

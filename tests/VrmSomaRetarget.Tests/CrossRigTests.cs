@@ -409,7 +409,7 @@ public class CrossRigTests
         builder.AppendLine();
         builder.AppendLine("## Fixture differences [NUM]");
         builder.AppendLine();
-        builder.AppendLine("From the committed measured profiles `fixtures/<name>.profile.json`, plus the mapped");
+        builder.AppendLine("From the committed measured profiles `fixtures/<name>/<name>.profile.json`, plus the mapped");
         builder.AppendLine("joint count (out of the 29 mapped joints) and the optional bones present on the");
         builder.AppendLine("canonical skeleton.");
         builder.AppendLine();
@@ -534,7 +534,7 @@ public class CrossRigTests
 
     private static FixtureProfile LoadProfile(string fixtureFile)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", ShortName(fixtureFile) + ".profile.json");
+        var path = TestPaths.Fixture(ShortName(fixtureFile) + ".profile.json");
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         return JsonSerializer.Deserialize<FixtureProfile>(File.ReadAllText(path), options)
             ?? throw new InvalidOperationException("unreadable profile " + path);

@@ -8,20 +8,21 @@ unmodified.
 
 | File | Set | Format | Skeleton (measured) | Height | Role | Licence | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `humanis-default.vrm` | home-made | VRM 1.0 | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.70343 m | VRM A (home-made pair) | CC0 1.0 | `b02cbfbff2b77f06817aa37a7ce30bdf0eb6750122fec0899fd5162d4d73ba42` |
-| `humanis-wick.vrm` | home-made | VRM 1.0 | 21 humanoid bones: no upperChest, eyes, jaw or fingers; neck, shoulders, toes present | 1.42 m | VRM B (home-made sparse short rig) | CC0 1.0 | `2b78c99c4593166acd5118e75f9a8e7730812498ed3458dbeb141bfddedcff59` |
-| `VRM1_Constraint_Twist_Sample.vrm` | public | VRM 1.0 | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.61542 m | public VRM 1.0, complete mapped set | VRM Public License 1.0, (c) 2022 pixiv Inc. | `12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2` |
-| `Seed-san.vrm` | public | VRM 1.0 | 51 humanoid bones: no upperChest, no eyes, no jaw; neck, shoulders, toes, all 30 fingers | 1.58014 m | public VRM 1.0, sparse optional bones | VRM Public License 1.0, credit VirtualCast, Inc. | `624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23` |
-| `Sendagaya_Shibu.vrm` | public | VRM 0.x | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.61596 m | public VRM 0.x reader fixture | CC0 1.0 | `b7bcad5e5890abc4d7c65f9afc31da2445db03197d44f1ec10447f9db5abeaff` |
-| `Sakurada_Fumiriya.vrm` | public | VRM 0.x | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.9214 m | public VRM 0.x, the tall rig (proportion stress against Seed-san) | CC0 1.0 | `d8fb05f33e377df028cb6b9d58c441ce68326c41fa23f6c735d40c65ae3dc710` |
-| `Sendagaya_Shino.vrm` | public | VRM 0.x | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.64522 m | public VRM 0.x sample | CC0 1.0 | `1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5` |
+| `humanis-default/humanis-default.vrm` | home-made | VRM 1.0 | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.70343 m | VRM A (home-made pair) | CC0 1.0 | `b02cbfbff2b77f06817aa37a7ce30bdf0eb6750122fec0899fd5162d4d73ba42` |
+| `humanis-wick/humanis-wick.vrm` | home-made | VRM 1.0 | 21 humanoid bones: no upperChest, eyes, jaw or fingers; neck, shoulders, toes present | 1.42 m | VRM B (home-made sparse short rig) | CC0 1.0 | `2b78c99c4593166acd5118e75f9a8e7730812498ed3458dbeb141bfddedcff59` |
+| `VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm` | public | VRM 1.0 | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.61542 m | public VRM 1.0, complete mapped set | VRM Public License 1.0, (c) 2022 pixiv Inc. | `12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2` |
+| `Seed-san/Seed-san.vrm` | public | VRM 1.0 | 51 humanoid bones: no upperChest, no eyes, no jaw; neck, shoulders, toes, all 30 fingers | 1.58014 m | public VRM 1.0, sparse optional bones | VRM Public License 1.0, credit VirtualCast, Inc. | `624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23` |
+| `Sendagaya_Shibu/Sendagaya_Shibu.vrm` | public | VRM 0.x | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.61596 m | public VRM 0.x reader fixture | CC0 1.0 | `b7bcad5e5890abc4d7c65f9afc31da2445db03197d44f1ec10447f9db5abeaff` |
+| `Sakurada_Fumiriya/Sakurada_Fumiriya.vrm` | public | VRM 0.x | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.9214 m | public VRM 0.x, the tall rig (proportion stress against Seed-san) | CC0 1.0 | `d8fb05f33e377df028cb6b9d58c441ce68326c41fa23f6c735d40c65ae3dc710` |
+| `Sendagaya_Shino/Sendagaya_Shino.vrm` | public | VRM 0.x | 54 humanoid bones: no jaw; upperChest, eyes, neck, shoulders, toes, all 30 fingers | 1.64522 m | public VRM 0.x sample | CC0 1.0 | `1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5` |
 
 ## Provenance and licences
 
-Every fixture has a provenance record and a licence statement next to it:
+Every fixture lives in its own folder with its VRM file, measured profile, provenance record and
+licence statement:
 
-- `humanis-default/PROVENANCE.md`, `humanis-default/LICENSE.txt`
-- `humanis-wick/PROVENANCE.md`, `humanis-wick/LICENSE.txt`
+- `humanis-default/PROVENANCE.md`, `humanis-default/LICENCE.md`
+- `humanis-wick/PROVENANCE.md`, `humanis-wick/LICENCE.md`
 - `VRM1_Constraint_Twist_Sample/PROVENANCE.md`, `VRM1_Constraint_Twist_Sample/LICENCE.md`
 - `Seed-san/PROVENANCE.md`, `Seed-san/LICENCE.md`
 - `Sendagaya_Shibu/PROVENANCE.md`, `Sendagaya_Shibu/LICENCE.md`
@@ -46,24 +47,24 @@ domain under **CC0 1.0** (<https://creativecommons.org/publicdomain/zero/1.0/>);
 `madjin/vrm-samples`, commit `e16eb187100149a315ad92c3c9968f1d5baa6c7d`. The verbatim CC0 1.0
 legal code is in [`CC0-1.0.txt`](CC0-1.0.txt).
 
-`sha256sum fixtures/*.vrm` reproduces the hashes in the table. The tests copy `fixtures/*.vrm`
-and `fixtures/*.profile.json` to their output directory and read them from disk, so `dotnet test`
-needs no network access.
+`sha256sum fixtures/*/*.vrm` reproduces the hashes in the table. The tests copy `fixtures/*/*.vrm`
+and `fixtures/*/*.profile.json` to their output directory (as `fixtures/<name>/<file>`) and read
+them from disk, so `dotnet test` needs no network access.
 
 ## Fixture profiles
 
-Every fixture has a measured profile next to it, `fixtures/<name>.profile.json`, generated from
+Every fixture has a measured profile next to it, `fixtures/<name>/<name>.profile.json`, generated from
 the actual file by the test project (never hand-edited):
 
 | File | vrmVersion | boneCount | height (m) | armSpan (m) | legLength (m) | headToBodyRatio | springBone | blendShapes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `humanis-default.profile.json` | 1.0 | 54 | 1.70343 | 1.10252 | 0.7602 | 0.15838 | true | true |
-| `humanis-wick.profile.json` | 1.0 | 21 | 1.42 | 1.08 | 0.505 | 0.21127 | false | true |
-| `VRM1_Constraint_Twist_Sample.profile.json` | 1.0 | 54 | 1.61542 | 1.08619 | 0.76833 | 0.14185 | true | true |
-| `Seed-san.profile.json` | 1.0 | 51 | 1.58014 | 1.23271 | 0.73026 | 0.15692 | true | true |
-| `Sendagaya_Shibu.profile.json` | 0.x | 54 | 1.61596 | 1.08252 | 0.76794 | 0.14123 | true | true |
-| `Sakurada_Fumiriya.profile.json` | 0.x | 54 | 1.9214 | 1.23081 | 0.98383 | 0.12353 | true | true |
-| `Sendagaya_Shino.profile.json` | 0.x | 54 | 1.64522 | 1.08252 | 0.79164 | 0.13895 | true | true |
+| `humanis-default/humanis-default.profile.json` | 1.0 | 54 | 1.70343 | 1.10252 | 0.7602 | 0.15838 | true | true |
+| `humanis-wick/humanis-wick.profile.json` | 1.0 | 21 | 1.42 | 1.08 | 0.505 | 0.21127 | false | true |
+| `VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.profile.json` | 1.0 | 54 | 1.61542 | 1.08619 | 0.76833 | 0.14185 | true | true |
+| `Seed-san/Seed-san.profile.json` | 1.0 | 51 | 1.58014 | 1.23271 | 0.73026 | 0.15692 | true | true |
+| `Sendagaya_Shibu/Sendagaya_Shibu.profile.json` | 0.x | 54 | 1.61596 | 1.08252 | 0.76794 | 0.14123 | true | true |
+| `Sakurada_Fumiriya/Sakurada_Fumiriya.profile.json` | 0.x | 54 | 1.9214 | 1.23081 | 0.98383 | 0.12353 | true | true |
+| `Sendagaya_Shino/Sendagaya_Shino.profile.json` | 0.x | 54 | 1.64522 | 1.08252 | 0.79164 | 0.13895 | true | true |
 
 Definitions (all measured from the file through the canonical skeleton):
 

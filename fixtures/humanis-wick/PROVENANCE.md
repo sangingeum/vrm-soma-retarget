@@ -3,7 +3,7 @@
 - **File:** `humanis-wick.vrm` (VRM 1.0, glTF 2.0 binary)
 - **Size:** 44,808 bytes
 - **SHA-256:** `2b78c99c4593166acd5118e75f9a8e7730812498ed3458dbeb141bfddedcff59`
-- **Licence:** CC0 1.0 Universal — see [`LICENSE.txt`](LICENSE.txt)
+- **Licence:** CC0 1.0 Universal — see [`LICENCE.md`](LICENCE.md)
 - **Rig:** 21 humanoid bones, 1.42 m, T-pose, faces +Z
 
 ## Origin

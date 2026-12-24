@@ -147,7 +147,7 @@ SOMA Head position loss (MATH section 10.1).
 
 ## Fixture differences [NUM]
 
-From the committed measured profiles `fixtures/<name>.profile.json`, plus the mapped
+From the committed measured profiles `fixtures/<name>/<name>.profile.json`, plus the mapped
 joint count (out of the 29 mapped joints) and the optional bones present on the
 canonical skeleton.
 
