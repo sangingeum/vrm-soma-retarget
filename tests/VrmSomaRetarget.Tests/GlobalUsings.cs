@@ -1,0 +1,9 @@
+global using Xunit;
+global using System.Numerics;
+global using VrmSomaRetarget.Canonical;
+global using VrmSomaRetarget.Mapping;
+global using VrmSomaRetarget.Retarget;
+global using VrmSomaRetarget.Soma;
+global using VrmSomaRetarget.Validation;
+global using VrmSomaRetarget.Vrm;
+global using VrmSomaRetarget.Vrma;
