@@ -98,8 +98,8 @@ Superscripts `s`, `t` mark source and target rigs. Angles in radians internally,
 
 ### 2.2 Node transforms (glTF)
 
-- Local transform: `M_local = T · R · S` (translation, then rotation, then scale applied to the
-  vertices in that order; TRS post-multiplied) **[DOC glTF §3.5.3]**. A node's `matrix` is a 4×4 stored
+- Local transform: `M_local = T · R · S` — with column vectors, transformations are applied
+  right-to-left: scale, then rotation, then translation **[DOC glTF §3.5.3]**. A node's `matrix` is a 4×4 stored
   column-major **[DOC glTF §5.25.4]**; `rotation` is a unit quaternion in the order **(x, y, z, w)** with
   w the scalar **[DOC glTF §5.25.6]**; defaults are translation (0,0,0), rotation (0,0,0,1), scale (1,1,1).
 - Global transform: `M_world(b) = M_world(parent(b)) · M_local(b)` **[DOC glTF §3.5.3]**.
