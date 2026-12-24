@@ -1,0 +1,1669 @@
+# Mathematics of the VRM 1.0 humanoid ↔ NVIDIA SOMA 30-joint conversion
+
+> Companion to `docs/DESIGN.md`. Every formula, constant and worked number needed to implement the
+> adapters and the retarget core is stated here; the design's canonical model and mapping table
+> are quoted in §4 and are not redesigned here. Where the two documents disagree, §5.4 says so
+> explicitly and proves which convention the formats require.
+
+## 0. How to read this document
+
+**Evidence labels** (one per claim, used consistently):
+
+- **[DOC]** — quoted or restated from an official specification or vendor documentation; link given.
+- **[DATA]** — measured from a real file: the two VRM fixtures, the SOMA-X asset `SOMA_neutral.npz`,
+  or the MotionBricks sample clip named in §1. Numbers were computed with a small NumPy GLB/BVH
+  reader and forward kinematics; they are reproducible from the files and hashes listed in §1.
+- **[DERIVED]** — derived in this document from the definitions above.
+- **[NUM]** — numerically checked by the computations described; the check and its residual are
+  stated where it matters.
+- **[ASSUMPTION]** — not settled by the sources or data; listed again in §13.
+
+**Notation.** Bones/joints are `b`, their parent `p(b)` in the same rig. Model space is the
+coordinate system of each skeleton's root (metres, +Y up, +Z forward, right-handed). A rotation
+matrix is 3×3, column vectors; `R(q)` is the matrix of quaternion `q = (x, y, z, w)`, `q(R)` its
+inverse. `A` is a node's **local** rotation (the glTF `rotation` property), `O` a bone's rest
+**world** orientation (T-pose), `L = O_p⁻¹ O_b` its rest **local** rotation, `W_m` its posed
+**world** orientation, and `Δ = W_m O⁻¹` its **world-space orientation delta** (identity at rest).
+Superscripts `s`, `t` mark source and target rigs. Angles in radians internally, degrees in tables.
+
+## 1. Sources and real data
+
+### Official documentation
+
+| Source | Used for | Link |
+| --- | --- | --- |
+| glTF 2.0 specification §3.4, §3.5.3, §5.7, §5.25 | axes, units, TRS composition, column-major matrices, quaternion order, animation channels | https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html |
+| VRM 1.0 `VRMC_vrm` README | model space, metric units, glTF dependencies | https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/README.md |
+| VRM 1.0 `humanoid.md` | humanBone list, parent rules, non-humanoid nodes allowed, positive scales | https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md |
+| VRM 1.0 `tpose.md` | VRM T-pose appearance and transform rules | https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/tpose.md |
+| VRM Animation 1.0 `VRMC_vrm_animation` README + schema | `.vrma` structure, node map, channel restrictions, 30 fps guideline, expressions, lookAt | https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm_animation-1.0/README.md |
+| VRM Animation 1.0 `how_to_transform_human_pose.md` | rest rotation, `NormalizedLocalRotation`, hips-translation scaling | https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm_animation-1.0/how_to_transform_human_pose.md |
+| SOMA-X README, `docs/data_assets.md`, `docs/procedural_control_format.md` | native cm, +Y up/+Z forward/right-handed, T-pose reference arrays, T-pose-relative local rotation convention | https://github.com/NVlabs/SOMA-X |
+| MotionBricks `docs/soma_model.md`, `docs/runtime_api.md`, `assets/onnx/soma/soma_n1.json` | 30 joint names, SOMA model space, 6D definition, feature tensor layouts, foot-contact joints | https://github.com/NVlabs/motionbricks |
+| MotionBricks `motionbricks/model/soma/kernels.py`, `model/soma/contract.py`, `io/bvh.py`, `animation/foot_contacts.py` | exact encode/decode formulas (6D reconstruction, position centering, heading from hip positions, BVH channel handling) | https://github.com/NVlabs/motionbricks |
+
+### Real samples (provenance)
+
+| File | Properties measured | SHA-256 |
+| --- | --- | --- |
+| `humanis-default.vrm` (CC0 1.0) | GLB 2.0, VRM 1.0, 54 humanoid bones, 157 nodes, 1 skin (152 joints), 1.70343 m mesh height, no jaw, upperChest/eyes/30 finger bones present | `b02cbfbff2b77f06817aa37a7ce30bdf0eb6750122fec0899fd5162d4d73ba42` |
+| `humanis-wick.vrm` (CC0 1.0) | GLB 2.0, VRM 1.0, 21 humanoid bones, 22 nodes, 1.42 m mesh height, no upperChest/eyes/jaw/fingers, toes present | `2b78c99c4593166acd5118e75f9a8e7730812498ed3458dbeb141bfddedcff59` |
+| SOMA-X `assets/SOMA_neutral.npz` (Apache-2.0) | default T-pose reference `t_pose_world__v0.2.0` (78 joints), mesh height 1.6840 m, metadata: right, +Y up, +Z forward | `5829af4a5333abdba5ad449360b868faacee99d395971e62f35c0e7169432b63` |
+| MotionBricks `assets/motions/soma/locomotion/idle/idle_loop_001__A268.bvh` (sample-data licence) | 78-joint SOMA skeleton, 1140 frames at 120 fps, 240 channels, cm units, real SOMA motion | `defaa54c9eaa060f4c091868b86e6840ba4201edb6dcb89f7c496e997892ff80` |
+
+### What is definition and what is missing
+
+- The 30-joint list, feature layouts and 6D convention are **[DOC]** (manifest and model card) and
+  confirmed against the encoder/decoder source **[DOC]**. The joint-order list is in §3.3.
+- The SOMA 30-joint **rest positions** are **[DATA]**: the BVH skeleton offsets (metres after the
+  ×0.01 cm→m conversion MotionBricks applies) agree with the SOMA-X T-pose orientations — FK of
+  the offsets using the SOMA-X orientations reproduces a T-pose with residual 2.1e-7 m — and are
+  used as `t_local` in Appendix A.
+- The SOMA 30-joint **rest orientations** are **[DATA]** from `SOMA_neutral.npz`
+  `t_pose_world__v0.2.0` (SOMA-X's default reference). Reference `v0.2.0` differs from `v0.1.0` by
+  at most 1.53° on 28 of the 30 joints and 8.09° on the two middle-finger end markers (straightened
+  fingertips); the mesh skeleton used by MotionBricks is SOMA template v0027 **[ASSUMPTION]** to
+  match the default reference; a producer that supplies absolute rotations must state which
+  T-pose reference it used (the adapter should accept the reference world orientations as data).
+- **No predicted SOMA feature sample** (a `pred_global_motions`/`local_poses` frame) was available.
+  The tensor layouts and formulas are from the vendor code; worked numbers in §9 and §12 come from
+  applying those formulas to the measured skeleton and poses, not from a model output.
+- `SOMA_template_rig.usda` and the MotionBricks `soma_base_skel_minimal_no_root.usd` were not
+  parsed (the USD is a binary crate); rest positions come from the BVH cross-check above.
+
+## 2. Frames, handedness and rotations
+
+### 2.1 Axes and units
+
+- **glTF / VRM 1.0 [DOC]**: glTF is right-handed; +Y up, +Z forward, −X right, so **+X is the model's
+  left**; the front of the asset faces +Z; linear distances are metres; angles are radians; positive
+  rotation is counter-clockwise. VRM uses glTF's metric units and defines a model space relative to
+  the glTF scene root. VRM 1.0 requires a T-pose rest pose: standing straight toward +Z, symmetrical
+  in X, feet parallel to +Z pointing +Z, grounded at Y = 0 in the mesh, arms horizontal (T), hands
+  palm down (−Y), fingers extended along X; all node scales positive uniform.
+- **SOMA [DOC]**: SOMA-X native units are centimetres, up +Y, forward +Z, right-handed; its metadata
+  records `handedness: right`, `up_axis: +Y`, `forward_axis: +Z`. The SOMA **motion representation**
+  is in **metres**, model space Y up with the XZ plane as the ground plane (the root's ground
+  position is the root projected to Y = 0).
+- **Measured agreement [DATA]**: both VRM fixtures have left-side bones at +X (`leftUpperArm`
+  x = +0.11124 m default, +0.16 m wick) and toes at +Z (`leftToes` z − `leftFoot` z = +0.11082 m
+  default, +0.10 m wick); all humanoid rest world rotations have determinant +1; SOMA's T-pose has
+  `LeftArm` at x = +0.16523 m, `LeftToeBase` z = +0.15914 m > `LeftFoot` z = +0.02683 m. No axis
+  swap is needed between VRM and SOMA motion space; the only unit change is SOMA-X's cm → m
+  (×0.01) for data taken from native SOMA-X assets.
+
+### 2.2 Node transforms (glTF)
+
+- Local transform: `M_local = T · R · S` (translation, then rotation, then scale applied to the
+  vertices in that order; TRS post-multiplied) **[DOC glTF §3.5.3]**. A node's `matrix` is a 4×4 stored
+  column-major **[DOC glTF §5.25.4]**; `rotation` is a unit quaternion in the order **(x, y, z, w)** with
+  w the scalar **[DOC glTF §5.25.6]**; defaults are translation (0,0,0), rotation (0,0,0,1), scale (1,1,1).
+- Global transform: `M_world(b) = M_world(parent(b)) · M_local(b)` **[DOC glTF §3.5.3]**.
+- All humanoid bones in both fixtures have unit scale **[DATA]**, so the pose math below is pure
+  rigid motion: `W_m(b) = W_m(parent(b)) · R(A(b))`, `P(b) = P(parent(b)) + W_m(parent(b)) · t(b)`,
+  where `t` is the local translation and `A` the local rotation. Node matrices are accepted by the
+  adapter (decompose to TRS; no shear) but neither fixture uses `matrix` or non-unit humanoid scale.
+- VRM humanoid nodes may have **non-humanoid nodes between them** **[DOC humanoid.md]**; the parent of a
+  humanoid bone is its nearest humanoid ancestor in the node tree. Measured: in `humanis-default`,
+  `hips` sits under a non-humanoid `Root` node and the eyes sit under `J_Adj_L/R_FaceEyeSet` nodes;
+  `humanis-wick` has no intermediate nodes **[DATA]**. The adapter must compose through intermediate
+  nodes and use the resulting relative transform as the canonical local transform.
+
+### 2.3 Quaternions: conventions, conversions, sign
+
+`R(q)` for unit `q = (x, y, z, w)` **[DERIVED]**:
+
+```
+        ⎡ 1−2(y²+z²)   2(xy−zw)     2(xz+yw)  ⎤
+R(q) =  ⎢ 2(xy+zw)     1−2(x²+z²)   2(yz−xw)  ⎥
+        ⎣ 2(xz−yw)     2(yz+xw)     1−2(x²+y²) ⎦
+```
+
+`q(R)` (stable branch on the largest diagonal term) and `R(q) → q` is the standard Shepperd
+conversion; the sign of `q` is arbitrary (`q` and `−q` give the same rotation, so `R(q)` has a
+2-to-1 inverse). Conventions that must not drift:
+
+- glTF / VRM node and animation rotations are `(x, y, z, w)`; `System.Numerics.Quaternion` is also
+  `(X, Y, Z, W)`; `Quaternion.Multiply(a, b)` composes as `R(a) R(b)` (apply `b` then `a`).
+- Canonical sign: store `q` with `w ≥ 0` (or the first non-zero component positive) when a single
+  representative is needed. Between consecutive animation frames, flip `q_{k+1} → −q_{k+1}` when
+  `q_k · q_{k+1} < 0` so interpolation takes the shortest arc.
+- Angle between two orientations (sign-invariant):
+  `θ(q₁, q₂) = 2·acos(min(1, |q₁·q₂|)) = acos(clamp((tr(R₁ᵀR₂)−1)/2, −1, 1))` **[DERIVED]**;
+  **[NUM]** exact to 4 decimals for 0°/1°/90°/179.9° and identical for `−q`.
+- Mirroring: with `M = diag(−1, 1, 1)`, `M R(u, θ) M = R(M u, −θ)` and `det(M R M) = +1`; a rotation
+  must never be multiplied by `M` alone (that gives determinant −1). For left/right symmetric rest
+  frames: `O_right = M O_left M`; a mirrored pose satisfies `N_right = M N_left M` (with `N` as in
+  §5). **[DERIVED, NUM]**: 200 random rotations, max error 1.7e-6° (the float residual of `acos`).
+
+### 2.4 Heading
+
+Define the heading angle `θ` of a facing direction `f` in the ground plane (XZ) by
+
+```
+θ = atan2(f.x, f.z)            (E1)
+```
+
+so that `R_y(θ) · ẑ = (sin θ, 0, cos θ)`; `θ = 0` faces +Z, `θ = +90°` faces +X, and
+
+```
+        ⎡ cos θ  0  sin θ ⎤
+R_y(θ) =⎢   0    1    0   ⎥            (E2)
+        ⎣−sin θ  0  cos θ ⎦
+```
+
+**[DERIVED, NUM]**: verified for θ = −90°, −30°, 0°, 45°, 135°. MotionBricks's heading feature is
+computed from **joint positions**, not from the root rotation **[DOC kernels.py]**:
+
+```
+across  = normalize( (P(RightLeg) − P(LeftLeg)) restricted to XZ )
+forward = (0,1,0) × across
+θ       = atan2(forward.x, forward.z)                     (E3)
+```
+
+With SOMA's left at +X, a character facing +Z has `RightLeg − LeftLeg ≈ −X`, `up × across = +Z`, and
+`θ = 0` **[DATA]**: sample clip frame 0 gives `θ = 4.294°` from (E3) and `4.207°` from the Hips local
++Y axis (SOMA's Hips rest maps local Y to world +Z), a 0.09° difference due to pelvis lean.
+</br>
+
+## 3. The two formats as measured
+
+### 3.1 VRM 1.0 humanoid (from the spec and the two `.vrm` files)
+
+A `.vrm` is a GLB: a 12-byte header (`glTF`, version 2, total length), a JSON chunk, and a BIN
+chunk. The humanoid map is `extensions.VRMC_vrm.humanoid.humanBones`, an object keyed by humanoid
+bone name with `{ "node": <index into nodes[]> }` **[DOC humanoid.md]**. There are 55 bone names in
+the vocabulary: 25 non-finger bones (hips, spine, chest, upperChest, neck, head, eyes, jaw,
+shoulders, arms, hands, legs, feet, toes) and 30 finger bones (3 per finger × 5 fingers × 2 hands). Required
+bones are `hips`, `spine`, `head`, both upper/lower arms and hands, both upper/lower legs and feet;
+everything else is optional, with parent rules (e.g. `upperChest` requires `chest`, `leftEye` parent
+`head`, fingers in chains) **[DOC humanoid.md]**. The parent of each humanoid bone is its nearest
+humanoid ancestor; non-humanoid nodes may sit between humanoid bones, and a humanoid bone's scale
+components must be positive (zero is not permitted) **[DOC humanoid.md]**.
+
+Measured from the fixtures **[DATA]**:
+
+```
+fixture          humanoid  nodes  mesh height  hips rest (x,y,z)              head rest (x,y,z)             leftHand rest (x,y,z)          leftFoot rest (x,y,z)          leftToes rest (x,y,z)          present extras
+humanis-default  54        157    1.70343 m    (-0.00029,+0.93466,+0.00805)  (-0.00029,+1.43351,-0.00698)   (+0.55097,+1.30518,+0.01476)   (+0.04797,+0.13525,-0.02719)   (+0.05047,+0.07621,+0.08363)   upperChest, eyes, all 30 fingers, toes; no jaw
+humanis-wick     21         22    1.42000 m    (+0.00000,+0.58000,+0.00000)  (+0.00000,+1.12000,+0.00000)   (+0.54000,+1.00000,+0.00000)   (+0.10000,+0.05500,+0.00000)   (+0.10000,+0.02000,+0.10000)   toes; no upperChest, no eyes, no jaw, no fingers
+```
+
+- **Mesh height** is from the union of the `POSITION` accessor min/max of all primitives; both meshes
+  have unit node scale and identity mesh-node transform, so it is the model height. `humanis-default`
+  bbox is x ∈ [−0.69858, 0.69801], y ∈ [−0.000135, 1.70330], z ∈ [−0.27739, 0.22879]; `humanis-wick`
+  is x ∈ [−0.63, 0.63], y ∈ [0, 1.42], z ∈ [−0.115, 0.17] **[DATA]**.
+- **T-pose checks [DATA]**: left limbs at +X (see §2.1); toes forward of the ankle (`leftToes − leftFoot`
+  = (+0.00250, −0.05904, +0.11082) m default; (0, −0.035, +0.10) m wick); arms horizontal in wick
+  exactly, and in default within 2.67° droop for the upper-arm segment and 0.12° for the forearm
+  segment — the spec's rule is that subtle T-pose differences are the same posture and are absorbed
+  by the rest orientations **[DOC how_to_transform_human_pose.md]**. Mirror symmetry: default
+  `leftUpperArm − rightUpperArm` = (+0.22306, 0.00000, 0.00000) m and the other mirrors agree to
+  ≤ 0.4 mm in x and ≤ 0.1 mm in y/z; wick mirrors exactly. Ground: mesh min y is −0.000135 m
+  (default) and 0 m (wick), so the Y = 0 plane is the sole plane.
+- **Required bones / parent rules [DATA]**: no required bone is missing in either fixture, and every
+  present humanoid bone's nearest humanoid ancestor matches the spec parent rules (no anomalies).
+  `humanis-default` has non-humanoid nodes between humanoid bones in exactly three places: `hips`
+  under node `Root`, and `leftEye`/`rightEye` under `J_Adj_L_FaceEyeSet`/`J_Adj_R_FaceEyeSet`.
+  `humanis-wick` has none.
+- **Rest rotations are non-identity [DATA]**: node-local rest rotations in default include hips 10.03°,
+  chest 12.46°, upperChest 9.97°, neck 23.59°, leftShoulder 123.43°, leftFoot 65.35°,
+  leftUpperLeg 170.59°, eyes 158.53° (node-local; the canonical head→eye rest rotation is 180° about
+  (0, 1, 1)/√2 because of the adjust node). Wick has left/right upperLeg 180° about X, shoulders
+  120° about (1,1,1)/√3, feet 70.71° about −X, toes 180° about (0, 0.98586, −0.16754), all other
+  local rest rotations identity. Rest-pose normalization (§5) is therefore not optional.
+- **Canonical local transforms are computed from world rest orientations, not copied from node TRS**
+  when intermediate nodes exist: `t(b) = O(p)ᵀ (P(b) − P(p))` and `L(b) = O(p)ᵀ O(b)`. For direct
+  children this equals the node's translation and rotation; for `humanis-default`'s eyes it does not
+  (node translation (0, 0.06377, 0) vs canonical (0.02453, 0.06899, 0.03030)). If the node TRS were
+  copied for an implementation without an eye adjust node, the numbers would differ — so every
+  implementation should compute `L` from world rest orientations. Rest FK from the canonical table
+  reproduces the measured world rest transforms with max position error 5.4e-7 m and max angle error
+  5.1e-6° (default), 1.2e-16 m / 0° (wick) **[NUM]**.
+- **Scan of both skeletons**: no node uses `matrix`; non-unit scale appears only on 11 non-humanoid
+  hair joints in default (≤ 2e-5 relative), never on humanoid bones.
+
+### 3.2 VRM Animation (`.vrma`, `VRMC_vrm_animation` 1.0)
+
+- A `.vrma` is a glTF 2.0 file with no mesh: nodes form the humanoid hierarchy; `animations` uses
+  the glTF core animation model; `VRMC_vrm_animation` sits at the root of `extensions` **[DOC
+  VRMC_vrm_animation README]**. As a general rule the first animation is loaded; 30 fps is proposed
+  as a guideline sampling rate.
+- `humanoid.humanBones` maps a `VRMC_vrm` bone name (`hips`, `leftUpperArm`, …) to `{ "node": <index> }`; the binding is by **node index**, not node name **[DOC]**. `leftEye` and `rightEye`
+  cannot be defined in `humanBones` and humanoid eye nodes cannot carry animation data; gaze is
+  carried by `lookAt`, whose node rotation is converted to yaw/pitch with extrinsic ZXY and whose
+  origin is `offsetFromHeadBone` relative to the head bone. `expressions.preset`/`custom` map an
+  expression name to a node whose **X translation** is the weight, clamped to [0, 1].
+- **Rest pose: there is no `rest` field.** The schema's root properties are `specVersion` (required),
+  `humanoid`, `expressions`, `lookAt` **[DOC schema `VRMC_vrm_animation.schema.json`]**. The rest pose of a
+  `.vrma` is its humanoid node hierarchy with no animation applied; those nodes must be in the VRM
+  T-pose, and the spec adds that "the hierarchy of T-pose can have any rotation" **[DOC README]**. A
+  `.vrma` therefore carries its rest rotations implicitly in the node TRS of the animation file.
+- **Channel restrictions [DOC README]**: humanoid animation data must not include scales; it must not
+  include translations for bones other than `hips`; it is strongly recommended that the T-pose
+  hierarchy carry no separate scale. Rotation channels are glTF quaternions `(x, y, z, w)`.
+- **Pose-data compatibility [DOC how_to_transform_human_pose.md]** (non-normative but the
+  authoritative definition): pose data = translation values of `hips` + local rotations of humanoid
+  bones; `rest rotation` = the rotation of a node in the VRM T-pose. Let `W` = world rest rotation of
+  the bone, `L` = local rest rotation, `A.LocalRotation` = the pose's local rotation. The spec's
+  conversion is
+
+```
+NormalizedLocalRotation = W · L⁻¹ · A.LocalRotation · W⁻¹            (VRM spec, E4)
+B.LocalRotation         = L_B · W_B⁻¹ · NormalizedLocalRotation · W_B   (VRM spec, E5)
+```
+
+  and, when the presence of non-required bones differs, rotations of missing source bones are
+  applied to descendants that would be affected (the spec's example: if the source has `upperChest`
+  and the destination does not, the destination `neck`, `leftShoulder`, `rightShoulder` receive the
+  product of `upperChest` and the bone's own rotation), and the hips translation scale is
+  `scaling_factor = y_dst / y_src` with `y` the T-pose hips height ("consider the height of the hips
+  as the length of the leg"). §5 proves (E4)–(E5) equals the **rest-normalized local rotation**
+  equality `N_t = N_s`, the same object SOMA-X calls `R_rel`.
+- **What this means for the adapter**: the humanoid node TRS in the `.vrma` is the rest pose of the
+  clip; a reader builds the animation skeleton from it (same canonicalisation as §3.1), reads the
+  channels into a `Pose` (rotation channels; hips translation), and never assumes the nodes' rest
+  rotations are identity. The writer emits the target VRM's humanoid hierarchy in its T-pose, the
+  `humanoid.humanBones` map (without eye bones if they cannot be defined for the target), rotation
+  channels for every animated bone, one translation channel for `hips`, no scale channels, and
+  `specVersion: "1.0"`.
+
+### 3.3 NVIDIA SOMA 30-joint skeleton and motion representation
+
+- **Joint names in model order [DOC manifest `soma_n1.json`]** (index: name):
+  0 Hips, 1 Spine1, 2 Spine2, 3 Chest, 4 Neck1, 5 Neck2, 6 Head, 7 Jaw, 8 LeftEye, 9 RightEye,
+  10 LeftShoulder, 11 LeftArm, 12 LeftForeArm, 13 LeftHand, 14 LeftHandThumbEnd, 15 LeftHandMiddleEnd,
+  16 RightShoulder, 17 RightArm, 18 RightForeArm, 19 RightHand, 20 RightHandThumbEnd,
+  21 RightHandMiddleEnd, 22 LeftLeg, 23 LeftShin, 24 LeftFoot, 25 LeftToeBase, 26 RightLeg,
+  27 RightShin, 28 RightFoot, 29 RightToeBase.
+- **Hierarchy**: the 30 joints are a subset of SOMA-X's public 78-joint skeleton (`Root` + 77
+  controllable joints) **[DOC SOMA-X data_assets]**; apart from the four finger end markers the parent
+  in the 30-joint subset is the parent in the 78-joint rig: Hips→Spine1→Spine2→Chest→Neck1→Neck2→
+  Head→{Jaw, LeftEye, RightEye}; Chest→LeftShoulder→LeftArm→LeftForeArm→LeftHand; Hips→LeftLeg→
+  LeftShin→LeftFoot→LeftToeBase; mirrored right; Hips is the root. In the 78-joint rig
+  `LeftHandThumbEnd`'s parent is `LeftHandThumb3` and `LeftHandMiddleEnd`'s parent is
+  `LeftHandMiddle4`; those chains are not part of the 30-joint layout, so in the canonical 30-joint
+  tree they collapse onto the hand with the full rest offset (Appendix A) — the consequence is
+  quantified in §10.
+- **Rest pose [DATA]**: SOMA-X T-pose; world rest orientations `O` from `t_pose_world__v0.2.0`
+  (SOMA-X's default reference) and world rest positions from the BVH skeleton offsets (cm × 0.01,
+  FK with those orientations), cross-checked as described in §1. T-pose facts: Hips at
+  (−0.00005, 1.01282, 0) m; LeftArm→LeftHand = (0.55833, 0, 0) m; LeftLeg→LeftFoot =
+  (0, −0.85528, 0) m; LeftFoot→LeftToeBase = (0, −0.05060, +0.13231) m; HeadEnd at y = 1.7717 m;
+  SOMA-X neutral mesh height 1.6840 m, min y = 0. T-pose rest orientations: e.g. LeftArm =
+  Rx(90°) (local X along the arm in +X), LeftLeg = 120° about (−0.577, 0.577, −0.577), Hips =
+  119.89° about (0.577, 0.577, 0.577) (maps local X to +Y and local Y to +Z). Full table: Appendix A.
+- **Bone-local axes**: SOMA bones run along **local +X** (BVH offsets Spine1/Spine2/Chest/Neck/
+  ForeArm/Leg are (+length, 0, 0) in the parent's frame; the SOMA-X twist channels are local-X
+  channels) **[DATA]**; the README's procedural control format maps arm local-X twist to axis X,
+  left-leg twist to −Y, right-leg to +Y **[DOC SOMA-X procedural_control_format.md]**. This is why
+  the bone-local-delta rotation transfer is not compatible with VRM bone axes (§5.4).
+- **Units and space [DOC]**: SOMA-X native assets are centimetres; the motion representation is metres,
+  Y up, XZ ground plane. Positions in the model's features are in SOMA model space.
+- **Motion tensor layout [DOC soma_model.md + manifest + kernels.py]** (batch `N`):
+
+```
+input  global_root_values   [N, 8, 5]   [hips.x, hips.y, hips.z, cos(heading), sin(heading)]
+       local_root_values    [N, 8, 4]   [heading_rate rad/s, d(hips.x)/dt m/s, d(hips.z)/dt m/s, hips.y m]
+       local_poses          [N, 8, 267] [0:87]   29 joint positions relative to the root's ground position
+                                        [87:267] 30 6D rotations (6 each, model order)
+       has_global_root_values, has_local_root_values, has_local_poses  [N, 8] INT32 masks
+       allowed_pred_num_tokens [N, 11] INT32
+output pred_global_motions  [N, 64, 366] [0:5]     root position + heading (x, y, z, cos, sin)
+                                        [5:92]    joint positions (87)
+                                        [92:272]  6D rotations (180)
+                                        [272:362] local joint velocities (90 = 3 per joint)
+                                        [362:366] foot contacts (4)
+       pred_num_tokens      [N] INT32
+```
+
+  - **`local_root_values`**: heading delta is wrapped to (−π, π] and multiplied by the 30 Hz sample
+    rate; ground velocity is `(next_hips.xz − hips.xz) × 30`; height is the current hips y; root
+    velocities use the next pose and are zero at the last context and last target pose **[DOC
+    kernels.py]**. Heading itself is (E3) from the leg-joint positions, not the hips rotation.
+  - **`local_poses` positions**: for model joints 1..29, `P_j − g` where `g = (hips.x, 0, hips.z)`
+    is the root's ground position (Hips projected to the Y = 0 plane) **[DOC kernels.py]**. The
+    offset for joint `j` is `3·(j−1)`. Rotation 6D for joint `j` is at `87 + 6·j`.
+  - **6D convention**: the six values are the first two columns of the joint's rotation matrix in
+    SOMA model space, `[R₀₀, R₁₀, R₂₀, R₀₁, R₁₁, R₂₁]` (column 0 then column 1) **[DOC soma_model.md;
+    NUM checked against kernels.py encode/decode]**. The encoder writes `R·e_x` then `R·e_y`; the
+    decoder is (E17) in §8.
+  - **Decode**: the engine reconstructs a pose from the root position and the 30 6D rotations only:
+    root local transform = (root position, 6D→rotation); for each other joint,
+    `A_j = R(parent_global)ᵀ · R(joint_global)` and the local translation is the skeleton's rest
+    translation **[DOC kernels.py]**. The 87 predicted positions are features, not inputs to that
+    reconstruction (see §9 for the consequences).
+  - **Foot contacts**: output columns 0..3 = left heel (`LeftFoot`), left toe (`LeftToeBase`), right
+    heel (`RightFoot`), right toe (`RightToeBase`); confidences in [0, 1], clamped by the engine;
+    they are learned model outputs, not a geometric threshold **[DOC soma_model.md, runtime_api.md,
+    contract.py]**. The geometric contact rule is defined in §11.
+  - **Alignment / placement**: the engine removes the last context pose's ground position and
+    heading (keeping the root height), turns it to face the configured ground direction (default
+    (1, 0) = +X in model space), and restores the placement after inference; the alignment is a
+    rotation about +Y by `current_angle − desired_angle` applied before encoding and undone after
+    decoding **[DOC kernels.py, runtime_api.md]**. In our adapter the input data is already in SOMA
+    model space, so alignment is the identity; a caller working in another placement must apply the
+    same transform (quaternion about Y) to the world rotation and the aligned position.
+  - **Timing**: 30 Hz; 4 poses per token; 4 context poses and up to 4 target poses; 8 slots in one
+    request (`N,8,…`); 6–16 predicted tokens; 3 boundary frames removed at each end → 18–58 valid
+    frames **[DOC soma_model.md, contract.py]**. Not needed for the retarget core, but needed to
+    interpret a `pred_global_motions` buffer.
+
+</br>
+
+## 4. Canonical humanoid model and mapping (aligned with `docs/DESIGN.md`)
+
+This section quotes the design's canonical model and mapping table unchanged; the additions
+(parent table of the 30-joint SOMA canonical tree, the rest-normalized rotation `N`, and the
+corrected transfer formula) feed it and are flagged as additions.
+
+### 4.1 Types and conventions (quoted from DESIGN.md §3.1–§3.2)
+
+> The canonical model is the union of the semantics VRM 1.0 and SOMA both use, expressed as data:
+> a list of joint definitions (semantic, parent, rest position, rest rotation) plus a pose (local
+> rotations, root translation, optional joint positions).
+>
+> `HumanoidJoint` enum: Hips, Spine, Chest, UpperChest, Neck, Head, Jaw, LeftEye, RightEye,
+> LeftShoulder, LeftUpperArm, LeftLowerArm, LeftHand, RightShoulder, RightUpperArm, RightLowerArm,
+> RightHand, LeftUpperLeg, LeftLowerLeg, LeftFoot, LeftToes, RightUpperLeg, RightLowerLeg,
+> RightFoot, RightToes, the 30 VRM finger bones, and the SOMA-only semantics Neck1, Neck2,
+> LeftHandThumbEnd, LeftHandMiddleEnd, RightHandThumbEnd, RightHandMiddleEnd.
+>
+> `JointDefinition(Semantic, ParentIndex, RestPosition, RestRotation)`: RestPosition is local to the
+> parent in metres; RestRotation is local to the parent, unit. `SkeletonDefinition(Name, Joints,
+> RootIndex, Height)`; `Pose(LocalRotations, RootTranslation, JointPositions?)` with LocalRotations
+> relative to parent, RootTranslation and JointPositions in model space, metres. Invariants:
+> `Joints` is ordered parents-before-children; `Joints[RootIndex].Semantic == Hips` with parent −1;
+> every other `ParentIndex` is less than the joint's own index; semantics are unique.
+>
+> Coordinate and unit conventions: glTF/VRM 1.0 right-handed, +Y up, +Z forward, metres; a VRM model
+> faces +Z and is in a T-pose at rest. SOMA right-handed, +Y up, +Z forward, metres in the motion
+> representation (SOMA-X native cm converts to metres on output). The canonical model uses glTF
+> conventions, so SOMA poses need no axis swap — only a unit check and a forward-axis check.
+> Handedness and axis are asserted by a determinant test on the rest rotations (all +1) and by a
+> forward test (toe joint at greater +Z than the ankle on both rigs); a rig that fails is refused
+> with a named diagnostic. Rotations are unit quaternions in `System.Numerics` order (x, y, z, w).
+> SOMA 6D rotations are the first two columns of the joint's rotation matrix in SOMA model space
+> (row-major, column 0 then column 1); the conversion is Gram–Schmidt orthonormalization followed
+> by a matrix-to-quaternion conversion.
+
+**Addition A1 — the 30-joint SOMA canonical tree.** The SOMA `JointDefinition` list has index =
+model order in §3.3 (so parents-before-children holds), parents as follows, with `t` and `L` from
+Appendix A:
+
+```
+idx joint               parent        idx joint                parent
+ 0  Hips                —             15  LeftHandMiddleEnd    LeftHand (collapsed)
+ 1  Spine1              Hips          16  RightShoulder        Chest
+ 2  Spine2              Spine1        17  RightArm             RightShoulder
+ 3  Chest               Spine2        18  RightForeArm         RightArm
+ 4  Neck1               Chest         19  RightHand            RightForeArm
+ 5  Neck2               Neck1         20  RightHandThumbEnd    RightHand (collapsed)
+ 6  Head                Neck2         21  RightHandMiddleEnd   RightHand (collapsed)
+ 7  Jaw                 Head          22  LeftLeg              Hips
+ 8  LeftEye             Head          23  LeftShin             LeftLeg
+ 9  RightEye            Head          24  LeftFoot             LeftShin
+10  LeftShoulder        Chest         25  LeftToeBase          LeftFoot
+11  LeftArm             LeftShoulder  26  RightLeg             Hips
+12  LeftForeArm         LeftArm       27  RightShin            RightLeg
+13  LeftHand            LeftForeArm   28  RightFoot            RightShin
+14  LeftHandThumbEnd    LeftHand      29  RightToeBase         RightFoot
+                        (collapsed)
+```
+
+The collapsed entries use `t = O(hand)ᵀ (P(end) − P(hand))` and `L = O(hand)ᵀ O(end)` from the
+SOMA-X T-pose (Appendix A); they reproduce the end-marker rest position but not a curled finger
+chain (§10).
+
+**Addition A2 — canonical local transform.** For every joint `b` of either rig,
+`t(b) = O(p)ᵀ (P(b) − P(p))` and `L(b) = O(p)ᵀ O(b)`, with `O`, `P` the world rest orientation and
+position of the T-pose. This equals the node's own TRS only when no non-humanoid node intervenes
+(§3.1).
+
+### 4.2 The VRM ↔ SOMA mapping table (quoted from DESIGN.md §3.3)
+
+| # | SOMA joint | VRM 1.0 bone | Note |
+| --- | --- | --- | --- |
+| 0 | Hips | `hips` | Root on both sides. VRM `hips` is the only bone allowed a translation channel in `.vrma` |
+| 1 | Spine1 | `spine` | SOMA's first spine joint maps to VRM `spine` |
+| 2 | Spine2 | `chest` | SOMA's second spine joint maps to VRM `chest` |
+| 3 | Chest | `upperChest` | SOMA's `Chest` maps to VRM `upperChest`; if the VRM has no `upperChest`, fold into `chest` |
+| 4 | Neck1 | `neck` | SOMA's first neck joint maps to VRM `neck` |
+| 5 | Neck2 | (interpolated) | No VRM bone. Half-rotation between `neck` and `head` |
+| 6 | Head | `head` | |
+| 7 | Jaw | `jaw` | Optional on VRM; absent on many avatars — drop with a diagnostic |
+| 8 | LeftEye | `leftEye` | Optional on VRM; eye bones are not animated in `.vrma` (LookAt handles gaze) |
+| 9 | RightEye | `rightEye` | As above |
+| 10 | LeftShoulder | `leftShoulder` | Optional on VRM |
+| 11 | LeftArm | `leftUpperArm` | |
+| 12 | LeftForeArm | `leftLowerArm` | |
+| 13 | LeftHand | `leftHand` | |
+| 14 | LeftHandThumbEnd | `leftThumbDistal` | SOMA end marker ↔ VRM thumb distal bone; if absent, drop |
+| 15 | LeftHandMiddleEnd | `leftMiddleDistal` | SOMA end marker ↔ VRM middle distal bone; if absent, drop |
+| 16 | RightShoulder | `rightShoulder` | Optional on VRM |
+| 17 | RightArm | `rightUpperArm` | |
+| 18 | RightForeArm | `rightLowerArm` | |
+| 19 | RightHand | `rightHand` | |
+| 20 | RightHandThumbEnd | `rightThumbDistal` | As left |
+| 21 | RightHandMiddleEnd | `rightMiddleDistal` | As left |
+| 22 | LeftLeg | `leftUpperLeg` | |
+| 23 | LeftShin | `leftLowerLeg` | |
+| 24 | LeftFoot | `leftFoot` | Foot contact joint on SOMA |
+| 25 | LeftToeBase | `leftToes` | Toe contact joint on SOMA; optional on VRM |
+| 26 | RightLeg | `rightUpperLeg` | |
+| 27 | RightShin | `rightLowerLeg` | |
+| 28 | RightFoot | `rightFoot` | Foot contact joint on SOMA |
+| 29 | RightToeBase | `rightToes` | Toe contact joint on SOMA; optional on VRM |
+
+Missing-joint rules quoted from DESIGN.md §3.3:
+
+> - **Fingers.** SOMA's 30-joint layout has no finger chains: `LeftHandThumbEnd` and
+>   `LeftHandMiddleEnd` are end markers, not articulated joints. They map to the VRM distal bones
+>   (`leftThumbDistal`, `leftMiddleDistal`) so the hand's overall orientation is carried; the
+>   intermediate finger bones keep their rest rotation and are not animated by a SOMA pose. A VRM
+>   with no finger bones simply drops these two joints per hand.
+> - **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM has
+>   `spine`, `chest`, `upperChest` (the last two optional). Mapping is positional: first → first,
+>   second → second, third → third. If the VRM has no `upperChest`, the `Chest` rotation is composed
+>   into `chest`; if it has no `chest` either, the whole torso bend composes into `spine`.
+> - **Neck chain.** `Neck1` → `neck`, `Head` → `head`. `Neck2` has no VRM bone: converting VRM →
+>   SOMA splits the head's local rotation in half, `Neck2 = slerp(I, R_head, 0.5)` and
+>   `Head = slerp(I, R_head, 0.5)` (their product is `R_head`); converting SOMA → VRM composes
+>   `head = Neck2 · Head` and `neck = Neck1`. If the VRM has no `neck`, the whole neck bend composes
+>   into `head` (`head = Neck1 · Neck2 · Head`). This "half-rotation between Neck1 and Head" rule
+>   round-trips exactly.
+> - **Face / Toes / VRM-only bones**: Jaw, eyes mapped one-to-one and dropped with a diagnostic when
+>   the VRM lacks them; `.vrma` writes eye bones at rest; toes optional on VRM; VRM-only bones
+>   (26 finger bones other than the four mapped distals, plus non-humanoid bones) keep rest
+>   rotations and are not touched.
+
+**Clarification C1 (order of the Neck2 split).** "Split the head's local rotation in half" in the
+quote above must be read in the **rest-normalized** rotation space `N` of §5, not in raw node-local
+rotations. `N_head` is the head's local rotation relative to the neck with each rig's rest
+orientation divided out; `slerp(I, N_head, 0.5)` is exact because a single rotation is a one-parameter
+subgroup (`R(u, θ/2)² = R(u, θ)`), and `N_vrm(head) = N_soma(Neck2) · N_soma(Head)` is the inverse
+on the SOMA → VRM side. Splitting raw `A_head` would leave the rest-orientation mismatch of the two
+inserted rotations in the product; §10 gives the exact formulas and the measured error.
+
+**Measured coverage [DATA]**: in `humanis-default`, 28 of the 30 SOMA joints map to a present VRM
+bone (`Jaw` is absent; all four end markers map to the distal finger bones); 26 VRM humanoid bones
+are VRM-only (the 26 finger bones other than the four mapped distals). In `humanis-wick`, 21 SOMA
+joints have a VRM bone: Jaw, LeftEye, RightEye, the four finger end markers, and upperChest→Chest
+are absent on the VRM side. `humanis-wick` has no bone corresponding to SOMA `Chest` (its torso is
+spine→chest→neck), so the fold rule applies; §10.2 derives the exact form of the fold.
+
+## 5. Rest-pose normalization and rotation transfer
+
+### 5.1 Definitions and the normalised local rotation
+
+For a rig `X` and joint `b` with parent `p` (model root has `O = I`, `A = W_m`):
+
+```
+L_X(b) = O_X(p)⁻¹ · O_X(b)                         (rest local rotation; L = O for the root)
+A_X(b) = local (node) rotation of the pose            (A = W_m for the root)
+W_m,X(b) = W_m,X(p) · A_X(b)                        (posed world orientation)
+Δ_X(b) = W_m,X(b) · O_X(b)⁻¹                        (world-space orientation delta, I at rest)
+N_X(b) = O_X(p) · A_X(b) · O_X(b)⁻¹                  (rest-normalised local rotation)   (E6)
+```
+
+Three identities follow immediately **[DERIVED]**:
+
+```
+N_X(b) = Δ_X(p)⁻¹ · Δ_X(b)        (with Δ_X(p) = I for the root)                 (E7)
+A_X(b) = O_X(p)⁻¹ · N_X(b) · O_X(b)                                          (E8)
+N_X(b) = W · L⁻¹ · A_X(b) · W⁻¹   with W = O_X(b), L = L_X(b)                 (E9)
+```
+
+(E9) is exactly the VRM Animation specification's `NormalizedLocalRotation` (E4) — because
+`W L⁻¹ = O_X(p)` and `W⁻¹ = L⁻¹ O_X(p)⁻¹` — and (E8) is the SOMA-X T-pose-relative convention
+`R_abs = O_pᵀ R_rel O_j` **[DOC SOMA-X procedural_control_format.md]**. The two formats therefore
+describe the same object: `N` is the joint's rotation expressed in the canonical no-rest model,
+and `A_X(b) = O_X(p)⁻¹ N_X(b) O_X(b)`. For a rig with all rest rotations identity, `N = A`.
+
+### 5.2 The transfer theorem
+
+**Theorem (rotation transfer).** *Let source and target rigs have the same parent structure on the
+mapped joints (roots have parent identity) and let `N_t(b) = N_s(b)` at every mapped joint. Then*
+
+```
+Δ_t(b) = Δ_s(b)   for every mapped joint b                                      (E10)
+W_m,t(b) = Δ_s(b) · O_t(b)                                                      (E11)
+A_t(b) = O_t(p)⁻¹ · Δ_s(p)⁻¹ · Δ_s(b) · O_t(b) = O_t(p)⁻¹ · N_s(b) · O_t(b)      (E12)
+```
+
+*Proof.* For the root, `N = A O⁻¹ = W_m O⁻¹ = Δ`, so `N_t(root) = N_s(root)` gives `Δ_t(root) =
+Δ_s(root)`. If the claim holds for `p`, then `Δ_t(b) = Δ_t(p) N_t(b)` by (E7) `= Δ_s(p) N_s(b) =
+Δ_s(b)`. (E11) and (E12) are rearrangements of `Δ = W_m O⁻¹` and (E8). ∎ **[DERIVED]**
+
+The theorem says the two equivalent, implementable statements are:
+
+1. **normalised form** — copy `N` from source to target, then recover the local rotation with (E8);
+2. **world-delta form** — copy the world-space orientation delta `Δ = W_m O⁻¹` (equivalently apply
+   `W_m,t(b) = Δ_s(b) O_t(b)`), then recover the local rotation with `A_t(b) = O_t(p)⁻¹ W_m,t(b)`.
+
+They give identical results and are the formulas the VRM Animation spec (E4)–(E5) and SOMA-X
+require. Note what is *not* preserved: world orientations `W_m` themselves differ between rigs
+(rest orientations differ), and joint positions differ with proportions (§7).
+
+### 5.3 The local-frame delta form and when it agrees
+
+DESIGN.md §4.4 states the transfer in the local frame:
+
+```
+A_t(b) = L_t(b) · L_s(b)⁻¹ · A_s(b)            (DESIGN §4.4, E13)
+```
+
+This is **not** (E12) in general. Let `δ(b) = L_s(b)⁻¹ A_s(b)` (the joint's rotation delta in its
+own rest frame) and `K(b) = O_s(b)⁻¹ O_t(b)` (the rest-orientation difference expressed in the
+source rest frame). Substituting `A_s = O_s(p)⁻¹ O_s(b) δ` into (E12) and (E13) gives **[DERIVED]**:
+
+```
+A_t^spec(b)  = O_t(p)⁻¹ · O_s(b) · δ(b) · K(b)
+A_t^local(b) = O_t(p)⁻¹ · O_s(b) · K(b) · δ(b)
+```
+
+so the two forms are equal **if and only if `δ(b) K(b) = K(b) δ(b)`** at every mapped joint. In
+particular they agree when `δ = I` (rest pose — both give the rest pose), when `K = I` (identical
+rest orientations), or when the rest difference is a rotation about the same axis as the local
+delta. A single counterexample **[DERIVED, NUM]**: one root bone, source rest identity, target
+rest `Rz(90°)`, source local `A_s = Rx(90°)` (so `δ = Rx(90°)`, `K = Rz(90°)`): (E12) gives
+`A_t = Rx(90°)·Rz(90°)` (world delta `Rx(90°)`), (E13) gives `Rz(90°)·Rx(90°)` (a bend about the
+target's own local X); the two rotations differ by 90°.
+
+Measured on the fixtures **[NUM]**: with the rest orientations of `humanis-default` and the SOMA
+30-joint skeleton (which differ by construction: VRM rests are mostly about X with local Y along
+the limb, SOMA's local X is along the limb), (E13) disagrees with (E12) by a median of **81.0°**
+over the 28 mapped joints on a random pose (max 150.9° at RightFoot), and on the §12.5 worked
+pose by **62.5°** (LeftArm), **161.4°** (LeftForeArm), **11.2°** (LeftHand). On that pose the
+unmoved joints (hips, spine, legs) agree at 0° because `δ = I` there. The disagreement is not
+rounding; it is the rest-axis convention mismatch.
+
+### 5.4 Which form is correct, and T-pose vs A-pose
+
+- **For VRM ↔ SOMA the correct form is (E10)–(E12).** VRM Animation defines pose-data
+  compatibility with (E4)–(E5), which is (E10); SOMA-X converts its `R_rel` to FK-local rotations
+  with `R_abs = O_pᵀ R_rel O_j`, which is (E8) with the same `N`. Because both formats define the
+  pose relative to each rig's own T-pose rest orientations, transferring `N` (equivalently `Δ`)
+  delivers "the same visual orientation relative to rest" — the spec's definition of the same
+  posture, allowing the subtle T-pose differences quoted in §3.2. The `DESIGN.md` §4.4 formula
+  (E13) transfers the bend about the bone's own local axis instead; it is only valid when the two
+  rigs' rest frames coincide or commute (`K δ = δ K`), which the fixtures do not satisfy. **The
+  implementation must use (E10)–(E12); the DESIGN.md §4.4 equation and its known-answer test
+  ("a 90° bend about local X on a target whose rest is rotated 90° about Z must bend about the
+  target's own local X") encode the local-axis convention and must not be used as the cross-rig
+  transfer.** The corrected known-answer test is in §12.5 T5: a source rest-identity joint given
+  world delta `Rz(−45°)` produces `W_m,t = Rz(−45°) · O_t` on the target, whatever `O_t` is.
+- **When rest orientations differ by more than an axis convention (T-pose vs A-pose).** Formula
+  (E10) still maps rest to rest and keeps each bone's world delta relative to its own rest, but it
+  no longer corresponds to the same anatomical bend: a 20° arm-lowering delta on a source whose
+  rest arm already hangs at 45° below horizontal produces a target arm at 20° below horizontal,
+  not 65°. Neither (E12) nor (E13) is a transfer of the same *posture* across a rest-posture
+  difference (the two rigs' T-pose axes no longer describe the same anatomical direction). The
+  general fix is an explicit rest correspondence `U(b)`: a rotation mapping the source rest
+  orientation onto the target rest orientation for the same anatomical posture, `U(b) O_s(b) =
+  O_t(b)` at rest; then
+
+```
+Δ_t(b) = U(b) · Δ_s(b) · U(b)⁻¹        (E14)
+W_m,t(b) = U(b) · W_m,s(b)
+```
+
+  so a source rest pose maps to the target rest pose and a rotation about an axis fixed by the
+  source rest maps to the corresponding target axis. With `U(b) = O_t(b) O_s(b)⁻¹` and a rest
+  parent, (E14) reduces to (E13); with `U = I` it is (E10). For a globally rotated model `U` is
+  constant; for an A-pose limb `U` is a per-bone alignment (e.g. rotate the arm rest direction onto
+  the target's T-pose direction) and must be supplied by the adapter — it cannot be derived from
+  orientation conventions alone. **[DERIVED]**
+- **Mirror-image rest orientations.** If a rig's rest pose is mirrored (left/right rest frames
+  related by `M = diag(−1,1,1)`), `O_right = M O_left M` and the same conjugation applies to `N`;
+  no determinant-negative matrix ever enters a rotation. Mirroring does not change (E10)–(E12); it
+  just makes the computed `Δ` values related by `M Δ M` for symmetric poses. Also, the handedness
+  check on the rest rotations (`det = +1`) rejects any rig with a mirrored local transform.
+- **World vs local, in one line**: for every mapped joint, take the source's **world** orientation
+  `W_m,s = Δ_s O_s`, multiply by `O_sᵀ O_t` (or equivalently copy `Δ`), and rebuild the target's
+  local rotation with `A_t = O_t(p)ᵀ W_m,t`. All positions then come from FK on the target's own
+  rest offsets (§9).
+
+</br>
+
+## 6. The transfer algorithm
+
+### 6.1 Skeleton precomputation
+
+For a rig with canonical joints (parents-before-children) and rest local transforms `(t, L)`:
+
+```
+O(root) = L(root);            O(b) = O(p(b)) · L(b)
+P_rest(root) = t(root);       P_rest(b) = P_rest(p(b)) + O(p(b)) · t(b)      (E15)
+```
+
+Model-root parent rest orientation is the identity. `P_rest` for both fixtures reproduces the
+world rest positions in Appendix B to ≤ 5.4e-7 m (default), and Appendix A for SOMA to 2.1e-7 m
+**[NUM]**. For a pose given by local rotations `A` and root position `P_root`:
+
+```
+W_m(root) = A(root);          W_m(b) = W_m(p(b)) · A(b)                       (E16)
+P(root) = P_root;             P(b) = P(p(b)) + W_m(p(b)) · t(b)              (E17)
+Δ(b) = W_m(b) · O(b)ᵀ                                                        (E18)
+```
+
+Inverse conversion: `A(b) = W_m(p(b))ᵀ W_m(b)` (root: `W_m(root)`), and
+`P_root = P(root)`, `t(b)` fixed by the skeleton.
+
+### 6.2 VRM → SOMA
+
+Input: VRM humanoid pose — local rotations `A_v(b)` for the humanoid bones (defaults to rest
+`L_v(b)` when a bone is unmapped or has no channel), hips translation if present (default
+`P_v,rest(hips)`), world placement of the model if any applied to `P_v(hips)` only (root motion is
+carried by `hips`; the glTF scene root should not be moved by a pose). Steps:
+
+1. FK on the VRM canonical skeleton: (E16)–(E18) → `W_m,v(b)`, `P_v(b)`, `Δ_v(b) = W_m,v(b) O_v(b)ᵀ`.
+2. For every mapped pair `(b_v, j_s)` in §4.2: `Δ_s(j_s) = Δ_v(b_v)` (rest-normalised copy, E10).
+3. Unmapped SOMA joints: set `N_s(j) = I` (so `Δ_s(j) = Δ_s(p(j))`) except the neck split:
+   let `h_v = head`, `n_v = its VRM parent` (`neck` if present, otherwise `upperChest`/`chest`);
+   `N_head_vrm = Δ_v(n_v)⁻¹ Δ_v(h_v)`; then
+   `N_s(Neck2) = slerp(I, N_head_vrm, 0.5)` and `N_s(Head) = slerp(I, N_head_vrm, 0.5)`.
+   If the VRM has no neck, `N_s(Neck1) = I` and `Δ_s(Neck1) = Δ_s(Chest)`; the split still makes
+   `Δ_s(Head) = Δ_v(head)`. `Jaw` (absent on both fixtures) gets `N = I`; `Δ_s(Jaw) = Δ_s(Head)`.
+   SOMA `Chest` (unmapped when the VRM lacks `upperChest`) gets `N = I`;
+   `Δ_s(Chest) = Δ_s(Spine2) = Δ_v(chest)`.
+4. SOMA world orientations: `W_m,s(j) = Δ_s(j) · O_s(j)`, hence 6D `= (W_m,s(j)·e_x, W_m,s(j)·e_y)`
+   (§8) and quaternion `q(W_m,s(j))` for the canonical pose.
+5. Root translation:
+
+```
+σ = h_s,rest(hips) / h_v,rest(hips)                 (hip-height ratio)          (E19)
+P_s(hips) = P_s,rest(hips) + σ · (P_v(hips) − P_v,rest(hips))                 (E20)
+```
+
+   `P_v(hips)` is the VRM hips world/model position. If the source only has a translation channel
+   relative to the model root, `P_v(hips) = P_v,rest(hips) + u_channel`; the formula then reads
+   `P_s(hips) = P_s,rest(hips) + σ · u_channel`. (The VRM Animation spec's scaling factor is
+   `y_dst / y_src` with T-pose hips heights **[DOC]**, which is (E19); §7 discusses the choice.)
+6. SOMA joint positions by FK with the SOMA rest offsets: (E17) using `W_m,s`, `t_s`, root
+   `P_s(hips)`. Returns the 29 positions `P_s(j) − g` with `g = (P_s(hips).x, 0, P_s(hips).z)` for the
+   tensor, and model-space positions for validation.
+7. Encode the feature frame (§9.1) if the SOMA tensor is the output; or emit the canonical `Pose`
+   (`LocalRotations A_s(j) = W_m,s(p)ᵀ W_m,s(j)`, `RootTranslation = P_s(hips)`,
+   `JointPositions = P_s`).
+
+**Worked numbers** for the pose `N_v(leftUpperArm) = Rz(−45°)`, `N_v(leftLowerArm) = Ry(−90°)`, all
+other `N = I` on `humanis-default` (§12.5 T4) are in §12.5 and Appendix C.
+
+### 6.3 SOMA → VRM
+
+Input: SOMA pose — 30 global (model-space) rotations (from 6D, or directly), root hips position,
+and optionally the 29 positions. Steps:
+
+1. `Δ_s(j) = W_m,s(j) · O_s(j)ᵀ` for the 30 joints (if only 6D is available, reconstruct
+   `W_m,s(j)` with (E24) first; if only local rotations are available, FK first).
+2. For every mapped VRM bone `b_v` with SOMA counterpart `j_s`: `Δ_v(b_v) = Δ_s(j_s)`.
+3. VRM local rotations of mapped bones, with automatic handling of missing SOMA intermediates:
+   `N_v(b_v) = Δ_v(p_v(b_v))⁻¹ · Δ_v(b_v)`, where `Δ_v(p_v)` is the Δ of the VRM parent bone when it
+   is mapped, `I` for the root, and the nearest mapped ancestor's Δ if the parent is VRM-only
+   (VRM-only finger bones get `N = I` instead, step 4). Then `A_v(b_v) = O_v(p_v)ᵀ N_v(b_v) O_v(b_v)`.
+   This one rule covers:
+   - present `upperChest`: `N_v(upperChest) = Δ_s(Spine2)⁻¹ Δ_s(Chest) = N_s(Chest)`;
+   - absent `upperChest` (e.g. `humanis-wick`, chest↔Spine2, neck↔Neck1):
+     `N_v(neck) = Δ_s(Spine2)⁻¹ Δ_s(Neck1) = N_s(Chest) · N_s(Neck1)` — the missing SOMA `Chest`
+     rotation is absorbed into the VRM neck's local rotation, preserving the *world* deltas of the
+     mapped bones `chest` (SOMA Spine2) and `neck` (SOMA Neck1);
+   - absent `neck`: `N_v(head) = Δ_s(counterpart of head's VRM parent)⁻¹ Δ_s(Head)` =
+     `N_s(Chest) N_s(Neck1) N_s(Neck2) N_s(Head)` (or the equivalent shorter product);
+   - absent `chest` as well: the whole torso bend above SOMA Spine1 accumulates the same way.
+
+   Note on wording: DESIGN.md §3.3 says "the `Chest` rotation is composed into `chest`".
+   Composing it into the VRM `chest` would make the VRM chest's world delta equal to SOMA
+   `Chest`'s instead of SOMA `Spine2`'s, breaking the mapped `Spine2 ↔ chest` pair. The rule above
+   keeps every *mapped* bone's world orientation equal to its SOMA counterpart (the design's own
+   "visual posture of each bone in the source animation is in the same orientation as the
+   corresponding bone in the destination model") and puts the difference in the local rotation of
+   the next mapped descendant. Both choices leave neck/head world orientations exact; the rule
+   above is the one consistent with the mapping table. **[DERIVED]**
+4. VRM-only bones (fingers other than the four mapped distals, non-humanoid): `N_v = I`,
+   `A_v(b) = L_v(b)` (rest local rotation). `Jaw` when the VRM lacks it: dropped, diagnostic; its
+   rotation is not represented (the rest of the head is unaffected).
+5. Root translation (inverse of (E20)):
+
+```
+P_v(hips) = P_v,rest(hips) + (1/σ_s→v) · (P_s(hips) − P_s,rest(hips)),  σ_s→v = h_v,rest/h_s,rest   (E21)
+```
+
+6. FK on the VRM canonical skeleton → `W_m,v`, `P_v`; emit the canonical pose / VRMA channels
+   (local rotations for every humanoid bone; translation channel for `hips` only; eyes at rest
+   rotations; no scale).
+7. Optionally use the SOMA positions for validation only: the VRM cannot reproduce SOMA joint
+   positions (different proportions); compare world deltas and within-rig positions instead (§11).
+
+**Exactness [DERIVED, NUM]**: VRM → SOMA → VRM returns the same world delta and the same local
+rotation on every mapped joint (measured max 1.2e-6°, the `acos` precision floor of the angle
+metric; positions exact to 2.2e-17 m on the rest pose, the worked pose, a head/torso/leg pose of
+`humanis-default`, and two `humanis-wick` poses), and the VRM-only bones are at rest; SOMA → VRM →
+SOMA returns the same world delta on every mapped SOMA joint (0.000000° at six decimals over all
+1140 frames of the sample clip). The losses are SOMA's `Neck2` split
+(residual ≤ 4.93° on its local rotation; head position ≤ 5.52 mm on the clip; §10.1), the dropped
+SOMA `Jaw` rotation when the VRM has no jaw (≤ 0.568° on the clip; §10.4), and the end-marker
+positions (§10.3).
+
+### 6.4 Degenerate cases
+
+- **slerp split, 180° head rotation**: at exactly π the half-angle axis sign is ambiguous, but
+  `R(u, π/2) · R(u, π/2) = R(u, π)` either way, so the head still round-trips; choose `q` from the
+  matrix with `w ≥ 0` for determinism, or use the matrix-log/sqrt form.
+- **Numerical hygiene**: normalize every quaternion after every composition (error in a rest
+  quaternion is amplified by the FK chain); keep `slerp(I, q, 0.5)` in quaternion form
+  `q_half = normalize(1 + q)` when `q.w ≥ 0` (`q_half = (q.xyz/|q|, 1+|q.w|)` normalized), which is
+  exact and branch-free; a rotation of exactly 180° gives `q.w = 0` and `q_half = (q.xyz, 1)/√2`.
+- **Scale**: VRM forbids zero/negative scale on humanoid bones (scale components must be positive)
+  and requires positive uniform scale on the T-pose hierarchy; neither fixture has non-unit scale
+  on a humanoid bone. The adapter refuses non-positive or non-uniform humanoid scale with a named
+  diagnostic before any math runs; a uniform positive scale is factored out by normalising the
+  rotation part of the world matrix.
+
+## 7. Proportion compensation
+
+### 7.1 Measured dimensions
+
+Rest lengths from the canonical rest positions (metres) **[DATA]**:
+
+```
+rig               hips_y   height    thigh    shin     leg      upperArm  forearm  arm      shoulder-width  foot
+humanis-default   0.93466  1.70343   0.35915  0.40127  0.76042  0.22426   0.21645  0.44071  0.22306         0.12559
+humanis-wick      0.58000  1.42000   0.26000  0.24500  0.50500  0.20000   0.18000  0.38000  0.32000         0.10595
+SOMA-X            1.01282  1.7717¹   0.43229  0.42299  0.85528  0.28739   0.27094  0.55833  0.32959         0.14166
+```
+
+¹ SOMA-X height measured to `HeadEnd`; the SOMA neutral mesh height is 1.6840 m and its T-pose Hips
+are at 1.01282 m. `leg = thigh + shin`, `arm = upperArm + forearm`, `foot = |LeftToeBase − LeftFoot|`,
+`shoulder-width = |LeftArm.x − RightArm.x|`.
+
+Dimension ratios:
+
+```
+            hips_y   leg     arm     height
+wick / def  0.6205   0.6641  0.8622  0.8336
+SOMA / def  1.0836   1.1247  1.2669  1.0401
+SOMA / wick 1.7462   1.6936  1.4693  1.2477
+```
+
+### 7.2 Why a single global scale is wrong
+
+Proportions are not similar: `humanis-wick` is short-legged and large-headed (leg/height 0.356 vs
+default 0.446; SOMA 0.483), and SOMA's arms are long relative to its height (arm/height 0.315 vs
+default 0.259). Applying the height ratio to bone lengths:
+
+```
+source -> SOMA     height ratio   scaled leg vs SOMA leg      scaled arm vs SOMA arm
+humanis-default    1.0401         0.7909 vs 0.8553 (−7.5%)     0.4584 vs 0.5583 (−17.9%)
+humanis-wick       1.2477         0.6301 vs 0.8553 (−26.3%)    0.4741 vs 0.5583 (−15.1%)
+```
+
+Segment ratios `humanis-default → SOMA` differ even within a limb: thigh 1.2036, shin 1.0541,
+upper arm 1.2815, forearm 1.2517. So a single factor leaves bone lengths wrong by 5–26% and
+cannot preserve contacts or joint positions. Two rules follow:
+
+1. **Rotations** transfer exactly (§5) and do not use any scale.
+2. **Positions** are never transferred directly across rigs. They are either (a) produced by FK on
+   the target's own rest offsets (v0.1, and the only exact option for bone length preservation),
+   or (b) produced by scaling the source rest offsets per bone for a *synthesised* target skeleton
+   / Phase-3 IK (below).
+
+### 7.3 Per-bone scale and local translation scaling
+
+For a mapped bone `b` with rest offset `t_s(b)` in its parent's rest frame, let
+`L_s(b) = |t_s(b)|` and `L_t(b) = |t_t(b)|` be the parent→child rest lengths on each rig. The target
+rest offset whose rest direction equals the source rest direction (so that the target joint sits
+in the scaled direction of the source) is
+
+```
+t_t(b) = (L_t(b) / L_s(b)) · O_t(p)⁻¹ · O_s(p) · t_s(b)              (E22)
+L_t(b) / L_s(b)  = target parent→child length / source parent→child length
+```
+
+**[DERIVED]**: both sides are `|O_t(p) t_t| = L_t` and `O_t(p) t_t` parallel to
+`O_s(p) t_s = P_s(b) − P_s(p)`. If the two rests have the same orientation (`O_t(p) = O_s(p)`),
+(E22) is the plain `t_t = (L_t/L_s) t_s`. With a rest correspondence `U` (§5.4): choose `t_t` so that
+`O_t(p) t_t = (L_t/L_s) · U(b) · O_s(p) t_s`, i.e. `t_t = (L_t/L_s) O_t(p)⁻¹ U(b) O_s(p) t_s`.
+The per-bone scale for Phase-3 IK/contact work is `L_t(b)/L_s(b)` for each mapped parent→child
+segment; `LimbLengthRatio` in the canonical API returns it. In v0.1 the target skeleton already
+has its fixed rest offsets, so (E22) is used only when synthesising proportions; with FK on the
+target, bone lengths are constant by construction (validation §11).
+
+### 7.4 Root translation scaling
+
+The VRM Animation spec's rule applies to the hips translation: `σ = y_dst / y_src`, where `y` is
+the T-pose hips height, motivated by "the amount of movement will be proportional to the leg
+length; consider the height of the hips as the length of the leg" **[DOC how_to_transform_
+human_pose.md]**. In our terms (E19)–(E21):
+
+```
+σ_{s→t} = h_t,rest(hips) / h_s,rest(hips)
+P_t(t) = P_t,rest(hips) + σ_{s→t} · (P_s(t) − P_s,rest(hips))
+```
+
+- `humanis-default → SOMA`: σ = 1.01282 / 0.93466 = **1.0836**.
+- `humanis-wick → SOMA`: σ = 1.01282 / 0.58 = **1.7462**.
+- `humanis-default → humanis-wick`: σ = 0.58 / 0.93466 = **0.6205**.
+- `humanis-default ↔ humanis-wick` height ratio would be 0.8336; the leg ratio 0.6641. For root
+  motion the hip-height ratio is the documented choice; the height ratio is wrong by 34% for wick
+  and the leg ratio by 7%. Horizontal displacement uses the same σ (uniform scaling of the
+  displacement, not of the rest height): a 0.30 m step of a wick-sized character maps to
+  0.524 m of SOMA root translation under σ = 1.7462.
+- Vertical: the target's rest hip height replaces the source's; vertical root displacement is
+  scaled by the same σ. For ground-planted poses, §11's ground alignment sets the height
+  explicitly instead.
+
+### 7.5 Position consequences
+
+Even with exact rotations, world joint positions of the two rigs differ because rest offsets and
+rest heights differ: at rest, SOMA `LeftHand` is at x = 0.72357 m vs `humanis-default` leftHand
+0.55097 m (17.3 cm), SOMA `Head` at y = 1.61126 m vs default 1.43351 m (17.8 cm). Cross-rig
+position error is therefore not a valid test; use it within a rig after a round trip, or normalise by
+proportions. The design's `≤ 1 cm` joint-position bar is a **within-rig round-trip** bar.
+
+</br>
+
+## 8. SOMA 6D rotation ↔ matrix ↔ quaternion ↔ VRM rotation
+
+### 8.1 Forward and inverse
+
+**Forward (matrix → 6D), SOMA model space [DOC soma_model.md, kernels.py]**:
+
+```
+R = joint's rotation matrix in SOMA model space (columns are the joint's local x, y, z axes)
+d = (R00, R10, R20,  R01, R11, R21)   = (R·e_x, R·e_y)                    (E23)
+```
+
+**Inverse (6D → matrix, the decoder's formula) [DOC kernels.py]**:
+
+```
+x_raw = d[0:3]; y_raw = d[3:6]
+x = x_raw / |x_raw|
+z = normalize( cross(x, y_raw) )
+y = cross(z, x)
+R = [x  y  z]        (columns)                                            (E24)
+```
+
+(E24) is Gram–Schmidt on the first two columns **[DERIVED]**: `|x| = 1`, `z ⊥ x`, `y = z × x` is a
+unit vector with `y = normalize(y_raw − (y_raw·x)x)`, and `x × y = z`, so `R ∈ SO(3)` with
+determinant `+1` (right-handed). The sign convention is the cross product `z = x × y_raw`, not
+`y × x`; a left-handed input matrix is projected onto the nearest proper rotation instead of being
+reproduced. **[NUM]**: 2000 random rotations, round-trip max angle error 2.1e-6°; 180° rotations about
+X, Y, Z and (1,1,1) reconstruct exactly (0°, det +1); the left-handed matrix `diag(1,1,−1)`
+reconstructs to a det +1 matrix 90° from the mirrored rotation; feeding 5-decimal-rounded 6D values
+(max 5e-6 per component) reconstructs to ≤ 4.9e-4°.
+
+Guard: if `|cross(x, y_raw)| < 1e-8` (degenerate input, never valid SO(3) data because col1 ⊥
+col0), pick a deterministic unit vector perpendicular to `x` and continue; record a diagnostic.
+
+### 8.2 Quaternion conversion and packing
+
+- SOMA feature tensors contain **no quaternions**; the 6D is the storage form. SOMA-X's sidecar
+  conventions state `quaternion_order: xyzw` for its runtime data and `matrix_layout: row_major`,
+  `rotation_matrix_handedness: right_handed`, `up_axis: +Y`, `forward_axis: +Z` **[DOC
+  SOMA_procedural_transforms.json]**. The SOMA motion features use 6D only.
+- VRM/glTF node and animation rotations are quaternions in the order **(x, y, z, w)** with w the
+  scalar **[DOC glTF §5.25.6, §5.7.2]**. `System.Numerics.Quaternion` is `(X, Y, Z, W)`; its
+  product `a * b` composes as `R(a) R(b)`.
+- Canonical rotation conversion chain:
+
+```
+SOMA 6D --(E24)--> R --> q(R) --> canonical Quaternion --R(q)--> R --(E23)--> SOMA 6D
+VRM node.rotation / animation rotation channel (x,y,z,w) --> q (already canonical)
+```
+
+- `R → q` uses the largest-diagonal branch; the result is normalized; `q` and `−q` are the same
+  rotation. Normalize after every multiply. Sign continuity between frames: flip `q` when
+  `q_prev · q_curr < 0`. Angle metric: `2 acos(min(1, |q₁·q₂|))`.
+- The 6D encodes both the limb axis and the twist (unlike a direction-only 3-vector): the first
+  column is the joint's x axis, the second its y axis; the third is `x × y`. Two 6D values that
+  differ by the sign of the second column represent different rotations (twist by 180°), and the
+  reconstruction is continuous across 180° rotations (verified above).
+
+## 9. Joint positions vs rotations; forward kinematics and the SOMA tensor
+
+### 9.1 Forward kinematics and inverse
+
+For a canonical skeleton with rest local translations `t` and rest world orientations `O`, a pose
+`(A, P_root)`: (E16)–(E17) in §6.1. Explicitly, in model space:
+
+```
+P(b)  = P(p) + W_m(p) · t(b)            (no scale; t(b) = O(p)ᵀ (P_rest(b) − P_rest(p)))
+P(root) = P_root
+A(b)  = W_m(p)ᵀ · W_m(b)                (root: A(root) = W_m(root))       (E25)
+```
+
+Positions are a function of rotations **and** the skeleton's rest offsets; rotations are not a
+function of positions. Every joint is a rigid child of its parent's *posed* frame; no translation
+is animated except the root (`hips`). The SOMA motion representation follows the same model: the
+decoder sets `A_j = W_m(parent)ᵀ W_m(j)` and keeps each joint's rest translation **[DOC kernels.py]**.
+
+### 9.2 SOMA feature frame encode
+
+Given a SOMA pose `(W_m(j), P(Hips), t_s)` in model space (`j = 0..29`, order of §3.3) **[DOC
+kernels.py; formulas restated here]**:
+
+```
+g = (P(Hips).x, 0, P(Hips).z)                                    (root ground position, E26)
+pos[3·(j−1) + 0..2] = P(j) − g            for j = 1..29           (E27)
+rot6d[87 + 6·j + 0..5] = (W_m(j)·e_x, W_m(j)·e_y)  for j = 0..29  (E28)
+θ = heading from leg positions, (E3), using P(RightLeg), P(LeftLeg)
+global_root_values = [P(Hips).x, P(Hips).y, P(Hips).z, cos θ, sin θ]   (E29)
+local_root_values  = [wrap(θ_next − θ)·30,
+                     (P_next(Hips).x − P(Hips).x)·30,
+                     (P_next(Hips).z − P(Hips).z)·30,
+                     P(Hips).y]                                   (E30)
+wrap(x) = atan2(sin x, cos x) ∈ (−π, π]
+```
+
+- `local_poses` length is 87 + 180 = 267. The root's rotation is `rot6d[87..92]`; there is no
+  position entry for Hips (its position is the root feature).
+- `local_root_values` is the next-frame delta (zero at the last context and last target pose by
+  construction **[DOC kernels.py]**); the height feature is the current root height, not a delta.
+- The ground position `g` uses the **aligned** frame when alignment is non-identity; with identity
+  alignment it is model space as written.
+
+### 9.3 Decode and reconstruction
+
+MotionBricks decodes a predicted frame with the root position and the 30 6D rotations only:
+
+```
+R_0 = 6D→R(rot6d at 87)            (Hips global rotation)
+root local transform = (P(Hips), R_0)         in SOMA model space
+for j = 1..29:  A_j = R_parent(j)ᵀ · R_j ; local translation = rest t_s(j)
+W_m(j) = R_j ; P(j) = FK from root and A_j, t_s
+```
+
+**[DOC kernels.py]**; re-encoding the decoded pose reproduces the root features and the 6D
+rotations exactly and the FK positions to floating-point precision. For a pose encoded from our
+adapter (positions produced by the same FK), decode reproduces all positions at machine precision
+**[NUM]**: max position error 0 and max rotation error 0 on the §12.5 worked pose. For a **real
+SOMA motion** (the sample clip), the 87 positions include the four finger end markers whose
+positions come from finger chains that are not in the 30-joint tree: reconstructing them from the
+30-joint tree (collapsed parent = hand) deviates from the clip's true end-marker positions by up to
+**3.05 cm** (left thumb), **6.30 cm** (left middle), **2.29 cm** (right thumb), **5.13 cm** (right
+middle) over the 1140-frame idle clip (every 3rd frame) **[NUM]**. This is a property of the
+30-joint subset, not an implementation error; §10.3 covers how to handle it.
+
+### 9.4 Worked values (real samples)
+
+- Sample clip frame 0 (`idle_loop_001__A268.bvh`, 78 joints, cm→m) **[DATA]**: Hips position
+  `(−0.00074, 0.99320, −0.02631)` m; root ground `g = (−0.00074, 0, −0.02631)`; heading from legs
+  `θ = 4.2941°` → `cos = 0.99719, sin = 0.07488`; `global_root_values[0] =
+  [−0.00074, 0.99320, −0.02631, 0.99719, 0.07488]`; `local_root_values[0] =
+  [0.00148 rad/s, −0.00000 m/s, 0.00224 m/s, 0.99320 m]`. The clip's Root node is static and Hips
+  carries the translation channels; the 30-joint model's root is Hips.
+- SOMA rest pose (Appendix A): `g_rest = (−0.00005, 0, 0)` m, so the 29 rest position vectors are
+  `P_rest(j) − g_rest`: e.g. Spine1 `(−0.00013, 1.06285, −0.00105)`, Head `(−0.00195, 1.61126,
+  0.02831)`, LeftHand `(0.72362, 1.44214, −0.01264)`, LeftToeBase `(0.10044, 0.02287, 0.15914)`.
+  The 30 rest 6D values are the `rot6d` column of Appendix A (they are the first two columns of
+  the SOMA T-pose world orientations `O`).
+- SOMA rest FK check: rest local translations × rest world orientations reproduce the Appendix A
+  positions with max error 2.1e-7 m and 0° **[NUM]**.
+
+### 9.5 What positions can and cannot be derived
+
+- For our adapter's VRM → SOMA conversion, all 29 positions come from FK on the 30-joint canonical
+  SOMA skeleton (E27). That is self-consistent with the emitted 6D rotations for all joints except
+  the four end markers, where the canonical tree assumes the finger chain is straight.
+- For SOMA → VRM, SOMA's positions are **not** used to drive the VRM (the VRM has its own bone
+  lengths); they can be used to validate rotation-driven FK on the SOMA rig itself, and the four
+  end-marker positions carry information (finger curl) that the 30-joint rotations do not. If a
+  downstream consumer needs that information on the VRM side, it must map it through VRM's finger
+  chain (Phase 3; v0.1 leaves the intermediate finger bones at rest).
+- The 90 output velocity features (`pred_global_motions[272..362]`) are per-joint 3-vectors in model
+  order; the MotionBricks decoder ignores them. They are not produced by our adapter.
+
+</br>
+
+## 10. What cannot be exact: mapping consequences
+
+### 10.1 Neck chain and the interpolated `Neck2`
+
+- **Algebra.** VRM has `neck → head`; SOMA has `Neck1 → Neck2 → Head`. In rest-normalised space:
+  on VRM → SOMA copy `N_s(Neck1) = N_v(neck)` and split the head's normalised rotation
+  `N_h = N_v(head) = Δ_v(neck)⁻¹ Δ_v(head)` as
+  `N_s(Neck2) = slerp(I, N_h, ½)`, `N_s(Head) = slerp(I, N_h, ½)`. Because a rotation is a
+  one-parameter subgroup, `N_s(Neck2) N_s(Head) = N_h`, so
+  `Δ_s(Head) = Δ_s(Neck1) N_h = Δ_v(head)` exactly, and `Δ_s(Neck1) = Δ_v(neck)` exactly. The half
+  split is the equal-angle split about the axis of `N_h`; it is the only split with equal angles.
+  On SOMA → VRM: `N_v(neck) = N_s(Neck1)`, `N_v(head) = N_s(Neck2) N_s(Head)`; if the VRM has no
+  `neck`, the product goes onto `head`: `N_v(head) = Δ_v(chest)⁻¹ Δ_v(Head) = N_s(Chest) N_s(Neck1)
+  N_s(Neck2) N_s(Head)` (with `N_s(Chest) = I` when the torso is 1:1). **[DERIVED]**, verified as exact
+  (`0.000000°`) on the worked pose and all clip frames.
+- **Loss on SOMA → VRM → SOMA.** A SOMA pose has a real `Neck2` rotation; the VRM round trip
+  re-splits `N_h` equally, changing `Neck2`'s local rotation by
+  `α = angle(N_s(Neck2), slerp(I, N_h, ½))` while leaving `Neck1` and `Head` world deltas exact.
+  Measured over the 1140-frame sample clip **[NUM]**: `α` up to **4.930°**, `Head` world rotation
+  change **0.000°**, `Head` joint position error max **5.52 mm**, mean **4.20 mm**. Theoretical
+  worst case for a pure head rotation of `θ` with `N_s(Neck2) = I`: the `Neck2` world orientation
+  differs by `θ/2`, moving the Head joint on a lever `L = 0.06433 m` (Neck2→Head); the position
+  error is `2 L sin(θ/4)`: **3.33 cm** at a 60° nod (measured 0.03330 m); for a 60° yaw about the
+  neck axis the measured error is 0.98 cm (the offset is partly along the axis). If a tighter
+  bar is needed, carry the real `Neck2` rotation through a side channel or keep the SOMA solve.
+- **No mathematical loss on VRM → SOMA → VRM**: the split is undone by the product, so the VRM
+  head/neck rotations return exactly (`0.000000°`).
+
+### 10.2 Spine chain and the missing `upperChest` (e.g. `humanis-wick`)
+
+- Present `upperChest` (humanis-default): `Spine1↔spine`, `Spine2↔chest`, `Chest↔upperChest` —
+  every mapped world delta is exact; no loss.
+- Absent `upperChest` (humanis-wick): SOMA `Chest` has no VRM bone. Rule (§6.3 step 3): preserve the
+  mapped bones' world deltas (`spine` = SOMA `Spine1`, `chest` = SOMA `Spine2`, `neck` = SOMA
+  `Neck1`, `head` = SOMA `Head`), which puts the missing SOMA `Chest` rotation into the VRM neck's
+  local rotation:
+  `N_v(neck) = Δ_s(Spine2)⁻¹ Δ_s(Neck1) = N_s(Chest) · N_s(Neck1)`.
+  `neck` and `head` world orientations are then exact; `chest` matches SOMA `Spine2`; SOMA `Chest`'s
+  own world orientation has no VRM counterpart. The pivot difference: a SOMA `Chest` rotation
+  swings Neck1/Head about the SOMA Chest joint, which is 0.07594 m above Spine2; the VRM applies
+  the same rotation at its neck joint (0.140 m above chest in wick), so the neck/head *positions*
+  follow the VRM skeleton's own pivot. In v0.1 positions are target-rig positions anyway; the
+  world orientations of the mapped bones are exact. VRM → SOMA for wick: SOMA `Chest` gets `N = I`
+  and `Δ_s(Chest) = Δ_s(Spine2) = Δ_v(chest)`, which makes `Δ_s(Neck1) = Δ_v(neck)` exact; no
+  loss. Note the wording difference from DESIGN.md §3.3 discussed in §6.3 (fold into the next
+  mapped descendant, not into `chest`, to keep the `Spine2↔chest` pair exact).
+
+### 10.3 Fingers and the four end markers
+
+- SOMA's 30-joint subset has no finger chain. In SOMA-X's 78-joint rig the end markers have 3
+  (thumb: Thumb1, Thumb2, Thumb3) and 4 (middle: Middle1…Middle4) parent joints; the 30-joint
+  layout keeps only the end marker's global rotation and position. Rest distances **[DATA]**:
+
+```
+                 hand → thumb end (m)   hand → middle end (m)
+SOMA-X           0.13573                0.19031
+humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
+```
+
+- **Mapping.** `LeftHandThumbEnd ↔ leftThumbDistal`, `LeftHandMiddleEnd ↔ leftMiddleDistal` (and
+  right). The end marker's world delta is copied to the VRM distal bone (`Δ_v(distal) = Δ_s(end)`),
+  so the *orientation* of the fingertip segment matches; the intermediate VRM finger bones
+  (`thumbMetacarpal`, `thumbProximal`, `middleProximal`, `middleIntermediate`) stay at rest, so the
+  VRM fingertip's *position* stays at its rest-chain location, and SOMA's fingertip position (which
+  encodes the real finger curl) is not represented. This cannot be exact: the 30-joint rotations
+  do not determine the intermediate finger rotations, and the two rigs' chain lengths differ
+  (0.1357 m vs 0.0907 m for the thumb).
+- **Measured [NUM]**: over the sample clip, the collapsed-tree end-marker offset from the hand
+  differs from the true end-marker offset by up to **3.05 cm** (left thumb), **6.30 cm** (left
+  middle), **2.29 cm** (right thumb), **5.13 cm** (right middle). Consequences: (a) SOMA → VRM →
+  SOMA cannot reproduce the end-marker *positions* (they are recomputed from the collapsed tree
+  if one re-encodes); (b) VRM → SOMA writes the collapsed-tree positions, i.e. an uncurled finger
+  chain — consistent with the emitted 6D rotations, which put all finger curl in the end marker.
+  If a consumer needs the true SOMA end-marker positions, pass them from the SOMA side; the VRM
+  side does not have them in v0.1.
+
+### 10.4 Jaw and eyes
+
+- **Jaw**: `Jaw ↔ jaw` when present. Neither fixture has a jaw; on SOMA → VRM the SOMA Jaw rotation
+  is dropped with a diagnostic (`N_jaw = I`), and its world orientation changes from the clip
+  value to the Head's delta; measured over the clip: max **0.568°** (frame 0: 0.568°). The Jaw joint
+  position still follows Head. On VRM → SOMA, SOMA Jaw gets `N = I` (rigid with Head).
+- **Eyes**: `LeftEye ↔ leftEye`, `RightEye ↔ rightEye` when present. `humanis-default` has both
+  (canonical rest rotation 180° about `(0, 1, 1)/√2`; node-local 158.53° because of the eye adjust
+  node); `humanis-wick` has neither → dropped with a diagnostic. `VRMC_vrm_animation` cannot define
+  or animate eye bones (gaze is `lookAt`), so a `.vrma` export writes them at rest; the canonical
+  pose keeps the mapped eye rotation. The sample clip's eye rotations are small but nonzero; no
+  error is measured for the canonical pose since the mapping is 1:1 on default, and for wick the
+  eyes are absent by design.
+
+### 10.5 Toes and VRM-only bones
+
+- **Toes**: `LeftToeBase ↔ leftToes`, `RightToeBase ↔ rightToes`; present in both fixtures (rest
+  heights in §11). SOMA foot-contact features use `LeftFoot`, `LeftToeBase`, `RightFoot`,
+  `RightToeBase`; a VRM without toes reports the contact joints as absent (none of the fixtures).
+- **VRM-only bones**: in `humanis-default`, 26 humanoid finger bones are VRM-only; in
+  `humanis-wick` there are none. They keep their rest local rotations; any animation on them is
+  lost in VRM → SOMA (and is at rest after a round trip). Non-humanoid nodes (hair, face adjust,
+  scene root) are never touched.
+
+### 10.6 Exactness summary
+
+| Quantity | VRM → SOMA | SOMA → VRM | Round trip |
+| --- | --- | --- | --- |
+| world orientation delta of mapped joints | exact (0°) | exact (0°) | exact (0°) |
+| local rotation of mapped joints | — | exact (0°) | VRM exact; SOMA mapped exact except Neck2 |
+| world orientation of `Head`, `Neck1`/`neck` | exact | exact | exact |
+| SOMA `Neck2` local rotation | set to half split | — | loses real split: ≤ 4.93° on clip; head position ≤ 5.52 mm (worst case 3.33 cm at 60° nod) |
+| SOMA `Jaw` rotation | `N=I` | dropped if no VRM jaw | ≤ 0.568° on clip (when VRM lacks jaw) |
+| SOMA `Chest` rotation with VRM lacking `upperChest` | absorbed (`N=I`) | into next mapped descendant's local rotation | world delta of neck/head exact; SOMA Chest has no VRM bone |
+| finger end-marker positions | collapsed-tree (uncurled) | not representable on VRM | ≤ 6.30 cm on clip (recomputed vs true) |
+| VRM-only finger rotations | dropped | rest | intended loss |
+| VRM joint positions | — | target-rig FK | exact within the rig |
+
+</br>
+
+## 11. Contact, ground alignment and validation metrics
+
+### 11.1 Ground plane and contact-joint rest heights
+
+Both formats define the ground as Y = 0 in model space: VRM 1.0 requires the T-pose model grounded at
+Y = 0 (mesh sole), and SOMA's model space has the XZ ground plane with the root's ground position
+at Y = 0 **[DOC]**. Measured rest heights of the four SOMA contact joints (and the VRM toe/ankle
+bones) above the ground plane **[DATA]**:
+
+```
+rig / joint        left ankle   left toe   right ankle  right toe   mesh min y
+humanis-default    0.13525      0.07621    0.13525      0.07621     −0.000135
+humanis-wick       0.05500      0.02000    0.05500      0.02000      0.000000
+SOMA-X v0.2.0      0.07347      0.02287    0.07383      0.02304      0.000000
+```
+
+(`humanis-default` leftFoot 0.13525, leftToes 0.07621; SOMA LeftFoot 0.07347, LeftToeBase 0.02287.)
+Consequence: a fixed world-Y threshold such as `y < 0.02 m` is wrong across rigs (the ankle is 5.5–
+13.5 cm above the ground); contact tests must be relative to a per-rig contact reference height
+`h_c(j)` equal to the joint's T-pose height (or a per-clip calibrated planted height).
+
+### 11.2 Geometric contact rule (for validation) and the model's own contact output
+
+MotionBricks's foot-contact columns are learned confidences in [0, 1] clamped by the engine, with
+column order left heel, left toe, right heel, right toe mapped to `LeftFoot`, `LeftToeBase`,
+`RightFoot`, `RightToeBase` **[DOC]**. They are not a thresholded function of height/velocity. For
+validation we define our own rule **[DERIVED]**:
+
+```
+planted(j, t)  ⇔  y_j(t) − h_c(j) ≤ h_tol   AND   |P_j(t) − P_j(t−Δt)| / Δt ≤ v_tol     (E31)
+h_tol = 0.02 m, v_tol = 0.15 m/s   (proposed defaults)
+```
+
+Evidence from the real sample clip (1140 frames, 120 fps) **[NUM]**:
+
+```
+joint          rest_y   y min     y p50     y max     speed p50   speed p95   speed max   planted (E31)
+LeftFoot       0.07347  0.05839   0.05884   0.05970   0.0034      0.0089      0.0156      1140/1140
+LeftToeBase    0.02287  0.01415   0.01437   0.01468   0.0033      0.0083      0.0142      1140/1140
+RightFoot      0.07383  0.05774   0.05830   0.05928   0.0035      0.0088      0.0174      1140/1140
+RightToeBase   0.02304  0.01221   0.01247   0.01278   0.0034      0.0089      0.0150      1140/1140
+```
+
+(y in metres above the ground plane; speed in m/s.) The idle clip stands 1.2–1.5 cm below the
+T-pose contact heights (Hips 0.99099–0.99417 m vs rest 1.01282 m) and is planted throughout; the
+proposed tolerance covers it. A clip with real lift-off would separate from these thresholds; a
+producer that uses a different tolerance must state it. Note that the grounding shift below should
+use the contact joints that are already near contact, not the absolute minimum only.
+
+### 11.3 Ground alignment
+
+For a pose in model space, with `C` the set of planted contact joints (or all four contact joints
+when none is flagged):
+
+```
+Δy = − min_{j∈C} ( y_j − h_c(j) )            (shift root, then re-run FK)   (E32)
+P(Hips).y ← P(Hips).y + Δy
+```
+
+Because every joint is rigidly attached to the root, shifting the root translates all joints by
+(E32), leaves all rotations unchanged, and moves each contact joint to its reference height minus
+any relative offset. For SOMA features, the shift changes `global_root_values[1]` (and
+`local_root_values[3]`); it must be applied before computing the 29 positions if they are
+relative to the shifted root (the `g` XZ projection is unaffected). The round-trip error of the
+alignment itself is zero on a rig whose rest heights are the reference. VRM's mesh sole height is
+not readable from bones alone (the spec says the sole depends on the mesh appearance; for these
+fixtures mesh min y is 0 within 0.135 mm **[DATA]**). **Ground alignment and contact preservation
+are Phase 3 in DESIGN.md; v0.1 measures contact preservation but does not enforce it.**
+
+### 11.4 Validation metrics and pass bars (DESIGN.md §4.5)
+
+Quoted bars (all metrics computed on the canonical skeleton, reported per joint and as a maximum):
+
+| Metric | Definition | Unit | v0.1 pass bar |
+| --- | --- | --- | --- |
+| Pose reconstruction error | max angle between the source joint's world rotation and the pose reconstructed after a round trip (VRM → SOMA → VRM), over the mapped joints | degrees | ≤ 1.0° |
+| Joint position error | max distance between a joint's source world position and its round-trip position, over the mapped joints | metres | ≤ 0.01 m |
+| Bone length preservation | max relative change of any parent→child bone length between rest and posed target | ratio | ≤ 1e-4 |
+| Contact preservation | for each SOMA contact joint, the change in height (Y) of the joint between source and target pose when the source marks it in contact | metres | ≤ 0.01 m (v0.1: measured; enforced in Phase 3) |
+| Round-trip consistency | the above three metrics computed on the round trip, per joint and as a maximum | degrees / metres | same bars |
+| Rest-pose identity | retargeting a rest pose to another rig and back returns the rest pose | degrees | ≤ 1e-3° |
+
+Explicit definitions for implementation **[DERIVED]**:
+
+```
+rotation error(b)  = 2·acos( clamp( |q_source(b) · q_roundtrip(b)|, 0, 1 ) )  in degrees
+position error(b)  = || P_source(b) − P_roundtrip(b) ||₂   in metres
+bone length ratio(b) = ||P(child) − P(parent)|| / L_rest(parent, child)   (must be 1 ± bar)
+rest identity       = max_b rotation error(b) for rest → other → rest
+```
+
+- Use the **sign-invariant** quaternion metric (or the matrix trace form); never compare quaternion
+  components directly without fixing the sign.
+- Cross-rig position comparison is not a valid test (§7.5): compare positions only within one rig
+  (round trip or after re-encoding), or compare scaled positions with a named scale rule.
+- Where a tolerance is a test assertion, remember 5-decimal table values reconstruct rotations to
+  ≤ 4.9e-4°; choose 1e-3° (or compare at full precision from the fixtures) rather than 1e-6°.
+
+### 11.5 Measured validation results (real data)
+
+| Test | Input | Result |
+| --- | --- | --- |
+| Rest-pose identity | `humanis-default` rest → SOMA → default (and `humanis-wick` rest → SOMA → wick) | rotation 1.2e-6° (float `acos` floor), positions 0; **PASS** ≤ 1e-3° |
+| VRM → SOMA → VRM, worked pose (§12.5 T4) | default + arm/elbow pose | mapped rotation error 1.2e-6° (float floor), mapped position error 0 (2.2e-17 m); **PASS** |
+| SOMA → VRM → SOMA, real clip | 1140 frames of `idle_loop_001__A268.bvh` | 28 mapped joints rotation 0.000000° (six decimals); `Neck2` local rotation change ≤ 4.930°; `Head` world rotation 0.000000°, `Head` position error ≤ 5.52 mm (mean 4.20 mm); `Jaw` rotation change ≤ 0.568°; end-marker positions ≤ 6.30 cm (recomputed); positional bar 1 cm **PASS for Head** but worst-case 3.33 cm at a 60° nod |
+| Bone-length preservation | any mapped target pose | 0 (target rest offsets fixed; FK is rigid); **PASS** ≤ 1e-4 |
+| Rest FK consistency | Appendix A and B rest tables | max position residual 2.1e-7 m (SOMA), 5.4e-7 m (default), 1.2e-16 m (wick); **PASS** |
+| 6D round trip | 2000 random rotations | ≤ 2.1e-6°; **PASS** |
+
+Note the bars that fail a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`
+can move the Head joint 3.33 cm (> 1 cm) because of the interpolated `Neck2` rule. On the available
+idle clip the error is ≤ 5.52 mm, inside the bar. A test with a large head rotation should either
+allow the documented worst case or carry `Neck2` separately (Phase 3).
+
+</br>
+
+## 12. Implementation contract
+
+### 12.1 Canonical types: which space each field is in
+
+| Field / type | Space and units | Notes |
+| --- | --- | --- |
+| `JointDefinition.RestPosition` (`t`) | parent's **rest local** frame, metres | equals node translation only if no non-humanoid node intervenes |
+| `JointDefinition.RestRotation` (`L`) | parent's **rest local** frame, unit quaternion (x,y,z,w) | `L = O(p)ᵀ O(b)`; root `L = O(root)` |
+| `SkeletonDefinition.Joints` | ordered parents-before-children; `RootIndex` = Hips index 0 | invariants in DESIGN §3.1 |
+| `Pose.LocalRotations[b]` (`A`) | relative to the parent's **posed** frame, unit quaternion | node-local rotation; `A(root) = W_m(root)` |
+| `Pose.RootTranslation` | **model** space, metres | `P(hips)`; only translated joint |
+| `Pose.JointPositions[b]` | **model** space, metres | optional; from (E17) |
+| derived `O[b]`, `W_m[b]` | **model** space rotations | rest and posed world orientations |
+| derived `Δ[b] = W_m[b] O[b]ᵀ` | **model** space rotation | world orientation delta; identity at rest |
+| derived `N[b] = O(p) A(b) O(b)ᵀ` | rest-normalised local rotation | equals `Δ(p)ᵀ Δ(b)` |
+| SOMA 6D (`rot6d[j]`) | SOMA **model** space global rotation | first two columns of `W_m(j)` |
+| SOMA 29 positions | SOMA **model** space, relative to `(Hips.x, 0, Hips.z)` | metres |
+| SOMA root features | SOMA **model** space; heading in radians via cos/sin | `[x,y,z,cosθ,sinθ]`, `[θ̇,ẋ,ż,y]` |
+| VRM `.vrma` rotation channels | glTF node local rotation `(x,y,z,w)` | relative to parent's posed frame |
+| VRM `.vrma` hips translation | glTF node translation, metres | relative to the model root |
+
+### 12.2 Constants
+
+```
+SOMA30 (model order, 30):
+ 0 Hips, 1 Spine1, 2 Spine2, 3 Chest, 4 Neck1, 5 Neck2, 6 Head, 7 Jaw, 8 LeftEye, 9 RightEye,
+ 10 LeftShoulder, 11 LeftArm, 12 LeftForeArm, 13 LeftHand, 14 LeftHandThumbEnd, 15 LeftHandMiddleEnd,
+ 16 RightShoulder, 17 RightArm, 18 RightForeArm, 19 RightHand, 20 RightHandThumbEnd, 21 RightHandMiddleEnd,
+ 22 LeftLeg, 23 LeftShin, 24 LeftFoot, 25 LeftToeBase, 26 RightLeg, 27 RightShin, 28 RightFoot, 29 RightToeBase
+SOMA parent indices (30-tree): see Addition A1 in §4.1
+SOMA contact joints: LeftFoot, LeftToeBase, RightFoot, RightToeBase  (output columns 0,1,2,3)
+SOMA sample rate 30 Hz; poses per token 4; context 4; target capacity 4; tokens 6..16; boundary frames 3
+local_poses size 267:  positions 0..86 (joint j=1..29 at 3*(j-1)), rot6d 87..266 (joint j at 87+6*j)
+pred_global_motions size 366: root 0..4, positions 5..91, rot6d 92..271, velocities 272..361, contacts 362..365
+heading alignment default (1, 0) in (x, z) = +X
+contact thresholds (proposed): h_tol = 0.02 m, v_tol = 0.15 m/s
+6D orthonormalisation singular guard: |x × y_raw| < 1e-8
+table tolerance: 1e-4 per quaternion / position / 6D component; angle assertions 1e-3°
+pass bars: DESIGN §4.5 (quoted in §11.4)
+```
+
+### 12.3 Formula sheet (all equations used by the implementation)
+
+| # | Formula | Use |
+| --- | --- | --- |
+| E1–E3 | `θ = atan2(forward.x, forward.z)`; `forward = up × normalize((RightLeg−LeftLeg)_xz)` | heading |
+| E4–E5 | VRM spec `N = W L⁻¹ A W⁻¹`, `B = L W⁻¹ N W` | authoritative pose compatibility |
+| E6–E9 | `N = O(p) A O(b)ᵀ = Δ(p)ᵀ Δ(b)`; `A = O(p)ᵀ N O(b)` | normalisation |
+| E10–E12 | `Δ_t = Δ_s`; `W_m,t = Δ_s O_t`; `A_t = O_t(p)ᵀ N_s O_t(b)` | transfer |
+| E13 | `A_t = L_t L_s⁻¹ A_s` (DESIGN §4.4; only when `K δ = δ K`) | **do not use cross-rig** |
+| E14 | `Δ_t = U Δ_s U⁻¹` with rest correspondence `U` | A-pose/T-pose rest alignment |
+| E15–E18 | rest FK; pose FK; `Δ = W_m Oᵀ` | skeleton/pose |
+| E19–E21 | `σ = h_target_hips_rest / h_source_hips_rest`; root scaling both ways | root motion |
+| E22 | `t_t(b) = (L_t/L_s) O_t(p)ᵀ O_s(p) t_s(b)` | per-bone translation scaling |
+| E23–E24 | 6D ↔ rotation matrix | SOMA transfer |
+| E25 | `A(b) = W_m(p)ᵀ W_m(b)` | local from world |
+| E26–E30 | SOMA ground position, positions, 6D, root features | tensor encode |
+| E31–E32 | contact rule; ground alignment shift | contacts |
+| §8.2 | `q` order `(x,y,z,w)`; sign continuity; angle metric | quaternions |
+
+### 12.4 Pseudo-code for the core
+
+```
+// ---- build a canonical skeleton (VRM adapter) ----
+for each humanoid bone b in node order with its nearest humanoid ancestor p:
+    O[b] = rest world rotation from the node chain;  P[b] = rest world position
+    assert det(O[b]) > 1 - 1e-6 and det(O[b]) < 1 + 1e-6
+    t[b] = O[p]^T (P[b] - P[p])          // p absent: t[root] = P[root]
+    L[b] = O[p]^T O[b]                   // p absent: L[root] = O[root]
+assert toe.z > foot.z on both feet (forward test)
+build P_rest by FK (E15); check against P to 1e-6 m
+
+// ---- VRM pose -> SOMA pose ----
+FK_VRM(A_v, P_v_root): Wm_v, P_v by (E16)-(E17)
+for b in VRM: Delta_v[b] = Wm_v[b] * transpose(O_v[b])
+for b in VRM (non-root): N_v[b] = transpose(Delta_v[parent(b)]) * Delta_v[b]   // = O_v(p) A_v O_v(b)^T
+for mapped (v, s): N_s[s] = N_v[v]
+for unmapped s: N_s[s] = I
+N_h = N_v[head]
+N_s[Neck2] = slerp_half(N_h);  N_s[Head] = slerp_half(N_h)      // both = normalize(1 + q) if q.w>=0
+Delta_s[j]: by hierarchy Delta_s[root] = N_s[root] (root: N = Delta); Delta_s[j] = Delta_s[parent] * N_s[j]
+for j in SOMA30: Wm_s[j] = Delta_s[j] * O_s[j]; rot6d[j] = cols 0,1 of Wm_s[j]
+P_s[Hips] = P_s_rest[Hips] + sigma * (P_v[Hips] - P_v_rest[Hips]), sigma = h_s_hips_rest / h_v_hips_rest
+P_s[j] = P_s[parent] + Wm_s[parent] * t_s[j]                    // FK on the 30-joint tree
+encode frame: g = (P_s[Hips].x, 0, P_s[Hips].z); pos = P_s[j]-g (j=1..29); root features (E29)-(E30)
+
+// ---- SOMA pose -> VRM pose ----
+Wm_s[j] = 6D->R(rot6d[j]) or given global rotation     // (E24)
+Delta_s[j] = Wm_s[j] * transpose(O_s[j])
+for mapped (v, s): Delta_v[v] = Delta_s[s]
+for topo VRM bones: N_v[b] = (parent mapped ? Delta_v[p] : I or nearest mapped ancestor Delta) ^T * Delta_v[b]
+                    // root: N_v[root] = Delta_v[root]; VRM-only finger bones: N_v = I
+A_v[b] = O_v(p)^T N_v[b] O_v[b]                                 // root: A_v[root] = Wm_v[root] = Delta_v[root] O_v[root]
+P_v[Hips] = P_v_rest[Hips] + (1/sigma_s_v) * (P_s[Hips] - P_s_rest[Hips]), sigma_s_v = h_v_hips_rest / h_s_hips_rest
+FK_VRM -> Wm_v, P_v;  export local rotations + hips translation (no scales; eyes at rest in .vrma)
+```
+
+### 12.5 Acceptance tests (worked numbers from the real fixtures)
+
+All values below are from Appendices A–C and the measured data of §1; tolerances: quaternion/6D
+components **1e-4**, positions **1e-4 m**, angles **1e-3°** unless stated. They are designed so a C#
+test can assert each number without re-reading the vendor files.
+
+**T1 — VRM parse.** `humanis-default.vrm`: 54 humanoid bones; height 1.70343 m; `hips` rest world
+position (−0.00029, 0.93466, 0.00805), `head` (−0.00029, 1.43351, −0.00698), `leftHand` (0.55097,
+1.30518, 0.01476), `leftFoot` (0.04797, 0.13525, −0.02719), `leftToes` (0.05047, 0.07621, 0.08363);
+all rest world rotation determinants +1; `leftToes.z > leftFoot.z`; no required bone missing; no
+parent-rule anomaly; jaw absent; upperChest/eyes/30 finger bones present. `humanis-wick.vrm`:
+21 bones; height 1.42 m; `hips` (0, 0.58, 0), `head` (0, 1.12, 0), `leftHand` (0.54, 1.0, 0),
+`leftFoot` (0.1, 0.055, 0), `leftToes` (0.1, 0.02, 0.1); upperChest, eyes, jaw, fingers absent;
+toes present.
+
+**T2 — SOMA canonical skeleton.** Appendix A rest FK: positions match to ≤ 1e-6 m; angles 0;
+`Hips` rest height 1.01282; `LeftArm→LeftHand` (0.55833, 0, 0); `LeftLeg→LeftFoot` (0, −0.85528,
+0); `LeftFoot→LeftToeBase` (0, −0.05060, 0.13231); rest `rot6d` equal Appendix A column within
+1e-4; rest positions relative to `g = (−0.00005, 0, 0)` as listed in §9.4.
+
+**T3 — Rest-pose identity.** `humanis-default` rest → SOMA → `humanis-default`: max mapped rotation
+error ≤ 1e-3° (measured 1.2e-6°, the `acos` float floor), positions 0; same for `humanis-wick`.
+(Target SOMA rest 6D equals Appendix A
+`rot6d`; target VRM rest local rotations equal `L` in Appendix B.)
+
+**T4 — Worked pose (VRM → SOMA).** Input on `humanis-default`: `N(leftUpperArm) = Rz(−45°)`,
+`N(leftLowerArm) = Ry(−90°)`, identity elsewhere; root at rest. Expected (Appendix C):
+
+```
+VRM default:
+  leftUpperArm  Wm_q=(+0.67351,+0.26389,+0.64497,−0.24649)  P=(+0.11124,+1.31608,−0.00492)
+  leftLowerArm  Wm_q=(+0.24391,+0.66282,+0.64202,+0.29831)  P=(+0.26227,+1.15031,−0.00304)
+  leftHand      Wm_q=(+0.25026,+0.68894,+0.63580,+0.24185)  P=(+0.24934,+1.16257,+0.21267)
+SOMA 30-joint:
+  LeftArm       Wm_q=(+0.65328,−0.27060,−0.27060,+0.65328)  rot6d=(+0.70711,−0.70711,+0.00000; −0.00000,−0.00000,+1.00000)  P=(+0.16523,+1.44214,−0.01264)
+  LeftForeArm   Wm_q=(+0.27060,−0.65328,+0.27060,+0.65328)  rot6d=(+0.00000,−0.00000,+1.00000; −0.70711,+0.70711,−0.00000)  P=(+0.36845,+1.23893,−0.01264)
+  LeftHand      Wm_q=(+0.32471,−0.62803,+0.32516,+0.62802)  rot6d=(−0.00031,+0.00056,+1.00000; −0.81628,+0.57766,−0.00057)  P=(+0.36845,+1.23893,+0.25830)
+  LeftHandThumbEnd Wm_q=(+0.65328,−0.27060,+0.65328,+0.27060) rot6d=(+0.00000,+0.00000,+1.00000; −0.70711,−0.70711,+0.00000) P=(+0.31149,+1.25036,+0.38096)
+```
+
+Assert `Δ_v(leftUpperArm) = Rz(−45°)` and `Δ_s(LeftArm) = Rz(−45°)` (quaternion
+`(0, 0, −0.38268, +0.92388)`), `Δ(leftForeArm/hand) = Δ_s(LeftForeArm/LeftHand) =
+Rz(−45°)·Ry(−90°) = (−0.27060, −0.65328, −0.27060, +0.65328)`.
+
+**T5 — Transfer invariant and convention.** (a) For every mapped joint, `Δ_t = Δ_s` to ≤ 1e-6 in all
+of T3/T4. (b) Corrected known-answer (replaces DESIGN §4.4's local-X test): single root bone,
+source rest identity, source local `A_s = Rx(90°)`; target rest `Rz(90°)`; transfer gives
+`A_t = Rx(90°)·Rz(90°)` (world delta `Rx(90°)`), not `Rz(90°)·Rx(90°)`. (c) On a pose where rests
+coincide (`O_s = O_t` for all bones), (E12) and (E13) agree to 1e-9°.
+
+**T6 — 6D conversions.** 2000 random rotations: `6D→R→q→R→6D` error ≤ 1e-4 rad (2.1e-6° measured);
+180° rotations about X, Y, Z, (1,1,1) reconstruct exactly with det +1; left-handed input
+diag(1,1,−1) reconstructs to det +1; 5-decimal 6D reconstructs to ≤ 1e-3°; degenerate guard
+triggers on `y_raw ∥ x_raw`.
+
+**T7 — Round trips.** VRM → SOMA → VRM on T4: mapped rotation error ≤ 1e-3° (measured 1.2e-6°,
+float `acos` floor), mapped position error ≤ 1e-9 m (measured 0, 2.2e-17 m). SOMA → VRM → SOMA on
+the sample clip frame 0 (or synthetic
+pose): mapped rotation error 0; `Neck2` local rotation difference equals
+`angle(N_s(Neck2), slerp(I, N_s(Neck2) N_s(Head), ½))` (frame 0: 2.405°; max over clip 4.930°);
+`Head` world rotation error 0; `Head` position error equals the measured `2 L sin(α/2)` (frame 0:
+0.0027 m; max 5.52 mm). `Jaw` dropped with diagnostic when the VRM has no jaw. With
+`humanis-wick` the SOMA `Chest` rotation is absorbed into the VRM neck's local rotation and
+`Spine2↔chest`, `Neck1↔neck` world deltas remain exact.
+
+**T8 — Proportions.** `σ(default→SOMA) = 1.0836`, `σ(wick→SOMA) = 1.7462`, `σ(default→wick) =
+0.6205`. Height-ratio scaling (1.0401 default→SOMA) leaves the leg 7.5% short and the arm 17.9%
+short; for wick (1.2477) 26.3% and 15.1%. A root displacement `u = (0.30, 0, 0)` on wick maps to
+`(0.52386, 0, 0)` on SOMA; rest hip height maps to 1.01282. Segment length ratios default→SOMA:
+thigh 1.2036, shin 1.0541, upper arm 1.2815, forearm 1.2517.
+
+**T9 — Contacts.** Rest heights from §11.1 (default ankle 0.13525, toe 0.07621; wick 0.055,
+0.020; SOMA 0.07347, 0.02287). Sample clip: 1140 frames, all four contact joints planted under
+(E31) with `h_tol = 0.02`, `v_tol = 0.15`; speed p95 ≤ 0.0089 m/s, max ≤ 0.0174 m/s; Hips
+height in [0.99099, 0.99417] m. Ground shift on frame 0: the four contact joints' offsets
+from their rest heights are (−0.01400, −0.00827, −0.01483, −0.01029) m (left ankle, left toe,
+right ankle, right toe), so (E32) shifts the root up by **0.01483 m** (the right ankle is the
+lowest).
+
+**T10 — VRMA export.** Exported file: `extensionsUsed` includes `VRMC_vrm_animation`;
+`extensions.VRMC_vrm_animation.specVersion == "1.0"`; `humanoid.humanBones` maps required bones
+by **node index**, with no `leftEye`/`rightEye` keys; `animations[0]` has rotation channels for
+the mapped humanoid bones and a translation channel for `hips` only; no scale channel; humanoid
+node hierarchy at the VRM T-pose; re-reading the file reproduces T3/T4 values to the table
+tolerances.
+
+### 12.6 Notes for the implementer
+
+1. **Use (E10)–(E12), not DESIGN §4.4's (E13).** The latter is the same only in the `K δ = δ K`
+   cases and is off by tens of degrees between VRM and SOMA (§5.3–§5.4). The design's known-answer
+   test must be restated as T5(b); a code comment should cite §5.4.
+2. **Compute canonical `t` and `L` from world rest transforms**, never by copying node TRS when
+   intermediate nodes exist (§3.1; eyes in default).
+3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with `slerp_half(q) = normalize(1 + q)`
+   for `q.w ≥ 0`.
+4. **Never scale bone lengths with a single height ratio** (§7.2). Rotations transfer without
+   scale; positions come from target FK; root motion uses `σ = hip-height ratio` (E19–E21).
+5. **Handle the torso fold by preserving mapped world deltas** (§6.3 step 3), which makes the
+   missing-joint rules automatic for any subset of optional bones.
+6. **Keep the SOMA rest constants (Appendix A) as data** in the SomaAdapter (from SOMA-X
+   `t_pose_world__v0.2.0` + the 30-joint hierarchy); they are not derivable from the 30-joint
+   model file. Document the reference version in the code.
+7. **Report diagnostics, not exceptions**, for missing optional bones (Jaw, eyes, fingers, toes,
+   upperChest, neck) and for dropped rotations; the validation report records which joints were
+   dropped/interpolated.
+
+</br>
+
+## 13. Open assumptions and things to check
+
+1. **SOMA reference version.** The SOMA rest orientations in Appendix A are from SOMA-X's default
+   `t_pose_world__v0.2.0` (straightened fingertips). The MotionBricks skeleton is built from SOMA
+   template v0027. On the 30 joints the difference between `v0.1.0` and `v0.2.0` is ≤ 1.53° except
+   the two middle-finger end markers (8.09°); if a producer uses another reference, recompute
+   `O_s` from it (SOMA-X `get_reference_pose()` returns `t_pose_world` for 78 joints). **[ASSUMPTION]**
+2. **SOMA 6D are absolute model-space joint rotations** in the same frame as the T-pose
+   orientations. Verified from the MotionBricks encoder/decoder (it writes `R·e_x, R·e_y` of the
+   aligned global rotation and decodes them directly as global rotations) and the model card; a
+   producer that emits rotations in a different placement must first apply the MotionBricks
+   alignment (`quat_inverse(alignment.q)` on the rotation, positions relative to the aligned
+   root ground). **[DOC + ASSUMPTION for other producers]**
+3. **No `pred_global_motions` sample was available**, so the 366-feature output, the 29 predicted
+   positions and the 90 velocities were not cross-checked numerically against a model output; the
+   layouts are from the vendor code and card. All worked numbers are from our own encoding of the
+   real skeleton/poses. **[ASSUMPTION]**
+4. **Foot-contact thresholds** (`h_tol = 0.02 m`, `v_tol = 0.15 m/s`) are proposed by us; the model
+   emits learned confidences in [0, 1]. The sample clip is planted throughout and 1.2–1.5 cm below
+   the T-pose contact heights; a clip with real lift-off would calibrate a different tolerance.
+   **[ASSUMPTION]**
+5. **Root channels in clips.** The sample BVH has a static `Root` node and animated `Hips`
+   translation channels; a general clip may animate `Root` too. In the 30-joint model the root is
+   `Hips` at index 0; when reading a BVH with a `Root` node, compose `Root` × `Hips` into the Hips
+   model-space position (and note the BVH loader replaces a joint's offset with its position
+   channels rather than adding them). **[DOC kernels.py, bvh.py; DATA sample]**
+6. **Fixture identity.** The tables are for `humanis-default.vrm` SHA-256 `b02cbfbf…` (54 bones,
+   1.70343 m) and `humanis-wick.vrm` SHA-256 `2b78c99c…` (21 bones, 1.42 m). A different export
+   changes the numbers; regenerate the tables if the fixture changes. **[DATA]**
+7. **Neck2 split weight.** The design uses the equal split `w = 0.5` in `N` space. Any `w` works
+   (the product is always `N_h`); a rest-position-weighted split would be
+   `w = 0.08046 / (0.08046 + 0.06433) = 0.5557` (Neck1→Neck2 vs Neck2→Head rest lengths), which
+   places the interpolated joint's share proportionally to the segment lengths. There is no data
+   preferring one; the equal split is the design's rule and round-trips exactly either way.
+   **[DERIVED]**
+8. **VRM T-pose subtle differences.** The transfer uses the measured rest orientations, so the
+   default fixture's 2.67° arm droop is absorbed as its rest posture (allowed by the spec's "same
+   posture" definition). A rig with a genuinely different A-pose needs the explicit rest
+   correspondence `U` of §5.4. **[DERIVED]**
+9. **Eye bones in `.vrma`.** The VRMA spec forbids `leftEye`/`rightEye` in `humanBones` and animating
+   them; the canonical mapping still carries them when a VRM has them. **[DOC]**
+10. **Centre-of-mass / mesh height.** Height ratios used in this document are defined on joint
+    heights (hips, HeadEnd); the meshes differ (SOMA mesh 1.684 m vs HeadEnd 1.7717 m). Use the
+    named measure, not an unspecified "height". **[DATA]**
+
+</br>
+
+## Appendix A — SOMA 30-joint rest pose (SOMA-X v0.2.0 + BVH offsets)
+
+All lengths in metres; quaternions `(x, y, z, w)`; `rot6d` = `(col0; col1)` of `O_world` (column 0,
+then column 1); `parent` is the 30-joint canonical parent (collapsed end markers, §4.1); `t_local`
+is the canonical rest translation in the parent's rest frame; `L_local` the canonical rest local
+rotation; `P_world` the T-pose world position; `O_world` the T-pose world orientation. Derived from
+`SOMA_neutral.npz` (`t_pose_world__v0.2.0`) and the 78-joint BVH offsets of
+`idle_loop_001__A268.bvh` (cm × 0.01). Rest FK residual: 2.1e-7 m / 0°.
+
+```
+joint                parent          t_local(m)                     L_local xyzw                   P_world(m)                     rot6d (col0; col1)
+Hips                 None            (-0.00005,+1.01282,+0.00000) (+0.49657,+0.50340,+0.49657,+0.50340) (-0.00005,+1.01282,+0.00000) (+0.00000,+0.99991,-0.01366; +0.00000,+0.01366,+0.99991)
+Spine1               Hips            (+0.05004,-0.00037,-0.00014) (-0.00000,+0.00000,-0.00411,+0.99999) (-0.00018,+1.06285,-0.00105) (+0.00000,+0.99976,-0.02188; +0.00000,+0.02188,+0.99976)
+Spine2               Spine1          (+0.07125,-0.00000,-0.00000) (-0.00000,-0.00000,-0.02953,+0.99956) (-0.00018,+1.13408,-0.00261) (+0.00000,+0.99673,-0.08086; +0.00000,+0.08086,+0.99673)
+Chest                Spine2          (+0.07594,+0.00000,-0.00000) (+0.00000,+0.00000,+0.03870,+0.99925) (-0.00018,+1.20977,-0.00875) (+0.00000,+0.99999,-0.00354; -0.00000,+0.00354,+0.99999)
+Neck1                Chest           (+0.26313,-0.00460,-0.00182) (+0.00000,+0.00000,+0.15052,+0.98861) (-0.00200,+1.47289,-0.01429) (+0.00000,+0.95574,+0.29423; -0.00000,-0.29423,+0.95574)
+Neck2                Neck1           (+0.08046,-0.00000,-0.00000) (+0.00000,-0.00000,+0.00000,+1.00000) (-0.00200,+1.54978,+0.00939) (+0.00000,+0.95574,+0.29423; -0.00000,-0.29423,+0.95574)
+Head                 Neck2           (+0.06433,-0.00000,-0.00000) (-0.00000,-0.00000,-0.21155,+0.97737) (-0.00200,+1.61126,+0.02831) (+0.00000,+0.99186,-0.12733; +0.00000,+0.12733,+0.99186)
+Jaw                  Head            (+0.00109,+0.03129,+0.00003) (-0.00000,-0.00000,+0.00497,+0.99999) (-0.00197,+1.61633,+0.05921) (+0.00000,+0.99308,-0.11747; -0.00000,+0.11747,+0.99308)
+LeftEye              Head            (+0.04452,+0.08166,+0.03206) (+0.03310,+0.00100,+0.09726,+0.99471) (+0.03006,+1.66582,+0.10364) (+0.00445,+0.99774,+0.06707; +0.06604,-0.06721,+0.99555)
+RightEye             Head            (+0.04437,+0.08136,-0.03222) (-0.03310,-0.00100,+0.09726,+0.99471) (-0.03422,+1.66563,+0.10336) (-0.00445,+0.99774,+0.06707; -0.06604,-0.06721,+0.99555)
+LeftShoulder         Chest           (+0.23219,+0.05196,+0.01622) (+0.12550,-0.69588,-0.12304,+0.69632) (+0.01603,+1.44214,+0.04238) (+0.93823,+0.00000,-0.34601; +0.34601,-0.00000,+0.93823)
+LeftArm              LeftShoulder    (+0.15902,+0.00000,-0.00000) (-0.00000,+0.00000,+0.17574,+0.98444) (+0.16523,+1.44214,-0.01264) (+1.00000,+0.00000,-0.00000; -0.00000,-0.00000,+1.00000)
+LeftForeArm          LeftArm         (+0.28739,-0.00000,-0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.45263,+1.44214,-0.01264) (+1.00000,+0.00000,-0.00000; -0.00000,-0.00000,+1.00000)
+LeftHand             LeftForeArm     (+0.27094,-0.00000,-0.00000) (+0.08467,+0.00011,+0.00030,+0.99641) (+0.72357,+1.44214,-0.01264) (+1.00000,+0.00018,+0.00061; -0.00057,-0.16872,+0.98566)
+LeftHandThumbEnd     LeftHand        (+0.12269,+0.05303,+0.02361) (+0.64470,-0.00029,-0.00013,+0.76444) (+0.84623,+1.40995,+0.03572) (+1.00000,+0.00000,-0.00000; +0.00000,-1.00000,-0.00000)
+LeftHandMiddleEnd    LeftHand        (+0.19031,-0.00006,+0.00022) (-0.08467,-0.00011,-0.00030,+0.99641) (+0.91387,+1.44198,-0.01262) (+1.00000,+0.00000,+0.00000; +0.00000,-0.00000,+1.00000)
+RightShoulder        Chest           (+0.23162,+0.05296,-0.01380) (+0.69588,+0.12550,+0.69632,+0.12304) (-0.01398,+1.44158,+0.04339) (+0.93823,-0.00000,+0.34601; +0.34601,+0.00000,-0.93823)
+RightArm             RightShoulder   (-0.16027,-0.00000,+0.00000) (-0.00000,+0.00000,+0.17574,+0.98444) (-0.16436,+1.44158,-0.01207) (+1.00000,+0.00000,+0.00000; -0.00000,+0.00000,-1.00000)
+RightForeArm         RightArm        (-0.28737,+0.00000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (-0.45172,+1.44158,-0.01207) (+1.00000,+0.00000,+0.00000; -0.00000,+0.00000,-1.00000)
+RightHand            RightForeArm    (-0.27134,+0.00000,-0.00000) (+0.08467,+0.00011,+0.00030,+0.99641) (-0.72306,+1.44158,-0.01207) (+1.00000,-0.00018,-0.00061; -0.00057,+0.16872,-0.98566)
+RightHandThumbEnd    RightHand       (-0.12265,-0.05273,-0.02357) (+0.64470,-0.00029,-0.00013,+0.76444) (-0.84568,+1.40947,+0.03600) (+1.00000,+0.00000,-0.00000; -0.00000,+1.00000,-0.00000)
+RightHandMiddleEnd   RightHand       (-0.19020,+0.00004,-0.00015) (-0.08467,-0.00011,-0.00030,+0.99641) (-0.91325,+1.44147,-0.01202) (+1.00000,+0.00000,-0.00000; +0.00000,+0.00000,-1.00000)
+LeftLeg              Hips            (-0.08443,+0.02568,+0.10043) (-0.00000,-0.00000,+0.99998,-0.00683) (+0.10039,+0.92874,+0.02683) (-0.00000,-1.00000,+0.00000; +0.00000,+0.00000,-1.00000)
+LeftShin             LeftLeg         (+0.43229,+0.00000,-0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.10039,+0.49645,+0.02683) (-0.00000,-1.00000,+0.00000; +0.00000,+0.00000,-1.00000)
+LeftFoot             LeftShin        (+0.42299,+0.00000,+0.00000) (-0.00000,+0.00000,-0.56694,+0.82376) (+0.10039,+0.07347,+0.02683) (-0.00000,-0.35715,+0.93405; -0.00000,-0.93405,-0.35715)
+LeftToeBase          LeftFoot        (+0.14166,+0.00000,-0.00000) (+0.00023,+0.00070,-0.04126,+0.99915) (+0.10039,+0.02287,+0.15914) (-0.00142,-0.27892,+0.96031; +0.00041,-0.96031,-0.27892)
+RightLeg             Hips            (-0.08304,+0.02593,-0.10047) (+0.00000,-0.00000,+0.00683,+0.99998) (-0.10052,+0.93014,+0.02706) (+0.00000,+1.00000,-0.00000; -0.00000,-0.00000,+1.00000)
+RightShin            RightLeg        (-0.43370,+0.00000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (-0.10052,+0.49644,+0.02706) (+0.00000,+1.00000,-0.00000; -0.00000,-0.00000,+1.00000)
+RightFoot            RightShin       (-0.42261,+0.00000,+0.00000) (+0.00000,-0.00000,-0.56694,+0.82376) (-0.10052,+0.07383,+0.02706) (+0.00000,+0.35715,-0.93405; +0.00000,+0.93405,+0.35715)
+RightToeBase         RightFoot       (-0.14222,-0.00000,-0.00000) (+0.00023,+0.00070,-0.04126,+0.99915) (-0.10052,+0.02304,+0.15990) (-0.00142,+0.27893,-0.96031; +0.00041,+0.96031,+0.27893)
+```
+
+World rest orientation quaternions `O_world` (xyzw) for the same rows:
+
+```
+Hips (+0.49657,+0.50340,+0.49657,+0.50340)      Spine1 (+0.49450,+0.50544,+0.49450,+0.50544)
+Spine2 (+0.47936,+0.51982,+0.47936,+0.51982)    Chest (+0.49911,+0.50088,+0.49911,+0.50088)
+Neck1 (+0.56882,+0.42005,+0.56882,+0.42005)     Neck2 (+0.56882,+0.42005,+0.56882,+0.42005)
+Head (+0.46708,+0.53088,+0.46708,+0.53088)      Jaw (+0.46972,+0.52855,+0.46972,+0.52855)
+LeftEye (+0.53335,+0.49863,+0.49914,+0.46665)   RightEye (+0.49914,+0.46665,+0.53335,+0.49863)
+LeftShoulder (+0.69610,+0.12427,-0.12427,+0.69610)  RightShoulder (-0.69610,-0.12427,-0.12427,+0.69610)
+LeftArm (+0.70711,+0.00000,+0.00000,+0.70711)  RightArm (-0.70711,-0.00000,+0.00000,+0.70711)
+LeftForeArm (+0.70711,+0.00000,+0.00000,+0.70711)  RightForeArm (-0.70711,-0.00000,+0.00000,+0.70711)
+LeftHand (+0.76444,-0.00013,+0.00029,+0.64470)  RightHand (-0.64470,+0.00029,+0.00013,+0.76444)
+LeftHandThumbEnd (+1.00000,+0.00000,-0.00000,+0.00000)  RightHandThumbEnd (-0.00000,+0.00000,+0.00000,+1.00000)
+LeftHandMiddleEnd (+0.70711,+0.00000,-0.00000,+0.70711)  RightHandMiddleEnd (-0.70711,+0.00000,-0.00000,+0.70711)
+LeftLeg (-0.50000,+0.50000,-0.50000,+0.50000)  RightLeg (+0.50000,+0.50000,+0.50000,+0.50000)
+LeftShin (-0.50000,+0.50000,-0.50000,+0.50000) RightShin (+0.50000,+0.50000,+0.50000,+0.50000)
+LeftFoot (+0.69535,-0.12841,+0.69535,-0.12841) RightFoot (+0.12841,+0.69535,+0.12841,+0.69535)
+LeftToeBase (+0.69954,-0.09953,+0.70057,-0.09968)  RightToeBase (+0.09968,+0.70057,+0.09954,+0.69954)
+```
+
+</br>
+
+## Appendix B — VRM fixture rest poses
+
+### B.1 `humanis-default.vrm` — mapped bones (canonical rest transforms)
+
+VRM bone, its SOMA counterpart, VRM parent, canonical `t_local` (parent rest frame, m), canonical
+`L_local` (xyzw), world rest position `P_world` (m), world rest orientation `O_world` (xyzw).
+Rest FK residual: 5.4e-7 m / 5.1e-6°.
+
+```
+VRM bone             SOMA                 parent(vrm)        t_local(m)                     L_local xyzw                   P_world(m)                     O_world xyzw
+hips                 Hips                 None               (-0.00029,+0.93466,+0.00805) (+0.09166,-0.00000,-0.00000,+0.99579) (-0.00029,+0.93466,+0.00805) (+0.09166,-0.00000,-0.00000,+0.99579)
+spine                Spine1               hips               (+0.00000,+0.05523,+0.00000) (-0.03777,+0.00000,+0.00000,+0.99929) (-0.00029,+0.98896,+0.01813) (+0.05399,-0.00000,-0.00000,+0.99854)
+chest                Spine2               spine              (+0.00000,+0.12621,-0.00000) (-0.10855,+0.00000,+0.00000,+0.99409) (-0.00029,+1.11443,+0.03174) (-0.05472,+0.00000,+0.00000,+0.99850)
+upperChest           Chest                chest              (-0.00000,+0.12813,+0.00000) (-0.08690,+0.00000,-0.00000,+0.99622) (-0.00029,+1.24179,+0.01774) (-0.14129,+0.00000,+0.00000,+0.98997)
+neck                 Neck1                upperChest         (-0.00000,+0.12251,+0.00000) (+0.20440,-0.00000,-0.00000,+0.97889) (-0.00029,+1.35941,-0.01654) (+0.06405,-0.00000,-0.00000,+0.99795)
+head                 Head                 neck               (-0.00000,+0.07471,-0.00000) (-0.06405,+0.00000,+0.00000,+0.99795) (-0.00029,+1.43351,-0.00698) (+0.00000,+0.00000,+0.00000,+1.00000)
+leftEye              LeftEye              head               (+0.02453,+0.06899,+0.03030) (-0.00000,+0.70711,+0.70711,+0.00000) (+0.02425,+1.50250,+0.02332) (-0.00000,+0.70711,+0.70711,+0.00000)
+rightEye             RightEye             head               (-0.02453,+0.06899,+0.03030) (-0.00000,+0.70711,+0.70711,+0.00000) (-0.02482,+1.50250,+0.02332) (-0.00000,+0.70711,+0.70711,+0.00000)
+leftShoulder         LeftShoulder         upperChest         (+0.02297,+0.09386,-0.00199) (+0.51010,+0.43077,+0.57420,-0.47384) (+0.02269,+1.33134,-0.01043) (+0.57193,+0.50758,+0.50758,-0.39701)
+leftUpperArm         LeftArm              leftShoulder       (-0.00000,+0.09003,-0.00000) (+0.06446,+0.06402,+0.01947,+0.99567) (+0.11124,+1.31608,-0.00492) (+0.52125,+0.50155,+0.50155,-0.47455)
+leftLowerArm         LeftForeArm          leftUpperArm       (-0.00000,+0.22426,-0.00000) (+0.02124,+0.02316,-0.03750,+0.99880) (+0.33526,+1.30565,-0.00304) (+0.48013,+0.52016,+0.52016,-0.47786)
+leftHand             LeftHand             leftLowerArm       (-0.00000,+0.21645,+0.00000) (+0.03655,+0.03962,+0.03223,+0.99803) (+0.55097,+1.30518,+0.01476) (-0.45787,-0.50374,-0.50374,+0.53184)
+leftThumbDistal      LeftHandThumbEnd     leftThumbProximal  (-0.00000,+0.02851,-0.00000) (+0.00390,+0.01555,-0.03968,+0.99908) (+0.60494,+1.29408,+0.08683) (+0.29007,+0.65862,+0.65862,-0.21976)
+leftMiddleDistal     LeftHandMiddleEnd    leftMiddleIntermediate (+0.00000,+0.02228,+0.00000) (+0.02158,+0.02211,+0.00153,+0.99952) (+0.67357,+1.30990,+0.02261) (+0.52613,+0.50668,+0.50668,-0.45797)
+rightShoulder        RightShoulder        upperChest         (-0.02297,+0.09386,-0.00199) (-0.51011,+0.43077,+0.57420,+0.47384) (-0.02326,+1.33135,-0.01043) (+0.57194,-0.50758,-0.50758,-0.39701)
+rightUpperArm        RightArm             rightShoulder      (-0.00000,+0.09003,-0.00000) (+0.06454,-0.06403,-0.01984,+0.99566) (-0.11182,+1.31609,-0.00492) (+0.52140,-0.50136,-0.50136,-0.47478)
+rightLowerArm        RightForeArm         rightUpperArm      (-0.00000,+0.22427,+0.00000) (+0.02127,-0.02319,+0.03800,+0.99878) (-0.33584,+1.30567,-0.00321) (-0.47999,+0.52022,+0.52022,+0.47787)
+rightHand            RightHand            rightLowerArm      (+0.00000,+0.21645,-0.00000) (+0.03638,-0.03945,-0.03220,+0.99804) (-0.55154,+1.30523,+0.01465) (-0.45789,+0.50382,+0.50382,+0.53167)
+rightThumbDistal     RightHandThumbEnd    rightThumbProximal (+0.00000,+0.02851,+0.00000) (+0.00391,-0.01556,+0.03964,+0.99909) (-0.60548,+1.29413,+0.08674) (-0.28984,+0.65868,+0.65868,+0.21969)
+rightMiddleDistal    RightHandMiddleEnd   rightMiddleIntermediate (-0.00000,+0.02228,+0.00000) (+0.02158,-0.02212,-0.00152,+0.99952) (-0.67415,+1.30992,+0.02253) (+0.52618,-0.50673,-0.50673,-0.45780)
+leftUpperLeg         LeftLeg              hips               (+0.07915,-0.04099,+0.00025) (+0.99582,-0.03098,-0.02576,+0.08199) (+0.07886,+0.89431,+0.00081) (+0.99914,-0.02849,-0.02849,-0.00964)
+leftLowerLeg         LeftShin             leftUpperLeg       (-0.00000,+0.35915,-0.00000) (+0.01751,+0.01540,-0.01671,+0.99959) (+0.05821,+0.53581,-0.00552) (+0.99948,-0.01243,-0.01243,-0.02717)
+leftFoot             LeftFoot             leftLowerLeg       (-0.00000,+0.40127,-0.00000) (-0.53693,+0.04523,-0.03403,+0.84172) (+0.04797,+0.13525,-0.02719) (+0.85686,+0.02899,+0.02899,+0.51392)
+leftToes             LeftToeBase          leftFoot           (-0.00000,+0.12559,+0.00000) (-0.21594,+0.14563,-0.04557,+0.96441) (+0.05047,+0.07621,+0.08363) (+0.70984,+0.13558,+0.13558,+0.67776)
+rightUpperLeg        RightLeg             hips               (-0.07915,-0.04099,+0.00025) (+0.99582,+0.03098,+0.02576,+0.08199) (-0.07943,+0.89431,+0.00081) (+0.99914,+0.02849,+0.02849,-0.00964)
+rightLowerLeg        RightShin            rightUpperLeg      (-0.00000,+0.35915,+0.00000) (+0.01751,-0.01540,+0.01671,+0.99959) (-0.05879,+0.53581,-0.00552) (+0.99948,+0.01243,+0.01243,-0.02717)
+rightFoot            RightFoot            rightLowerLeg      (+0.00000,+0.40127,+0.00000) (-0.53693,-0.04522,+0.03402,+0.84172) (-0.04854,+0.13525,-0.02719) (+0.85686,-0.02898,-0.02898,+0.51392)
+rightToes            RightToeBase          rightFoot           (-0.00000,+0.12559,-0.00000) (-0.21594,-0.14554,+0.04554,+0.96442) (-0.05104,+0.07621,+0.08363) (+0.70986,-0.13551,-0.13551,+0.67777)
+```
+
+### B.2 `humanis-wick.vrm` — all 21 humanoid bones (canonical rest transforms)
+
+Columns: bone, parent, `t_local` (m), `L_local` (xyzw), `P_world` (m), `O_world` (xyzw). Rest FK
+residual 1.2e-16 m / 0°.
+
+```
+bone                 parent             t_local(m)                     L_local xyzw                   P_world(m)                     O_world xyzw
+hips                 None               (+0.00000,+0.58000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.00000,+0.58000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000)
+spine                hips               (+0.00000,+0.16000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.00000,+0.74000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000)
+chest                spine              (+0.00000,+0.16000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.00000,+0.90000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000)
+neck                 chest              (+0.00000,+0.14000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.00000,+1.04000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000)
+head                 neck               (+0.00000,+0.08000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.00000,+1.12000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000)
+leftShoulder         chest              (+0.03000,+0.10000,+0.00000) (+0.50000,+0.50000,+0.50000,-0.50000) (+0.03000,+1.00000,+0.00000) (+0.50000,+0.50000,+0.50000,-0.50000)
+leftUpperArm         leftShoulder       (+0.00000,+0.13000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.16000,+1.00000,+0.00000) (-0.50000,-0.50000,-0.50000,+0.50000)
+leftLowerArm         leftUpperArm       (+0.00000,+0.20000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.36000,+1.00000,+0.00000) (-0.50000,-0.50000,-0.50000,+0.50000)
+leftHand             leftLowerArm       (+0.00000,+0.18000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.54000,+1.00000,+0.00000) (-0.50000,-0.50000,-0.50000,+0.50000)
+rightShoulder        chest              (-0.03000,+0.10000,+0.00000) (-0.50000,+0.50000,+0.50000,+0.50000) (-0.03000,+1.00000,+0.00000) (-0.50000,+0.50000,+0.50000,+0.50000)
+rightUpperArm        rightShoulder      (+0.00000,+0.13000,+0.00000) (+0.00000,-0.00000,+0.00000,+1.00000) (-0.16000,+1.00000,+0.00000) (-0.50000,+0.50000,+0.50000,+0.50000)
+rightLowerArm        rightUpperArm      (+0.00000,+0.20000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (-0.36000,+1.00000,+0.00000) (-0.50000,+0.50000,+0.50000,+0.50000)
+rightHand            rightLowerArm      (+0.00000,+0.18000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (-0.54000,+1.00000,+0.00000) (-0.50000,+0.50000,+0.50000,+0.50000)
+leftUpperLeg         hips               (+0.10000,-0.02000,+0.00000) (+1.00000,+0.00000,-0.00000,+0.00000) (+0.10000,+0.56000,+0.00000) (+1.00000,+0.00000,-0.00000,+0.00000)
+leftLowerLeg         leftUpperLeg       (+0.00000,+0.26000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (+0.10000,+0.30000,+0.00000) (+1.00000,+0.00000,+0.00000,+0.00000)
+leftFoot             leftLowerLeg       (+0.00000,+0.24500,+0.00000) (-0.57864,+0.00000,-0.00000,+0.81558) (+0.10000,+0.05500,+0.00000) (+0.81558,-0.00000,-0.00000,+0.57864)
+leftToes             leftFoot           (+0.00000,+0.10595,+0.00000) (-0.00000,+0.98586,-0.16754,+0.00000) (+0.10000,+0.02000,+0.10000) (+0.00000,+0.70711,+0.70711,+0.00000)
+rightUpperLeg        hips               (-0.10000,-0.02000,+0.00000) (+1.00000,+0.00000,-0.00000,+0.00000) (-0.10000,+0.56000,+0.00000) (+1.00000,+0.00000,-0.00000,+0.00000)
+rightLowerLeg        rightUpperLeg      (+0.00000,+0.26000,+0.00000) (+0.00000,+0.00000,+0.00000,+1.00000) (-0.10000,+0.30000,+0.00000) (+1.00000,+0.00000,+0.00000,+0.00000)
+rightFoot            rightLowerLeg      (+0.00000,+0.24500,+0.00000) (-0.57864,+0.00000,-0.00000,+0.81558) (-0.10000,+0.05500,+0.00000) (+0.81558,-0.00000,-0.00000,+0.57864)
+rightToes            rightFoot          (+0.00000,+0.10595,+0.00000) (-0.00000,+0.98586,-0.16754,+0.00000) (-0.10000,+0.02000,+0.10000) (+0.00000,+0.70711,+0.70711,+0.00000)
+```
+
+</br>
+
+## Appendix C — Worked pose numbers (T4)
+
+Input pose on `humanis-default`: `N(leftUpperArm) = Rz(−45°)`, `N(leftLowerArm) = Ry(−90°)`, all
+other `N = I`; root at rest. Quaternions xyzw, positions metres; values rounded to 5 decimals.
+
+```
+VRM default:
+  leftUpperArm   Delta_q=(+0.00000,+0.00000,-0.38268,+0.92388) Wm_q=(+0.67351,+0.26389,+0.64497,-0.24649) P=(+0.11124,+1.31608,-0.00492)
+  leftLowerArm   Delta_q=(-0.27060,-0.65328,-0.27060,+0.65328) Wm_q=(+0.24391,+0.66282,+0.64202,+0.29831) P=(+0.26227,+1.15031,-0.00304)
+  leftHand       Delta_q=(-0.27060,-0.65328,-0.27060,+0.65328) Wm_q=(+0.25026,+0.68894,+0.63580,+0.24185) P=(+0.24934,+1.16257,+0.21267)
+SOMA 30-joint:
+  LeftShoulder       Delta_q=(+0.00000,+0.00000,+0.00000,+1.00000) Wm_q=(+0.69610,+0.12427,-0.12427,+0.69610) rot6d=(+0.93823,+0.00000,-0.34601; +0.34601,-0.00000,+0.93823) P=(+0.01603,+1.44214,+0.04238)
+  LeftArm            Delta_q=(+0.00000,+0.00000,-0.38268,+0.92388) Wm_q=(+0.65328,-0.27060,-0.27060,+0.65328) rot6d=(+0.70711,-0.70711,-0.00000; -0.00000,-0.00000,+1.00000) P=(+0.16523,+1.44214,-0.01264)
+  LeftForeArm        Delta_q=(-0.27060,-0.65328,-0.27060,+0.65328) Wm_q=(+0.27060,-0.65328,+0.27060,+0.65328) rot6d=(+0.00000,-0.00000,+1.00000; -0.70711,+0.70711,-0.00000) P=(+0.36845,+1.23893,-0.01264)
+  LeftHand           Delta_q=(-0.27060,-0.65328,-0.27060,+0.65328) Wm_q=(+0.32471,-0.62803,+0.32516,+0.62802) rot6d=(-0.00031,+0.00056,+1.00000; -0.81628,+0.57766,-0.00057) P=(+0.36845,+1.23893,+0.25830)
+  LeftHandThumbEnd   Delta_q=(-0.27060,-0.65328,-0.27060,+0.65328) Wm_q=(+0.65328,-0.27060,+0.65328,+0.27060) rot6d=(+0.00000,+0.00000,+1.00000; -0.70711,-0.70711,+0.00000) P=(+0.31149,+1.25036,+0.38096)
+```
+
+</br>
+
+## References
+
+Accessed 2026-12-24.
+
+1. Khronos Group, *glTF 2.0 Specification*: https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html — §3.4 Coordinate System and Units; §3.5.3 Transformations; §5.7 Animation Channel Target; §5.25 Node.
+2. VRM Consortium, *VRMC_vrm 1.0*: https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/README.md; `humanoid.md`; `tpose.md`.
+3. VRM Consortium, *VRMC_vrm_animation 1.0*: https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm_animation-1.0/README.md; `how_to_transform_human_pose.md`; `schema/VRMC_vrm_animation.schema.json`.
+4. NVIDIA, *SOMA-X*: https://github.com/NVlabs/SOMA-X — `README.md`, `docs/data_assets.md`, `docs/procedural_control_format.md`, `assets/SOMA_procedural_transforms.json`, `assets/SOMA_neutral.npz` (default reference `t_pose_world__v0.2.0`).
+5. NVIDIA, *MotionBricks*: https://github.com/NVlabs/motionbricks — `docs/soma_model.md`, `docs/runtime_api.md`, `assets/onnx/soma/soma_n1.json`, `motionbricks/model/soma/kernels.py`, `motionbricks/model/soma/contract.py`, `motionbricks/io/bvh.py`, `motionbricks/animation/foot_contacts.py`, `assets/motions/soma/locomotion/idle/idle_loop_001__A268.bvh`.
+6. Fixtures: `humanis-default.vrm` (CC0 1.0, SHA-256 `b02cbfbff2b77f06817aa37a7ce30bdf0eb6750122fec0899fd5162d4d73ba42`), `humanis-wick.vrm` (CC0 1.0, SHA-256 `2b78c99c4593166acd5118e75f9a8e7730812498ed3458dbeb141bfddedcff59`).
