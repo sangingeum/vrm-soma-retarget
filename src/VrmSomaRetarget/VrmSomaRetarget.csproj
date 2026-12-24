@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>VrmSomaRetarget</RootNamespace>
+    <AssemblyName>VrmSomaRetarget</AssemblyName>
+    <Description>Bidirectional pose retargeting between VRM 1.0 humanoid avatars and the NVIDIA SOMA 30-joint motion representation.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+</Project>
