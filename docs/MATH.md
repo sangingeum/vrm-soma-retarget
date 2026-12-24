@@ -4,6 +4,10 @@
 > adapters and the retarget core is stated here; the design's canonical model and mapping table
 > are quoted in §4 and are not redesigned here. Where the two documents disagree, §5.4 says so
 > explicitly and proves which convention the formats require.
+>
+> Implementation status: the formula sheet of §12.3, the constants of §12.2 and the worked numbers
+> of §12.5 (T1-T10) are implemented in `src/VrmSomaRetarget` and asserted by
+> `tests/VrmSomaRetarget.Tests`; the measured results are the level-1 and level-2 evidence of §11.5.
 
 ## 0. How to read this document
 
