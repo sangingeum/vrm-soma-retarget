@@ -519,19 +519,7 @@ docs/                           this document
 - A short "good first contribution" section in `CONTRIBUTING.md` pointing at those issues.
 - `fixtures/README.md` with the provenance and licence of each fixture.
 
-## 6. How Vivarium uses it
-
-Vivarium (a separate project) consumes this library as an **independent dependency** — a NuGet
-package or a git submodule — and vendors nothing from it. The path Vivarium needs is
-SOMA → VRM → `.vrma`: generated or authored SOMA motion is retargeted onto a VRM humanoid rig
-and exported as a VRM Animation clip that the existing VRM runtime plays. That path is the
-retarget spike of Vivarium's motion-generation evaluation; this library is the reusable piece
-that spike needs, and it is deliberately kept general (VRM ↔ SOMA, not Vivarium-specific).
-Vivarium's own architecture decision defers cross-skeleton retargeting until two licensed
-humanoid rigs of differing proportions exist in its fixtures; this library is the tool that
-decision's reopening would use, and it does not change that decision by itself.
-
-## 7. Open questions for the owner
+## 6. Open questions for the owner
 
 **Q1 — which fixtures to ship in the public repository (1-3-1).**
 Problem: the round-trip test needs VRM characters of different proportions, and the tests must
