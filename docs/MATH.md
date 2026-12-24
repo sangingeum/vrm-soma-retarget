@@ -1344,14 +1344,23 @@ interchangeable, and only the first two have evidence here:
    passes the bars in §11.4 can still skate or look wrong; a visually plausible clip can exceed
    a bar.
 
-**Model-inference limitation (explicit).** MotionBricks inference has **not** been validated with
-actual predicted output tensors in this work: no `pred_global_motions` / `local_poses` sample from
-the model was available (§1, §13 item 3). The 267/366 layouts, the 6D convention and the decoding
-behaviour are taken from the vendor code and documentation **[DOC]**, and every worked feature
-number in §9 and §12 comes from applying those formulas to the measured skeleton and our own
-poses **[NUM]**, not from a model output. No claim is made about the numeric agreement of this
-adapter with MotionBricks inference, end-to-end generated motion, or the learned foot-contact
-confidences. **[ASSUMPTION]**
+**Model-inference check (one request, measured 2026-12-25).** One real inference request of the
+public MotionBricks SOMA ONNX model (`mmm_v6_soma_fp32.onnx`, commit `54fc563`, SHA-256
+`856419dc…`) was compared field by field with this adapter
+([`docs/validation/motionbricks.md`](validation/motionbricks.md)). The tensor interface and joint
+order match SOMA30, the 267/366 layout and every field boundary match §12.2, the root feature is
+`[x, y, z, cos θ, sin θ]` with the 87 positions relative to the root ground, the heading
+definition and the +X alignment hold (frame 0 = 90.0000°), the 1680 6D pairs are orthonormal with
+determinant +1 and no guard trips, and our decode → encode on the model's frames stays inside the
+existing round-trip bars. Two differences are measured, not layout errors: the model's 87-position
+block is a predicted feature and is **not** rigid forward kinematics (bone lengths vary, max
+25.7% relative deviation; FK vs the block mean 1.16 cm, max 7.94 cm at the hand end markers — the
+vendor engine also reconstructs from the root and 6D rotations only), and the raw contacts are
+continuous unclamped confidences (the engine clamps to [0,1]), not binary. The raw first/last
+tokens reconstruct the fed context/target only approximately (root ≤ 1.1 cm, heading ≤ 4.5°).
+One request, FP32, CPU, one synthetic pose set on one fixture: no claim is made about
+end-to-end generated motion quality, the mixed FP16 model, or the calibration of the learned
+foot-contact confidences. **[NUM]** **[ASSUMPTION]** (scope)
 
 ### 11.1 Ground plane and contact-joint rest heights
 
@@ -1544,8 +1553,8 @@ rest identity       = max_b rotation error(b) for rest → other → rest
 ### 11.5 Measured validation results (real data)
 
 All rows are level-1 (round-trip mathematics) or level-2 (fixture measurement) evidence in the
-sense of §11.0; level 3 (perceptual quality) and agreement with MotionBricks model inference are
-not measured.
+sense of §11.0; level 3 (perceptual quality) is not measured; agreement with MotionBricks model
+inference is measured for one request in [`docs/validation/motionbricks.md`](validation/motionbricks.md).
 
 | Test | Input | Result |
 | --- | --- | --- |
@@ -1560,6 +1569,7 @@ not measured.
 | Bone-length preservation | any mapped target pose | float floor (0 in exact arithmetic — target rest offsets fixed, FK is rigid; ≤ 2.74e-6 measured over the cross-rig matrix, §11.6); **PASS** ≤ 1e-4 |
 | Rest FK consistency | Appendix A and B rest tables | max position residual 2.1e-7 m (SOMA), 5.4e-7 m (default), 1.2e-16 m (wick), 0 m (all five public fixtures, single precision); **PASS** |
 | 6D round trip | 2000 random rotations | ≤ 2.1e-6°; **PASS** |
+| MotionBricks SOMA ONNX inference (`docs/validation/motionbricks.md`) | one request: 4 context + 1 target poses from `humanis-default`, SOMA FP32 ONNX, 56 raw frames | interface, layout, joint order, root/heading, ground offset and 6D conventions match; 6D orthonormal, 0/1680 guard trips; `encode(decode)` vs slice: 6D ≤ 5.36e-7, root xyz 0, heading 4.11°, positions 75.5 mm; FK vs the model's position block mean 11.6 mm, max 79.4 mm; decode→encode→decode 3.59e-7 m / 2.5e-5°; contacts continuous (not binary); raw context/target token error root ≤ 1.13 cm, heading ≤ 4.43°; **PASS** for layout and conventions, position block not rigid **[NUM]** |
 | Cross-rig transfer matrix (§11.6, §12.5 T11) | all 42 ordered pairs of the 7 fixtures + 7 self-pairs, 3 deterministic poses each, VRM → SOMA tensor → VRM | world-delta rotation ≤ 4.42e-5° (Seed-san → humanis-default, leftMiddleDistal), FK consistency 0 m, bone-length deviation ≤ 2.74e-6, root displacement error ≤ 7.64e-8 m, root scale 0.50565–1.97767 equal to the hip-height ratio; **PASS** (tables in `docs/validation/cross-rig.md`) |
 
 Note the bars that fail a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`
@@ -1953,11 +1963,13 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
    producer that emits rotations in a different placement must first apply the MotionBricks
    alignment (`quat_inverse(alignment.q)` on the rotation, positions relative to the aligned
    root ground). **[DOC + ASSUMPTION for other producers]**
-3. **No `pred_global_motions` sample was available**, so the 366-feature output, the 29 predicted
-   positions and the 90 velocities were not cross-checked numerically against a model output; the
-   layouts are from the vendor code and card. All worked numbers are from our own encoding of the
-   real skeleton/poses. MotionBricks inference fidelity and perceptual animation quality are
-   therefore unverified (§11.0). **[ASSUMPTION]**
+3. **MotionBricks inference was checked with one real request** (2026-12-25): the 366-feature
+   layout, the joint order, the root/heading/6D conventions and the contact columns agree with
+   this document; the 29-position block is a predicted feature, not rigid FK (bone lengths vary;
+   §11.0 and [`docs/validation/motionbricks.md`](validation/motionbricks.md)). The 90 velocities
+   are not produced by our adapter. Motion quality, other inputs and the mixed FP16 model remain
+   unverified; the model's bundled rest skeleton differs from our SOMA-X v0.2.0 rest offsets at
+   the ankles (4.72° rest-offset rotation, 43.7 mm; bone lengths equal within 0.17 mm). **[NUM]**
 4. **Foot-contact tolerances** (`h_tol = 0.02 m`, `p_tol = 0.03 m`, `v_tol = 0.15 m/s`, E31a–d)
    and the min-gap ground-alignment policy (E32) are proposed by us; the model emits learned
    confidences in [0, 1] that are not calibrated against a geometric rule. The sample clip is
@@ -1993,9 +2005,9 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
     follows the VRM Animation guidance **[DOC]**; it is not a biomechanically optimal rule, and the
     alternatives (body-height ratio, leg-length ratio, per-limb ratios, contact-preserving root
     motion, IK ground snapping) are listed in §7.4 as future extensions. **[ASSUMPTION]**
-12. **Validation scope.** Round-trip mathematics and real-skeleton compatibility are the only
-    levels with evidence (§11.0); perceptual quality and MotionBricks inference agreement are not
-    measured and no claim is made. **[ASSUMPTION]**
+12. **Validation scope.** Round-trip mathematics, real-skeleton compatibility and one MotionBricks
+    inference request (§11.0, `docs/validation/motionbricks.md`) are the levels with evidence;
+    perceptual quality is not measured and no claim is made. **[ASSUMPTION]**
 
 </br>
 
