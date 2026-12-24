@@ -168,8 +168,10 @@ public static class SomaAdapter
 
     /// <summary>
     /// Builds a <see cref="SomaPose"/> from the 180 rotation values and 30 joint positions,
-    /// orthonormalizing each 6D rotation. A degenerate 6D input is reported as a diagnostic
-    /// and reconstructed with a deterministic perpendicular.
+    /// orthonormalizing each 6D rotation. A degenerate 6D input (zero-length first column,
+    /// parallel columns or a non-finite value) is reported as a diagnostic and reconstructed
+    /// deterministically: non-finite values return the identity rotation, the other cases use
+    /// a deterministic perpendicular.
     /// </summary>
     public static SomaPose FromRotation6D(
         ReadOnlySpan<float> rotation6D,
@@ -195,7 +197,7 @@ public static class SomaAdapter
                 list.Add(new Diagnostic(
                     DiagnosticCodes.Degenerate6D,
                     DiagnosticSeverity.Warning,
-                    $"SOMA joint {JointNames[j]} has a degenerate 6D rotation (second column parallel to the first); a deterministic perpendicular was used.",
+                    $"SOMA joint {JointNames[j]} has a degenerate 6D rotation (zero-length first column, parallel columns or non-finite values); a deterministic fallback was used.",
                     HumanoidMapping.SomaJointSemantics[j]));
             }
         }
@@ -297,7 +299,7 @@ public static class SomaAdapter
                 list.Add(new Diagnostic(
                     DiagnosticCodes.Degenerate6D,
                     DiagnosticSeverity.Warning,
-                    $"SOMA joint {JointNames[j]} has a degenerate 6D rotation; a deterministic perpendicular was used.",
+                    $"SOMA joint {JointNames[j]} has a degenerate 6D rotation (zero-length first column, parallel columns or non-finite values); a deterministic fallback was used.",
                     HumanoidMapping.SomaJointSemantics[j]));
             }
         }

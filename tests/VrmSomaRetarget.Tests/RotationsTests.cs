@@ -117,6 +117,63 @@ public class RotationsTests
         AssertNear(0.0, Vector3.Dot(matrix.Column0, matrix.Column1), 1e-5, "columns orthogonal");
     }
 
+    [Fact]
+    public void Rotation6D_ZeroFirstColumn_IsDegenerate_AndReturnsAProperRotation()
+    {
+        // x_raw is the zero vector; the length guard must fire before any division.
+        var d = new[] { 0f, 0f, 0f, 0f, 1f, 0f };
+        var matrix = Rotation6D.ToMatrix(d, out var degenerate);
+        Assert.True(degenerate);
+        AssertProperRotation(matrix, "zero first column");
+        AssertNear(1.0, matrix.M00, 1e-6, "fallback first column is +X");
+    }
+
+    [Fact]
+    public void Rotation6D_ZeroSecondColumn_IsDegenerate_AndReturnsAProperRotation()
+    {
+        var d = new[] { 1f, 0f, 0f, 0f, 0f, 0f };
+        var matrix = Rotation6D.ToMatrix(d, out var degenerate);
+        Assert.True(degenerate);
+        AssertProperRotation(matrix, "zero second column");
+        AssertNear(1.0, matrix.M00, 1e-6, "first column kept as +X");
+    }
+
+    [Fact]
+    public void Rotation6D_BothColumnsZero_IsDegenerate_AndReturnsAProperRotation()
+    {
+        var d = new[] { 0f, 0f, 0f, 0f, 0f, 0f };
+        var matrix = Rotation6D.ToMatrix(d, out var degenerate);
+        Assert.True(degenerate);
+        AssertProperRotation(matrix, "both columns zero");
+    }
+
+    [Theory]
+    [MemberData(nameof(NonFiniteSixD))]
+    public void Rotation6D_NonFiniteInput_IsDegenerate_AndReturnsIdentity(float[] d)
+    {
+        var matrix = Rotation6D.ToMatrix(d, out var degenerate);
+        Assert.True(degenerate);
+        AssertProperRotation(matrix, "non-finite input");
+        Assert.Equal(Mat3.Identity, matrix);
+
+        var q = Rotation6D.ToQuaternion(d, out var degenerateQuaternion);
+        Assert.True(degenerateQuaternion);
+        Assert.True(
+            float.IsFinite(q.X) && float.IsFinite(q.Y) && float.IsFinite(q.Z) && float.IsFinite(q.W),
+            $"non-finite input produced a non-finite quaternion ({q.X}, {q.Y}, {q.Z}, {q.W})");
+        Assert.Equal(Quaternion.Identity, q);
+    }
+
+    public static IEnumerable<object[]> NonFiniteSixD()
+    {
+        yield return new object[] { new[] { float.NaN, 0f, 0f, 0f, 1f, 0f } };
+        yield return new object[] { new[] { 0f, float.NaN, 0f, 0f, 1f, 0f } };
+        yield return new object[] { new[] { 0f, 0f, 1f, float.NaN, 0f, 0f } };
+        yield return new object[] { new[] { 1f, 0f, 0f, 0f, float.PositiveInfinity, 0f } };
+        yield return new object[] { new[] { 1f, 0f, 0f, 0f, 1f, float.NegativeInfinity } };
+        yield return new object[] { new[] { float.PositiveInfinity, 0f, 0f, 0f, 1f, 0f } };
+    }
+
     [Theory]
     [InlineData(0.0)]
     [InlineData(1.0)]
@@ -158,6 +215,81 @@ public class RotationsTests
     }
 
     [Fact]
+    public void SlerpHalf_OfAQuarterTurn_AboutY_MatchesTheWorkedValues()
+    {
+        // 90 degrees about Y; the wrong vector-only normalisation gives ~60.72 degrees (MATH section 6.4).
+        var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f);
+        var half = QuaternionMath.SlerpHalf(q);
+        AssertNear(45.0, QuaternionMath.AngleBetweenDegrees(Quaternion.Identity, half), 1e-3, "half of 90 degrees about Y");
+        AssertNear(0.0, half.X, 1e-5, "half X");
+        AssertNear(0.38268343, half.Y, 1e-5, "half Y");
+        AssertNear(0.0, half.Z, 1e-5, "half Z");
+        AssertNear(0.92387953, half.W, 1e-5, "half W");
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(q, QuaternionMath.Multiply(half, half)), 1e-3, "quarter turn half squared");
+    }
+
+    [Theory]
+    [MemberData(nameof(HalfTurnAxes))]
+    public void SlerpHalf_OfAQuarterTurn_IsExactlyFortyFiveDegrees(float ax, float ay, float az)
+    {
+        var axis = Vector3.Normalize(new Vector3(ax, ay, az));
+        var q = Quaternion.CreateFromAxisAngle(axis, MathF.PI / 2f);
+        var half = QuaternionMath.SlerpHalf(q);
+        AssertNear(45.0, QuaternionMath.AngleBetweenDegrees(Quaternion.Identity, half), 1e-3, "half of a quarter turn");
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(half, Quaternion.CreateFromAxisAngle(axis, MathF.PI / 4f)), 1e-3, "half axis and angle");
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(q, QuaternionMath.Multiply(half, half)), 1e-3, "quarter turn half squared");
+    }
+
+    [Fact]
+    public void SlerpHalf_IsSignInvariant_QAndNegatedQ()
+    {
+        var random = new Random(314);
+        for (var i = 0; i < 200; i++)
+        {
+            var q = RandomRotations.Next(random);
+            var half = QuaternionMath.SlerpHalf(q);
+            var halfNegated = QuaternionMath.SlerpHalf(Quaternion.Negate(q));
+            AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(half, halfNegated), 1e-4, "SlerpHalf(q) vs SlerpHalf(-q)");
+            AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(q, QuaternionMath.Multiply(halfNegated, halfNegated)), 1e-4, "negated half squared");
+        }
+    }
+
+    [Fact]
+    public void SlerpHalf_AtHalfTurnBoundary_IsDeterministic_ForQAndNegatedQ()
+    {
+        // At 180 degrees the minimax factorization of the neck split is not unique (MATH section 10.1):
+        // R(u, pi) = R(u, pi/2)^2 = R(-u, pi/2)^2. The implementation's sign rule (flip so that w >= 0,
+        // and at w == 0 keep the incoming vector sign) picks a deterministic half per input.
+        var axis = Vector3.Normalize(new Vector3(0.3f, -0.7f, 0.5f));
+        var q = Quaternion.CreateFromAxisAngle(axis, MathF.PI);
+        var half = QuaternionMath.SlerpHalf(q);
+        var halfNegated = QuaternionMath.SlerpHalf(Quaternion.Negate(q));
+
+        // Float cos(pi/2) is about -4.4e-8, not zero, so both signs canonicalise to the same half.
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(half, halfNegated), 1e-5, "half turn: SlerpHalf(q) vs SlerpHalf(-q)");
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(q, QuaternionMath.Multiply(half, half)), 1e-3, "half turn half squared");
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(q, QuaternionMath.Multiply(halfNegated, halfNegated)), 1e-3, "negated half turn half squared");
+
+        // With w exactly zero the sign rule cannot distinguish q from -q and returns the two
+        // opposite halves; each squares back to the same 180 degree rotation.
+        var exact = new Quaternion(0f, 1f, 0f, 0f);
+        var exactHalf = QuaternionMath.SlerpHalf(exact);
+        AssertNear(0.0, exactHalf.X, 1e-6, "w=0 half X");
+        AssertNear(0.70710678, exactHalf.Y, 1e-6, "w=0 half Y");
+        AssertNear(0.0, exactHalf.Z, 1e-6, "w=0 half Z");
+        AssertNear(0.70710678, exactHalf.W, 1e-6, "w=0 half W");
+
+        var exactNegatedHalf = QuaternionMath.SlerpHalf(Quaternion.Negate(exact));
+        AssertNear(0.0, exactNegatedHalf.X, 1e-6, "w=0 negated half X");
+        AssertNear(-0.70710678, exactNegatedHalf.Y, 1e-6, "w=0 negated half Y");
+        AssertNear(0.0, exactNegatedHalf.Z, 1e-6, "w=0 negated half Z");
+        AssertNear(0.70710678, exactNegatedHalf.W, 1e-6, "w=0 negated half W");
+
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(exact, QuaternionMath.Multiply(exactHalf, exactHalf)), 1e-5, "w=0 half squared");
+        AssertNear(0.0, QuaternionMath.AngleBetweenDegrees(exact, QuaternionMath.Multiply(exactNegatedHalf, exactNegatedHalf)), 1e-5, "w=0 negated half squared");
+    }
+
+    [Fact]
     public void Heading_FromLegPositions_FacesPlusZ_AtRest_AndTurnsWithTheRig()
     {
         var atRest = SomaAdapter.HeadingFromLegs(new Vector3(0.10039f, 0.92874f, 0.02683f), new Vector3(-0.10052f, 0.93014f, 0.02706f));
@@ -166,6 +298,27 @@ public class RotationsTests
         // Facing +X: rotate the leg pair -90 degrees about Y.
         var facingX = SomaAdapter.HeadingFromLegs(new Vector3(0.02683f, 0.92874f, -0.10039f), new Vector3(0.02706f, 0.93014f, 0.10052f));
         AssertNear(90.0, facingX * 180.0 / Math.PI, 0.5, "heading facing +X");
+    }
+
+    private static void AssertProperRotation(Mat3 matrix, string what)
+    {
+        foreach (var value in new[]
+                 {
+                     matrix.M00, matrix.M01, matrix.M02,
+                     matrix.M10, matrix.M11, matrix.M12,
+                     matrix.M20, matrix.M21, matrix.M22,
+                 })
+        {
+            Assert.True(float.IsFinite(value), $"{what}: matrix contains a non-finite component ({value})");
+        }
+
+        AssertNear(1.0, matrix.Determinant, 1e-5, $"{what} determinant");
+        AssertNear(1.0, matrix.Column0.Length(), 1e-5, $"{what} column 0 length");
+        AssertNear(1.0, matrix.Column1.Length(), 1e-5, $"{what} column 1 length");
+        AssertNear(1.0, matrix.Column2.Length(), 1e-5, $"{what} column 2 length");
+        AssertNear(0.0, Vector3.Dot(matrix.Column0, matrix.Column1), 1e-5, $"{what} columns 0 and 1 orthogonal");
+        AssertNear(0.0, Vector3.Dot(matrix.Column0, matrix.Column2), 1e-5, $"{what} columns 0 and 2 orthogonal");
+        AssertNear(0.0, Vector3.Dot(matrix.Column1, matrix.Column2), 1e-5, $"{what} columns 1 and 2 orthogonal");
     }
 
     private static void AssertNear(double expected, double actual, double tolerance, string? what = null)

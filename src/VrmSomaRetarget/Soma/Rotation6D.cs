@@ -17,6 +17,11 @@ public static class Rotation6D
     /// <summary>Below this length of <c>x x y_raw</c> the 6D input is degenerate.</summary>
     public const float DegenerateThreshold = 1e-8f;
 
+    /// <summary>Below this length of the first column <c>x_raw</c> the 6D input is degenerate.</summary>
+    private const float ZeroLengthThreshold = 1e-12f;
+
+    private const float ZeroLengthSquaredThreshold = ZeroLengthThreshold * ZeroLengthThreshold;
+
     /// <summary>Writes the first two columns of a rotation matrix as six values.</summary>
     public static void FromMatrix(Mat3 r, Span<float> destination)
     {
@@ -54,9 +59,12 @@ public static class Rotation6D
     }
 
     /// <summary>
-    /// Reconstructs the rotation matrix from six values. <paramref name="degenerate"/> is set
-    /// when the two input columns are parallel and the third column had to be chosen from a
-    /// deterministic perpendicular; the result is always a proper rotation (determinant +1).
+    /// Reconstructs the rotation matrix from six values (E24). <paramref name="degenerate"/> is
+    /// set when any value is not finite (NaN or infinity; the result is then
+    /// <see cref="Mat3.Identity"/>), when the first column <c>x_raw</c> has zero length, or when
+    /// the cross-product guard trips (parallel columns or a zero second column); the last two
+    /// cases choose the third column from a deterministic perpendicular. The result is always a
+    /// proper rotation (determinant +1) and never contains NaN.
     /// </summary>
     public static Mat3 ToMatrix(ReadOnlySpan<float> d, out bool degenerate)
     {
@@ -65,13 +73,22 @@ public static class Rotation6D
             throw new ArgumentException("A 6D rotation needs six values.", nameof(d));
         }
 
+        if (!float.IsFinite(d[0]) || !float.IsFinite(d[1]) || !float.IsFinite(d[2])
+            || !float.IsFinite(d[3]) || !float.IsFinite(d[4]) || !float.IsFinite(d[5]))
+        {
+            degenerate = true;
+            return Mat3.Identity;
+        }
+
         var xRaw = new Vector3(d[0], d[1], d[2]);
         var yRaw = new Vector3(d[3], d[4], d[5]);
-        var x = NormalizeOr(xRaw, Vector3.UnitX);
+        var xLengthSquared = xRaw.LengthSquared();
+        var zeroX = !float.IsFinite(xLengthSquared) || xLengthSquared < ZeroLengthSquaredThreshold;
+        var x = zeroX ? Vector3.UnitX : Vector3.Normalize(xRaw);
         var zCross = Vector3.Cross(x, yRaw);
         var crossLength = zCross.Length();
         Vector3 z;
-        if (crossLength < DegenerateThreshold)
+        if (zeroX || !float.IsFinite(crossLength) || crossLength < DegenerateThreshold)
         {
             degenerate = true;
             var fallbackAxis = MathF.Abs(x.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY;
@@ -99,10 +116,4 @@ public static class Rotation6D
 
     /// <summary>Reconstructs the rotation quaternion from six values.</summary>
     public static Quaternion ToQuaternion(ReadOnlySpan<float> d) => ToMatrix(d, out _).ToQuaternion();
-
-    private static Vector3 NormalizeOr(Vector3 v, Vector3 fallback)
-    {
-        var length = v.Length();
-        return length < 1e-12f ? fallback : v / length;
-    }
 }
