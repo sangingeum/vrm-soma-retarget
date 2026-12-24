@@ -1,0 +1,36 @@
+{
+  "name": "soma_check",
+  "description": "Deterministic 2.0 s clip at 30 fps authored in SOMA rest-normalised rotation space: rest, left arm raise, head nod, left knee lift, then three root advances with a downward root dip. There is no foot IK: the feet slide during the root steps, and the root dip pushes the planted foot below the ground plane on purpose so that the contact and penetration measurements have a non-trivial signal.",
+  "fps": 30,
+  "frameCount": 61,
+  "rotationConvention": "A keyframe maps a SOMA joint name to an axis-angle in degrees. The rotation is the joint's rest-normalised rotation in the SOMA rest-world frame (the parent chain composes down the hierarchy); a joint not listed is at rest (identity).",
+  "rootOffset": "Metres (x, y, z), added to the SOMA hips rest position. +Z is the model's forward, +Y is up.",
+  "keyframes": [
+    {"frame": 0,  "rootOffset": [0, 0, 0],      "rotations": {}},
+    {"frame": 5,  "rootOffset": [0, 0, 0],      "rotations": {}},
+    {"frame": 13, "rootOffset": [0, 0, 0],      "rotations": {"LeftArm": {"axis": [0, 0, 1], "degrees": 70}}},
+    {"frame": 18, "rootOffset": [0, 0, 0],      "rotations": {"LeftArm": {"axis": [0, 0, 1], "degrees": 70}}},
+    {"frame": 24, "rootOffset": [0, 0, 0],      "rotations": {}},
+    {"frame": 30, "rootOffset": [0, 0, 0],      "rotations": {"Neck1": {"axis": [1, 0, 0], "degrees": 12}, "Head": {"axis": [1, 0, 0], "degrees": 30}}},
+    {"frame": 36, "rootOffset": [0, 0, 0],      "rotations": {}},
+    {"frame": 44, "rootOffset": [0, 0, 0],      "rotations": {"LeftLeg": {"axis": [1, 0, 0], "degrees": -70}, "LeftShin": {"axis": [1, 0, 0], "degrees": 100}, "LeftFoot": {"axis": [1, 0, 0], "degrees": -30}}},
+    {"frame": 48, "rootOffset": [0, 0, 0],      "rotations": {"LeftLeg": {"axis": [1, 0, 0], "degrees": -70}, "LeftShin": {"axis": [1, 0, 0], "degrees": 100}, "LeftFoot": {"axis": [1, 0, 0], "degrees": -30}}},
+    {"frame": 52, "rootOffset": [0, -0.02, 0.15], "rotations": {"LeftLeg": {"axis": [1, 0, 0], "degrees": -45}, "LeftShin": {"axis": [1, 0, 0], "degrees": 80}, "LeftFoot": {"axis": [1, 0, 0], "degrees": -35}}},
+    {"frame": 56, "rootOffset": [0, -0.02, 0.30], "rotations": {"RightLeg": {"axis": [1, 0, 0], "degrees": -45}, "RightShin": {"axis": [1, 0, 0], "degrees": 80}, "RightFoot": {"axis": [1, 0, 0], "degrees": -35}}},
+    {"frame": 60, "rootOffset": [0, -0.02, 0.45], "rotations": {}}
+  ],
+  "phases": [
+    {"name": "rest",      "firstFrame": 0,  "lastFrame": 5,  "planted": ["leftFoot", "leftToes", "rightFoot", "rightToes"]},
+    {"name": "arm_raise", "firstFrame": 6,  "lastFrame": 23, "planted": ["leftFoot", "leftToes", "rightFoot", "rightToes"]},
+    {"name": "head_nod",  "firstFrame": 24, "lastFrame": 35, "planted": ["leftFoot", "leftToes", "rightFoot", "rightToes"]},
+    {"name": "knee_lift", "firstFrame": 36, "lastFrame": 47, "planted": ["rightFoot", "rightToes"]},
+    {"name": "root_step", "firstFrame": 48, "lastFrame": 60, "planted": []}
+  ],
+  "captures": [
+    {"name": "rest",      "frame": 3},
+    {"name": "arm_raise", "frame": 15},
+    {"name": "head_nod",  "frame": 30},
+    {"name": "knee_lift", "frame": 46},
+    {"name": "root_step", "frame": 56}
+  ]
+}

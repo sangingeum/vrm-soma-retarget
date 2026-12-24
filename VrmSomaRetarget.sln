@@ -11,6 +11,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{2976E637
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VrmSomaRetarget.Tests", "tests\VrmSomaRetarget.Tests\VrmSomaRetarget.Tests.csproj", "{21F3855F-E1BD-4B94-9504-B7CBD03132C4}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{EFBCE425-E11D-4E2E-BEAC-4FB7BFB59C82}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VisualClipGenerator", "tools\visual-clip-generator\VisualClipGenerator.csproj", "{453BFD5C-B1F0-43CC-83C9-9B642C064731}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -28,9 +32,14 @@ Global
 		{21F3855F-E1BD-4B94-9504-B7CBD03132C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{21F3855F-E1BD-4B94-9504-B7CBD03132C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{21F3855F-E1BD-4B94-9504-B7CBD03132C4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{453BFD5C-B1F0-43CC-83C9-9B642C064731}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{453BFD5C-B1F0-43CC-83C9-9B642C064731}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{453BFD5C-B1F0-43CC-83C9-9B642C064731}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{453BFD5C-B1F0-43CC-83C9-9B642C064731}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{535DF9D4-EFEB-4889-B2F2-B9FC865DABB7} = {2843DC47-C292-4DBD-8F73-9B7DE61B44CE}
 		{21F3855F-E1BD-4B94-9504-B7CBD03132C4} = {2976E637-0D5A-48CE-A85C-830273B6523B}
+		{453BFD5C-B1F0-43CC-83C9-9B642C064731} = {EFBCE425-E11D-4E2E-BEAC-4FB7BFB59C82}
 	EndGlobalSection
 EndGlobal
