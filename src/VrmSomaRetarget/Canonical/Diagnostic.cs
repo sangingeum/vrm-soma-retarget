@@ -41,6 +41,7 @@ public static class DiagnosticCodes
     public const string Handedness = "VRM_HANDEDNESS";
     public const string ForwardAxis = "VRM_FORWARD_AXIS";
     public const string MatrixNode = "VRM_MATRIX_NODE";
+    public const string MalformedGltf = "GLTF_MALFORMED";
     public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE";
     public const string Vrm0LocalRotation = "VRM0_LOCAL_ROTATION";
     public const string Vrm0LocalScale = "VRM0_LOCAL_SCALE";
@@ -57,6 +58,8 @@ public static class DiagnosticCodes
     public const string FoldedJoint = "RETARGET_FOLDED_JOINT";
     public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT";
     public const string TargetOnlyJointAtRest = "RETARGET_TARGET_ONLY_JOINT_AT_REST";
+    public const string NonFinitePose = "RETARGET_NON_FINITE_POSE";
+    public const string NonPositiveHipHeight = "RETARGET_NON_POSITIVE_HIP_HEIGHT";
 
     // VRMA export.
     public const string VrmaExport = "VRMA_EXPORT";

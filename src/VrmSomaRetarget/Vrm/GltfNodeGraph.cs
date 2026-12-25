@@ -43,15 +43,28 @@ internal sealed class GltfNodeGraph
     public Vector3[] WorldPosition { get; }
     public Quaternion[] WorldRotation { get; }
 
-    /// <summary>Reads the node list of a glTF document. An absent node list is an empty graph.</summary>
-    public static GltfNodeGraph Read(JsonElement root)
+    /// <summary>
+    /// Reads the node list of a glTF document. An absent node list is an empty graph. Malformed
+    /// entries are reported as named error diagnostics and never throw; self-links, multiple
+    /// parents and cycles are detected before any world transform is computed.
+    /// </summary>
+    public static GltfNodeGraph Read(JsonElement root, List<Diagnostic> diagnostics)
     {
-        if (!root.TryGetProperty("nodes", out var nodesElement) || nodesElement.ValueKind != JsonValueKind.Array)
+        if (root.ValueKind != JsonValueKind.Object)
         {
-            return new GltfNodeGraph(
-                Array.Empty<string?>(), Array.Empty<int>(), Array.Empty<int[]>(),
-                Array.Empty<Vector3>(), Array.Empty<Quaternion>(), Array.Empty<Vector3>(), Array.Empty<bool>(),
-                Array.Empty<Vector3>(), Array.Empty<Quaternion>());
+            diagnostics.Add(Malformed("The glTF JSON root is not an object; the node graph is empty."));
+            return Empty();
+        }
+
+        if (!root.TryGetProperty("nodes", out var nodesElement))
+        {
+            return Empty();
+        }
+
+        if (nodesElement.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Add(Malformed("The glTF 'nodes' property is not an array; the node graph is empty."));
+            return Empty();
         }
 
         var count = nodesElement.GetArrayLength();
@@ -67,115 +80,182 @@ internal sealed class GltfNodeGraph
         var index = 0;
         foreach (var node in nodesElement.EnumerateArray())
         {
+            if (node.ValueKind != JsonValueKind.Object)
+            {
+                diagnostics.Add(Malformed($"glTF node {index} is not an object; it is treated as an identity node."));
+                names[index] = null;
+                translation[index] = Vector3.Zero;
+                rotation[index] = Quaternion.Identity;
+                scale[index] = Vector3.One;
+                children[index] = Array.Empty<int>();
+                index++;
+                continue;
+            }
+
             names[index] = node.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
                 ? nameElement.GetString()
                 : null;
 
-            translation[index] = ReadVector3(node, "translation", Vector3.Zero);
-            rotation[index] = QuaternionMath.Normalize(ReadQuaternion(node, "rotation", Quaternion.Identity));
-            scale[index] = ReadVector3(node, "scale", Vector3.One);
+            translation[index] = ReadVector3(node, "translation", Vector3.Zero, index, diagnostics);
+            rotation[index] = QuaternionMath.Normalize(ReadQuaternion(node, "rotation", Quaternion.Identity, index, diagnostics));
+            scale[index] = ReadVector3(node, "scale", Vector3.One, index, diagnostics);
 
-            if (node.TryGetProperty("matrix", out var matrixElement) && matrixElement.ValueKind == JsonValueKind.Array
-                && matrixElement.GetArrayLength() == 16)
+            if (node.TryGetProperty("matrix", out var matrixElement))
             {
-                // glTF stores the 4x4 matrix column-major; System.Numerics is row-vector.
-                var m = ReadFloatArray(matrixElement);
-                var matrix = new Matrix4x4(
-                    m[0], m[4], m[8], m[12],
-                    m[1], m[5], m[9], m[13],
-                    m[2], m[6], m[10], m[14],
-                    m[3], m[7], m[11], m[15]);
-                if (Matrix4x4.Decompose(matrix, out var s, out var r, out var t))
+                if (matrixElement.ValueKind != JsonValueKind.Array || matrixElement.GetArrayLength() != 16)
                 {
-                    translation[index] = t;
-                    rotation[index] = QuaternionMath.Normalize(r);
-                    scale[index] = s;
+                    diagnostics.Add(Malformed($"glTF node {index} has a 'matrix' that is not an array of 16 numbers; its TRS is used instead."));
                 }
-                else
+                else if (TryReadFloatArray(matrixElement, $"glTF node {index} matrix", diagnostics, out var m))
                 {
-                    translation[index] = matrix.Translation;
-                    rotation[index] = RotationFromMatrix(matrix);
-                    scale[index] = Vector3.One;
-                }
+                    // glTF stores the 4x4 matrix column-major for column vectors; System.Numerics is
+                    // row-major for row vectors. The two conventions cancel, so the 16 values pass
+                    // straight through in storage order.
+                    var matrix = new Matrix4x4(
+                        m[0], m[1], m[2], m[3],
+                        m[4], m[5], m[6], m[7],
+                        m[8], m[9], m[10], m[11],
+                        m[12], m[13], m[14], m[15]);
+                    if (Matrix4x4.Decompose(matrix, out var s, out var r, out var t))
+                    {
+                        translation[index] = t;
+                        rotation[index] = QuaternionMath.Normalize(r);
+                        scale[index] = s;
+                    }
+                    else
+                    {
+                        translation[index] = matrix.Translation;
+                        rotation[index] = RotationFromMatrix(matrix);
+                        scale[index] = Vector3.One;
+                    }
 
-                hasMatrix[index] = true;
+                    hasMatrix[index] = true;
+                }
             }
 
-            children[index] = ReadIntArray(node, "children");
+            children[index] = ReadChildren(node, index, count, diagnostics);
             index++;
         }
 
+        // Parent links: reject self-links and multiple parents before any world transform runs.
         for (var i = 0; i < count; i++)
         {
             foreach (var child in children[i])
             {
-                if (child >= 0 && child < count)
+                if (child == i)
                 {
-                    parent[child] = i;
+                    diagnostics.Add(Malformed($"glTF node {i} lists itself as its own child; the link is ignored."));
+                    continue;
                 }
+
+                if (parent[child] == i)
+                {
+                    continue;
+                }
+
+                if (parent[child] != -1)
+                {
+                    diagnostics.Add(Malformed(
+                        $"glTF node {child} has more than one parent (nodes {parent[child]} and {i}); the link from node {i} is ignored."));
+                    continue;
+                }
+
+                parent[child] = i;
             }
         }
 
+        // Break any remaining cycle in the parent pointers (a chain of length > 1).
+        var state = new byte[count];
+        var path = new List<int>();
+        for (var start = 0; start < count; start++)
+        {
+            if (state[start] != 0)
+            {
+                continue;
+            }
+
+            path.Clear();
+            var current = start;
+            while (current >= 0 && state[current] == 0)
+            {
+                state[current] = 1;
+                path.Add(current);
+                current = parent[current];
+            }
+
+            if (current >= 0 && state[current] == 1)
+            {
+                diagnostics.Add(Malformed(
+                    $"glTF node children form a cycle through node {current}; the closing parent link is ignored."));
+                parent[path[^1]] = -1;
+            }
+
+            foreach (var visited in path)
+            {
+                state[visited] = 2;
+            }
+        }
+
+        // World transforms are computed with an explicit parent chain, never by recursion, so a
+        // deep or cyclic node list cannot overflow the stack.
         var worldPosition = new Vector3[count];
         var worldRotation = new Quaternion[count];
         var worldMatrices = new Matrix4x4[count];
         var computed = new bool[count];
+        var chain = new List<int>();
         for (var i = 0; i < count; i++)
         {
-            ComputeWorld(i, parent, translation, rotation, scale, worldMatrices, worldPosition, worldRotation, computed);
+            if (computed[i])
+            {
+                continue;
+            }
+
+            chain.Clear();
+            var current = i;
+            while (current >= 0 && !computed[current])
+            {
+                chain.Add(current);
+                current = parent[current];
+            }
+
+            for (var k = chain.Count - 1; k >= 0; k--)
+            {
+                var node = chain[k];
+                var local = Matrix4x4.CreateScale(scale[node])
+                    * Matrix4x4.CreateFromQuaternion(rotation[node])
+                    * Matrix4x4.CreateTranslation(translation[node]);
+
+                var p = parent[node];
+                var world = p < 0 ? local : local * worldMatrices[p];
+                worldMatrices[node] = world;
+                if (Matrix4x4.Decompose(world, out _, out var r, out var t))
+                {
+                    worldRotation[node] = QuaternionMath.Normalize(r);
+                    worldPosition[node] = t;
+                }
+                else
+                {
+                    worldRotation[node] = p < 0
+                        ? rotation[node]
+                        : QuaternionMath.Normalize(QuaternionMath.Multiply(worldRotation[p], rotation[node]));
+                    worldPosition[node] = new Vector3(world.M41, world.M42, world.M43);
+                }
+
+                computed[node] = true;
+            }
         }
 
         return new GltfNodeGraph(names, parent, children, translation, rotation, scale, hasMatrix, worldPosition, worldRotation);
     }
 
-    private static void ComputeWorld(
-        int node,
-        int[] parent,
-        Vector3[] translation,
-        Quaternion[] rotation,
-        Vector3[] scale,
-        Matrix4x4[] worldMatrices,
-        Vector3[] worldPosition,
-        Quaternion[] worldRotation,
-        bool[] computed)
-    {
-        if (computed[node])
-        {
-            return;
-        }
+    private static GltfNodeGraph Empty()
+        => new(
+            Array.Empty<string?>(), Array.Empty<int>(), Array.Empty<int[]>(),
+            Array.Empty<Vector3>(), Array.Empty<Quaternion>(), Array.Empty<Vector3>(), Array.Empty<bool>(),
+            Array.Empty<Vector3>(), Array.Empty<Quaternion>());
 
-        var local = Matrix4x4.CreateScale(scale[node])
-            * Matrix4x4.CreateFromQuaternion(rotation[node])
-            * Matrix4x4.CreateTranslation(translation[node]);
-
-        var p = parent[node];
-        Matrix4x4 world;
-        if (p < 0)
-        {
-            world = local;
-        }
-        else
-        {
-            ComputeWorld(p, parent, translation, rotation, scale, worldMatrices, worldPosition, worldRotation, computed);
-            world = local * worldMatrices[p];
-        }
-
-        worldMatrices[node] = world;
-        if (Matrix4x4.Decompose(world, out _, out var r, out var t))
-        {
-            worldRotation[node] = QuaternionMath.Normalize(r);
-            worldPosition[node] = t;
-        }
-        else
-        {
-            worldRotation[node] = p < 0
-                ? rotation[node]
-                : QuaternionMath.Normalize(QuaternionMath.Multiply(worldRotation[p], rotation[node]));
-            worldPosition[node] = new Vector3(world.M41, world.M42, world.M43);
-        }
-
-        computed[node] = true;
-    }
+    private static Diagnostic Malformed(string message)
+        => new(DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error, message);
 
     private static Quaternion RotationFromMatrix(Matrix4x4 matrix)
     {
@@ -192,54 +272,123 @@ internal sealed class GltfNodeGraph
 
     // ---- JSON helpers -------------------------------------------------------------------
 
-    public static Vector3 ReadVector3(JsonElement element, string property, Vector3 fallback)
+    private static Vector3 ReadVector3(
+        JsonElement element, string property, Vector3 fallback, int nodeIndex, List<Diagnostic> diagnostics)
     {
-        if (!element.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.Array)
+        if (!element.TryGetProperty(property, out var value))
         {
             return fallback;
         }
 
-        var a = ReadFloatArray(value);
-        return a.Length >= 3 ? new Vector3(a[0], a[1], a[2]) : fallback;
-    }
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Add(Malformed($"glTF node {nodeIndex} property '{property}' is not an array of numbers; the default is used."));
+            return fallback;
+        }
 
-    public static Quaternion ReadQuaternion(JsonElement element, string property, Quaternion fallback)
-    {
-        if (!element.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.Array)
+        if (value.GetArrayLength() < 3)
+        {
+            diagnostics.Add(Malformed($"glTF node {nodeIndex} property '{property}' has fewer than 3 numbers; the default is used."));
+            return fallback;
+        }
+
+        if (!TryReadFloatArray(value, $"glTF node {nodeIndex} property '{property}'", diagnostics, out var a))
         {
             return fallback;
         }
 
-        var a = ReadFloatArray(value);
-        return a.Length >= 4 ? new Quaternion(a[0], a[1], a[2], a[3]) : fallback;
+        return new Vector3(a[0], a[1], a[2]);
     }
 
-    public static float[] ReadFloatArray(JsonElement array)
+    private static Quaternion ReadQuaternion(
+        JsonElement element, string property, Quaternion fallback, int nodeIndex, List<Diagnostic> diagnostics)
     {
-        var result = new float[array.GetArrayLength()];
-        var i = 0;
-        foreach (var item in array.EnumerateArray())
+        if (!element.TryGetProperty(property, out var value))
         {
-            result[i++] = item.GetSingle();
+            return fallback;
         }
 
-        return result;
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Add(Malformed($"glTF node {nodeIndex} property '{property}' is not an array of numbers; the default is used."));
+            return fallback;
+        }
+
+        if (value.GetArrayLength() < 4)
+        {
+            diagnostics.Add(Malformed($"glTF node {nodeIndex} property '{property}' has fewer than 4 numbers; the default is used."));
+            return fallback;
+        }
+
+        if (!TryReadFloatArray(value, $"glTF node {nodeIndex} property '{property}'", diagnostics, out var a))
+        {
+            return fallback;
+        }
+
+        return new Quaternion(a[0], a[1], a[2], a[3]);
     }
 
-    private static int[] ReadIntArray(JsonElement element, string property)
+    private static int[] ReadChildren(JsonElement node, int nodeIndex, int count, List<Diagnostic> diagnostics)
     {
-        if (!element.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.Array)
+        if (!node.TryGetProperty("children", out var value))
         {
             return Array.Empty<int>();
         }
 
-        var result = new int[value.GetArrayLength()];
-        var i = 0;
-        foreach (var item in value.EnumerateArray())
+        if (value.ValueKind != JsonValueKind.Array)
         {
-            result[i++] = item.GetInt32();
+            diagnostics.Add(Malformed($"glTF node {nodeIndex} property 'children' is not an array; it is ignored."));
+            return Array.Empty<int>();
         }
 
-        return result;
+        var result = new List<int>(value.GetArrayLength());
+        var position = 0;
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var child))
+            {
+                diagnostics.Add(Malformed(
+                    $"glTF node {nodeIndex} has a non-integer child index at position {position}; it is ignored."));
+            }
+            else if (child < 0 || child >= count)
+            {
+                diagnostics.Add(Malformed(
+                    $"glTF node {nodeIndex} lists child {child}, which is outside the node list; it is ignored."));
+            }
+            else
+            {
+                result.Add(child);
+            }
+
+            position++;
+        }
+
+        return result.ToArray();
+    }
+
+    private static bool TryReadFloatArray(
+        JsonElement array, string context, List<Diagnostic> diagnostics, out float[] values)
+    {
+        var length = array.GetArrayLength();
+        values = new float[length];
+        var ok = true;
+        var i = 0;
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetSingle(out var value) || !float.IsFinite(value))
+            {
+                diagnostics.Add(Malformed($"{context}[{i}] is not a finite number."));
+                ok = false;
+                values[i] = 0f;
+            }
+            else
+            {
+                values[i] = value;
+            }
+
+            i++;
+        }
+
+        return ok;
     }
 }

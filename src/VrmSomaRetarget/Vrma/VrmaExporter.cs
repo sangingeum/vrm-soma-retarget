@@ -59,13 +59,35 @@ public static class VrmaExporter
         }
 
         var count = vrmSkeleton.Count;
-        foreach (var sample in samples)
+        for (var k = 0; k < samples.Count; k++)
         {
+            var sample = samples[k];
+            if (sample is null)
+            {
+                throw new ArgumentException($"Sample {k} is null.", nameof(samples));
+            }
+
             if (sample.LocalRotations.Length != count)
             {
                 throw new ArgumentException(
                     $"A pose has {sample.LocalRotations.Length} rotations but the skeleton has {count} joints.",
                     nameof(samples));
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                var q = sample.LocalRotations[i];
+                if (!float.IsFinite(q.X) || !float.IsFinite(q.Y) || !float.IsFinite(q.Z) || !float.IsFinite(q.W))
+                {
+                    throw new ArgumentException(
+                        $"Sample {k} has a non-finite rotation for joint {vrmSkeleton.SemanticOf(i)}.", nameof(samples));
+                }
+            }
+
+            var root = sample.RootTranslation;
+            if (!float.IsFinite(root.X) || !float.IsFinite(root.Y) || !float.IsFinite(root.Z))
+            {
+                throw new ArgumentException($"Sample {k} has a non-finite root translation.", nameof(samples));
             }
         }
 

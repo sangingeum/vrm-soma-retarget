@@ -296,7 +296,11 @@ No Unity, no UniVRM: a VRM file is a glTF 2.0 binary (`.vrm`/`.glb`) whose JSON 
    mapping; every other bone name is shared.
 4. For each mapped node, reads its TRS (`translation`, `rotation`, `scale`; defaults identity)
    and walks the node's parent chain to compute the **world rest transform** of every humanoid
-   bone. The rest pose is the file's bind pose; both VRM versions require it to be a T-pose.
+   bone. A node's `matrix` is read in its column-major storage order directly (glTF column-major
+   and `System.Numerics.Matrix4x4` row-major row-vector coincide, so the 16 values are not
+   transposed) and decomposed to TRS when possible; non-uniform or non-unit scale on
+   non-humanoid intermediate nodes is composed as-is. The rest pose is the file's bind pose; both
+   VRM versions require it to be a T-pose.
    For VRM 0.x the rest world transforms are rotated by `R = Ry(180)` into the VRM 1.0 frame
    (`P' = R P`, `O' = R O`): the model faces -Z in VRM 0.x and +Z in VRM 1.0, and because `R`
    is a rotation the non-root canonical local transforms are unchanged.
@@ -307,7 +311,12 @@ No Unity, no UniVRM: a VRM file is a glTF 2.0 binary (`.vrm`/`.glb`) whose JSON 
 6. Validates: required bones present (`hips`, `spine`, `head`, both arm and leg chains), scale
    components positive, handedness and forward-axis check (§3.2). For VRM 0.x the two rules
    "no local rotation for bone" and "no scale for bone" are checked and reported as warnings.
-   Failures are named diagnostics, not exceptions.
+   Failures are named diagnostics, not exceptions. Malformed JSON shapes (a non-object root,
+   wrong property types in nodes, humanoid maps, transform arrays, accessors or animation
+   channels, and non-integer node indices) produce error diagnostics rather than exceptions.
+   Self-links, multiple parents and cycles in `nodes[].children` are reported, the offending
+   links are ignored, and world transforms are computed iteratively so a deep or cyclic tree
+   cannot overflow the stack.
 7. Reads the meta block into the canonical metadata: VRM 0.x `meta.title`, `author`,
    `licenseName`, `otherLicenseUrl` and VRM 1.0 `meta.name`, `authors`, `licenseUrl`.
 
@@ -376,7 +385,10 @@ uniform height ratio for root motion only.
 
 **Root motion.** `Hips` is the only joint whose translation is carried; its rest height is
 replaced by the target's rest height, and horizontal displacement is scaled by the height
-ratio. Heading is preserved (both rigs are +Z forward).
+ratio. Heading is preserved (both rigs are +Z forward). A source pose with a non-finite
+rotation or root translation, or a rig whose hip height is not positive and finite, yields
+the target rest pose (or the normally computed rotations with the root at the target rest
+position) and an error diagnostic; the reported root scale is then 0, never Infinity or NaN.
 
 **Pose reconstruction.** After transfer, the core runs forward kinematics on the target
 skeleton to produce joint positions, and (for validation) can reconstruct the source pose from
@@ -403,7 +415,9 @@ asserts a bar rather than an identity.
 | Rest-pose identity | Retargeting a rest pose to another rig and back returns the rest pose | degrees | ≤ 1e-3° |
 
 Metrics are reported as a `ValidationReport` (per-joint values plus the maxima) so a failing
-test prints which joint failed and by how much.
+test prints which joint failed and by how much. A non-finite angle, position or bone-length
+error is recorded as `double.PositiveInfinity`, so a pose containing NaN or infinity never
+passes `Passes()`.
 
 ### 4.6 `VrmaExporter` — writing a `.vrma`
 
@@ -413,6 +427,8 @@ mapped bone and one translation channel for `hips`, and the `VRMC_vrm_animation`
 with `specVersion: "1.0"` and the `humanBones` map. Eye bones are written as rest rotations;
 finger bones present on the VRM are written as rest rotations unless the pose carries them.
 The exporter writes one sample (a static pose) in v0.1; a clip is a list of samples at 30 fps.
+A sample whose local rotation or root translation is not finite is refused with
+`ArgumentException` rather than written to the file.
 
 ## 5. Phases and the first slice
 

@@ -44,7 +44,17 @@ public static class ValidationMetrics
             }
 
             var angle = QuaternionMath.AngleBetweenDegrees(referenceWorld[i], actualWorld[i]);
-            var distance = Vector3.Distance(referencePositions[i], actualPositions[i]);
+            if (!double.IsFinite(angle))
+            {
+                angle = double.PositiveInfinity;
+            }
+
+            double distance = Vector3.Distance(referencePositions[i], actualPositions[i]);
+            if (!double.IsFinite(distance))
+            {
+                distance = double.PositiveInfinity;
+            }
+
             rotation[semantic] = angle;
             position[semantic] = distance;
             if (angle > maxRotation)
@@ -97,6 +107,11 @@ public static class ValidationMetrics
 
             var posed = Vector3.Distance(positions[parent], positions[i]);
             var deviation = Math.Abs(posed / rest - 1.0);
+            if (!double.IsFinite(deviation))
+            {
+                deviation = double.PositiveInfinity;
+            }
+
             if (deviation > maxDeviation)
             {
                 maxDeviation = deviation;

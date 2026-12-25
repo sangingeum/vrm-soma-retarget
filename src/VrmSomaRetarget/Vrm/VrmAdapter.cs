@@ -153,6 +153,13 @@ public static class VrmAdapter
         using (document)
         {
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error, "The glTF JSON root is not an object."));
+                return new VrmModel(null, diagnostics, null, VrmMetadata.Empty, 0f);
+            }
+
             if (!TryGetHumanBones(root, out var humanBones, out var version))
             {
                 diagnostics.Add(new Diagnostic(
@@ -162,8 +169,8 @@ public static class VrmAdapter
                 return new VrmModel(null, diagnostics, null, VrmMetadata.Empty, 0f);
             }
 
-            var graph = GltfNodeGraph.Read(root);
-            var height = ReadMeshHeight(root);
+            var graph = GltfNodeGraph.Read(root, diagnostics);
+            var height = ReadMeshHeight(root, diagnostics);
             var metadata = ReadMetadata(root, version);
             var definition = VrmHumanoidSkeletonBuilder.Build(
                 graph, humanBones, version, name ?? metadata.Name ?? "VRM", height, diagnostics, validateRequiredBones: true);
@@ -180,13 +187,15 @@ public static class VrmAdapter
     {
         humanBones = default;
         version = VrmVersion.Vrm1;
-        if (!root.TryGetProperty("extensions", out var extensions) || extensions.ValueKind != JsonValueKind.Object)
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("extensions", out var extensions)
+            || extensions.ValueKind != JsonValueKind.Object)
         {
             return false;
         }
 
         if (extensions.TryGetProperty("VRMC_vrm", out var vrm1) && vrm1.ValueKind == JsonValueKind.Object
-            && vrm1.TryGetProperty("humanoid", out var humanoid1)
+            && vrm1.TryGetProperty("humanoid", out var humanoid1) && humanoid1.ValueKind == JsonValueKind.Object
             && humanoid1.TryGetProperty("humanBones", out var bones1)
             && bones1.ValueKind == JsonValueKind.Object)
         {
@@ -196,7 +205,7 @@ public static class VrmAdapter
         }
 
         if (extensions.TryGetProperty("VRM", out var vrm0) && vrm0.ValueKind == JsonValueKind.Object
-            && vrm0.TryGetProperty("humanoid", out var humanoid0)
+            && vrm0.TryGetProperty("humanoid", out var humanoid0) && humanoid0.ValueKind == JsonValueKind.Object
             && humanoid0.TryGetProperty("humanBones", out var bones0)
             && bones0.ValueKind == JsonValueKind.Array)
         {
@@ -211,13 +220,16 @@ public static class VrmAdapter
     /// <summary>Reads the canonical metadata from the VRM 1.0 or VRM 0.x meta block.</summary>
     private static VrmMetadata ReadMetadata(JsonElement root, VrmVersion version)
     {
-        if (!root.TryGetProperty("extensions", out var extensions) || extensions.ValueKind != JsonValueKind.Object)
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("extensions", out var extensions)
+            || extensions.ValueKind != JsonValueKind.Object)
         {
             return VrmMetadata.Empty;
         }
 
         if (version == VrmVersion.Vrm1
             && extensions.TryGetProperty("VRMC_vrm", out var vrm1)
+            && vrm1.ValueKind == JsonValueKind.Object
             && vrm1.TryGetProperty("meta", out var meta1)
             && meta1.ValueKind == JsonValueKind.Object)
         {
@@ -245,6 +257,7 @@ public static class VrmAdapter
 
         if (version == VrmVersion.Vrm0
             && extensions.TryGetProperty("VRM", out var vrm0)
+            && vrm0.ValueKind == JsonValueKind.Object
             && vrm0.TryGetProperty("meta", out var meta0)
             && meta0.ValueKind == JsonValueKind.Object)
         {
@@ -263,49 +276,154 @@ public static class VrmAdapter
             ? (value.GetString() is { Length: > 0 } text ? text : null)
             : null;
 
-    private static float ReadMeshHeight(JsonElement root)
+    private static float ReadMeshHeight(JsonElement root, List<Diagnostic> diagnostics)
     {
-        if (!root.TryGetProperty("meshes", out var meshes) || meshes.ValueKind != JsonValueKind.Array
-            || !root.TryGetProperty("accessors", out var accessors) || accessors.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("meshes", out var meshes))
         {
+            return 0f;
+        }
+
+        if (meshes.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                "The glTF 'meshes' property is not an array; the mesh height is 0."));
+            return 0f;
+        }
+
+        if (!root.TryGetProperty("accessors", out var accessors) || accessors.ValueKind != JsonValueKind.Array)
+        {
+            if (root.TryGetProperty("accessors", out _))
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                    "The glTF 'accessors' property is not an array; the mesh height is 0."));
+            }
+
             return 0f;
         }
 
         var min = float.PositiveInfinity;
         var max = float.NegativeInfinity;
+        var meshIndex = 0;
         foreach (var mesh in meshes.EnumerateArray())
         {
-            if (!mesh.TryGetProperty("primitives", out var primitives) || primitives.ValueKind != JsonValueKind.Array)
+            if (mesh.ValueKind != JsonValueKind.Object)
             {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                    $"glTF mesh {meshIndex} is not an object; it is ignored."));
+                meshIndex++;
                 continue;
             }
 
-            foreach (var primitive in primitives.EnumerateArray())
+            if (mesh.TryGetProperty("primitives", out var primitives) && primitives.ValueKind == JsonValueKind.Array)
             {
-                if (!primitive.TryGetProperty("attributes", out var attributes)
-                    || !attributes.TryGetProperty("POSITION", out var positionElement)
-                    || positionElement.ValueKind != JsonValueKind.Number)
+                var primitiveIndex = 0;
+                foreach (var primitive in primitives.EnumerateArray())
                 {
-                    continue;
-                }
+                    if (primitive.ValueKind != JsonValueKind.Object)
+                    {
+                        diagnostics.Add(new Diagnostic(
+                            DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                            $"glTF mesh {meshIndex} primitive {primitiveIndex} is not an object; it is ignored."));
+                        primitiveIndex++;
+                        continue;
+                    }
 
-                var accessorIndex = positionElement.GetInt32();
-                if (accessorIndex < 0 || accessorIndex >= accessors.GetArrayLength())
-                {
-                    continue;
-                }
+                    if (primitive.TryGetProperty("attributes", out var attributes)
+                        && attributes.ValueKind == JsonValueKind.Object
+                        && attributes.TryGetProperty("POSITION", out var positionElement))
+                    {
+                        if (positionElement.ValueKind != JsonValueKind.Number || !positionElement.TryGetInt32(out var accessorIndex))
+                        {
+                            diagnostics.Add(new Diagnostic(
+                                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                $"glTF mesh {meshIndex} primitive {primitiveIndex} has a POSITION accessor index that is not an integer."));
+                        }
+                        else if (accessorIndex < 0 || accessorIndex >= accessors.GetArrayLength())
+                        {
+                            diagnostics.Add(new Diagnostic(
+                                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                $"glTF mesh {meshIndex} primitive {primitiveIndex} references accessor {accessorIndex}, which does not exist."));
+                        }
+                        else
+                        {
+                            var accessor = accessors[accessorIndex];
+                            if (accessor.ValueKind != JsonValueKind.Object)
+                            {
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"glTF accessor {accessorIndex} is not an object."));
+                            }
+                            else if (TryReadY(accessor, accessorIndex, "min", diagnostics, out var accessorMin)
+                                && TryReadY(accessor, accessorIndex, "max", diagnostics, out var accessorMax))
+                            {
+                                min = MathF.Min(min, accessorMin);
+                                max = MathF.Max(max, accessorMax);
+                            }
+                        }
+                    }
+                    else if (primitive.TryGetProperty("attributes", out var wrongAttributes)
+                        && wrongAttributes.ValueKind != JsonValueKind.Object)
+                    {
+                        diagnostics.Add(new Diagnostic(
+                            DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                            $"glTF mesh {meshIndex} primitive {primitiveIndex} has non-object attributes; it is ignored."));
+                    }
 
-                var accessor = accessors[accessorIndex];
-                if (accessor.TryGetProperty("min", out var minElement) && minElement.GetArrayLength() >= 2
-                    && accessor.TryGetProperty("max", out var maxElement) && maxElement.GetArrayLength() >= 2)
-                {
-                    min = MathF.Min(min, minElement[1].GetSingle());
-                    max = MathF.Max(max, maxElement[1].GetSingle());
+                    primitiveIndex++;
                 }
             }
+            else if (mesh.TryGetProperty("primitives", out var wrongPrimitives)
+                && wrongPrimitives.ValueKind != JsonValueKind.Array)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                    $"glTF mesh {meshIndex} has non-array primitives; it is ignored."));
+            }
+
+            meshIndex++;
         }
 
         return float.IsInfinity(min) || float.IsInfinity(max) ? 0f : max - min;
+    }
+
+    private static bool TryReadY(
+        JsonElement accessor, int accessorIndex, string property, List<Diagnostic> diagnostics, out float y)
+    {
+        y = 0f;
+        if (!accessor.TryGetProperty(property, out var element))
+        {
+            return false;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                $"glTF accessor {accessorIndex} property '{property}' is not an array; the mesh height ignores it."));
+            return false;
+        }
+
+        if (element.GetArrayLength() < 2)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                $"glTF accessor {accessorIndex} property '{property}' has fewer than 2 numbers; the mesh height ignores it."));
+            return false;
+        }
+
+        var item = element[1];
+        if (item.ValueKind != JsonValueKind.Number || !item.TryGetSingle(out y) || !float.IsFinite(y))
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                $"glTF accessor {accessorIndex} property '{property}'[1] is not a finite number; the mesh height ignores it."));
+            return false;
+        }
+
+        return true;
     }
 }
 
@@ -396,7 +514,16 @@ internal static class VrmHumanoidSkeletonBuilder
                     continue;
                 }
 
-                var nodeIndex = nodeElement.GetInt32();
+                if (!nodeElement.TryGetInt32(out var nodeIndex))
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.BoneNotInNodeTree,
+                        DiagnosticSeverity.Error,
+                        $"VRM humanoid bone '{boneName}' has a node index that is not an integer.",
+                        semantic));
+                    continue;
+                }
+
                 if (nodeIndex < 0 || nodeIndex >= graph.Count)
                 {
                     diagnostics.Add(new Diagnostic(
@@ -435,7 +562,16 @@ internal static class VrmHumanoidSkeletonBuilder
                     continue;
                 }
 
-                var nodeIndex = nodeElement.GetInt32();
+                if (!nodeElement.TryGetInt32(out var nodeIndex))
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.BoneNotInNodeTree,
+                        DiagnosticSeverity.Error,
+                        $"VRM humanoid bone '{property.Name}' has a node index that is not an integer.",
+                        semantic));
+                    continue;
+                }
+
                 if (nodeIndex < 0 || nodeIndex >= graph.Count)
                 {
                     diagnostics.Add(new Diagnostic(
@@ -645,6 +781,23 @@ internal static class VrmHumanoidSkeletonBuilder
             return walk;
         }
 
+        // Only bones reachable from the hips form the skeleton; a bone below a disconnected
+        // non-hips root has already been reported and is ignored consistently with its descendants.
+        var reachable = new HashSet<HumanoidJoint> { HumanoidJoint.Hips };
+        var expanded = true;
+        while (expanded)
+        {
+            expanded = false;
+            foreach (var (semantic, parent) in parentSemantic)
+            {
+                if (!reachable.Contains(semantic) && reachable.Contains(parent))
+                {
+                    reachable.Add(semantic);
+                    expanded = true;
+                }
+            }
+        }
+
         var ordered = new List<HumanoidJoint> { HumanoidJoint.Hips };
         var rest = new List<HumanoidJoint>();
         foreach (var semantic in boneNodes.Keys)
@@ -654,7 +807,9 @@ internal static class VrmHumanoidSkeletonBuilder
                 continue;
             }
 
-            if (parentSemantic.ContainsKey(semantic))
+            if (parentSemantic.TryGetValue(semantic, out var parent)
+                && reachable.Contains(semantic)
+                && reachable.Contains(parent))
             {
                 rest.Add(semantic);
             }

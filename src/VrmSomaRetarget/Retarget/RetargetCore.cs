@@ -41,6 +41,17 @@ public static class RetargetCore
 
         var diagnostics = new List<Diagnostic>();
 
+        if (!IsFinite(sourcePose))
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.NonFinitePose,
+                DiagnosticSeverity.Error,
+                "The source pose contains a non-finite rotation or root translation; the target rest pose is returned."));
+            var rest = target.RestPose();
+            rest = rest.WithJointPositions(target.JointPositions(rest));
+            return new RetargetResult(rest, target, diagnostics, 0f);
+        }
+
         // 1. Source forward kinematics and world orientation deltas (E16-E18).
         var sourceWorld = source.ForwardKinematics(sourcePose, out _);
         var deltaSource = new Quaternion[source.Count];
@@ -106,9 +117,23 @@ public static class RetargetCore
                 : QuaternionMath.Multiply(QuaternionMath.Conjugate(worldTarget[parent]), worldTarget[t]);
         }
 
-        var rootScale = target.HipHeight / source.HipHeight;
-        var rootTranslation = target.RestPosition(target.RootIndex)
-            + (sourcePose.RootTranslation - source.RestPosition(source.RootIndex)) * rootScale;
+        var sourceHipHeight = source.HipHeight;
+        var targetHipHeight = target.HipHeight;
+        var validHipHeights = float.IsFinite(sourceHipHeight) && sourceHipHeight > 0f
+            && float.IsFinite(targetHipHeight) && targetHipHeight > 0f;
+        if (!validHipHeights)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.NonPositiveHipHeight,
+                DiagnosticSeverity.Error,
+                $"The hip height is not a positive finite number (source {sourceHipHeight}, target {targetHipHeight}); the root is kept at the target rest position."));
+        }
+
+        var rootScale = validHipHeights ? targetHipHeight / sourceHipHeight : 0f;
+        var rootTranslation = validHipHeights
+            ? target.RestPosition(target.RootIndex)
+                + (sourcePose.RootTranslation - source.RestPosition(source.RootIndex)) * rootScale
+            : target.RestPosition(target.RootIndex);
 
         var pose = new Pose(localTarget, rootTranslation);
         pose = pose.WithJointPositions(target.JointPositions(pose));
@@ -142,6 +167,20 @@ public static class RetargetCore
 
         sourceSemantic = targetSemantic;
         return false;
+    }
+
+    private static bool IsFinite(Pose pose)
+    {
+        foreach (var q in pose.LocalRotations)
+        {
+            if (!float.IsFinite(q.X) || !float.IsFinite(q.Y) || !float.IsFinite(q.Z) || !float.IsFinite(q.W))
+            {
+                return false;
+            }
+        }
+
+        var root = pose.RootTranslation;
+        return float.IsFinite(root.X) && float.IsFinite(root.Y) && float.IsFinite(root.Z);
     }
 
     private static void AddSourceDiagnostics(Skeleton source, Skeleton target, List<Diagnostic> diagnostics)

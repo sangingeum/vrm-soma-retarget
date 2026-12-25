@@ -108,6 +108,13 @@ public static class VrmaReader
         using (document)
         {
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error, "The glTF JSON root is not an object."));
+                return new VrmaClip(null, emptySamples, emptyTimes, diagnostics, emptyNodes, 0, 0);
+            }
+
             if (!TryGetAnimationHumanBones(root, out var humanBones))
             {
                 diagnostics.Add(new Diagnostic(
@@ -120,13 +127,25 @@ public static class VrmaReader
             var nodeMap = new Dictionary<HumanoidJoint, int>();
             foreach (var property in humanBones.EnumerateObject())
             {
-                if (HumanoidMapping.TryParseVrmBoneName(property.Name, out var semantic)
-                    && property.Value.ValueKind == JsonValueKind.Object
-                    && property.Value.TryGetProperty("node", out var nodeElement)
-                    && nodeElement.ValueKind == JsonValueKind.Number)
+                if (!HumanoidMapping.TryParseVrmBoneName(property.Name, out var semantic))
                 {
-                    nodeMap[semantic] = nodeElement.GetInt32();
+                    continue;
                 }
+
+                if (property.Value.ValueKind != JsonValueKind.Object
+                    || !property.Value.TryGetProperty("node", out var nodeElement)
+                    || nodeElement.ValueKind != JsonValueKind.Number
+                    || !nodeElement.TryGetInt32(out var mappedNode))
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.MalformedGltf,
+                        DiagnosticSeverity.Error,
+                        $"VRMA humanoid bone '{property.Name}' has no integer node index; it is ignored.",
+                        semantic));
+                    continue;
+                }
+
+                nodeMap[semantic] = mappedNode;
             }
 
             if (nodeMap.ContainsKey(HumanoidJoint.LeftEye) || nodeMap.ContainsKey(HumanoidJoint.RightEye))
@@ -137,7 +156,7 @@ public static class VrmaReader
                     "The VRM Animation 1.0 specification does not allow eye bones in humanBones; they are read but gaze should be carried by lookAt."));
             }
 
-            var graph = GltfNodeGraph.Read(root);
+            var graph = GltfNodeGraph.Read(root, diagnostics);
             var definition = VrmHumanoidSkeletonBuilder.Build(
                 graph, humanBones, VrmVersion.Vrm1, name ?? "VRMA", 0f, diagnostics, validateRequiredBones: true);
             if (definition is null)
@@ -154,106 +173,203 @@ public static class VrmaReader
             var rotationChannels = 0;
             var translationChannels = 0;
 
-            if (root.TryGetProperty("animations", out var animations) && animations.ValueKind == JsonValueKind.Array
-                && animations.GetArrayLength() > 0)
+            if (root.TryGetProperty("animations", out var animations))
             {
-                var animation = animations[0];
-                var samplers = animation.TryGetProperty("samplers", out var s) && s.ValueKind == JsonValueKind.Array
-                    ? s
-                    : default;
-                var channels = animation.TryGetProperty("channels", out var c) && c.ValueKind == JsonValueKind.Array
-                    ? c
-                    : default;
-
-                if (channels.ValueKind == JsonValueKind.Array)
+                if (animations.ValueKind != JsonValueKind.Array)
                 {
-                    foreach (var channel in channels.EnumerateArray())
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                        "The glTF 'animations' property is not an array; it is ignored."));
+                }
+                else if (animations.GetArrayLength() > 0)
+                {
+                    var animation = animations[0];
+                    if (animation.ValueKind != JsonValueKind.Object)
                     {
-                        var samplerIndex = channel.GetProperty("sampler").GetInt32();
-                        if (samplerIndex < 0 || samplerIndex >= samplers.GetArrayLength())
+                        diagnostics.Add(new Diagnostic(
+                            DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                            "The first glTF animation is not an object; it is ignored."));
+                    }
+                    else
+                    {
+                        var samplers = ReadArray(animation, "samplers", diagnostics);
+                        var channels = ReadArray(animation, "channels", diagnostics);
+                        var channelIndex = 0;
+                        foreach (var channel in channels)
                         {
-                            diagnostics.Add(new Diagnostic(
-                                DiagnosticCodes.VrmaChannelIgnored,
-                                DiagnosticSeverity.Warning,
-                                $"Animation channel references sampler {samplerIndex}, which does not exist; the channel is ignored."));
-                            continue;
-                        }
-
-                        var sampler = samplers[samplerIndex];
-                        var target = channel.GetProperty("target");
-                        var path = target.TryGetProperty("path", out var pathElement) ? pathElement.GetString() : null;
-                        var nodeIndex = target.TryGetProperty("node", out var nodeElement) && nodeElement.ValueKind == JsonValueKind.Number
-                            ? nodeElement.GetInt32()
-                            : -1;
-
-                        HumanoidJoint? semantic = null;
-                        foreach (var (bone, mappedNode) in nodeMap)
-                        {
-                            if (mappedNode == nodeIndex)
+                            if (channel.ValueKind != JsonValueKind.Object)
                             {
-                                semantic = bone;
-                                break;
-                            }
-                        }
-
-                        if (semantic is not { } joint || skeleton.IndexOf(joint) < 0)
-                        {
-                            continue;
-                        }
-
-                        var outputIndex = sampler.GetProperty("output").GetInt32();
-                        var components = path == "translation" ? 3 : 4;
-                        var values = GltfAccessors.ReadFloats(root, glb!.Bin, outputIndex, components, out var accessorError);
-                        if (values is null)
-                        {
-                            diagnostics.Add(new Diagnostic(
-                                DiagnosticCodes.InvalidGlb,
-                                DiagnosticSeverity.Error,
-                                $"Animation channel for {joint} has an unreadable output accessor: {accessorError}.",
-                                joint));
-                            continue;
-                        }
-
-                        if (sampler.TryGetProperty("input", out var inputElement) && inputElement.ValueKind == JsonValueKind.Number)
-                        {
-                            var inputTimes = GltfAccessors.ReadFloats(root, glb!.Bin, inputElement.GetInt32(), 1, out _);
-                            if (inputTimes is not null && inputTimes.Length > 0 && (times is null || inputTimes.Length > times.Length))
-                            {
-                                times = inputTimes;
-                            }
-                        }
-
-                        if (path == "rotation")
-                        {
-                            var list = new List<Quaternion>(values.Length / 4);
-                            for (var i = 0; i + 3 < values.Length; i += 4)
-                            {
-                                list.Add(QuaternionMath.Normalize(new Quaternion(values[i], values[i + 1], values[i + 2], values[i + 3])));
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"Animation channel {channelIndex} is not an object; it is ignored."));
+                                channelIndex++;
+                                continue;
                             }
 
-                            rotations[joint] = list;
-                            rotationChannels++;
-                        }
-                        else if (path == "translation")
-                        {
-                            if (joint != HumanoidJoint.Hips)
+                            if (!channel.TryGetProperty("sampler", out var samplerElement)
+                                || samplerElement.ValueKind != JsonValueKind.Number
+                                || !samplerElement.TryGetInt32(out var samplerIndex))
+                            {
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"Animation channel {channelIndex} has no integer sampler index; it is ignored."));
+                                channelIndex++;
+                                continue;
+                            }
+
+                            if (samplerIndex < 0 || samplerIndex >= samplers.Length)
                             {
                                 diagnostics.Add(new Diagnostic(
                                     DiagnosticCodes.VrmaChannelIgnored,
                                     DiagnosticSeverity.Warning,
-                                    $"Translation channel on non-hips humanoid bone {joint} is ignored (only hips may carry a translation).",
-                                    joint));
+                                    $"Animation channel references sampler {samplerIndex}, which does not exist; the channel is ignored."));
+                                channelIndex++;
                                 continue;
                             }
 
-                            var list = new List<Vector3>(values.Length / 3);
-                            for (var i = 0; i + 2 < values.Length; i += 3)
+                            var sampler = samplers[samplerIndex];
+                            if (sampler.ValueKind != JsonValueKind.Object)
                             {
-                                list.Add(new Vector3(values[i], values[i + 1], values[i + 2]));
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"Animation sampler {samplerIndex} is not an object; the channel is ignored."));
+                                channelIndex++;
+                                continue;
                             }
 
-                            hipsTranslations = list;
-                            translationChannels++;
+                            if (!channel.TryGetProperty("target", out var target) || target.ValueKind != JsonValueKind.Object)
+                            {
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"Animation channel {channelIndex} has no object target; it is ignored."));
+                                channelIndex++;
+                                continue;
+                            }
+
+                            string? path = null;
+                            if (target.TryGetProperty("path", out var pathElement))
+                            {
+                                if (pathElement.ValueKind != JsonValueKind.String)
+                                {
+                                    diagnostics.Add(new Diagnostic(
+                                        DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                        $"Animation channel {channelIndex} has a non-string target path; it is ignored."));
+                                    channelIndex++;
+                                    continue;
+                                }
+
+                                path = pathElement.GetString();
+                            }
+
+                            var nodeIndex = -1;
+                            if (target.TryGetProperty("node", out var nodeElement))
+                            {
+                                if (nodeElement.ValueKind != JsonValueKind.Number || !nodeElement.TryGetInt32(out nodeIndex))
+                                {
+                                    diagnostics.Add(new Diagnostic(
+                                        DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                        $"Animation channel {channelIndex} has a non-integer target node; it is ignored."));
+                                    channelIndex++;
+                                    continue;
+                                }
+                            }
+
+                            HumanoidJoint? semantic = null;
+                            foreach (var (bone, mappedNode) in nodeMap)
+                            {
+                                if (mappedNode == nodeIndex)
+                                {
+                                    semantic = bone;
+                                    break;
+                                }
+                            }
+
+                            if (semantic is not { } joint || skeleton.IndexOf(joint) < 0)
+                            {
+                                channelIndex++;
+                                continue;
+                            }
+
+                            if (!sampler.TryGetProperty("output", out var outputElement)
+                                || outputElement.ValueKind != JsonValueKind.Number
+                                || !outputElement.TryGetInt32(out var outputIndex))
+                            {
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"Animation channel for {joint} has no integer output accessor index; it is ignored.",
+                                    joint));
+                                channelIndex++;
+                                continue;
+                            }
+
+                            var components = path == "translation" ? 3 : 4;
+                            var values = GltfAccessors.ReadFloats(root, glb!.Bin, outputIndex, components, out var accessorError);
+                            if (values is null)
+                            {
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.InvalidGlb,
+                                    DiagnosticSeverity.Error,
+                                    $"Animation channel for {joint} has an unreadable output accessor: {accessorError}.",
+                                    joint));
+                                channelIndex++;
+                                continue;
+                            }
+
+                            if (sampler.TryGetProperty("input", out var inputElement))
+                            {
+                                if (inputElement.ValueKind != JsonValueKind.Number
+                                    || !inputElement.TryGetInt32(out var inputIndex))
+                                {
+                                    diagnostics.Add(new Diagnostic(
+                                        DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                        $"Animation sampler {samplerIndex} has a non-integer input accessor index; sample times are ignored.",
+                                        joint));
+                                }
+                                else
+                                {
+                                    var inputTimes = GltfAccessors.ReadFloats(root, glb!.Bin, inputIndex, 1, out _);
+                                    if (inputTimes is not null && inputTimes.Length > 0 && (times is null || inputTimes.Length > times.Length))
+                                    {
+                                        times = inputTimes;
+                                    }
+                                }
+                            }
+
+                            if (path == "rotation")
+                            {
+                                var list = new List<Quaternion>(values.Length / 4);
+                                for (var i = 0; i + 3 < values.Length; i += 4)
+                                {
+                                    list.Add(QuaternionMath.Normalize(new Quaternion(values[i], values[i + 1], values[i + 2], values[i + 3])));
+                                }
+
+                                rotations[joint] = list;
+                                rotationChannels++;
+                            }
+                            else if (path == "translation")
+                            {
+                                if (joint != HumanoidJoint.Hips)
+                                {
+                                    diagnostics.Add(new Diagnostic(
+                                        DiagnosticCodes.VrmaChannelIgnored,
+                                        DiagnosticSeverity.Warning,
+                                        $"Translation channel on non-hips humanoid bone {joint} is ignored (only hips may carry a translation).",
+                                        joint));
+                                }
+                                else
+                                {
+                                    var list = new List<Vector3>(values.Length / 3);
+                                    for (var i = 0; i + 2 < values.Length; i += 3)
+                                    {
+                                        list.Add(new Vector3(values[i], values[i + 1], values[i + 2]));
+                                    }
+
+                                    hipsTranslations = list;
+                                    translationChannels++;
+                                }
+                            }
+
+                            channelIndex++;
                         }
                     }
                 }
@@ -299,12 +415,34 @@ public static class VrmaReader
         }
     }
 
+    private static JsonElement[] ReadArray(JsonElement parent, string property, List<Diagnostic> diagnostics)
+    {
+        if (!parent.TryGetProperty(property, out var array))
+        {
+            return Array.Empty<JsonElement>();
+        }
+
+        if (array.ValueKind != JsonValueKind.Array)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                $"The glTF animation '{property}' property is not an array; it is ignored."));
+            return Array.Empty<JsonElement>();
+        }
+
+        return array.EnumerateArray().ToArray();
+    }
+
     private static bool TryGetAnimationHumanBones(JsonElement root, out JsonElement humanBones)
     {
         humanBones = default;
-        return root.TryGetProperty("extensions", out var extensions)
+        return root.ValueKind == JsonValueKind.Object
+            && root.TryGetProperty("extensions", out var extensions)
+            && extensions.ValueKind == JsonValueKind.Object
             && extensions.TryGetProperty("VRMC_vrm_animation", out var vrmAnimation)
+            && vrmAnimation.ValueKind == JsonValueKind.Object
             && vrmAnimation.TryGetProperty("humanoid", out var humanoid)
+            && humanoid.ValueKind == JsonValueKind.Object
             && humanoid.TryGetProperty("humanBones", out humanBones)
             && humanBones.ValueKind == JsonValueKind.Object;
     }
