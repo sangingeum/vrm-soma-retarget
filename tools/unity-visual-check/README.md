@@ -25,6 +25,8 @@ migration enabled), applies each frame onto the loaded humanoid bones, measures 
 - Network access to `github.com` on the first open (UniVRM is a git package: `com.vrmc.gltf` and
   `com.vrmc.vrm` from `https://github.com/vrm-c/UniVRM.git` tag `v0.131.4`, plus the registry
   packages `com.unity.mathematics` 1.2.6, `com.unity.timeline` 1.7.6 and `com.unity.test-framework` 1.4.6).
+  The shader comparison's `liltoon` variant also needs `jp.lilxyzw.liltoon` 2.4.1 from
+  `https://github.com/lilxyzw/lilToon.git?path=Assets/lilToon#2.4.1` (MIT).
 - A display and a graphics device: the harness renders with a camera to a `RenderTexture`, so it
   is **not** run with `-nographics`. On a machine without a desktop, `xvfb-run` provides one
   (llvmpipe software OpenGL is enough).
@@ -128,15 +130,19 @@ The demo look (kept separate from the validation render, whose options are uncha
   space (`PlayerSettings.colorSpace = ColorSpace.Linear`).
 - **Materials and meshes**: the VRM's own materials (MToon10 for VRM 1.0, MToon for the migrated
   VRM 0.x) on a world-space snapshot mesh of the baked skinned meshes; `-vcShader` (default
-  `mtoon`) keeps those materials or converts them on the snapshot (see "Shader variants" below).
+  `mtoon`) renders a copy of those materials with the second-round MToon look (lavender shade
+  tint, matcap and rim off, thin dark tinted ink outlines — see "Shader variants" below) or
+  converts them on the snapshot into another shader's material set.
   The snapshot is the same edit-mode workaround the validation frames use — a plain
   `Camera.Render()` draws a stale skinned pose in a batch-mode session — and it keeps UVs,
   normals, tangents and sub-meshes, so textures, normal maps and sub-mesh assignment are the
   loaded model's in every variant.
-- **Lighting**: a warm key directional light with soft shadows (strength 0.55, shadow distance
-  12 m, high resolution, one cascade) and a cool fill directional light without shadows (0.35),
-  over a trilight ambient; the character casts a soft shadow on the floor. No reflection probe and
-  no post-processing.
+- **Lighting**: a warm key directional light (intensity 0.80) with soft shadows (strength 0.55,
+  shadow distance 12 m, high resolution, one cascade) and a cool fill directional light without
+  shadows (intensity 0.35), over a trilight ambient; the character casts a soft shadow on the
+  floor. No reflection probe and no post-processing. The key light was 1.25 in the first round;
+  at 0.80 the white clothes keep their folds instead of clipping to white (see the comparison
+  README for the measured fold contrast).
 - **Backdrop and floor**: a clean neutral grey backdrop (camera clear colour, sRGB 87/92/99) and a
   200 m flat studio floor whose Standard-shader material receives shadows. `-vcStripes off` turns them off, `-vcStripes on` keeps them: stripes are on by default) adds
   darker stripe bands whose pitch divides the clip's travel so the pattern repeats at the loop
@@ -148,6 +154,12 @@ The demo look (kept separate from the validation render, whose options are uncha
   advances; the same camera settings are used for all three characters, so their heights compare
   directly.
 
+The committed `docs/media/demo-walk.gif`, `demo-walk-single.gif`, `demo-walk.mp4` and
+`demo-walk-poster.png` were encoded from the first-round look (key light 1.25, the VRM's own
+MToon materials unmodified) and are kept unchanged until the demo shader is picked. The
+comparison media under `docs/media/shader-compare/` are the second-round set: key light 0.80,
+the MToon look, and the other five variants.
+
 The run exits 0 only when every frame keeps the projected vertex silhouette inside a 2 % viewport
 margin, draws no magenta pixels, differs from the previous frame, and frame 0 has a pixel-counted
 character silhouette (against a character-free reference of the same camera) that does not touch
@@ -157,31 +169,48 @@ margins, the frame 0 character pixels and the mean frame-to-frame delta. On `llv
 
 ### Shader variants (`-vcShader`)
 
-`-vcShader <variant>` selects the character materials. The default `mtoon` keeps the VRM's own
-`VRM10/MToon10` materials and is byte-for-byte the previous behaviour (frame 0 of the baseline
-reproduces `docs/media/demo-walk-poster.png` pixel for pixel). The other variants convert every
-VRM material on the snapshot mesh once per character, keeping the same array order (sub-meshes),
-the same main texture, base colour, real normal map, alpha mode (opaque / cutout / transparent),
-cutoff, double-sidedness and render queue:
+`-vcShader <variant>` selects the character materials. The default `mtoon` renders a copy of
+every `VRM10/MToon10` material with the second-round MToon look (see below); the other variants
+convert every VRM material on the snapshot mesh once per character, keeping the same array order
+(sub-meshes), the same main texture, base colour, real normal map, alpha mode (opaque / cutout /
+transparent), cutoff, double-sidedness and render queue:
 
 | Variant | Shader | Notes |
 | --- | --- | --- |
-| `mtoon` | `VRM10/MToon10` | baseline, no conversion |
+| `mtoon` | `VRM10/MToon10` | baseline: the VRM's own materials with the second-round look — shade tint, matcap and rim off, thin dark tinted ink outlines (see below) |
 | `unlit` | `UniGLTF/UniUnlit` | flat main texture x base colour, no lighting; alpha mode and double-sidedness carried |
 | `standard` | Unity built-in Standard (PBR) | `_MainTex`, `_Color`, `_BumpMap` / `_BumpScale`, metallic 0, smoothness 0.25, emission if non-black, cutout `_ALPHATEST_ON` / transparent Fade `_ALPHABLEND_ON`, `_Cutoff`, `_Cull`, render queue; reflections off |
 | `standard-gloss` | Unity built-in Standard (PBR) | as `standard` with smoothness 0.55 |
 | `legacy-diffuse` | `Legacy Shaders/Diffuse` (Lambert) | `Legacy Shaders/Transparent/Cutout/Diffuse` for cutout and `Legacy Shaders/Transparent/Diffuse` for transparent; the legacy shaders have no double-sided variant |
+| `liltoon` | lilToon 2.4.1: `lilToon`, `Hidden/lilToonCutout`, `Hidden/lilToonTransparent`, and the `*Outline` shader of the same render mode for a solid | `_MainTex`, `_Color`, `_Cutoff`, `_Cull`, `_UseBumpMap` / `_BumpMap` / `_BumpScale`, emission if non-black; lilToon's own shadow on with its default lavender shadow colour (0.82, 0.76, 0.85), border 0.5, blur 0.1, and its outline at the per-class ink and width below |
 
-Toon-only properties (shade texture/colour, matcap, rim, outline, shading shift/toony, UV
-animation) are intentionally not carried. A source material with no normal map still returns the
+The `mtoon` look (second round) copies each source material and then sets:
+
+- **Shade colour** — `_ShadeColor` re-tinted to the soft lavender (0.86, 0.84, 0.96) at the
+  material's own shade lightness (`luminance(shade) x tint / luminance(tint)`), so shadowed areas
+  are tinted instead of plain grey and a dark material's shade stays darker than its lit side.
+- **Rim / matcap off** — `_MatcapColor` and `_RimColor` black, `_MatcapTex` and `_RimTex` null.
+  The VRM 0.x additive sphere map (`_SphereAdd`) migrates to an MToon10 matcap with a white
+  factor and rim lighting mix 1; that was the pale warm fringe along `Sakurada_Fumiriya`'s edges.
+- **Outlines** — world coordinates, uniform width (the outline width texture is cleared), fixed
+  colour (`_OutlineLightingMix` = 0): face/skin 0.50 mm ink (0.22, 0.13, 0.14), hair 0.75 mm ink
+  (0.12, 0.10, 0.18), clothes 1.00 mm ink (0.14, 0.11, 0.16). Alpha-blended materials and the
+  eye / brow / lash / eyeline / mouth / robo_face materials get no outline.
+
+`liltoon` uses the same per-class outline ink and width (lilToon scales `_OutlineWidth` by 0.01 m,
+so 0.05 / 0.075 / 0.10) and lilToon's own shadow rather than the MToon shade tint.
+
+The other variants do not carry toon-only properties (shade texture/colour, matcap, rim, outline,
+shading shift/toony, UV animation). A source material with no normal map still returns the
 shader's default `bump` texture from `Material.GetTexture`, so the default is filtered out by name.
 URP `Lit` is not offered: the project is a built-in render pipeline project and URP is not in
 `Packages/manifest.json`. The lighting, ambient, floor and camera are identical across variants
 (no per-variant exposure tweak).
 
-The sequence report records `shaderVariant`, the description of what was mapped, and per character
-`materials`: one line per source material with its shader, alpha mode, cutoff, sidedness, main
-texture, normal map and emission, so a render states what it actually converted.
+The sequence report records `shaderVariant`, the description of what was mapped, `mtoonLook` (the
+look policy when the variant is `mtoon`), and per character `materials`: one line per source
+material with its shader, alpha mode, cutoff, sidedness, main texture, normal map, emission and,
+for `mtoon` and `liltoon`, what the look or the conversion set on it.
 
 ### Shader comparison media
 
@@ -192,7 +221,7 @@ in [`docs/media/shader-compare/README.md`](../../docs/media/shader-compare/READM
 variant with `-vcShader <variant> -vcStripes off` (plain floor, same as the committed demo media):
 
 ```sh
-for v in mtoon unlit standard standard-gloss legacy-diffuse; do
+for v in mtoon liltoon unlit standard standard-gloss legacy-diffuse; do
   xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
     -executeMethod UnityVisualCheck.Editor.Sequence.Run \
     -vcShader $v -vcStripes off -vcOut /tmp/vrm-soma-retarget-demo-$v
@@ -255,10 +284,11 @@ frame (their projected viewport x ranges are 0.356–0.709, 0.394–0.620 and 0.
 ## Layout
 
 ```
-Packages/manifest.json            UniVRM v0.131.4 git packages and the registry packages they need
+Packages/manifest.json            UniVRM v0.131.4 and lilToon 2.4.1 git packages and the registry packages they need
 ProjectSettings/ProjectVersion.txt the editor version pin (the rest of ProjectSettings is generated)
 Assets/Editor/VisualCheckSequence.cs demo sequence render: whole clip, demo look, PNG frame sequence
-Assets/Editor/VisualCheckShaderVariants.cs  -vcShader material conversions (UniUnlit, Standard, Legacy Diffuse)
+Assets/Editor/VisualCheckShaderVariants.cs  -vcShader material conversions (UniUnlit, Standard, Legacy Diffuse, lilToon)
+Assets/Editor/VisualCheckMToonLook.cs       the second-round MToon look (shade tint, rim off, ink outlines)
 Assets/Editor/VisualCheckHarness.cs  entry point, per-frame apply / measure loop, report
 Assets/Editor/VisualCheckData.cs     expected-data and .vrma readers, VRM bone-name mapping, mirroring
 Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render and silhouette check
