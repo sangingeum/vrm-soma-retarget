@@ -24,6 +24,17 @@ namespace UnityVisualCheck.Editor
     /// rotation never changed: rigid world rotation = anchor world rotation x rest offset, and the
     /// chain tail's rigid world position = anchor.localToWorldMatrix x rest local position. A rigid
     /// run (spring bones off) therefore reports zero on every frame.
+    ///
+    /// Gravity override: the loader copies each joint's gravityPower / gravityDir from the VRM's
+    /// VRMC_springBone into its VRM10SpringBoneJoint component, and all three fixtures ship
+    /// gravityPower 0 with gravityDir (0, -1, 0), so the runtime's gravity term is zero. The
+    /// sequence renderer passes a gravityPower override; every spring joint's m_gravityPower is set
+    /// to it AFTER the model loads and BEFORE ReconstructSpringBone, because the fast buffer
+    /// snapshots each joint's fields (VRM10SpringBoneJoint.Blittable) when the buffer is built and
+    /// the job reads gravityDir x gravityPower from that snapshot. m_gravityDir is not touched: it
+    /// stays the model's own direction, and the job adds it directly in world space (world tail
+    /// position, no transform), so it is the model's world-space downward direction. A gravityPower
+    /// of 0 leaves the models' own value and reproduces the gravity-free run.
     /// </summary>
     public sealed class SpringBoneSimulation
     {
@@ -57,9 +68,13 @@ namespace UnityVisualCheck.Editor
         private readonly bool _enabled;
         private readonly IVrm10SpringBoneRuntime _runtime;
         private readonly string _runtimeName;
+        private readonly float _gravityPower;
+        private readonly int _gravityOverrideJoints;
         private readonly List<JointState> _joints = new List<JointState>();
         private readonly List<ChainState> _chains = new List<ChainState>();
 
+        private Vector3 _gravityDir;
+        private bool _gravityDirMixed;
         private int _springCount;
         private int _skirtSpringCount;
         private int _skirtJointCount;
@@ -76,15 +91,29 @@ namespace UnityVisualCheck.Editor
         private string _maxSkirtTailName = string.Empty;
         private int _maxSkirtTailFrame = -1;
 
-        private SpringBoneSimulation(Vrm10Instance instance, bool enabled, IVrm10SpringBoneRuntime runtime)
+        /// <summary>Description of the gravity override applied before the buffers are built.</summary>
+        public static string GravityDescription(float gravityPower)
+        {
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "override: every spring joint's gravityPower set to {0:0.###} after load and before ReconstructSpringBone; gravityDir is not changed (the model's own world direction, (0, -1, 0) on all three characters), so the job's external force is gravityDir x gravityPower x step",
+                gravityPower);
+        }
+
+        public const string GravityOffDescription =
+            "not applied (spring bones off)";
+
+        private SpringBoneSimulation(Vrm10Instance instance, bool enabled, IVrm10SpringBoneRuntime runtime, float gravityPower, int gravityOverrideJoints)
         {
             _enabled = enabled;
             _runtime = runtime;
             _runtimeName = runtime != null ? runtime.GetType().Name : "none";
+            _gravityPower = gravityPower;
+            _gravityOverrideJoints = gravityOverrideJoints;
             Capture(instance);
         }
 
-        public static SpringBoneSimulation Create(Vrm10Instance instance, bool enabled)
+        public static SpringBoneSimulation Create(Vrm10Instance instance, bool enabled, float gravityPower)
         {
             if (instance == null)
             {
@@ -92,6 +121,7 @@ namespace UnityVisualCheck.Editor
             }
 
             IVrm10SpringBoneRuntime runtime = null;
+            var gravityOverrideJoints = 0;
             if (enabled)
             {
                 runtime = instance.Runtime.SpringBone;
@@ -100,13 +130,55 @@ namespace UnityVisualCheck.Editor
                     throw new InvalidOperationException("the loaded VRM instance exposes no spring-bone runtime");
                 }
 
+                // The override must land on the joint components before the buffers are built:
+                // ReconstructSpringBone snapshots each VRM10SpringBoneJoint's fields
+                // (VRM10SpringBoneJoint.Blittable) into the fast buffer the job reads.
+                gravityOverrideJoints = ApplyGravityOverride(instance, gravityPower);
+
                 if (!runtime.ReconstructSpringBone())
                 {
                     throw new InvalidOperationException("the spring-bone runtime did not reconstruct its buffer");
                 }
             }
 
-            return new SpringBoneSimulation(instance, enabled, runtime);
+            return new SpringBoneSimulation(instance, enabled, runtime, gravityPower, gravityOverrideJoints);
+        }
+
+        /// <summary>
+        /// Sets every spring joint's m_gravityPower to <paramref name="gravityPower"/> and leaves
+        /// m_gravityDir as the model set it. Returns the number of joints changed.
+        /// </summary>
+        private static int ApplyGravityOverride(Vrm10Instance instance, float gravityPower)
+        {
+            var springBone = instance.SpringBone;
+            if (springBone == null || springBone.Springs == null)
+            {
+                return 0;
+            }
+
+            var count = 0;
+            for (var s = 0; s < springBone.Springs.Count; s++)
+            {
+                var spring = springBone.Springs[s];
+                if (spring == null || spring.Joints == null)
+                {
+                    continue;
+                }
+
+                for (var j = 0; j < spring.Joints.Count; j++)
+                {
+                    var joint = spring.Joints[j];
+                    if (joint == null)
+                    {
+                        continue;
+                    }
+
+                    joint.m_gravityPower = gravityPower;
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         private void Capture(Vrm10Instance instance)
@@ -136,6 +208,7 @@ namespace UnityVisualCheck.Editor
             }
 
             _springCount = springBone.Springs.Count;
+            var firstDirection = true;
             for (var s = 0; s < springBone.Springs.Count; s++)
             {
                 var spring = springBone.Springs[s];
@@ -161,6 +234,16 @@ namespace UnityVisualCheck.Editor
                     if (joint == null)
                     {
                         continue;
+                    }
+
+                    if (firstDirection)
+                    {
+                        _gravityDir = joint.m_gravityDir;
+                        firstDirection = false;
+                    }
+                    else if ((joint.m_gravityDir - _gravityDir).sqrMagnitude > 1e-8f)
+                    {
+                        _gravityDirMixed = true;
                     }
 
                     var jointIsSkirt = joint.transform.name.IndexOf("Skirt", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -296,6 +379,11 @@ namespace UnityVisualCheck.Editor
                 runtime = _enabled ? RuntimeDescription : OffDescription,
                 runtimeType = _runtimeName,
                 stepSeconds = _enabled ? StepSeconds : 0f,
+                gravityPower = _enabled ? _gravityPower : 0f,
+                gravityOverrideJoints = _gravityOverrideJoints,
+                gravityDir = _gravityDirMixed
+                    ? "mixed"
+                    : string.Format(CultureInfo.InvariantCulture, "({0:0.000}, {1:0.000}, {2:0.000})", _gravityDir.x, _gravityDir.y, _gravityDir.z),
                 springs = _springCount,
                 joints = _joints.Count,
                 skirtSprings = _skirtSpringCount,
