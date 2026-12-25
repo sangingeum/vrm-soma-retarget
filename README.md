@@ -165,7 +165,11 @@ RetargetResult retargeted = RetargetCore.Transfer(soma, SomaAdapter.Skeleton, vr
 byte[] vrma = VrmaExporter.Export(vrm, retargeted.Pose);
 ```
 
-Read a `.vrma` back with `VrmaReader.Read(bytes)`. Quantify any conversion with
+Read a `.vrma` back with `VrmaReader.Read(bytes)`. The reader converts every channel through
+the full node chain from the file's node-local values to canonical locals, samples all channels
+on one common time base (the sorted union of their key times), and supports `LINEAR`, `STEP` and
+`CUBICSPLINE` interpolation; anything else is rejected with the error diagnostic
+`VRMA_UNSUPPORTED_INTERPOLATION`. Quantify any conversion with
 `ValidationMetrics.Compare(...)` — a round trip is reported as numbers in degrees and metres
 against the pass bars of [docs/DESIGN.md](docs/DESIGN.md) section 4.5, never asserted identical.
 `SourceRelativeMetrics` measures the target against the source across rigs instead (segment
