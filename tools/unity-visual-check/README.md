@@ -119,26 +119,29 @@ the validation report or the 15 capture frames.
 Options: `-vcData <dir>` (default `Assets/VisualCheckDataDemo`; pass an absolute path or a path
 relative to the Unity project directory), `-vcOut <dir>` (default a temp directory), `-vcEvery <n>`
 (render every nth frame, default 1), `-vcWidth <px>` / `-vcHeight <px>` (default 1920 x 1080),
-`-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`.
+`-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`,
+`-vcShader <variant>` (default `mtoon`; see "Shader variants" below).
 
 The demo look (kept separate from the validation render, whose options are unchanged):
 
 - **Resolution and colour**: 1920 x 1080 PNG per frame, MSAA 4x on the render target, linear colour
   space (`PlayerSettings.colorSpace = ColorSpace.Linear`).
 - **Materials and meshes**: the VRM's own materials (MToon10 for VRM 1.0, MToon for the migrated
-  VRM 0.x) on a world-space snapshot mesh of the baked skinned meshes. The snapshot is the same
-  edit-mode workaround the validation frames use — a plain `Camera.Render()` draws a stale skinned
-  pose in a batch-mode session — but the snapshot keeps the original materials, UVs, normals,
-  tangents and sub-meshes, so the toon shading and textures are the loaded model's.
+  VRM 0.x) on a world-space snapshot mesh of the baked skinned meshes; `-vcShader` (default
+  `mtoon`) keeps those materials or converts them on the snapshot (see "Shader variants" below).
+  The snapshot is the same edit-mode workaround the validation frames use — a plain
+  `Camera.Render()` draws a stale skinned pose in a batch-mode session — and it keeps UVs,
+  normals, tangents and sub-meshes, so textures, normal maps and sub-mesh assignment are the
+  loaded model's in every variant.
 - **Lighting**: a warm key directional light with soft shadows (strength 0.55, shadow distance
   12 m, high resolution, one cascade) and a cool fill directional light without shadows (0.35),
   over a trilight ambient; the character casts a soft shadow on the floor. No reflection probe and
   no post-processing.
 - **Backdrop and floor**: a clean neutral grey backdrop (camera clear colour, sRGB 87/92/99) and a
-  200 m flat studio floor whose Standard-shader material receives shadows. `-vcStripes on` (not the
-  default here: pass it explicitly) adds darker stripe bands whose pitch divides the clip's travel
-  so the pattern repeats at the loop point; the committed GIF and MP4 were encoded from the plain
-  floor because the moving stripes made the GIF about five times larger.
+  200 m flat studio floor whose Standard-shader material receives shadows. `-vcStripes off` turns them off, `-vcStripes on` keeps them: stripes are on by default) adds
+  darker stripe bands whose pitch divides the clip's travel so the pattern repeats at the loop
+  point; the committed GIF, MP4 and poster and the shader-comparison media were encoded from the
+  plain floor (`-vcStripes off`) because the moving stripes made the GIF about five times larger.
 - **Camera**: one perspective camera, 30° vertical FOV, 4.4 m from a target 0.98 m above the
   ground, offset direction (0.80, 0.10, 0.60) from the target (a front-right three-quarter view).
   The target follows the root along +Z every frame, so the character stays centred while it
@@ -151,6 +154,69 @@ character silhouette (against a character-free reference of the same camera) tha
 the border. The report records the travel, the minimum mesh vertex height, the viewport bounds and
 margins, the frame 0 character pixels and the mean frame-to-frame delta. On `llvmpipe` a full run
 (3 characters x 91 frames at 1920 x 1080) takes about a minute.
+
+### Shader variants (`-vcShader`)
+
+`-vcShader <variant>` selects the character materials. The default `mtoon` keeps the VRM's own
+`VRM10/MToon10` materials and is byte-for-byte the previous behaviour (frame 0 of the baseline
+reproduces `docs/media/demo-walk-poster.png` pixel for pixel). The other variants convert every
+VRM material on the snapshot mesh once per character, keeping the same array order (sub-meshes),
+the same main texture, base colour, real normal map, alpha mode (opaque / cutout / transparent),
+cutoff, double-sidedness and render queue:
+
+| Variant | Shader | Notes |
+| --- | --- | --- |
+| `mtoon` | `VRM10/MToon10` | baseline, no conversion |
+| `unlit` | `UniGLTF/UniUnlit` | flat main texture x base colour, no lighting; alpha mode and double-sidedness carried |
+| `standard` | Unity built-in Standard (PBR) | `_MainTex`, `_Color`, `_BumpMap` / `_BumpScale`, metallic 0, smoothness 0.25, emission if non-black, cutout `_ALPHATEST_ON` / transparent Fade `_ALPHABLEND_ON`, `_Cutoff`, `_Cull`, render queue; reflections off |
+| `standard-gloss` | Unity built-in Standard (PBR) | as `standard` with smoothness 0.55 |
+| `legacy-diffuse` | `Legacy Shaders/Diffuse` (Lambert) | `Legacy Shaders/Transparent/Cutout/Diffuse` for cutout and `Legacy Shaders/Transparent/Diffuse` for transparent; the legacy shaders have no double-sided variant |
+
+Toon-only properties (shade texture/colour, matcap, rim, outline, shading shift/toony, UV
+animation) are intentionally not carried. A source material with no normal map still returns the
+shader's default `bump` texture from `Material.GetTexture`, so the default is filtered out by name.
+URP `Lit` is not offered: the project is a built-in render pipeline project and URP is not in
+`Packages/manifest.json`. The lighting, ambient, floor and camera are identical across variants
+(no per-variant exposure tweak).
+
+The sequence report records `shaderVariant`, the description of what was mapped, and per character
+`materials`: one line per source material with its shader, alpha mode, cutoff, sidedness, main
+texture, normal map and emission, so a render states what it actually converted.
+
+### Shader comparison media
+
+`docs/media/shader-compare/` holds the same clip rendered once per variant:
+`still-<variant>.png` (three-up contact sheet at frame 22, 1920 x 960) and
+`demo-walk-<variant>.gif` (three-up loop, 960 x 480, 30 fps, 90 frames), with the comparison table
+in [`docs/media/shader-compare/README.md`](../../docs/media/shader-compare/README.md). Render one
+variant with `-vcShader <variant> -vcStripes off` (plain floor, same as the committed demo media):
+
+```sh
+for v in mtoon unlit standard standard-gloss legacy-diffuse; do
+  xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
+    -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+    -vcShader $v -vcStripes off -vcOut /tmp/vrm-soma-retarget-demo-$v
+done
+```
+
+Encode each variant's frames into `docs/media/shader-compare/` with the same filters as the README
+media, per variant (`$V`, frames in `/tmp/vrm-soma-retarget-demo-$V`):
+
+```sh
+# three-up GIF, 960 x 480, 30 fps, 90 frames
+ffmpeg -y -framerate 30 -start_number 0 -i /tmp/vrm-soma-retarget-demo-$V/Seed-san/Seed-san_%04d.png \
+  -framerate 30 -start_number 0 -i /tmp/vrm-soma-retarget-demo-$V/humanis-default/humanis-default_%04d.png \
+  -framerate 30 -start_number 0 -i /tmp/vrm-soma-retarget-demo-$V/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
+  -filter_complex "[0:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -loop 0 docs/media/shader-compare/demo-walk-$V.gif
+
+# three-up still at frame 22, 1920 x 960
+ffmpeg -y -i /tmp/vrm-soma-retarget-demo-$V/Seed-san/Seed-san_0022.png \
+  -i /tmp/vrm-soma-retarget-demo-$V/humanis-default/humanis-default_0022.png \
+  -i /tmp/vrm-soma-retarget-demo-$V/Sakurada_Fumiriya/Sakurada_Fumiriya_0022.png \
+  -filter_complex "[0:v]crop=720:1080:660:0[a];[1:v]crop=720:1080:660:0[b];[2:v]crop=720:1080:660:0[c];[a][b][c]hstack=inputs=3,scale=1920:960:flags=lanczos" \
+  -frames:v 1 docs/media/shader-compare/still-$V.png
+```
 
 ### Encode the GIF and MP4
 
@@ -192,6 +258,7 @@ frame (their projected viewport x ranges are 0.356–0.709, 0.394–0.620 and 0.
 Packages/manifest.json            UniVRM v0.131.4 git packages and the registry packages they need
 ProjectSettings/ProjectVersion.txt the editor version pin (the rest of ProjectSettings is generated)
 Assets/Editor/VisualCheckSequence.cs demo sequence render: whole clip, demo look, PNG frame sequence
+Assets/Editor/VisualCheckShaderVariants.cs  -vcShader material conversions (UniUnlit, Standard, Legacy Diffuse)
 Assets/Editor/VisualCheckHarness.cs  entry point, per-frame apply / measure loop, report
 Assets/Editor/VisualCheckData.cs     expected-data and .vrma readers, VRM bone-name mapping, mirroring
 Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render and silhouette check

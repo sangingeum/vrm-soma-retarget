@@ -15,11 +15,13 @@ namespace UnityVisualCheck.Editor
     ///
     ///   Unity -batchmode -projectPath tools/unity-visual-check \
     ///     -executeMethod UnityVisualCheck.Editor.Sequence.Run \
-    ///     -vcData Assets/VisualCheckDataDemo -vcOut /tmp/demo-frames
+    ///     -vcData Assets/VisualCheckDataDemo -vcOut /tmp/demo-frames -vcShader standard
     ///
     /// For every <c>&lt;character&gt;.expected.json</c> in the data directory the harness loads the VRM
     /// fixture, applies <c>&lt;character&gt;.vrma</c> frame by frame onto the humanoid bones, snapshots the
-    /// baked skinned meshes with the VRM's own materials (MToon / MToon10) and renders each frame
+    /// baked skinned meshes with the VRM's own materials (MToon / MToon10) or with the converted
+    /// material set selected by <c>-vcShader</c> (see <see cref="ShaderVariants"/>; default
+    /// <c>mtoon</c>, the VRM's own materials) and renders each frame
     /// through a camera that follows the character along the walk axis. The demo look is a key
     /// directional light with soft shadows, a cool fill, trilight ambient, a neutral grey backdrop
     /// and a studio floor with stripes whose pitch divides the clip's travel so the sequence loops
@@ -74,7 +76,17 @@ namespace UnityVisualCheck.Editor
             var only = options.TryGetValue("-vcCharacter", out var characterOption) ? characterOption : null;
             var stripes = !options.TryGetValue("-vcStripes", out var stripesOption)
                 || !string.Equals(stripesOption, "off", StringComparison.OrdinalIgnoreCase);
+            var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
+                ? shaderOption.Trim().ToLowerInvariant()
+                : ShaderVariants.MToon;
+            if (!ShaderVariants.IsKnown(shaderVariant))
+            {
+                Console.WriteLine("unknown -vcShader '" + shaderOption + "'; expected one of: " + string.Join(", ", ShaderVariants.All));
+                return 2;
+            }
+
             Directory.CreateDirectory(outputDirectory);
+            Console.WriteLine("shader variant: " + shaderVariant);
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -118,6 +130,7 @@ namespace UnityVisualCheck.Editor
                         repoRoot,
                         every,
                         stripes,
+                        shaderVariant,
                         failures);
                     characters.Add(character);
                 }
@@ -156,7 +169,8 @@ namespace UnityVisualCheck.Editor
                 lighting = shadows
                     ? "key directional light with soft shadows (strength 0.55) and a cool fill directional light without shadows; trilight ambient"
                     : "key and fill directional lights without shadows; trilight ambient",
-                materials = "the VRM's own materials (MToon10 / MToon) on a world-space snapshot mesh of the baked skinned meshes; Standard shader for the studio floor",
+                shaderVariant = shaderVariant,
+                materials = ShaderVariants.Describe(shaderVariant),
                 floor = stripes
                     ? "flat floor with darker stripe bands whose pitch divides the clip's travel (the stripe pattern repeats at the loop point)"
                     : "plain flat floor",
@@ -288,6 +302,7 @@ namespace UnityVisualCheck.Editor
             string repoRoot,
             int every,
             bool withStripes,
+            string shaderVariant,
             List<string> failures)
         {
             var expected = ExpectedClipData.Load(expectedPath);
@@ -338,6 +353,9 @@ namespace UnityVisualCheck.Editor
                 viewportMaxY = 0f,
             };
             var stripes = new List<GameObject>();
+            var convertedMaterials = new Dictionary<Material, Material>();
+            var createdMaterials = new List<Material>();
+            var materialNotes = new List<string>();
             try
             {
                 var humanoid = instance.Humanoid ?? throw new InvalidOperationException("the loaded instance has no humanoid component");
@@ -416,6 +434,22 @@ namespace UnityVisualCheck.Editor
                             instance.gameObject.SetActive(false);
                             stage.CaptureReference();
                             instance.gameObject.SetActive(true);
+
+                            // Record what every source material maps to under this variant.
+                            foreach (var renderer in renderers)
+                            {
+                                foreach (var material in renderer.sharedMaterials)
+                                {
+                                    if (material == null)
+                                    {
+                                        continue;
+                                    }
+
+                                    var note = ShaderVariants.DescribeMaterial(material, shaderVariant);
+                                    materialNotes.Add(note);
+                                    Console.WriteLine(characterName + " material: " + note);
+                                }
+                            }
                         }
 
                         var snapshots = new List<GameObject>();
@@ -459,7 +493,7 @@ namespace UnityVisualCheck.Editor
                             var snapshot = new GameObject("Snapshot_" + r);
                             snapshot.AddComponent<MeshFilter>().sharedMesh = worldMesh;
                             var meshRenderer = snapshot.AddComponent<MeshRenderer>();
-                            meshRenderer.sharedMaterials = renderer.sharedMaterials;
+                            meshRenderer.sharedMaterials = ShaderVariants.Convert(renderer.sharedMaterials, shaderVariant, convertedMaterials, createdMaterials);
                             meshRenderer.shadowCastingMode = ShadowCastingMode.On;
                             meshRenderer.receiveShadows = true;
                             snapshots.Add(snapshot);
@@ -556,6 +590,7 @@ namespace UnityVisualCheck.Editor
                 }
 
                 report.framesRendered = renderedFrames;
+                report.materials = materialNotes.ToArray();
                 report.meanFrameDelta = motionCount > 0 ? (float)(motionSum / motionCount) : 0f;
 
                 if (float.IsNaN(report.meshMinY) || float.IsInfinity(report.meshMinY))
@@ -599,6 +634,11 @@ namespace UnityVisualCheck.Editor
                     UnityEngine.Object.DestroyImmediate(stripe);
                 }
 
+                foreach (var material in createdMaterials)
+                {
+                    UnityEngine.Object.DestroyImmediate(material);
+                }
+
                 UnityEngine.Object.DestroyImmediate(instance.gameObject);
             }
 
@@ -635,6 +675,7 @@ namespace UnityVisualCheck.Editor
         public float heightM;
         public float travelM;
         public float stripePitchM;
+        public string[] materials;
         public int firstFrame;
         public int lastFrame;
         public int framesRendered;
@@ -668,6 +709,7 @@ namespace UnityVisualCheck.Editor
         public int every;
         public string camera;
         public string lighting;
+        public string shaderVariant;
         public string materials;
         public string floor;
         public string shadowQuality;
