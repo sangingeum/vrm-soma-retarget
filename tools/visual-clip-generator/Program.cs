@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Clips;
 using VrmSomaRetarget.Mapping;
 using VrmSomaRetarget.Retarget;
 using VrmSomaRetarget.Soma;
