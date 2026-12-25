@@ -187,6 +187,56 @@ The three JSONs were fed to the existing C# tool (`dotnet run --project tools/vi
 keyframe rotation round trip inside the generator is measured against the JSON values, and the
 C# path adds its own VRMA read-back.
 
+## Rendered demos
+
+The three clips are rendered to GIFs in [`unity-visual/`](unity-visual) (the folder that holds the
+Unity validation record; the 15 key-frame stills of [unity-visual.md](unity-visual.md) were replaced
+by these GIFs):
+
+| Clip | GIF | Frames | Size | 1080p MP4 |
+| --- | --- | ---: | ---: | --- |
+| `pose_puppet` | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 99 | 2.06 MB | [`motionbricks-pose-puppet.mp4`](../media/motionbricks-pose-puppet.mp4) |
+| `moving_chair` | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 148 | 4.97 MB | [`motionbricks-moving-chair.mp4`](../media/motionbricks-moving-chair.mp4) |
+| `parkour` | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 144 | 4.80 MB | [`motionbricks-parkour.mp4`](../media/motionbricks-parkour.mp4) |
+
+Each GIF is a 960 x 480, 30 fps three-up loop (Seed-san | humanis-default | Sakurada_Fumiriya)
+encoded from 1920 x 1080 frames rendered with the tuned MToon look in the Unity demo sequence
+renderer (camera, props and the measured checks in
+[unity-visual.md](unity-visual.md#motionbricks-demo-gifs)). The retargeted clip data is written with
+the same generator:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/demo-clips/<clip>.json --out artifacts/unity-visual-demo/<clip>
+```
+
+**Props.** The renderer draws the primitive prop boxes of `demo-clips/<clip>.props.json` (next to
+each clip: flat boxes with size, position, yaw rotation, visible frame range and colour): two chairs
+for `moving_chair` (chair A visible frames 0-98, chair B at the moved, yawed seat visible 99-147), a
+duck bar on two posts, a vault box and a seat for `parkour`; none for `pose_puppet`. They are simple
+primitives placed for orientation, not furniture, and there is no contact assertion or contact
+simulation.
+
+The placements follow the generated joint track rather than the rounded suggestions above:
+
+- `moving_chair`: chair A seat (top 0.45 m nominal) centred on the seated root (0, z -0.28);
+  chair B at (0.732, z -0.254), yawed +25 deg, the `sit_moved` root offset.
+- `parkour`: the duck bar's lower edge is 1.65 m nominal (1.30 m on the 1.58 m character) because the
+  rendered head mesh reaches 1.18-1.28 m at the duck frame, above the 1.15 m suggested from the SOMA
+  head joint; the bar sits at z 0.45. The vault box footprint is z 0.52-0.78 (not 0.85-1.25), because
+  the suggested footprint covers the seated root at z 1.02 and the landing. The seat is centred on the
+  actual seated root at z 1.02 (the note's "z 1.30" is the 1.30 m travel from the chair-A seat, not
+  the absolute position).
+
+**Honest lines.** The clip content is model-generated with the MotionBricks SOMA ONNX model (NVIDIA
+Open Model Agreement; our own authored target poses and the pinned model download are the only
+inputs). `pose_puppet` shows the ground penetration its clip has: the skinned mesh dips 0.21-0.50 m
+below y = 0 during the fall and the get-up (the model has no foot IK; the backpack and hair tails of
+the 1.58 m character make it the deepest), hidden by the opaque floor in the render. The parkour
+clip's tucked legs pass through the vault-box volume during the leap (hands reach the box top, no
+contact). No foot IK, no cloth/hair simulation, no self-intersection check: the GIFs are presentation
+renders, not a quality benchmark.
+
 ## Honest verdict per clip
 
 - **`pose_puppet`** - the two far targets both produce a recognisable motion: a backward
@@ -218,7 +268,8 @@ suggested positions are: chair A seat ~0.45 m high centred at (0, z -0.28) facin
 (0.73, z -0.25) yawed +25 deg; duck obstacle at z ~0 with its lower edge at ~1.15 m (the head
 joint is at 0.99 m at frame 49, rest 1.61 m); vault box top ~0.95 m, footprint z ~0.85..1.25
 (the vault frame has the hands at y 0.98, z 1.17, hips at z 0.75); parkour seat at z 1.30 (seat
-~0.45 m high).
+~0.45 m high). Those suggestions were adjusted when the clips were rendered, against the generated
+joint track; see [Rendered demos](#rendered-demos).
 - The **mid-walk chair** variant (the chair moves while the character is still walking toward
 it, before it sits) was not generated; the demo moves the chair after the sit as specified, and
 the re-approach starts from the seated pose.

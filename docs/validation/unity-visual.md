@@ -18,7 +18,7 @@ limits of that claim are stated under ["What it shows and does not show"](#what-
 | Characters | `Seed-san` (VRM 1.0, 1.58014 m, 51 humanoid bones, no upperChest / eyes / jaw), `humanis-default` (VRM 1.0, 1.70343 m, 54 bones), `Sakurada_Fumiriya` (VRM 0.x, 1.9214 m, 54 bones, migrated to VRM 1.0 by UniVRM on load) |
 | Retarget | `RetargetCore.Transfer` (SOMA → each character's canonical skeleton) per frame; `VrmaExporter.Export` writes `<character>.vrma`; the expected per-frame world positions and local rotations are written as `<character>.expected.json` |
 | Camera | one perspective camera, 30° vertical FOV, oblique front-left, framed from the expected world bounds; key and fill directional light with shadows off; 14 m ground plane whose drawn surface sits 1 mm below y = 0; 1280 × 720, 4× MSAA |
-| Report | [`report.json`](unity-visual/report.json) (all tables below are read from it); 15 PNG frames |
+| Report | [`report.json`](unity-visual/report.json) (all tables below are read from it); the 15 key-frame PNG stills were replaced by the MotionBricks demo GIFs ([below](#motionbricks-demo-gifs)) |
 
 ```sh
 # regenerate the clip data (.vrma + .expected.json) from source-clip.json and the fixtures
@@ -141,28 +141,31 @@ no foot IK — stated so the numbers are not read as a solver result):
 
 ## Frames
 
-Each capture frame is rendered twice into the same 1280 × 720 image space: the five per character
+Each capture frame was rendered into the same 1280 × 720 image space: the five per character
 show the poses at rest (frame 3), arm raise (15), head nod (30), knee lift (46) and root step (56).
 Character pixels are counted against a character-free reference render of the same camera; "magenta"
-counts missing-material pixels.
+counts missing-material pixels. **The 15 PNG files these measurements were taken from were removed
+and replaced by the MotionBricks demo GIFs in this folder** (see
+[MotionBricks demo GIFs](#motionbricks-demo-gifs)); the measurements in the table and in
+[`report.json`](unity-visual/report.json) are unchanged.
 
-| Character | capture | frame | PNG | character pixels | share | bbox x / y (px) | border | magenta | pose vs rest (°) |
-| --- | --- | ---: | --- | ---: | ---: | --- | --- | ---: | ---: |
-| Seed-san | rest | 3 | [`Seed-san_rest.png`](unity-visual/Seed-san_rest.png) | 43 760 | 4.75 % | 396–937 / 103–556 | no | 0 | 0 |
-| Seed-san | arm raise | 15 | [`Seed-san_arm_raise.png`](unity-visual/Seed-san_arm_raise.png) | 43 754 | 4.75 % | 396–937 / 103–627 | no | 0 | 70 |
-| Seed-san | head nod | 30 | [`Seed-san_head_nod.png`](unity-visual/Seed-san_head_nod.png) | 43 576 | 4.73 % | 396–937 / 103–545 | no | 0 | 42 |
-| Seed-san | knee lift | 46 | [`Seed-san_knee_lift.png`](unity-visual/Seed-san_knee_lift.png) | 43 032 | 4.67 % | 396–937 / 103–556 | no | 0 | 70 |
-| Seed-san | root step | 56 | [`Seed-san_root_step.png`](unity-visual/Seed-san_root_step.png) | 45 456 | 4.93 % | 412–971 / 87–554 | no | 0 | 45 |
-| humanis-default | rest | 3 | [`humanis-default_rest.png`](unity-visual/humanis-default_rest.png) | 39 859 | 4.33 % | 422–788 / 110–587 | no | 0 | 0 |
-| humanis-default | arm raise | 15 | [`humanis-default_arm_raise.png`](unity-visual/humanis-default_arm_raise.png) | 40 140 | 4.36 % | 422–704 / 110–629 | no | 0 | 70 |
-| humanis-default | head nod | 30 | [`humanis-default_head_nod.png`](unity-visual/humanis-default_head_nod.png) | 39 762 | 4.31 % | 422–788 / 110–579 | no | 0 | 42 |
-| humanis-default | knee lift | 46 | [`humanis-default_knee_lift.png`](unity-visual/humanis-default_knee_lift.png) | 38 715 | 4.20 % | 422–788 / 110–587 | no | 0 | 70 |
-| humanis-default | root step | 56 | [`humanis-default_root_step.png`](unity-visual/humanis-default_root_step.png) | 41 386 | 4.49 % | 443–826 / 89–586 | no | 0 | 45 |
-| Sakurada_Fumiriya | rest | 3 | [`Sakurada_Fumiriya_rest.png`](unity-visual/Sakurada_Fumiriya_rest.png) | 30 588 | 3.32 % | 425–779 / 110–577 | no | 0 | 0 |
-| Sakurada_Fumiriya | arm raise | 15 | [`Sakurada_Fumiriya_arm_raise.png`](unity-visual/Sakurada_Fumiriya_arm_raise.png) | 31 050 | 3.37 % | 425–700 / 110–628 | no | 0 | 70 |
-| Sakurada_Fumiriya | head nod | 30 | [`Sakurada_Fumiriya_head_nod.png`](unity-visual/Sakurada_Fumiriya_head_nod.png) | 30 459 | 3.31 % | 425–779 / 110–569 | no | 0 | 42 |
-| Sakurada_Fumiriya | knee lift | 46 | [`Sakurada_Fumiriya_knee_lift.png`](unity-visual/Sakurada_Fumiriya_knee_lift.png) | 29 927 | 3.25 % | 425–779 / 110–577 | no | 0 | 70 |
-| Sakurada_Fumiriya | root step | 56 | [`Sakurada_Fumiriya_root_step.png`](unity-visual/Sakurada_Fumiriya_root_step.png) | 29 281 | 3.18 % | 448–819 / 88–575 | no | 0 | 45 |
+| Character | capture | frame | character pixels | share | bbox x / y (px) | border | magenta | pose vs rest (°) |
+| --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: |
+| Seed-san | rest | 3 | 43 760 | 4.75 % | 396–937 / 103–556 | no | 0 | 0 |
+| Seed-san | arm raise | 15 | 43 754 | 4.75 % | 396–937 / 103–627 | no | 0 | 70 |
+| Seed-san | head nod | 30 | 43 576 | 4.73 % | 396–937 / 103–545 | no | 0 | 42 |
+| Seed-san | knee lift | 46 | 43 032 | 4.67 % | 396–937 / 103–556 | no | 0 | 70 |
+| Seed-san | root step | 56 | 45 456 | 4.93 % | 412–971 / 87–554 | no | 0 | 45 |
+| humanis-default | rest | 3 | 39 859 | 4.33 % | 422–788 / 110–587 | no | 0 | 0 |
+| humanis-default | arm raise | 15 | 40 140 | 4.36 % | 422–704 / 110–629 | no | 0 | 70 |
+| humanis-default | head nod | 30 | 39 762 | 4.31 % | 422–788 / 110–579 | no | 0 | 42 |
+| humanis-default | knee lift | 46 | 38 715 | 4.20 % | 422–788 / 110–587 | no | 0 | 70 |
+| humanis-default | root step | 56 | 41 386 | 4.49 % | 443–826 / 89–586 | no | 0 | 45 |
+| Sakurada_Fumiriya | rest | 3 | 30 588 | 3.32 % | 425–779 / 110–577 | no | 0 | 0 |
+| Sakurada_Fumiriya | arm raise | 15 | 31 050 | 3.37 % | 425–700 / 110–628 | no | 0 | 70 |
+| Sakurada_Fumiriya | head nod | 30 | 30 459 | 3.31 % | 425–779 / 110–569 | no | 0 | 42 |
+| Sakurada_Fumiriya | knee lift | 46 | 29 927 | 3.25 % | 425–779 / 110–577 | no | 0 | 70 |
+| Sakurada_Fumiriya | root step | 56 | 29 281 | 3.18 % | 448–819 / 88–575 | no | 0 | 45 |
 
 ("pose vs rest" is the largest angle of any joint's pose delta from the loaded rest pose in that
 frame: 70° on the upper/lower arm and hand chain, 42° on the head, 70° on the upper leg, 45° on the
@@ -215,8 +218,9 @@ shadow-receiving studio floor; details in
 It reads the separate walk demo clip data in `tools/unity-visual-check/Assets/VisualCheckDataDemo/`
 (`soma_walk_demo`, 91 frames at 30 fps, two 1.20 m strides, authored by
 `tools/visual-clip-generator --author-demo`) with a root-following 30° camera, writes one PNG per
-frame plus `sequence-report.json`, and leaves the validation data, `report.json` and the 15 capture
-frames above untouched. The README media (`docs/media/demo-walk.gif`, `demo-walk-single.gif`,
+frame plus `sequence-report.json`, and leaves the validation data and `report.json` untouched (the
+15 capture stills above were later replaced by the MotionBricks demo GIFs — see the next section).
+The README media (`docs/media/demo-walk.gif`, `demo-walk-single.gif`,
 `demo-walk.mp4`, `demo-walk-poster.png`) is encoded from those frames with the ffmpeg commands in
 the tool README.
 
@@ -238,10 +242,71 @@ pixels, minimum viewport margin 0.054 / 0.067 / 0.061, frame 0 character pixels 
 120 006. The demo render is not part of the measurements in this note: it is a presentation render
 of an authored clip, not a quality benchmark.
 
+## MotionBricks demo GIFs
+
+The three MotionBricks-generated clips in
+[`tools/visual-clip-generator/demo-clips/`](../../tools/visual-clip-generator/demo-clips) (pose_puppet
+99 frames, moving_chair 148 frames, parkour 144 frames at 30 fps; generation and verdicts in
+[motionbricks-demos.md](motionbricks-demos.md)) were retargeted onto the same three characters and
+rendered with the demo sequence renderer at 1920 × 1080, 4× MSAA, linear colour space and the
+tuned MToon look described in the tool README, then encoded to a **960 × 480 three-up, 30 fps GIF**
+(Seed-san | humanis-default | Sakurada_Fumiriya):
+
+| Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 99 | 2.06 MB | 99 | 0.220 (Sakurada @ 43) | — (no props) | −0.5046 @ 34 / −0.2390 @ 75 / −0.2107 @ 75 | 0 |
+| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 148 | 4.97 MB | 148 | 0.119 (Sakurada @ 131) | 0.165 (Sakurada @ 48) | −0.0459 @ 128 / −0.0805 @ 129 / −0.0804 @ 129 | 0 |
+| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 144 | 4.80 MB | 144 | 0.224 (Sakurada @ 83) | 0.182 (Sakurada @ 25) | −0.0113 @ 20 / −0.0479 @ 141 / −0.0168 @ 20 | 0 |
+
+All three runs exited 0 with `failures: []`, 0 magenta pixels, 1920 × 1080 frames, 4× MSAA,
+`Linear`, shader `mtoon` with outlines on, and a mean frame-to-frame delta of 0.36–0.75
+(per-character values in each run's `sequence-report.json`). Frame-0 character pixels (against a
+character-free reference with the floor and props in both images) were 44 703 / 35 339 / 37 218
+(pose_puppet), 35 007 / 22 438 / 21 621 (parkour) and 73 722 / 58 902 / 61 692 (moving_chair), for
+Seed-san / humanis-default / Sakurada_Fumiriya. The 1080p MP4s of the same renders (humanis-default)
+are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4`, `motionbricks-moving-chair.mp4`,
+`motionbricks-parkour.mp4`.
+
+**Camera.** Same 30° vertical FOV, same (0.80, 0.10, 0.60) three-quarter view and same 0.98 m look
+height as the walk demo, but the target follows the root in **X and Z** (`-vcFollow xz`) because
+the clips move in x (0.73 m nominal to chair B) and z (1.02 m nominal to the parkour seat). The
+camera distance is per clip (`-vcDistance`: 7.5 m pose_puppet, 7.2 m parkour, 5.8 m moving_chair)
+so the character and props stay inside the 720 × 1080 pane crop the 960 × 480 three-up GIF uses.
+
+**Props.** The props are simple primitive boxes (Standard shader, neutral colours) from a spec next
+to each clip, `tools/visual-clip-generator/demo-clips/<clip>.props.json`: size, position, rotation
+(yaw only), visible frame range and colour per box. They are placed in the clip's model space, scaled
+by each character's root scale around the rest hips (the retarget scales the root motion the same
+way) and mirrored into Unity with the character:
+
+- **moving_chair** — two chairs, each a seat top at 0.45 m, a back and four legs: chair A centred at
+  (0, z −0.28), facing +Z, visible frames 0–98; chair B at (0.732, z −0.254) yawed +25°, visible
+  frames 99–147, so the chair reads as moving from A to B at the stand-up.
+- **parkour** — an overhead duck bar on two posts (lower edge 1.65 m nominal, centre z 0.45), a vault
+  box (top 0.95 m, footprint z 0.52–0.78) and a seat (top 0.45 m, centre z 1.02, the seated root).
+  The rounded placements suggested in [motionbricks-demos.md](motionbricks-demos.md) (bar at z ≈ 0,
+  box z 0.85–1.25, seat z 1.30) collide with the clip's own poses and with each other; the spec
+  uses the generated joint track instead (see that note).
+- **pose_puppet** — no props: the clip is shown on the bare studio floor.
+
+**What these GIFs are and are not.** The clips are **model-generated** with the public
+MotionBricks SOMA ONNX model (NVIDIA Open Model Agreement; our own authored target poses and the
+pinned model download are the only inputs, and no weights or raw tensor dumps are committed). The
+props are **simple primitives placed for orientation, not real furniture**, and there is **no
+prop-contact assertion or contact simulation**: the hands reach the vault-box height, the parkour
+clip's tucked legs pass through the box volume during the leap, and the characters do not grip or
+push any prop. **pose_puppet shows the ground penetration of its own clip**: the skinned mesh dips
+0.21–0.50 m below y = 0 during the fall and get-up (the model has no foot IK; Seed-san's backpack
+and hair tails make it the deepest), which is hidden by the opaque studio floor and excluded from
+the silhouette margin (only vertices above the drawn floor are measured); the lying pose also
+leaves the toes above the floor. These are presentation renders of generated clips, not quality
+benchmarks: the measured validation record above is unchanged.
+
 ## Regenerating
 
 All files this note quotes are committed: the three `.vrma` clips and `.expected.json` files under
-`tools/unity-visual-check/Assets/VisualCheckData/`, the report and the PNGs here. The generator is
+`tools/unity-visual-check/Assets/VisualCheckData/`, the report and the MotionBricks GIFs here. The
+generator is
 deterministic; the test `UnityVisualCheckDataTests` re-checks the committed data against the
 fixtures and the library. To rebuild from scratch:
 

@@ -106,6 +106,16 @@ namespace UnityVisualCheck.Editor
                 return 2;
             }
 
+            var distance = follow == "xz" ? CameraDistanceFollow : CameraDistance;
+            if (options.TryGetValue("-vcDistance", out var distanceOption))
+            {
+                if (!float.TryParse(distanceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out distance) || distance < 0.5f)
+                {
+                    Console.WriteLine("invalid -vcDistance '" + distanceOption + "'; expected metres > 0.5");
+                    return 2;
+                }
+            }
+
             PropSpec propSpec = null;
             if (options.TryGetValue("-vcProps", out var propsOption))
             {
@@ -178,6 +188,7 @@ namespace UnityVisualCheck.Editor
                         shaderVariant,
                         propSpec,
                         follow == "xz",
+                        distance,
                         failures);
                     characters.Add(character);
                 }
@@ -215,7 +226,7 @@ namespace UnityVisualCheck.Editor
                     CameraDirection.x,
                     CameraDirection.y,
                     CameraDirection.z,
-                    follow == "xz" ? CameraDistanceFollow : CameraDistance),
+                    distance),
                 lighting = shadows
                     ? string.Format(CultureInfo.InvariantCulture, "key directional light with soft shadows (strength 0.55, colour ({0:0.00}, {1:0.00}, {2:0.00}), intensity {3:0.00}) and a cool fill directional light without shadows (intensity {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity)
                     : string.Format(CultureInfo.InvariantCulture, "key and fill directional lights without shadows (key colour ({0:0.00}, {1:0.00}, {2:0.00}), intensities {3:0.00} and {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity),
@@ -359,6 +370,7 @@ namespace UnityVisualCheck.Editor
             string shaderVariant,
             PropSpec propSpec,
             bool followX,
+            float distance,
             List<string> failures)
         {
             var expected = ExpectedClipData.Load(expectedPath);
@@ -511,7 +523,7 @@ namespace UnityVisualCheck.Editor
                         var target = followX
                             ? new Vector3(-root.x, TargetHeight, root.z)
                             : new Vector3(0f, TargetHeight, root.z);
-                        stage.PlaceCamera(target + CameraDirection * (followX ? CameraDistanceFollow : CameraDistance), target);
+                        stage.PlaceCamera(target + CameraDirection * distance, target);
 
                         foreach (var prop in propInstances)
                         {
