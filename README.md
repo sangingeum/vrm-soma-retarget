@@ -80,6 +80,7 @@ Planned later: two-bone IK and foot/hand contact preservation, automatic and man
 ```
 src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity dependency)
   Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath
+  Clips/                     SourceClip (the keyframe JSON clip format reader)
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
   Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
   Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip
@@ -90,7 +91,7 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
 docs/                        DESIGN.md, MATH.md, validation/ (cross-rig matrix, source-relative metrics, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
-tools/                       visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs) and unity-visual-check (the headless Unity project)
+tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs) and unity-visual-check (the headless Unity project)
 ```
 
 ## Building
@@ -182,6 +183,56 @@ An NPZ file is any NumPy archive of `.npy` arrays; `NpzArchive.ReadFile(path)` r
 (`pred_global_motions`, `pred_num_tokens`, ...) when you load a tensor from disk. Measured
 results and the producer sources and licences are in
 [docs/validation/producers.md](docs/validation/producers.md).
+
+## Command line
+
+The `retarget` tool runs the whole path from a producer output to a `.vrma` file and a JSON
+report. From a clean checkout, with a fixture avatar and one of the producer fixtures:
+
+```bash
+dotnet run --project tools/retarget-cli -c Release -- fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
+```
+
+Or build once and run the binary:
+
+```bash
+dotnet build -c Release
+./tools/retarget-cli/bin/Release/net8.0/retarget fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
+```
+
+The command shape is:
+
+```
+retarget <motion> --avatar a.vrm --out a.vrma --report r.json
+         [--rest-reference producer|somax] [--convention absolute|tpose]
+```
+
+`<motion>` is detected from the file (and, inside an `.npz` archive, from the arrays it carries):
+
+| File | Format | Frames in the fixture |
+| --- | --- | --- |
+| `.npz` with `pred_global_motions` and `pred_num_tokens` | MotionBricks `pred_global_motions` tensor (absolute rotations, 3-frame boundary trim) | 50 from 56 rows, 14 tokens |
+| `.npz` with `global_rot_mats` | Kimodo `somaskel77` NPZ export (T-pose-relative rotations, `foot_contacts` labels) | 32 |
+| `.json` | keyframe JSON clip (the `tools/visual-clip-generator` format) | 91 (`source-clip-demo.json`) |
+
+The other two committed formats run the same way:
+
+```bash
+dotnet run --project tools/retarget-cli -c Release -- fixtures/producers/motionbricks-pred-global-motions.npz --avatar fixtures/Seed-san/Seed-san.vrm --out artifacts/motionbricks.vrma --report artifacts/motionbricks.report.json
+dotnet run --project tools/retarget-cli -c Release -- tools/visual-clip-generator/source-clip-demo.json --avatar fixtures/Sendagaya_Shibu/Sendagaya_Shibu.vrm --out artifacts/walk.vrma --report artifacts/walk.report.json
+```
+
+Options:
+
+- `--avatar <path>` — a VRM 1.0 or VRM 0.x avatar, read through `VrmAdapter`.
+- `--out <path>` — the VRM Animation 1.0 file, written through `TransferClip` (sign-continuous quaternions) and `VrmaExporter`, and read back with `VrmaReader` before it is written.
+- `--report <path>` — the JSON report: the source format and its details, the clip name, frames, frame rate, rotation convention and rest reference, the target skeleton name, joint count and height, the avatar diagnostics, the per-clip deduplicated transfer diagnostics (code, severity, message, joint, first frame, occurrence count), the source-relative metrics (segment direction error on every limb segment against the 6 degree bar, planted-foot height and drift, lowest sole gap, body-relative hand position), the options used and the exit code.
+- `--rest-reference producer|somax` — the SOMA rest reference the source rotations are interpreted against: `producer` (default, the producer standard T-pose) or `somax` (SOMA-X v0.2.0).
+- `--convention absolute|tpose` — how the source rotations are interpreted: `absolute` (the default for a MotionBricks tensor and a keyframe clip) or `tpose` (T-pose-relative deltas, the default for a Kimodo NPZ). Without the flag the source format's own convention and rest reference apply and the report records `format-default` as their source.
+
+Exit code 0 on success; 1 on an argument error, a missing or unreadable file, or any error
+diagnostic (a failed run still writes the report and writes no `.vrma`). `retarget --help` prints
+the usage; [tools/retarget-cli/README.md](tools/retarget-cli/README.md) has the details.
 
 ## License
 

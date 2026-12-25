@@ -22,6 +22,13 @@ dotnet build
 dotnet test
 ```
 
+Try the command-line tool on a committed fixture (see the Command line section of the
+[README](README.md)):
+
+```bash
+dotnet run --project tools/retarget-cli -c Release -- fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/out.vrma --report artifacts/report.json
+```
+
 Guidelines:
 
 - Read [docs/DESIGN.md](docs/DESIGN.md) before changing a public API; the design document is the reference and should be updated with the code.

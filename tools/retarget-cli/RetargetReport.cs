@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Retarget;
@@ -66,7 +67,7 @@ internal static class RetargetReportWriter
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(report);
-        using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         writer.WriteStartObject();
         writer.WriteString("kind", Kind);
         writer.WriteString("status", report.Status);
@@ -152,19 +153,29 @@ internal static class RetargetReportWriter
 
     private static void WriteDetails(Utf8JsonWriter writer, MotionSourceDetails details)
     {
-        if (details is not { RawFrames: null, TrimmedStart: null, TrimmedEnd: null, PredNumTokens: null, SourceJointCount: null, MappedJointCount: null, KeyframeCount: null, PhaseCount: null, CaptureCount: null })
+        if (details is { RawFrames: null, TrimmedStart: null, TrimmedEnd: null, PredNumTokens: null, SourceJointCount: null, MappedJointCount: null, KeyframeCount: null, PhaseCount: null, CaptureCount: null })
         {
-            writer.WriteStartObject("details");
-            WriteNullableNumber(writer, "rawFrames", details.RawFrames);
-            WriteNullableNumber(writer, "trimmedStart", details.TrimmedStart);
-            WriteNullableNumber(writer, "trimmedEnd", details.TrimmedEnd);
-            WriteNullableNumber(writer, "predNumTokens", details.PredNumTokens);
-            WriteNullableNumber(writer, "sourceJointCount", details.SourceJointCount);
-            WriteNullableNumber(writer, "mappedJointCount", details.MappedJointCount);
-            WriteNullableNumber(writer, "keyframeCount", details.KeyframeCount);
-            WriteNullableNumber(writer, "phaseCount", details.PhaseCount);
-            WriteNullableNumber(writer, "captureCount", details.CaptureCount);
-            writer.WriteEndObject();
+            return;
+        }
+
+        writer.WriteStartObject("details");
+        WriteIfPresent(writer, "rawFrames", details.RawFrames);
+        WriteIfPresent(writer, "trimmedStart", details.TrimmedStart);
+        WriteIfPresent(writer, "trimmedEnd", details.TrimmedEnd);
+        WriteIfPresent(writer, "predNumTokens", details.PredNumTokens);
+        WriteIfPresent(writer, "sourceJointCount", details.SourceJointCount);
+        WriteIfPresent(writer, "mappedJointCount", details.MappedJointCount);
+        WriteIfPresent(writer, "keyframeCount", details.KeyframeCount);
+        WriteIfPresent(writer, "phaseCount", details.PhaseCount);
+        WriteIfPresent(writer, "captureCount", details.CaptureCount);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteIfPresent(Utf8JsonWriter writer, string name, int? value)
+    {
+        if (value is { } number)
+        {
+            writer.WriteNumber(name, number);
         }
     }
 
