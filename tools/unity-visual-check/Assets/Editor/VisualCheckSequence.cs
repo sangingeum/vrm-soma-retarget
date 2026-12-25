@@ -40,6 +40,9 @@ namespace UnityVisualCheck.Editor
         public const float BorderMargin = 0.02f;
         public const float StripePitchTarget = 0.35f;
 
+        /// <summary>Deepest dip of the skinned mesh below the ground plane (y = 0) a rendered sequence frame may show, metres.</summary>
+        public const float MeshPenetrationLimit = 0.02f;
+
         // Studio light intensities (the tuned look: the key light sits in the 0.9-1.0 band the
         // look list asks for, near-white and only slightly warm, so white cloth keeps its folds;
         // the fill is unchanged).
@@ -770,6 +773,16 @@ namespace UnityVisualCheck.Editor
                 if (float.IsNaN(report.meshMinY) || float.IsInfinity(report.meshMinY))
                 {
                     failures.Add(characterName + ": the skinned-mesh minimum was never measured");
+                }
+                else if (report.meshMinY < -MeshPenetrationLimit)
+                {
+                    failures.Add(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: the skinned mesh dips {1:0.000} m below the floor at frame {2} (limit {3:0.000} m)",
+                        characterName,
+                        report.meshMinY,
+                        report.meshMinYFrame,
+                        MeshPenetrationLimit));
                 }
 
                 if (float.IsNaN(report.meshMaxY) || float.IsInfinity(report.meshMaxY))

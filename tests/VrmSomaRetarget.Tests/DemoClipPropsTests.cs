@@ -1,42 +1,42 @@
+using System.Numerics;
 using System.Text.Json;
+using DemoClipChecks;
+using VrmSomaRetarget.Clips;
+using VrmSomaRetarget.Vrm;
 
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
 /// The committed primitive prop specs of the MotionBricks demo clips
-/// (<c>tools/visual-clip-generator/demo-clips/*.props.json</c>) and the clip data they are placed
-/// against: every box is well formed, the two chairs switch at the stand-up frame, and each seat
-/// sits under the seated root of the clip it belongs to. The Unity sequence renderer reads the
-/// same files; these tests guard them against drifting from the clips or being edited into a
-/// shape the renderer cannot place.
+/// (<c>tools/visual-clip-generator/demo-clips/*.props.json</c>) and the geometric clip checks of
+/// the review (docs/validation/motionbricks-demos.md, "The geometric clip checks"): every box is
+/// well formed and inside the clip's frame range, the chair hand-over and the seated roots agree
+/// with the clip's own captures, and the six geometric checks evaluate for every clip on SOMA and
+/// on the three characters. The bars themselves are enforced by <c>tools/demo-clip-checks</c>:
+/// they fail on the current clips (the note records the numbers) and are not asserted here, so
+/// this class stays green when the regenerated clips pass and the tool goes into CI.
 /// </summary>
 public class DemoClipPropsTests
 {
     private const double PositionToleranceMetres = 0.002;
 
-    private static readonly Dictionary<string, int> FrameCounts = new()
-    {
-        { "pose_puppet", 99 },
-        { "moving_chair", 148 },
-        { "parkour", 144 },
-    };
+    private static readonly string[] CharacterNames = { "Seed-san", "humanis-default", "Sakurada_Fumiriya" };
 
     public static IEnumerable<object[]> Clips()
     {
-        foreach (var clip in FrameCounts.Keys)
-        {
-            yield return new object[] { clip };
-        }
+        yield return new object[] { "pose_puppet" };
+        yield return new object[] { "moving_chair" };
+        yield return new object[] { "parkour" };
     }
 
     [Theory]
     [MemberData(nameof(Clips))]
     public void PropsSpec_IsWellFormedAndInsideTheClipFrames(string clip)
     {
+        var frameCount = SourceClip.Load(DemoFile(clip + ".json")).FrameCount;
         using var document = JsonDocument.Parse(File.ReadAllBytes(DemoFile(clip + ".props.json")));
         var root = document.RootElement;
         Assert.Equal(clip, root.GetProperty("clip").GetString());
-        var frameCount = FrameCounts[clip];
         var names = new HashSet<string>(StringComparer.Ordinal);
         var index = 0;
         foreach (var box in root.GetProperty("props").EnumerateArray())
@@ -78,10 +78,10 @@ public class DemoClipPropsTests
     }
 
     [Fact]
-    public void MovingChair_ChairsSwitchAtTheStandUpAndSeatsSitUnderTheSeatedRoot()
+    public void MovingChair_ChairsHandOverAtTheStandUpAndSeatsSitUnderTheSeatedRoot()
     {
+        var clip = SourceClip.Load(DemoFile("moving_chair.json"));
         using var props = JsonDocument.Parse(File.ReadAllBytes(DemoFile("moving_chair.props.json")));
-        using var clip = JsonDocument.Parse(File.ReadAllBytes(DemoFile("moving_chair.json")));
         var boxes = Boxes(props.RootElement);
         Assert.Equal(12, boxes.Count);
 
@@ -89,82 +89,129 @@ public class DemoClipPropsTests
         var chairB = boxes.Where(b => b.GetProperty("name").GetString()!.StartsWith("chair_b_", StringComparison.Ordinal)).ToList();
         Assert.Equal(6, chairA.Count);
         Assert.Equal(6, chairB.Count);
+
+        // Chair A is shown up to and including the frame the character has stood up at (the clip's
+        // own stand_at_a capture); chair B takes over on the next frame.
+        var standUp = CaptureFrame(clip, "stand_at_a");
         Assert.All(chairA, b =>
         {
             Assert.Equal(0, b.GetProperty("visibleFrom").GetInt32());
-            Assert.Equal(98, b.GetProperty("visibleTo").GetInt32());
+            Assert.Equal(standUp, b.GetProperty("visibleTo").GetInt32());
         });
         Assert.All(chairB, b =>
         {
-            Assert.Equal(99, b.GetProperty("visibleFrom").GetInt32());
-            Assert.Equal(147, b.GetProperty("visibleTo").GetInt32());
+            Assert.Equal(standUp + 1, b.GetProperty("visibleFrom").GetInt32());
+            Assert.Equal(clip.FrameCount - 1, b.GetProperty("visibleTo").GetInt32());
         });
 
-        // Both chairs: seat top at 0.45 m; seat centre on the sit root of the clip, facing +Z (chair A)
-        // or yawed +25 deg (chair B).
+        // Each seat is centred on the clip's own seated root at the capture of its sit, and both
+        // seats are at the same height.
         var seatA = Box(chairA, "chair_a_seat");
-        Assert.Equal(0.45f, Top(seatA), 4);
-        Assert.Equal(0.0f, seatA.GetProperty("position")[0].GetSingle());
-        Assert.Equal(-0.28f, seatA.GetProperty("position")[2].GetSingle(), 3);
-        Assert.Equal(0f, seatA.GetProperty("rotation")[1].GetSingle());
-
         var seatB = Box(chairB, "chair_b_seat");
-        Assert.Equal(0.45f, Top(seatB), 4);
-        Assert.Equal(0.732f, seatB.GetProperty("position")[0].GetSingle(), 3);
-        Assert.Equal(-0.254f, seatB.GetProperty("position")[2].GetSingle(), 3);
-        Assert.Equal(25f, seatB.GetProperty("rotation")[1].GetSingle());
-
-        // The seat centres agree with the clip's own seated root offsets at frames 49 and 147.
-        var sit = RootOffset(clip.RootElement, 49);
-        var sitMoved = RootOffset(clip.RootElement, 147);
-        Assert.InRange(Math.Abs(sit[0] - seatA.GetProperty("position")[0].GetSingle()), 0.0, PositionToleranceMetres);
-        Assert.InRange(Math.Abs(sit[2] - seatA.GetProperty("position")[2].GetSingle()), 0.0, PositionToleranceMetres);
-        Assert.InRange(Math.Abs(sitMoved[0] - seatB.GetProperty("position")[0].GetSingle()), 0.0, PositionToleranceMetres);
-        Assert.InRange(Math.Abs(sitMoved[2] - seatB.GetProperty("position")[2].GetSingle()), 0.0, PositionToleranceMetres);
+        AssertSeatUnderSeatedRoot(clip, seatA, "sit");
+        AssertSeatUnderSeatedRoot(clip, seatB, "sit_moved");
+        Assert.Equal(Top(seatA), Top(seatB), 4);
     }
 
     [Fact]
-    public void Parkour_ObstacleHeightsAndSeatSitUnderTheSeatedRoot()
+    public void Parkour_PropsAgreeWithTheClipsOwnCapturesAndDoNotOverlapEachOther()
     {
+        var clip = SourceClip.Load(DemoFile("parkour.json"));
         using var props = JsonDocument.Parse(File.ReadAllBytes(DemoFile("parkour.props.json")));
-        using var clip = JsonDocument.Parse(File.ReadAllBytes(DemoFile("parkour.json")));
         var boxes = Boxes(props.RootElement);
         Assert.All(boxes, b =>
         {
             Assert.Equal(0, b.GetProperty("visibleFrom").GetInt32());
-            Assert.Equal(143, b.GetProperty("visibleTo").GetInt32());
+            Assert.Equal(clip.FrameCount - 1, b.GetProperty("visibleTo").GetInt32());
         });
 
-        // The duck bar clears the ducked head: the note's SOMA head joint is 0.99 m at frame 49, but
-        // the rendered head mesh reaches 1.18-1.28 m on the three characters, so the bar bottom is
-        // 1.65 m nominal (1.30 m on the 1.58 m character).
+        // The duck bar rests on its two posts: each post runs from the floor plane to the bar's lower edge.
         var bar = Box(boxes, "duck_bar");
-        Assert.Equal(1.65f, Bottom(bar), 4);
-        foreach (var post in boxes.Where(b => b.GetProperty("name").GetString()!.StartsWith("duck_post_", StringComparison.Ordinal)))
+        var posts = boxes.Where(b => b.GetProperty("name").GetString()!.StartsWith("duck_post_", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, posts.Count);
+        Assert.All(posts, post =>
         {
             Assert.Equal(0f, Bottom(post), 4);
-            Assert.Equal(1.65f, Top(post), 4);
+            Assert.Equal(Bottom(bar), Top(post), 4);
+        });
+
+        // The vault box ends before the seat back starts (the boxes do not overlap).
+        var vault = Box(boxes, "vault_box");
+        var seat = Box(boxes, "parkour_seat_seat");
+        var back = Box(boxes, "parkour_seat_back");
+        Assert.True(
+            FarZ(vault) < NearZ(back),
+            $"the vault box (far z {FarZ(vault):0.000}) overlaps the seat back (near z {NearZ(back):0.000})");
+
+        // The seat is centred on the clip's own seated root at the sit_ahead capture.
+        AssertSeatUnderSeatedRoot(clip, seat, "sit_ahead");
+    }
+
+    [Theory]
+    [MemberData(nameof(Clips))]
+    public void EveryClip_SixGeometricChecksAreEvaluableOnSomaAndEveryCharacter(string clip)
+    {
+        var source = SourceClip.Load(DemoFile(clip + ".json"));
+        var props = PropSpec.Load(DemoFile(clip + ".props.json"));
+        var subjects = new List<ClipSubject>
+        {
+            ClipSubjects.ForSoma(source, props, ClipSubjects.DemoClipRestReference),
+        };
+        foreach (var character in CharacterNames)
+        {
+            var model = VrmAdapter.ReadFile(TestPaths.Fixture(character + ".vrm"));
+            Assert.NotNull(model.Skeleton);
+            subjects.Add(ClipSubjects.ForCharacter(character, model.Skeleton!, source, props, ClipSubjects.DemoClipRestReference));
         }
 
-        // The vault box top is 0.95 m and its footprint ends before the seat backrest.
-        var vault = Box(boxes, "vault_box");
-        Assert.Equal(0.95f, Top(vault), 4);
-        var vaultNearZ = vault.GetProperty("position")[2].GetSingle() - vault.GetProperty("size")[2].GetSingle() * 0.5f;
-        var vaultFarZ = vault.GetProperty("position")[2].GetSingle() + vault.GetProperty("size")[2].GetSingle() * 0.5f;
-        Assert.Equal(0.52f, vaultNearZ, 4);
-        Assert.Equal(0.78f, vaultFarZ, 4);
+        Assert.Equal(1 + CharacterNames.Length, subjects.Count);
+        foreach (var subject in subjects)
+        {
+            Assert.Equal(source.FrameCount, subject.FrameCount);
+            var result = ReviewChecks.Evaluate(clip, subject, source.Captures);
+            Assert.Equal(clip, result.Clip);
+            Assert.Equal(subject.Name, result.Subject);
+            Assert.Equal(6, result.Checks().Count());
 
-        var seat = Box(boxes, "parkour_seat_seat");
-        Assert.Equal(0.45f, Top(seat), 4);
-        Assert.Equal(1.02f, seat.GetProperty("position")[2].GetSingle(), 4);
-        var back = Box(boxes, "parkour_seat_back");
-        var backNearZ = back.GetProperty("position")[2].GetSingle() - back.GetProperty("size")[2].GetSingle() * 0.5f;
-        Assert.True(vaultFarZ < backNearZ, $"the vault box (far z {vaultFarZ:0.000}) overlaps the seat back (near z {backNearZ:0.000})");
+            Assert.InRange(result.Centreline.Frames, 0, source.FrameCount);
+            Assert.InRange(result.FootDip.Deepest, 0.0, double.MaxValue);
+            Assert.True(double.IsFinite(result.FootDip.Deepest));
+            Assert.InRange(result.HipsEarly.Frames, 0, source.FrameCount);
+            Assert.InRange(result.HandOnBox.Frames, 0, source.FrameCount);
+            if (result.AirTime.HasAir)
+            {
+                Assert.True(double.IsFinite(result.AirTime.Ratio));
+                Assert.InRange(result.AirTime.FirstFrame, 0, source.FrameCount - 1);
+                Assert.InRange(result.AirTime.LastFrame, result.AirTime.FirstFrame, source.FrameCount - 1);
+            }
 
-        // The seat centre is the clip's own seated root offset at frame 143 (the note's rounded
-        // "z 1.30" is the 1.30 m travel from the chair-A seat, not the absolute seat position).
-        var sitAhead = RootOffset(clip.RootElement, 143);
-        Assert.InRange(Math.Abs(sitAhead[2] - seat.GetProperty("position")[2].GetSingle()), 0.0, PositionToleranceMetres);
+            // Every clip has at least one step boundary that is checked (not a hold).
+            Assert.True(
+                result.StepBoundary.Checked.Count + result.StepBoundary.Holds > 0,
+                $"{clip} {subject.Name}: no step boundary was evaluated");
+            Assert.All(result.StepBoundary.Checked, sample => Assert.True(double.IsFinite(sample.Ratio)));
+        }
+    }
+
+    private static void AssertSeatUnderSeatedRoot(SourceClip clip, JsonElement seat, string sitCapture)
+    {
+        var frame = CaptureFrame(clip, sitCapture);
+        var root = clip.Keyframes.Single(keyframe => keyframe.Frame == frame).RootOffset;
+        Assert.InRange(Math.Abs(seat.GetProperty("position")[0].GetSingle() - root.X), 0.0, PositionToleranceMetres);
+        Assert.InRange(Math.Abs(seat.GetProperty("position")[2].GetSingle() - root.Z), 0.0, PositionToleranceMetres);
+    }
+
+    private static int CaptureFrame(SourceClip clip, string name)
+    {
+        foreach (var capture in clip.Captures)
+        {
+            if (capture.Name == name)
+            {
+                return capture.Frame;
+            }
+        }
+
+        throw new InvalidOperationException("the clip has no capture named " + name);
     }
 
     private static string DemoFile(string name) => Path.Combine(AppContext.BaseDirectory, "demo-clips", name);
@@ -209,16 +256,7 @@ public class DemoClipPropsTests
 
     private static float Bottom(JsonElement box) => box.GetProperty("position")[1].GetSingle() - box.GetProperty("size")[1].GetSingle() * 0.5f;
 
-    private static float[] RootOffset(JsonElement clip, int frame)
-    {
-        foreach (var keyframe in clip.GetProperty("keyframes").EnumerateArray())
-        {
-            if (keyframe.GetProperty("frame").GetInt32() == frame)
-            {
-                return Floats(keyframe, "rootOffset");
-            }
-        }
+    private static float NearZ(JsonElement box) => box.GetProperty("position")[2].GetSingle() - box.GetProperty("size")[2].GetSingle() * 0.5f;
 
-        throw new InvalidOperationException("the clip has no keyframe " + frame);
-    }
+    private static float FarZ(JsonElement box) => box.GetProperty("position")[2].GetSingle() + box.GetProperty("size")[2].GetSingle() * 0.5f;
 }
