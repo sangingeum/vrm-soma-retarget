@@ -1,0 +1,788 @@
+{
+    "kind": "unity-visual-check-sequence-report",
+    "unityVersion": "6000.7.0f1",
+    "platform": "LinuxEditor",
+    "graphicsDeviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "graphicsDeviceType": "OpenGLCore",
+    "colorSpace": "Linear",
+    "imageWidth": 1920,
+    "imageHeight": 1080,
+    "antiAliasing": 4,
+    "fps": 30.0,
+    "frameCount": 280,
+    "every": 1,
+    "camera": "perspective, 30 deg vertical FOV, fixed on the middle of the root path at height 0.98 m, offset direction (-0.48, 0.10, 0.87) x 8.20 m",
+    "cameraFollow": "fixed",
+    "cameraDistance": 8.199999809265137,
+    "propsSpec": "moving_chair",
+    "lighting": "key directional light with soft shadows (strength 0.55, colour (1.00, 0.97, 0.92), intensity 0.95) and a cool fill directional light without shadows (intensity 0.35); trilight ambient",
+    "shaderVariant": "mtoon",
+    "materials": "the VRM's own MToon10 materials on a world-space snapshot mesh of the baked skinned meshes under the tuned MToon look (per-class shade colours, shading toony 0.9 with a per-class shift, matcap off, a dim cool rim on hair and clothes only, thin darkened-colour ink outlines in world coordinates); Standard shader for the studio floor",
+    "mtoonLook": "shade per class: skin/face peach-pink sRGB (1.00, 0.80, 0.78), white/low-saturation cloth light lavender-blue (0.78, 0.82, 0.96), both at the material's own shade lightness, hair a darker richer version of its own colour (value x 0.78, saturation x 1.30), other the previous lavender tint (0.86, 0.84, 0.96); shading toony 0.90 with shift skin 0.20, white cloth -0.05, hair 0.00, other 0.00; matcap off; parametric rim (0.32, 0.38, 0.48) fresnel 5.0 lighting mix 0.30 on hair and clothes only (never the face); thin world-coordinate ink outlines (lighting mix 0) in the material's own shade colour x 0.30: face/skin 0.50 mm, hair 0.50 mm, clothes 0.60 mm; no outline on alpha-blended decals and eye / brow / lash / eyeline / mouth / robo_face materials; cloth classification: name marks cloth (cloth, huku, wear, onepiece) and base texture mean luminance >= 0.55 with chroma <= 0.12",
+    "floor": "flat floor with darker stripe bands whose pitch divides the clip's travel (the stripe pattern repeats at the loop point)",
+    "shadowQuality": "soft directional shadows",
+    "outlines": true,
+    "springBones": true,
+    "springBoneRuntime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
+    "springBoneStepSeconds": 0.03333333507180214,
+    "characters": [
+        {
+            "character": "Sakurada_Fumiriya",
+            "vrma": "Sakurada_Fumiriya.vrma",
+            "heightM": 1.9213989973068237,
+            "travelM": -0.2910063862800598,
+            "stripePitchM": -0.07275159657001495,
+            "materials": [
+                "M00_000_00_FaceBrow_00_FACE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex M00_000_FaceBrow_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.37, 0.27, 0.27) -> (0.35, 0.28, 0.27); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_FaceMouth_00_FACE: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex M00_000_FaceMouth_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_EyeIris_00_EYE: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex M00_000_EyeIris_00, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_EyeHighlight_00_EYE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex M00_000_EyeHighlight_00, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_EyeWhite_00_EYE: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex M00_000_EyeWhite_00, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_Face_00_SKIN: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex M00_000_Face_00, normal map M00_000_00_Face_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "M00_000_00_FaceEyelash_00_FACE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex M00_000_FaceEyelash_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.37, 0.27, 0.27) -> (0.35, 0.28, 0.27); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_FaceEyeline_00_FACE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex M00_000_FaceEyeline_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.37, 0.27, 0.27) -> (0.35, 0.28, 0.27); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_000_00_Face_00_SKIN: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex M00_000_Face_00, normal map M00_000_00_Face_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "M00_000_00_EyeExtra_01_EYE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, single-sided, main tex M00_000_00_EyeExtra_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "M00_001_01_Body_00_SKIN: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex M00_001_Body_00, normal map M00_001_00_Body_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "M00_001_01_Body_00_SKIN: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex M00_001_Body_00, normal map M00_001_00_Body_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "M00_001_01_Body_00_SKIN: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex M00_001_Body_00, normal map M00_001_00_Body_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "M00_001_01_Body_00_SKIN: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex M00_001_Body_00, normal map M00_001_00_Body_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "M00_001_01_Tops_01_CLOTH: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex M00_001_Tops_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (0.97, 0.81, 0.86) -> (0.85, 0.83, 0.95); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.26, 0.25, 0.29), lighting mix 0; cloth base mean (0.30, 0.31, 0.42) luminance 0.32 chroma 0.12",
+                "M00_001_01_AccessoryNeck_01_CLOTH: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex M00_001_Accessory_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (0.97, 0.81, 0.86) -> (0.85, 0.83, 0.95); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.26, 0.25, 0.29), lighting mix 0; cloth base mean (0.79, 0.22, 0.10) luminance 0.33 chroma 0.69",
+                "M00_001_01_Bottoms_01_CLOTH: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex M00_001_Bottoms_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (0.97, 0.81, 0.86) -> (0.85, 0.83, 0.95); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.26, 0.25, 0.29), lighting mix 0; cloth base mean (0.04, 0.04, 0.05) luminance 0.04 chroma 0.02",
+                "M00_001_01_Shoes_01_CLOTH: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex M00_001_Shoes_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (0.97, 0.81, 0.86) -> (0.85, 0.83, 0.95); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.26, 0.25, 0.29), lighting mix 0; cloth base mean (0.14, 0.12, 0.12) luminance 0.13 chroma 0.02",
+                "M00_000_HairBack_00_HAIR: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, single-sided, main tex M00_000_HairBack_00, normal map M00_000_HairBack_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission off; look: class hair; shade (0.24, 0.26, 0.58) -> (0.34, 0.08, 0.54); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.10, 0.02, 0.16), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.40, 0.31, 0.59) -> (0.76, 0.50, 0.40); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.23, 0.15, 0.12), lighting mix 0"
+            ],
+            "firstFrame": 0,
+            "lastFrame": 279,
+            "framesRendered": 280,
+            "characterPixelsFrame0": 33990,
+            "minViewportMargin": 0.25203937292099,
+            "minViewportMarginFrame": 201,
+            "viewportMinX": 0.3911626636981964,
+            "viewportMaxX": 0.625565767288208,
+            "viewportMinY": 0.25203937292099,
+            "viewportMaxY": 0.7319479584693909,
+            "meshMinY": -0.02114633470773697,
+            "meshMinYFrame": 163,
+            "meshMaxY": 1.9948575496673584,
+            "meshMaxYFrame": 225,
+            "magentaPixels": 0,
+            "meanFrameDelta": 0.22211281955242157,
+            "faceSkinCorners": 3300,
+            "faceSkinShadedShareTuned": 0.3648484945297241,
+            "faceSkinShadedSharePrevious": 0.4887878894805908,
+            "faceSkinMeanShadeTuned": 0.6412047147750854,
+            "faceSkinMeanShadePrevious": 0.4941844940185547,
+            "props": [
+                {
+                    "name": "chair_a_seat",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.41450756788253784,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_back",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.4380660355091095,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_1",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2909923791885376,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_2",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.30622169375419617,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_3",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2995418906211853,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_4",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3141341805458069,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_seat",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3791790008544922,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_back",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.39912378787994385,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_1",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2723067104816437,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_2",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2911912202835083,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_3",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2736447751522064,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_4",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.29241064190864563,
+                    "minViewportMarginFrame": 0
+                }
+            ],
+            "captures": [
+                {
+                    "name": "start",
+                    "frame": 0,
+                    "meshTopY": 1.9209802150726318,
+                    "meshBottomY": 0.0008928456227295101
+                },
+                {
+                    "name": "first_transition_mid",
+                    "frame": 24,
+                    "meshTopY": 1.9053611755371094,
+                    "meshBottomY": -0.0013856857549399137
+                },
+                {
+                    "name": "to_sit_a",
+                    "frame": 47,
+                    "meshTopY": 1.5204761028289795,
+                    "meshBottomY": 0.011392105370759964
+                },
+                {
+                    "name": "sit",
+                    "frame": 104,
+                    "meshTopY": 1.5876984596252441,
+                    "meshBottomY": 0.03915274515748024
+                },
+                {
+                    "name": "to_stand_a",
+                    "frame": 157,
+                    "meshTopY": 1.9069254398345947,
+                    "meshBottomY": -0.020776813849806786
+                },
+                {
+                    "name": "side_step",
+                    "frame": 192,
+                    "meshTopY": 1.8937361240386963,
+                    "meshBottomY": 0.016296587884426117
+                },
+                {
+                    "name": "stand_at_b",
+                    "frame": 235,
+                    "meshTopY": 1.9706231355667114,
+                    "meshBottomY": 0.03159269690513611
+                },
+                {
+                    "name": "to_sit_b",
+                    "frame": 250,
+                    "meshTopY": 1.625383973121643,
+                    "meshBottomY": 0.026806417852640152
+                },
+                {
+                    "name": "sit_moved",
+                    "frame": 279,
+                    "meshTopY": 1.5876984596252441,
+                    "meshBottomY": 0.03915274143218994
+                }
+            ],
+            "springBone": {
+                "enabled": true,
+                "runtime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
+                "runtimeType": "Vrm10FastSpringboneRuntimeStandalone",
+                "stepSeconds": 0.03333333507180214,
+                "springs": 13,
+                "joints": 51,
+                "skirtSprings": 0,
+                "skirtJoints": 0,
+                "colliders": 22,
+                "colliderGroups": 10,
+                "maxJointAngleFromRigidDeg": 173.50982666015625,
+                "maxJointAngleFromRigidJoint": "HairJoint-80e4940a-0c32-4ed7-9ad9-72a862f13613",
+                "maxJointAngleFromRigidFrame": 266,
+                "maxSkirtJointAngleFromRigidDeg": 0.0,
+                "maxSkirtJointAngleFromRigidJoint": "",
+                "maxSkirtJointAngleFromRigidFrame": -1,
+                "maxSkirtTailDisplacementM": 0.0,
+                "maxSkirtTailDisplacementJoint": "",
+                "maxSkirtTailDisplacementFrame": -1
+            }
+        },
+        {
+            "character": "Seed-san",
+            "vrma": "Seed-san.vrma",
+            "heightM": 1.5801379680633545,
+            "travelM": -0.2018386274576187,
+            "stripePitchM": -0.05045965686440468,
+            "materials": [
+                "hair: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex hair, normal map none, emission off; look: class hair; shade (0.58, 0.58, 0.58) -> (0.46, 0.46, 0.46); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.14, 0.14, 0.14), lighting mix 0",
+                "huku_bake: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex wear, normal map nm_wear.normal, emission off; look: class white-cloth; shade (0.49, 0.49, 0.49) -> (0.47, 0.49, 0.57); toony 0.90, shift -0.05; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.14, 0.15, 0.17), lighting mix 0; cloth base mean (0.59, 0.63, 0.67) luminance 0.62 chroma 0.08",
+                "hair: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex hair, normal map none, emission off; look: class hair; shade (0.58, 0.58, 0.58) -> (0.46, 0.46, 0.46); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.14, 0.14, 0.14), lighting mix 0",
+                "body_bake: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex body, normal map none, emission off; look: class skin; shade (1.00, 0.81, 0.74) -> (1.00, 0.80, 0.78); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.23), lighting mix 0",
+                "eye: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex faceparts, normal map none, emission off; look: class other; shade (0.69, 0.66, 0.74) -> (0.68, 0.66, 0.76); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "eye_trans: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, single-sided, main tex faceparts, normal map none, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "arm_mat: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex robo_arm, normal map none, emission off; look: class other; shade (0.69, 0.66, 0.74) -> (0.68, 0.66, 0.76); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.20, 0.20, 0.23), lighting mix 0",
+                "arm_plastic: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex robo_arm, normal map none, emission off; look: class other; shade (0.62, 0.64, 0.69) -> (0.65, 0.63, 0.72); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.19, 0.19, 0.22), lighting mix 0",
+                "green_emit: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex backpack, normal map none, emission on; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0",
+                "body_bake: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex body, normal map none, emission off; look: class skin; shade (1.00, 0.81, 0.74) -> (1.00, 0.80, 0.78); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.23), lighting mix 0",
+                "body_nm: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex body, normal map nm_body_normals.normal, emission off; look: class skin; shade (0.69, 0.66, 0.74) -> (0.80, 0.64, 0.63); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.24, 0.19, 0.19), lighting mix 0",
+                "wear_metal: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex wear, normal map none, emission off; look: class white-cloth; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift -0.05; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0; cloth base mean (0.59, 0.63, 0.67) luminance 0.62 chroma 0.08",
+                "huku_bake: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex wear, normal map nm_wear.normal, emission off; look: class white-cloth; shade (0.49, 0.49, 0.49) -> (0.47, 0.49, 0.57); toony 0.90, shift -0.05; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.14, 0.15, 0.17), lighting mix 0; cloth base mean (0.59, 0.63, 0.67) luminance 0.62 chroma 0.08",
+                "armgear_plastic: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex wear, normal map none, emission off; look: class other; shade (0.69, 0.66, 0.74) -> (0.68, 0.66, 0.76); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.20, 0.20, 0.23), lighting mix 0",
+                "robo_face: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex planekun_face, normal map none, emission on; look: class skin; shade (1.00, 1.00, 1.00) -> (1.00, 0.95, 0.93); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "glass: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex none, normal map none, emission off; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0",
+                "backpack_metal: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex backpack, normal map nm_backpack_normals.normal, emission off; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0",
+                "green_emit: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex backpack, normal map none, emission on; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0",
+                "backpack_nm: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex backpack, normal map nm_backpack_normals.normal, emission off; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0",
+                "backpack_plastic: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex backpack, normal map nm_backpack_normals.normal, emission off; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0",
+                "anim_logo: Standard -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex none, normal map none, emission off; look: class other; shade (0.00, 0.00, 0.00) -> (0.00, 0.00, 0.00); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.00, 0.00, 0.00), lighting mix 0"
+            ],
+            "firstFrame": 0,
+            "lastFrame": 279,
+            "framesRendered": 280,
+            "characterPixelsFrame0": 44572,
+            "minViewportMargin": 0.23493796586990356,
+            "minViewportMarginFrame": 254,
+            "viewportMinX": 0.4107332229614258,
+            "viewportMaxX": 0.7650620341300964,
+            "viewportMinY": 0.25280362367630005,
+            "viewportMaxY": 0.6498661041259766,
+            "meshMinY": -0.019781991839408875,
+            "meshMinYFrame": 55,
+            "meshMaxY": 1.644273281097412,
+            "meshMaxYFrame": 34,
+            "magentaPixels": 0,
+            "meanFrameDelta": 0.3987213373184204,
+            "faceSkinCorners": 18924,
+            "faceSkinShadedShareTuned": 0.26727965474128723,
+            "faceSkinShadedSharePrevious": 0.4909638464450836,
+            "faceSkinMeanShadeTuned": 0.7271344065666199,
+            "faceSkinMeanShadePrevious": 0.4983791708946228,
+            "props": [
+                {
+                    "name": "chair_a_seat",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.37394481897354126,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_back",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.39175426959991455,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_1",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.28790390491485596,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_2",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.29875728487968445,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_3",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.29396572709083557,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_4",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3044968843460083,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_seat",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3593662977218628,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_back",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.37975698709487915,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_1",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.274925172328949,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_2",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2880440056324005,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_3",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2758425176143646,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_4",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.288904070854187,
+                    "minViewportMarginFrame": 0
+                }
+            ],
+            "captures": [
+                {
+                    "name": "start",
+                    "frame": 0,
+                    "meshTopY": 1.5795732736587524,
+                    "meshBottomY": 0.0006768940365873277
+                },
+                {
+                    "name": "first_transition_mid",
+                    "frame": 24,
+                    "meshTopY": 1.611187219619751,
+                    "meshBottomY": -0.004899370949715376
+                },
+                {
+                    "name": "to_sit_a",
+                    "frame": 47,
+                    "meshTopY": 1.4360750913619995,
+                    "meshBottomY": -0.01501478161662817
+                },
+                {
+                    "name": "sit",
+                    "frame": 104,
+                    "meshTopY": 1.348350167274475,
+                    "meshBottomY": 0.028107918798923492
+                },
+                {
+                    "name": "to_stand_a",
+                    "frame": 157,
+                    "meshTopY": 1.5691157579421997,
+                    "meshBottomY": -0.01655745692551136
+                },
+                {
+                    "name": "side_step",
+                    "frame": 192,
+                    "meshTopY": 1.592189908027649,
+                    "meshBottomY": 0.012574484571814537
+                },
+                {
+                    "name": "stand_at_b",
+                    "frame": 235,
+                    "meshTopY": 1.60806143283844,
+                    "meshBottomY": 0.020772002637386322
+                },
+                {
+                    "name": "to_sit_b",
+                    "frame": 250,
+                    "meshTopY": 1.4953289031982422,
+                    "meshBottomY": 0.0073272110894322395
+                },
+                {
+                    "name": "sit_moved",
+                    "frame": 279,
+                    "meshTopY": 1.3483500480651855,
+                    "meshBottomY": 0.028107717633247375
+                }
+            ],
+            "springBone": {
+                "enabled": true,
+                "runtime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
+                "runtimeType": "Vrm10FastSpringboneRuntimeStandalone",
+                "stepSeconds": 0.03333333507180214,
+                "springs": 9,
+                "joints": 28,
+                "skirtSprings": 0,
+                "skirtJoints": 0,
+                "colliders": 8,
+                "colliderGroups": 2,
+                "maxJointAngleFromRigidDeg": 87.96134185791016,
+                "maxJointAngleFromRigidJoint": "robo_wire.005",
+                "maxJointAngleFromRigidFrame": 271,
+                "maxSkirtJointAngleFromRigidDeg": 0.0,
+                "maxSkirtJointAngleFromRigidJoint": "",
+                "maxSkirtJointAngleFromRigidFrame": -1,
+                "maxSkirtTailDisplacementM": 0.0,
+                "maxSkirtTailDisplacementJoint": "",
+                "maxSkirtTailDisplacementFrame": -1
+            }
+        },
+        {
+            "character": "humanis-default",
+            "vrma": "humanis-default.vrma",
+            "heightM": 1.7034296989440918,
+            "travelM": -0.23712246119976044,
+            "stripePitchM": -0.05928061529994011,
+            "materials": [
+                "F00_002_02_Body_00_SKIN: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex F00_002_Body_00, normal map F00_002_02_Body_00_nml.normal, emission off; look: class skin; shade (0.97, 0.82, 0.82) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "F00_002_01_Tops_01_CLOTH: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_002_Onepiece_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (0.97, 0.82, 0.82) -> (0.86, 0.84, 0.96); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.26, 0.25, 0.29), lighting mix 0; cloth base mean (0.76, 0.78, 0.56) luminance 0.76 chroma 0.22",
+                "F00_002_01_Shoes_01_CLOTH: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_002_Shoes_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (0.97, 0.82, 0.82) -> (0.86, 0.84, 0.96); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.60 mm, ink (0.26, 0.25, 0.29), lighting mix 0; cloth base mean (0.49, 0.37, 0.31) luminance 0.39 chroma 0.18",
+                "F00_000_HairBack_00_HAIR: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, single-sided, main tex F00_000_HairBack_00, normal map F00_000_HairBack_00_nml.normal, emission on; look: class hair; shade (0.51, 0.39, 0.31) -> (0.48, 0.32, 0.24); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_FaceMouth_00_FACE: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex F00_000_FaceMouth_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_EyeWhite_00_EYE: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex F00_000_EyeWhite_00, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_FaceEyeline_00_FACE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex F00_000_FaceEyeline_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.40, 0.10, 0.13) -> (0.20, 0.16, 0.15); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_FaceEyelash_00_FACE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex F00_000_FaceEyelash_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.47, 0.16, 0.17) -> (0.26, 0.21, 0.21); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_FaceBrow_00_FACE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex F00_000_FaceBrow_00, normal map Shader_NoneNormal.normal, emission off; look: class skin; shade (0.74, 0.56, 0.47) -> (0.70, 0.56, 0.55); toony 0.90, shift 0.20; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_EyeIris_00_EYE: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, single-sided, main tex F00_000_EyeIris_00, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_EyeHighlight_00_EYE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, double-sided, main tex F00_000_EyeHighlight_00, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_00_Face_00_SKIN: VRM10/MToon10 -> mtoon; alpha opaque, cutoff 0.50, single-sided, main tex F00_000_Face_00, normal map F00_000_00_Face_00_nml.normal, emission off; look: class skin; shade (0.97, 0.81, 0.86) -> (1.00, 0.81, 0.79); toony 0.90, shift 0.20; matcap off; rim off; outline world 0.50 mm, ink (0.30, 0.24, 0.24), lighting mix 0",
+                "F00_000_00_EyeExtra_01_EYE: VRM10/MToon10 -> mtoon; alpha transparent, cutoff 0.50, single-sided, main tex F00_000_00_EyeExtra_01, normal map Shader_NoneNormal.normal, emission off; look: class other; shade (1.00, 1.00, 1.00) -> (1.00, 0.98, 1.00); toony 0.90, shift 0.00; matcap off; rim off; no outline (eye / facial decal / alpha-blended)",
+                "F00_000_Hair_00_HAIR_01: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_01, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.51, 0.39, 0.31) -> (0.48, 0.32, 0.24); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.14, 0.10, 0.07), lighting mix 0",
+                "F00_000_Hair_00_HAIR_02: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_02, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.51, 0.39, 0.31) -> (0.48, 0.32, 0.24); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.14, 0.10, 0.07), lighting mix 0",
+                "F00_000_Hair_00_HAIR_03: VRM10/MToon10 -> mtoon; alpha cutout, cutoff 0.50, double-sided, main tex F00_000_Hair_00_03, normal map F00_000_Hair_00_nml.normal, emission on; look: class hair; shade (0.95, 0.93, 0.94) -> (0.59, 0.27, 0.19); toony 0.90, shift 0.00; matcap off; rim (0.32, 0.38, 0.48) fresnel 5.0 mix 0.30; outline world 0.50 mm, ink (0.18, 0.08, 0.06), lighting mix 0"
+            ],
+            "firstFrame": 0,
+            "lastFrame": 279,
+            "framesRendered": 280,
+            "characterPixelsFrame0": 32124,
+            "minViewportMargin": 0.2605186104774475,
+            "minViewportMarginFrame": 267,
+            "viewportMinX": 0.40526509284973145,
+            "viewportMaxX": 0.6035957336425781,
+            "viewportMinY": 0.2605186104774475,
+            "viewportMaxY": 0.6765689849853516,
+            "meshMinY": -0.036448657512664795,
+            "meshMinYFrame": 118,
+            "meshMaxY": 1.7560529708862305,
+            "meshMaxYFrame": 224,
+            "magentaPixels": 0,
+            "meanFrameDelta": 0.22519521415233612,
+            "faceSkinCorners": 2368,
+            "faceSkinShadedShareTuned": 0.3711993098258972,
+            "faceSkinShadedSharePrevious": 0.5,
+            "faceSkinMeanShadeTuned": 0.6297965049743652,
+            "faceSkinMeanShadePrevious": 0.49198412895202637,
+            "props": [
+                {
+                    "name": "chair_a_seat",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3900401294231415,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_back",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.4102711081504822,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_1",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.289131760597229,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_2",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3017456829547882,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_3",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2961912751197815,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_a_leg_4",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3083692193031311,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_seat",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3736899197101593,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_back",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.3970591425895691,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_1",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.27389299869537354,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_2",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.28929534554481506,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_3",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.2749757170677185,
+                    "minViewportMarginFrame": 0
+                },
+                {
+                    "name": "chair_b_leg_4",
+                    "visibleFrom": 0,
+                    "visibleTo": 279,
+                    "framesVisible": 280,
+                    "minViewportMargin": 0.29029905796051025,
+                    "minViewportMarginFrame": 0
+                }
+            ],
+            "captures": [
+                {
+                    "name": "start",
+                    "frame": 0,
+                    "meshTopY": 1.7028274536132813,
+                    "meshBottomY": 0.0003958255401812494
+                },
+                {
+                    "name": "first_transition_mid",
+                    "frame": 24,
+                    "meshTopY": 1.6996808052062988,
+                    "meshBottomY": 0.000017347774701192975
+                },
+                {
+                    "name": "to_sit_a",
+                    "frame": 47,
+                    "meshTopY": 1.3024026155471802,
+                    "meshBottomY": 0.002855587750673294
+                },
+                {
+                    "name": "sit",
+                    "frame": 104,
+                    "meshTopY": 1.4291270971298218,
+                    "meshBottomY": -0.012558122165501118
+                },
+                {
+                    "name": "to_stand_a",
+                    "frame": 157,
+                    "meshTopY": 1.6887542009353638,
+                    "meshBottomY": -0.011872803792357445
+                },
+                {
+                    "name": "side_step",
+                    "frame": 192,
+                    "meshTopY": 1.6846808195114136,
+                    "meshBottomY": 0.012805468402802944
+                },
+                {
+                    "name": "stand_at_b",
+                    "frame": 235,
+                    "meshTopY": 1.7464818954467773,
+                    "meshBottomY": 0.03554016351699829
+                },
+                {
+                    "name": "to_sit_b",
+                    "frame": 250,
+                    "meshTopY": 1.456771731376648,
+                    "meshBottomY": 0.014296635054051876
+                },
+                {
+                    "name": "sit_moved",
+                    "frame": 279,
+                    "meshTopY": 1.428071141242981,
+                    "meshBottomY": -0.012558024376630783
+                }
+            ],
+            "springBone": {
+                "enabled": true,
+                "runtime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
+                "runtimeType": "Vrm10FastSpringboneRuntimeStandalone",
+                "stepSeconds": 0.03333333507180214,
+                "springs": 31,
+                "joints": 77,
+                "skirtSprings": 6,
+                "skirtJoints": 18,
+                "colliders": 28,
+                "colliderGroups": 12,
+                "maxJointAngleFromRigidDeg": 130.12936401367188,
+                "maxJointAngleFromRigidJoint": "HairJoint-eb805545-f2fb-4f77-bb23-8d4e88ffc9c3",
+                "maxJointAngleFromRigidFrame": 256,
+                "maxSkirtJointAngleFromRigidDeg": 47.718017578125,
+                "maxSkirtJointAngleFromRigidJoint": "J_Sec_R_SkirtSide2",
+                "maxSkirtJointAngleFromRigidFrame": 233,
+                "maxSkirtTailDisplacementM": 0.14662525057792664,
+                "maxSkirtTailDisplacementJoint": "J_Sec_R_SkirtSide2_end",
+                "maxSkirtTailDisplacementFrame": 232
+            }
+        }
+    ],
+    "failures": [
+        "Sakurada_Fumiriya: the skinned mesh dips -0.021 m below the floor at frame 163 (limit 0.020 m)",
+        "humanis-default: the skinned mesh dips -0.036 m below the floor at frame 118 (limit 0.020 m)"
+    ]
+}

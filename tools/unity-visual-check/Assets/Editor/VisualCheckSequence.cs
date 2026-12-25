@@ -28,7 +28,10 @@ namespace UnityVisualCheck.Editor
     /// sets the camera offset direction from the look target (default (0.80, 0.10, 0.60)). The demo look is a key
     /// directional light with soft shadows, a cool fill, trilight ambient, a neutral grey backdrop
     /// and a studio floor with stripes whose pitch divides the clip's travel so the sequence loops
-    /// seamlessly. Output is 1920 x 1080 by default, MSAA 4x, linear colour space.
+    /// seamlessly. Output is 1920 x 1080 by default, MSAA 4x, linear colour space. With
+    /// -vcSpringBones on (the default) the VRM 1.0 spring-bone runtime is stepped a fixed 1/30 s
+    /// per clip frame through SpringBoneSimulation; -vcSpringBones off keeps the rigid
+    /// spring-bone joints of the earlier renders.
     /// </summary>
     public static class Sequence
     {
@@ -92,6 +95,20 @@ namespace UnityVisualCheck.Editor
             var only = options.TryGetValue("-vcCharacter", out var characterOption) ? characterOption : null;
             var stripes = !options.TryGetValue("-vcStripes", out var stripesOption)
                 || !string.Equals(stripesOption, "off", StringComparison.OrdinalIgnoreCase);
+            var springBones = true;
+            if (options.TryGetValue("-vcSpringBones", out var springBonesOption))
+            {
+                if (string.Equals(springBonesOption, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    springBones = false;
+                }
+                else if (!string.Equals(springBonesOption, "on", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("unknown -vcSpringBones '" + springBonesOption + "'; expected on or off");
+                    return 2;
+                }
+            }
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
@@ -156,6 +173,9 @@ namespace UnityVisualCheck.Editor
                 || !string.Equals(outlinesOption, "off", StringComparison.OrdinalIgnoreCase);
             MToonLook.OutlinesEnabled = outlines;
             Console.WriteLine("shader variant: " + shaderVariant + (outlines ? string.Empty : " (outlines off)"));
+            Console.WriteLine("spring bones: " + (springBones
+                ? "on (" + SpringBoneSimulation.RuntimeDescription + ")"
+                : SpringBoneSimulation.OffDescription));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -205,6 +225,7 @@ namespace UnityVisualCheck.Editor
                         outputDirectory,
                         repoRoot,
                         every,
+                        springBones,
                         stripes,
                         shaderVariant,
                         propSpec,
@@ -261,6 +282,9 @@ namespace UnityVisualCheck.Editor
                     : "plain flat floor",
                 shadowQuality = shadows ? "soft directional shadows" : "off",
                 outlines = outlines,
+                springBones = springBones,
+                springBoneRuntime = springBones ? SpringBoneSimulation.RuntimeDescription : SpringBoneSimulation.OffDescription,
+                springBoneStepSeconds = springBones ? SpringBoneSimulation.StepSeconds : 0f,
                 characters = characters.ToArray(),
                 failures = failures.ToArray(),
             };
@@ -389,6 +413,7 @@ namespace UnityVisualCheck.Editor
             string outputDirectory,
             string repoRoot,
             int every,
+            bool springBones,
             bool withStripes,
             string shaderVariant,
             PropSpec propSpec,
@@ -513,6 +538,7 @@ namespace UnityVisualCheck.Editor
                     }
                 }
 
+                var simulation = SpringBoneSimulation.Create(instance, springBones);
                 var hips = expected.IndexOfJoint("hips");
                 var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if (renderers.Length == 0)
@@ -554,10 +580,20 @@ namespace UnityVisualCheck.Editor
                 var renderedFrames = 0;
                 try
                 {
-                    for (var frame = 0; frame < expected.frameCount; frame += every)
+                    for (var frame = 0; frame < expected.frameCount; frame++)
                     {
                         var clipWorld = clip.WorldRotations(frame);
                         Harness.ApplyFrame(clipWorld, clip.RestWorldRotations, expected, bones, nodeOfJoint, hips, restRotation, clip.RootTranslation(frame));
+                        if (frame == 0)
+                        {
+                            simulation.Reset();
+                        }
+
+                        simulation.Step(frame);
+                        if (frame % every != 0)
+                        {
+                            continue;
+                        }
 
                         foreach (var prop in propInstances)
                         {
@@ -813,6 +849,8 @@ namespace UnityVisualCheck.Editor
                 report.props = propReports.ToArray();
                 report.captures = captureReports.ToArray();
                 report.meanFrameDelta = motionCount > 0 ? (float)(motionSum / motionCount) : 0f;
+                report.springBone = simulation.ToReport();
+                simulation.Validate(characterName, failures);
 
                 if (float.IsNaN(report.meshMinY) || float.IsInfinity(report.meshMinY))
                 {
@@ -867,6 +905,26 @@ namespace UnityVisualCheck.Editor
                     report.faceSkinShadedSharePrevious * 100f,
                     report.faceSkinMeanShadeTuned,
                     report.faceSkinMeanShadePrevious));
+                Console.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}: spring bones {1}, {2} springs, {3} joints ({4} skirt joints in {5} springs), {6} colliders in {7} groups; max joint angle from rigid {8:0.00} deg ({9} @ frame {10}), max skirt joint angle {11:0.00} deg ({12} @ frame {13}), max skirt tail displacement {14:0.000} m ({15} @ frame {16})",
+                    characterName,
+                    report.springBone.enabled ? report.springBone.runtimeType : "off",
+                    report.springBone.springs,
+                    report.springBone.joints,
+                    report.springBone.skirtJoints,
+                    report.springBone.skirtSprings,
+                    report.springBone.colliders,
+                    report.springBone.colliderGroups,
+                    report.springBone.maxJointAngleFromRigidDeg,
+                    report.springBone.maxJointAngleFromRigidJoint,
+                    report.springBone.maxJointAngleFromRigidFrame,
+                    report.springBone.maxSkirtJointAngleFromRigidDeg,
+                    report.springBone.maxSkirtJointAngleFromRigidJoint,
+                    report.springBone.maxSkirtJointAngleFromRigidFrame,
+                    report.springBone.maxSkirtTailDisplacementM,
+                    report.springBone.maxSkirtTailDisplacementJoint,
+                    report.springBone.maxSkirtTailDisplacementFrame));
                 if (propInstances.Count > 0)
                 {
                     var worstProp = propInstances.OrderBy(p => p.MinViewportMargin).First();
@@ -1064,6 +1122,7 @@ namespace UnityVisualCheck.Editor
         public float faceSkinMeanShadePrevious;
         public SequencePropReport[] props;
         public SequenceCaptureReport[] captures;
+        public SequenceSpringBoneReport springBone;
     }
 
     [Serializable]
@@ -1084,6 +1143,30 @@ namespace UnityVisualCheck.Editor
         public int framesVisible;
         public float minViewportMargin;
         public int minViewportMarginFrame;
+    }
+
+    [Serializable]
+    public class SequenceSpringBoneReport
+    {
+        public bool enabled;
+        public string runtime;
+        public string runtimeType;
+        public float stepSeconds;
+        public int springs;
+        public int joints;
+        public int skirtSprings;
+        public int skirtJoints;
+        public int colliders;
+        public int colliderGroups;
+        public float maxJointAngleFromRigidDeg;
+        public string maxJointAngleFromRigidJoint;
+        public int maxJointAngleFromRigidFrame;
+        public float maxSkirtJointAngleFromRigidDeg;
+        public string maxSkirtJointAngleFromRigidJoint;
+        public int maxSkirtJointAngleFromRigidFrame;
+        public float maxSkirtTailDisplacementM;
+        public string maxSkirtTailDisplacementJoint;
+        public int maxSkirtTailDisplacementFrame;
     }
 
     [Serializable]
@@ -1112,6 +1195,9 @@ namespace UnityVisualCheck.Editor
         public string floor;
         public string shadowQuality;
         public bool outlines;
+        public bool springBones;
+        public string springBoneRuntime;
+        public float springBoneStepSeconds;
         public SequenceCharacterReport[] characters;
         public string[] failures;
     }

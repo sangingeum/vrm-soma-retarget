@@ -116,15 +116,17 @@ It reads `Assets/VisualCheckDataDemo/` by default (the walk demo clip written by
 `tools/visual-clip-generator --clip source-clip-demo.json --out .../VisualCheckDataDemo`) and
 writes `<out>/<character>/<character>_<frame:0000>.png` for every rendered frame of every
 character, plus `sequence-report.json` in `<out>`. It does not touch `Assets/VisualCheckData/`,
-the validation report or the 15 capture frames.
+the validation report or the 15 capture frames. The committed walk demo media was encoded
+before the spring-bone stepping landed; pass `-vcSpringBones off` to reproduce a rigid render.
 
 Options: `-vcData <dir>` (default `Assets/VisualCheckDataDemo`; pass an absolute path or a path
 relative to the Unity project directory), `-vcOut <dir>` (default a temp directory), `-vcEvery <n>`
 (render every nth frame, default 1), `-vcWidth <px>` / `-vcHeight <px>` (default 1920 x 1080),
 `-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`,
 `-vcShader <variant>` (default `mtoon`; see "Shader variants" below), `-vcOutlines off` (MToon
-outlines off: the speckle diagnostic), `-vcFollow z|xz|fixed` (camera target follows the root
-along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
+outlines off: the speckle diagnostic), `-vcSpringBones on|off` (default on: step the VRM 1.0
+spring-bone runtime; see "Spring-bone simulation" below), `-vcFollow z|xz|fixed` (camera target
+follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
 with `-vcFollow xz` or `fixed`) and `-vcProps <file>` (a `*.props.json` primitive prop spec, below).
@@ -181,6 +183,54 @@ and be visible on at least one frame. The report records the travel, the minimum
 the maximum mesh vertex height, the viewport bounds and margins, per-box prop margins, per-capture
 mesh top and bottom, the frame 0 character pixels and the mean frame-to-frame delta. On `llvmpipe` a
 full run (3 characters x 91 frames at 1920 x 1080) takes about a minute.
+
+### Spring-bone simulation (`-vcSpringBones`)
+
+The sequence renderer steps each character's VRM 1.0 spring-bone runtime on every clip frame by
+default (`-vcSpringBones on`); `-vcSpringBones off` keeps the spring-bone joints rigid (the rest
+local rotation under their moving parents) and reproduces the earlier renders. The simulation is
+the model's own VRM spring bones — its `VRMC_springBone` springs, joints and colliders — not
+cloth. humanis-default carries 31 springs (77 spring joints, 28 colliders, 12 collider groups):
+the six skirt chains (front / back / side, left and right; three spring joints each, 18 skirt
+joints in 6 springs) plus sleeves, bust and hair. Seed-san has 9 springs (28 joints, 8 colliders,
+2 groups: tail hair, front hair, robo wire) and Sakurada_Fumiriya, migrated from VRM 0.x on load,
+13 springs (51 joints, 22 colliders, 10 groups: hair). No character other than humanis-default
+has skirt springs.
+
+Runtime and stepping: in a batch-mode edit-mode session (`Application.isPlaying` is false, there
+is no player loop) UniVRM's loader creates `Vrm10FastSpringboneRuntimeStandalone`, the standalone
+variant of the fast spring-bone job runtime, and its `InitializeAsync` builds nothing because it
+is gated on `Application.isPlaying`. `Assets/Editor/VisualCheckSpringBones.cs` therefore drives
+the runtime explicitly (`Vrm10Instance.Runtime.SpringBone`, an `IVrm10SpringBoneRuntime`):
+
+- after the model loads at its rest pose it calls `ReconstructSpringBone()` to build the spring
+  buffers;
+- at the clip's first frame (after applying the frame's pose) it calls `RestoreInitialTransform()`
+  to return every spring joint to its rest local rotation, with the tails at the posed transforms
+  and zero velocity;
+- on every clip frame, after the frame's pose is applied and before the mesh bake, it calls
+  `Process(1f / 30f)` — a fixed 1/30 s step. `Process` schedules the job chain (pull transforms,
+  verlet integrate with the model's stiffness / drag / gravity / colliders, push transforms) and
+  completes it on the spot, so the result depends only on the clip's poses and the fixed step,
+  not on the editor clock or frame timing. With `-vcEvery` > 1 every clip frame is still applied
+  and stepped; only the render and the image measurements skip frames.
+
+The run measures what the simulation did and reports it: top-level `springBones`,
+`springBoneRuntime`, `springBoneStepSeconds`, and per character a `springBone` object with the
+spring / joint / skirt-joint / collider counts and the worst deviation from the rigid pose — each
+spring joint's world rotation against `anchor world rotation x rest offset` (the rigid chain), the
+skirt joints' worst angle, and the skirt chain tail's worst world displacement from its rigid
+position (`anchor.localToWorldMatrix x rest local offset`). A rigid run reports 0 for all three.
+When `-vcSpringBones on` and a character has spring joints, the run fails when no joint (or no
+skirt joint, for a character with skirt springs) moved away from rigid. Determinism was checked by
+running the same 8-frame slice twice: `sequence-report.json` and every PNG were byte-identical.
+In a batch-mode log UniVRM also prints `Vrm10Runtime expects runtime behaviour.` with a stack
+trace when the runtime object is first created; that warning is expected in edit mode.
+
+What it is not: cloth. There is no cloth solver and no collision beyond the model's own colliders
+(humanis-default's skirt chains collide only with the two upper-leg collider groups, three
+spheres each); hair, sleeves and bust move with the same runtime. An Obi cloth setup is pending
+the package download.
 
 ### Shader variants (`-vcShader`)
 
@@ -382,10 +432,13 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   docs/media/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.15 MB, 229
-frames), `motionbricks-moving-chair.gif` (5.06 MB, 280 frames, 128 colours) and
-`motionbricks-parkour.gif` (3.38 MB, 411 frames); their measured report numbers are in
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.21 MB, 229
+frames), `motionbricks-moving-chair.gif` (5.08 MB, 280 frames, 128 colours) and
+`motionbricks-parkour.gif` (3.42 MB, 411 frames); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
+They were re-rendered with the spring-bone simulation on (the default); `-vcSpringBones off`
+reproduces the earlier rigid-skirt frames. The 1080p H.264 MP4s of humanis-default in
+`docs/media/` are 0.82 MB (`pose-puppet`), 1.04 MB (`moving-chair`) and 0.64 MB (`parkour`).
 
 ## Layout
 
@@ -394,6 +447,7 @@ Packages/manifest.json            UniVRM v0.131.4 and lilToon 2.4.1 git packages
 ProjectSettings/ProjectVersion.txt the editor version pin (the rest of ProjectSettings is generated)
 Assets/Editor/VisualCheckSequence.cs demo sequence render: whole clip, demo look, PNG frame sequence
 Assets/Editor/VisualCheckProps.cs    primitive prop boxes for the demo clips (`-vcProps` spec, placement, visibility)
+Assets/Editor/VisualCheckSpringBones.cs     spring-bone runtime stepping and rigid-deviation measurement (`-vcSpringBones`)
 Assets/Editor/VisualCheckShaderVariants.cs  -vcShader material conversions (UniUnlit, Standard, Legacy Diffuse, lilToon)
 Assets/Editor/VisualCheckMToonLook.cs       the tuned MToon look (per-class shade colours, toony/shift, rim, ink outlines)
 Assets/Editor/VisualCheckHarness.cs  entry point, per-frame apply / measure loop, report
@@ -412,4 +466,5 @@ and the generated `ProjectSettings/` files are git-ignored.
 See the "What it does and does not show" section of
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md). In short: one synthetic
 clip, three characters, one camera, a rest-pose contact reference, no foot IK in the clip, no
-cloth/hair/spring-bone simulation, and no claim about naturalness.
+cloth simulation (the sequence renderer steps the model's VRM spring bones by default; the
+validation harness does not), and no claim about naturalness.
