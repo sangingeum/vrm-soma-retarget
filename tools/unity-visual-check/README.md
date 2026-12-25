@@ -97,16 +97,107 @@ FOV, oblique front-left, framed from the expected world bounds), a key and a fil
 light with shadows off, and a 14 m ground plane whose drawn surface sits 1 mm below y = 0 so a
 sole at y = 0 does not z-fight with it.
 
+## Render the demo sequence (README media)
+
+A second entry point renders **every frame** of a clip as a PNG sequence, for the README demo media
+in `docs/media/`:
+
+```sh
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  Unity -batchmode -projectPath tools/unity-visual-check \
+  -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+  -vcOut /tmp/vrm-soma-retarget-demo-frames \
+  -logFile Logs/sequence.log
+```
+
+It reads `Assets/VisualCheckDataDemo/` by default (the walk demo clip written by
+`tools/visual-clip-generator --clip source-clip-demo.json --out .../VisualCheckDataDemo`) and
+writes `<out>/<character>/<character>_<frame:0000>.png` for every rendered frame of every
+character, plus `sequence-report.json` in `<out>`. It does not touch `Assets/VisualCheckData/`,
+the validation report or the 15 capture frames.
+
+Options: `-vcData <dir>` (default `Assets/VisualCheckDataDemo`; pass an absolute path or a path
+relative to the Unity project directory), `-vcOut <dir>` (default a temp directory), `-vcEvery <n>`
+(render every nth frame, default 1), `-vcWidth <px>` / `-vcHeight <px>` (default 1920 x 1080),
+`-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`.
+
+The demo look (kept separate from the validation render, whose options are unchanged):
+
+- **Resolution and colour**: 1920 x 1080 PNG per frame, MSAA 4x on the render target, linear colour
+  space (`PlayerSettings.colorSpace = ColorSpace.Linear`).
+- **Materials and meshes**: the VRM's own materials (MToon10 for VRM 1.0, MToon for the migrated
+  VRM 0.x) on a world-space snapshot mesh of the baked skinned meshes. The snapshot is the same
+  edit-mode workaround the validation frames use — a plain `Camera.Render()` draws a stale skinned
+  pose in a batch-mode session — but the snapshot keeps the original materials, UVs, normals,
+  tangents and sub-meshes, so the toon shading and textures are the loaded model's.
+- **Lighting**: a warm key directional light with soft shadows (strength 0.55, shadow distance
+  12 m, high resolution, one cascade) and a cool fill directional light without shadows (0.35),
+  over a trilight ambient; the character casts a soft shadow on the floor. No reflection probe and
+  no post-processing.
+- **Backdrop and floor**: a clean neutral grey backdrop (camera clear colour, sRGB 87/92/99) and a
+  200 m flat studio floor whose Standard-shader material receives shadows. `-vcStripes on` (not the
+  default here: pass it explicitly) adds darker stripe bands whose pitch divides the clip's travel
+  so the pattern repeats at the loop point; the committed GIF and MP4 were encoded from the plain
+  floor because the moving stripes made the GIF about five times larger.
+- **Camera**: one perspective camera, 30° vertical FOV, 4.4 m from a target 0.98 m above the
+  ground, offset direction (0.80, 0.10, 0.60) from the target (a front-right three-quarter view).
+  The target follows the root along +Z every frame, so the character stays centred while it
+  advances; the same camera settings are used for all three characters, so their heights compare
+  directly.
+
+The run exits 0 only when every frame keeps the projected vertex silhouette inside a 2 % viewport
+margin, draws no magenta pixels, differs from the previous frame, and frame 0 has a pixel-counted
+character silhouette (against a character-free reference of the same camera) that does not touch
+the border. The report records the travel, the minimum mesh vertex height, the viewport bounds and
+margins, the frame 0 character pixels and the mean frame-to-frame delta. On `llvmpipe` a full run
+(3 characters x 91 frames at 1920 x 1080) takes about a minute.
+
+### Encode the GIF and MP4
+
+From the frame directory (90 frames = the 3.0 s loop; frame 90 repeats frame 0, so the commands
+stop at frame 89):
+
+```sh
+# three-up GIF: Seed-san | humanis-default | Sakurada_Fumiriya, 960 x 480, 30 fps, 90 frames (4.5 MB)
+ffmpeg -y -framerate 30 -start_number 0 -i Seed-san/Seed-san_%04d.png \
+  -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
+  -framerate 30 -start_number 0 -i Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
+  -filter_complex "[0:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -loop 0 docs/media/demo-walk.gif
+
+# single-character GIF (humanis-default), 960 x 540, 30 fps, 90 frames (1.7 MB)
+ffmpeg -y -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
+  -filter_complex "[0:v]trim=end_frame=90,scale=960:540:flags=lanczos,setpts=PTS-STARTPTS,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -loop 0 docs/media/demo-walk-single.gif
+
+# 1080p MP4 (humanis-default), H.264, 30 fps, 90 frames (0.75 MB)
+ffmpeg -y -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
+  -frames:v 90 -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
+  docs/media/demo-walk.mp4
+
+# three-up poster PNG, 1440 x 720 (frame 0)
+ffmpeg -y -framerate 30 -start_number 0 -i Seed-san/Seed-san_%04d.png \
+  -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
+  -framerate 30 -start_number 0 -i Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
+  -filter_complex "[0:v]crop=720:1080:660:0[a];[1:v]crop=720:1080:660:0[b];[2:v]crop=720:1080:660:0[c];[a][b][c]hstack=inputs=3,scale=1440:720:flags=lanczos" \
+  -frames:v 1 docs/media/demo-walk-poster.png
+```
+
+The 720-pixel-wide crop at x = 660 covers the whole silhouette of all three characters on every
+frame (their projected viewport x ranges are 0.356–0.709, 0.394–0.620 and 0.368–0.640).
+
 ## Layout
 
 ```
 Packages/manifest.json            UniVRM v0.131.4 git packages and the registry packages they need
 ProjectSettings/ProjectVersion.txt the editor version pin (the rest of ProjectSettings is generated)
+Assets/Editor/VisualCheckSequence.cs demo sequence render: whole clip, demo look, PNG frame sequence
 Assets/Editor/VisualCheckHarness.cs  entry point, per-frame apply / measure loop, report
 Assets/Editor/VisualCheckData.cs     expected-data and .vrma readers, VRM bone-name mapping, mirroring
 Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render and silhouette check
 Assets/Editor/VisualCheckReport.cs   the report shape
-Assets/VisualCheckData/           generated: <character>.vrma and <character>.expected.json
+Assets/VisualCheckData/           generated: <character>.vrma and <character>.expected.json (check clip)
+Assets/VisualCheckDataDemo/       generated: the walk demo clip's .vrma and .expected.json
 ```
 
 `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, the resolved `Packages/packages-lock.json`

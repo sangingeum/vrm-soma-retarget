@@ -20,6 +20,25 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 > [docs/DESIGN.md](docs/DESIGN.md); the formulas, the constants and the worked numbers are in
 > [docs/MATH.md](docs/MATH.md).
 
+## Demo
+
+<img src="docs/media/demo-walk.gif" width="100%" alt="The same SOMA walk clip retargeted onto three VRM characters of different heights (Seed-san 1.58 m, humanis-default 1.70 m, Sakurada_Fumiriya 1.92 m), walking for two strides">
+
+*The same SOMA-space walk clip (`soma_walk_demo`: 3.0 s, 30 fps, two 1.20 m strides) retargeted
+through the library — VRM fixtures → `RetargetCore` → `.vrma` → UniVRM in Unity 6000.7.0f1 — onto
+three characters of different proportions, left to right: Seed-san (1.580 m), humanis-default
+(1.703 m) and Sakurada_Fumiriya (1.921 m). Rendered at 1920 × 1080 and encoded to a 960 × 480 GIF;
+the camera follows the root, so the forward travel shows as the walk cycle rather than as motion
+across the frame. Higher resolution: [1080p MP4](docs/media/demo-walk.mp4) ·
+[single-character GIF](docs/media/demo-walk-single.gif) · [poster](docs/media/demo-walk-poster.png).*
+
+*What it is: an authored procedural walk cycle (keyframes of rest-normalised SOMA rotations and
+root offsets — not motion capture and not model-generated), retargeted onto the three fixtures and
+rendered with each avatar's own toon materials and a soft-shadow key light. What it is not: a
+quality benchmark, a naturalness score or a contact solver — the library has no foot IK, so the
+stance foot holds its ground only roughly and slides slightly, and the lighting is deliberately
+plain. The measurements stay in [docs/validation/unity-visual.md](docs/validation/unity-visual.md).*
+
 ## Why
 
 Two ecosystems are both built on humanoid skeletons and cannot talk to each other:
@@ -59,8 +78,8 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md and validation/ (cross-rig matrix, MotionBricks ONNX check, Unity visual check)
-tools/                       visual-clip-generator (the synthetic check clip and its expected data) and unity-visual-check (the headless Unity project)
+docs/                        DESIGN.md, MATH.md, validation/ (cross-rig matrix, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
+tools/                       visual-clip-generator (the synthetic check clip, the authored walk demo clip and their expected data) and unity-visual-check (the headless Unity project)
 ```
 
 ## Building

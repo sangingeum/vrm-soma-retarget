@@ -25,7 +25,11 @@ namespace UnityVisualCheck.Editor
 
         public Camera Camera { get; private set; }
 
-        public static VisualCheckStage Create()
+        public int Width { get; private set; } = ImageWidth;
+
+        public int Height { get; private set; } = ImageHeight;
+
+        public static VisualCheckStage Create(int width = ImageWidth, int height = ImageHeight, float groundScale = 1.4f)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -53,7 +57,7 @@ namespace UnityVisualCheck.Editor
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.position = new Vector3(0f, DrawnGroundY, 0.2f);
-            ground.transform.localScale = new Vector3(1.4f, 1f, 1.4f);
+            ground.transform.localScale = new Vector3(groundScale, 1f, groundScale);
             var shader = Shader.Find("Standard");
             if (shader != null)
             {
@@ -76,8 +80,8 @@ namespace UnityVisualCheck.Editor
             camera.transform.position = new Vector3(1f, 1f, 4f);
             camera.transform.LookAt(new Vector3(0f, 0.9f, 0f));
 
-            var stage = new VisualCheckStage { Camera = camera };
-            stage._target = new RenderTexture(ImageWidth, ImageHeight, 24, RenderTextureFormat.ARGB32)
+            var stage = new VisualCheckStage { Camera = camera, Width = width, Height = height };
+            stage._target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
             {
                 antiAliasing = 4,
                 name = "VisualCheckTarget",
@@ -95,7 +99,7 @@ namespace UnityVisualCheck.Editor
             var right = Vector3.Cross(Vector3.up, forward).normalized;
             var up = Vector3.Cross(forward, right).normalized;
             var tanV = Mathf.Tan(VerticalFov * 0.5f * Mathf.Deg2Rad);
-            var tanH = tanV * ImageWidth / ImageHeight;
+            var tanH = tanV * Width / Height;
 
             var distance = 1f;
             for (var i = 0; i < 8; i++)
@@ -116,6 +120,13 @@ namespace UnityVisualCheck.Editor
             Camera.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
         }
 
+        /// <summary>Places the camera at <paramref name="position"/> looking at <paramref name="lookAt"/>.</summary>
+        public void PlaceCamera(Vector3 position, Vector3 lookAt)
+        {
+            Camera.transform.position = position;
+            Camera.transform.rotation = Quaternion.LookRotation(lookAt - position, Vector3.up);
+        }
+
         /// <summary>
         /// Renders the stage without the character and keeps the pixels: every later capture is
         /// compared against this image, so the character's own pixels are counted without relying on
@@ -126,10 +137,16 @@ namespace UnityVisualCheck.Editor
             _reference = RenderToPixels();
         }
 
+        /// <summary>Drops the character-free reference image.</summary>
+        public void ClearReference()
+        {
+            _reference = null;
+        }
+
         public RenderReport Render(string directory, string fileStem, string name, int frame, out Color32[] pixels)
         {
             pixels = RenderToPixels();
-            var texture = new Texture2D(ImageWidth, ImageHeight, TextureFormat.RGB24, false);
+            var texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             texture.SetPixels32(pixels);
             texture.Apply();
             var bytes = texture.EncodeToPNG();
@@ -145,15 +162,15 @@ namespace UnityVisualCheck.Editor
             var nonBackground = 0;
             var characterPixels = 0;
             var magentaPixels = 0;
-            var minX = ImageWidth;
+            var minX = Width;
             var maxX = -1;
-            var minY = ImageHeight;
+            var minY = Height;
             var maxY = -1;
-            for (var y = 0; y < ImageHeight; y++)
+            for (var y = 0; y < Height; y++)
             {
-                for (var x = 0; x < ImageWidth; x++)
+                for (var x = 0; x < Width; x++)
                 {
-                    var index = y * ImageWidth + x;
+                    var index = y * Width + x;
                     var pixel = pixels[index];
                     if (Mathf.Abs(pixel.r - background.r) > 24
                         || Mathf.Abs(pixel.g - background.g) > 24
@@ -206,16 +223,16 @@ namespace UnityVisualCheck.Editor
             }
 
             var touchesBorder = characterPixels > 0
-                && (minX <= 1 || minY <= 1 || maxX >= ImageWidth - 2 || maxY >= ImageHeight - 2);
+                && (minX <= 1 || minY <= 1 || maxX >= Width - 2 || maxY >= Height - 2);
             return new RenderReport
             {
                 name = name,
                 frame = frame,
                 file = fileName,
                 bytes = bytes.Length,
-                nonBackgroundFraction = nonBackground / (float)(ImageWidth * ImageHeight),
+                nonBackgroundFraction = nonBackground / (float)(Width * Height),
                 characterPixels = characterPixels,
-                characterFraction = characterPixels / (float)(ImageWidth * ImageHeight),
+                characterFraction = characterPixels / (float)(Width * Height),
                 characterMinX = characterPixels > 0 ? minX : -1,
                 characterMaxX = characterPixels > 0 ? maxX : -1,
                 characterMinY = characterPixels > 0 ? minY : -1,
@@ -231,8 +248,8 @@ namespace UnityVisualCheck.Editor
             Camera.Render();
             var previous = RenderTexture.active;
             RenderTexture.active = _target;
-            var texture = new Texture2D(ImageWidth, ImageHeight, TextureFormat.RGB24, false);
-            texture.ReadPixels(new Rect(0, 0, ImageWidth, ImageHeight), 0, 0);
+            var texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+            texture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
             texture.Apply();
             RenderTexture.active = previous;
             Camera.targetTexture = null;
