@@ -140,7 +140,8 @@ var somaPose = new SomaPose(positions, globalRotations);
 Pose soma = SomaAdapter.Decode(somaPose);
 
 // 3. Retarget onto the avatar. Diagnostics name every joint that was interpolated (SOMA Neck2),
-//    folded (a missing upperChest) or dropped (a missing jaw, eyes or finger bones).
+//    folded (SOMA Spine2 when the avatar has no upperChest) or dropped (a missing jaw, eyes or
+//    finger bones).
 RetargetResult retargeted = RetargetCore.Transfer(soma, SomaAdapter.Skeleton, vrm);
 
 // 4. Write a VRM Animation 1.0 file that a VRM runtime can play.

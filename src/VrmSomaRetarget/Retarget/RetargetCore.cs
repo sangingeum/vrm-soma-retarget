@@ -25,7 +25,10 @@ namespace VrmSomaRetarget.Retarget;
 /// with no counterpart on the target is dropped, or its rotation is folded into the next mapped
 /// descendant when it is a torso or neck chain joint; SOMA <c>Neck2</c> is interpolated as the
 /// half-angle rotation of the source head rotation when the target is SOMA, and composed into
-/// the head when the target is VRM. Root translation is scaled by the hip-height ratio
+/// the head when the target is VRM. A target with no <c>upperChest</c> takes the SOMA <c>Chest</c>
+/// delta on its <c>chest</c> bone (so the ribcage follows SOMA <c>Chest</c>) and folds SOMA
+/// <c>Spine2</c> into the <c>chest</c> local rotation (MATH section 6.3 step 3, section 10.2).
+/// Root translation is scaled by the hip-height ratio
 /// (E19-E21) and every other position comes from forward kinematics on the target's own rest
 /// offsets.
 /// </para>
@@ -84,7 +87,7 @@ public static class RetargetCore
         for (var t = 0; t < target.Count; t++)
         {
             var semantic = target.SemanticOf(t);
-            if (TryFindSourceCounterpart(semantic, source, out var sourceSemantic))
+            if (TryFindSourceCounterpart(semantic, source, target, out var sourceSemantic))
             {
                 deltaTarget[t] = deltaSource[source.IndexOf(sourceSemantic)];
             }
@@ -145,8 +148,24 @@ public static class RetargetCore
     /// same semantic when the source has it, otherwise the mapped counterpart (VRM <c>neck</c>
     /// to SOMA <c>Neck1</c>, VRM distal fingers to the SOMA end markers and back).
     /// </summary>
-    internal static bool TryFindSourceCounterpart(HumanoidJoint targetSemantic, Skeleton source, out HumanoidJoint sourceSemantic)
+    /// <remarks>
+    /// The torso rule: a target with no <c>upperChest</c> has only one chest-level bone. That bone
+    /// is the ribcage, so it takes the SOMA <c>Chest</c> delta (the source's <c>upperChest</c> when
+    /// the source has it) and SOMA <c>Spine2</c> is the joint folded into its local rotation. Every
+    /// other mapping stays positional: <c>chest</c> &lt;-&gt; <c>Spine2</c> when the target has
+    /// <c>upperChest</c>, and a source without <c>upperChest</c> keeps <c>chest</c> as the last
+    /// torso bone.
+    /// </remarks>
+    internal static bool TryFindSourceCounterpart(HumanoidJoint targetSemantic, Skeleton source, Skeleton target, out HumanoidJoint sourceSemantic)
     {
+        if (targetSemantic == HumanoidJoint.Chest
+            && !target.Has(HumanoidJoint.UpperChest)
+            && source.Has(HumanoidJoint.UpperChest))
+        {
+            sourceSemantic = HumanoidJoint.UpperChest;
+            return true;
+        }
+
         if (source.Has(targetSemantic))
         {
             sourceSemantic = targetSemantic;
@@ -189,7 +208,7 @@ public static class RetargetCore
         for (var s = 0; s < source.Count; s++)
         {
             var semantic = source.SemanticOf(s);
-            if (HasTargetCounterpart(semantic, target))
+            if (HasTargetCounterpart(semantic, source, target))
             {
                 continue;
             }
@@ -251,7 +270,7 @@ public static class RetargetCore
                 continue;
             }
 
-            if (TryFindSourceCounterpart(semantic, source, out _))
+            if (TryFindSourceCounterpart(semantic, source, target, out _))
             {
                 continue;
             }
@@ -279,9 +298,17 @@ public static class RetargetCore
         }
     }
 
-    private static bool HasTargetCounterpart(HumanoidJoint sourceSemantic, Skeleton target)
+    private static bool HasTargetCounterpart(HumanoidJoint sourceSemantic, Skeleton source, Skeleton target)
     {
-        return TryFindSourceCounterpart(sourceSemantic, target, out _);
+        for (var t = 0; t < target.Count; t++)
+        {
+            if (TryFindSourceCounterpart(target.SemanticOf(t), source, target, out var mapped) && mapped == sourceSemantic)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsTorsoOrNeckChain(HumanoidJoint semantic)

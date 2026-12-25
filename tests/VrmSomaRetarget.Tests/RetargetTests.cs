@@ -312,7 +312,7 @@ public class RetargetTests
     }
 
     [Fact]
-    public void T7_WickFold_Absorbs_SomaChest_Into_TheVrmNeck_And_Keeps_MappedDeltas()
+    public void T7_WickFold_Puts_SomaChest_On_TheVrmChest_And_Folds_Spine2_Into_Its_LocalRotation()
     {
         var wick = TestRigs.WickSkeleton;
         var pose = TestPoses.ModerateSomaPose();
@@ -320,23 +320,29 @@ public class RetargetTests
         var result = RetargetCore.Transfer(pose, Soma, wick);
         var targetDeltas = wick.WorldDeltas(result.Pose);
 
-        // chest = SOMA Spine2, neck = SOMA Neck1, head = SOMA Head: all exact.
-        AssertAnglesMatch(sourceDeltas, targetDeltas, Soma.IndexOf(HumanoidJoint.Chest), wick.IndexOf(HumanoidJoint.Chest), 1e-3, "Spine2 <-> chest");
+        // chest = SOMA Chest, neck = SOMA Neck1, head = SOMA Head: all exact. The ribcage follows
+        // the SOMA Chest joint, so its lag is zero.
+        AssertAnglesMatch(sourceDeltas, targetDeltas, Soma.IndexOf(HumanoidJoint.UpperChest), wick.IndexOf(HumanoidJoint.Chest), 1e-3, "Chest <-> chest");
         AssertAnglesMatch(sourceDeltas, targetDeltas, Soma.IndexOf(HumanoidJoint.Neck1), wick.IndexOf(HumanoidJoint.Neck), 1e-3, "Neck1 <-> neck");
         AssertAnglesMatch(sourceDeltas, targetDeltas, Soma.IndexOf(HumanoidJoint.Head), wick.IndexOf(HumanoidJoint.Head), 1e-3, "Head <-> head");
 
-        // The missing SOMA Chest rotation sits in the VRM neck's normalised local rotation:
-        // N_v(neck) = N_s(Chest) * N_s(Neck1).
-        var targetWorld = wick.WorldRotations(result.Pose);
-        var neckIndex = wick.IndexOf(HumanoidJoint.Neck);
+        // The missing SOMA Spine2 rotation sits in the VRM chest's normalised local rotation:
+        // N_v(chest) = N_s(Spine2) * N_s(Chest).
+        var spineIndex = wick.IndexOf(HumanoidJoint.Spine);
         var chestIndex = wick.IndexOf(HumanoidJoint.Chest);
-        var neckNormalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(targetDeltas[chestIndex]), targetDeltas[neckIndex]);
+        var chestNormalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(targetDeltas[spineIndex]), targetDeltas[chestIndex]);
+        var somaSpine2Normalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(sourceDeltas[Soma.IndexOf(HumanoidJoint.Spine)]), sourceDeltas[Soma.IndexOf(HumanoidJoint.Chest)]);
         var somaChestNormalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(sourceDeltas[Soma.IndexOf(HumanoidJoint.Chest)]), sourceDeltas[Soma.IndexOf(HumanoidJoint.UpperChest)]);
-        var somaNeck1Normalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(sourceDeltas[Soma.IndexOf(HumanoidJoint.UpperChest)]), sourceDeltas[Soma.IndexOf(HumanoidJoint.Neck1)]);
-        AssertMath.QuaternionNear(QuaternionMath.Multiply(somaChestNormalized, somaNeck1Normalized), neckNormalized, 1e-4f, "N_v(neck) = N_s(Chest) N_s(Neck1)");
-        Assert.NotNull(targetWorld);
+        AssertMath.QuaternionNear(QuaternionMath.Multiply(somaSpine2Normalized, somaChestNormalized), chestNormalized, 1e-4f, "N_v(chest) = N_s(Spine2) N_s(Chest)");
 
-        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.FoldedJoint && d.Joint == HumanoidJoint.UpperChest);
+        // The neck's local rotation is now just the SOMA Neck1 rotation.
+        var neckIndex = wick.IndexOf(HumanoidJoint.Neck);
+        var neckNormalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(targetDeltas[chestIndex]), targetDeltas[neckIndex]);
+        var somaNeck1Normalized = QuaternionMath.Multiply(QuaternionMath.Conjugate(sourceDeltas[Soma.IndexOf(HumanoidJoint.UpperChest)]), sourceDeltas[Soma.IndexOf(HumanoidJoint.Neck1)]);
+        AssertMath.QuaternionNear(somaNeck1Normalized, neckNormalized, 1e-4f, "N_v(neck) = N_s(Neck1)");
+
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.FoldedJoint && d.Joint == HumanoidJoint.Chest);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.FoldedJoint && d.Joint == HumanoidJoint.UpperChest);
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.Jaw);
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.LeftHandThumbEnd);
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.RightHandMiddleEnd);

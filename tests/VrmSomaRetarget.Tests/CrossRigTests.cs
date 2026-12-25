@@ -101,7 +101,7 @@ public class CrossRigTests
     {
         var source = SkeletonOf(sourceFile);
         var target = SkeletonOf(targetFile);
-        var shared = SharedMappedJoints(source, target);
+        var pairs = SharedMappedPairs(source, target);
         var poses = PoseSet(source);
 
         var poseRows = new List<PoseMeasurement>();
@@ -139,10 +139,10 @@ public class CrossRigTests
             var targetDeltas = target.WorldDeltas(toTarget.Pose);
             double poseMaxRotation = 0.0;
             string? poseWorstJoint = null;
-            foreach (var semantic in shared)
+            foreach (var (sourceSemantic, semantic) in pairs)
             {
                 var angle = QuaternionMath.AngleBetweenDegrees(
-                    sourceDeltas[source.IndexOf(semantic)], targetDeltas[target.IndexOf(semantic)]);
+                    sourceDeltas[source.IndexOf(sourceSemantic)], targetDeltas[target.IndexOf(semantic)]);
                 if (poseWorstJoint is null || angle > poseMaxRotation)
                 {
                     poseMaxRotation = angle;
@@ -209,10 +209,10 @@ public class CrossRigTests
             target.HipHeight / source.HipHeight,
             sourceToSomaScale,
             somaToTargetScale,
-            shared.Length,
+            pairs.Length,
             diagnostics.Count,
             DiagnosticJoints(diagnostics, DiagnosticCodes.DroppedJoint),
-            DiagnosticJoints(diagnostics, DiagnosticCodes.FoldedJoint),
+            DiagnosticJoints(diagnostics, DiagnosticCodes.FoldedJoint, SomaJointLabel),
             DiagnosticJoints(diagnostics, DiagnosticCodes.InterpolatedJoint),
             DiagnosticJoints(diagnostics, DiagnosticCodes.TargetOnlyJointAtRest),
             maxNeck2Angle,
@@ -248,16 +248,47 @@ public class CrossRigTests
             .Where(v => HumanoidMapping.TryGetSomaCounterpart(v, out _) && source.Has(v) && target.Has(v))
             .ToArray();
 
-    private static IReadOnlyList<string> DiagnosticJoints(IReadOnlyList<Diagnostic> diagnostics, string code)
+    /// <summary>
+    /// The (source, target) VRM bone pairs whose world deltas the transfer preserves. A target
+    /// with no <c>upperChest</c> carries the SOMA <c>Chest</c> delta on its <c>chest</c> bone and
+    /// folds SOMA <c>Spine2</c> (the source <c>chest</c>) into that bone's local rotation, so the
+    /// pair is source <c>upperChest</c> -&gt; target <c>chest</c>.
+    /// </summary>
+    private static (HumanoidJoint Source, HumanoidJoint Target)[] SharedMappedPairs(Skeleton source, Skeleton target)
+    {
+        var pairs = new List<(HumanoidJoint Source, HumanoidJoint Target)>();
+        foreach (var semantic in HumanoidMapping.VrmVocabulary)
+        {
+            if (!HumanoidMapping.TryGetSomaCounterpart(semantic, out _) || !source.Has(semantic) || !target.Has(semantic))
+            {
+                continue;
+            }
+
+            if (semantic == HumanoidJoint.Chest && !target.Has(HumanoidJoint.UpperChest) && source.Has(HumanoidJoint.UpperChest))
+            {
+                pairs.Add((HumanoidJoint.UpperChest, HumanoidJoint.Chest));
+                continue;
+            }
+
+            pairs.Add((semantic, semantic));
+        }
+
+        return pairs.ToArray();
+    }
+
+    private static IReadOnlyList<string> DiagnosticJoints(IReadOnlyList<Diagnostic> diagnostics, string code, Func<HumanoidJoint, string>? label = null)
         => diagnostics
             .Where(d => d.Code == code && d.Joint is not null)
-            .Select(d => JointLabel(d.Joint!.Value))
+            .Select(d => (label ?? JointLabel)(d.Joint!.Value))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
     private static string JointLabel(HumanoidJoint joint)
         => HumanoidMapping.IsVrmVocabulary(joint) ? HumanoidMapping.VrmBoneName(joint) : joint.ToString();
+
+    private static string SomaJointLabel(HumanoidJoint joint)
+        => HumanoidMapping.IsSomaJoint(joint) ? HumanoidMapping.SomaJointName(joint) : JointLabel(joint);
 
     private static string ShortName(string fixtureFile) => Path.GetFileNameWithoutExtension(fixtureFile);
 
@@ -349,6 +380,11 @@ public class CrossRigTests
         builder.AppendLine("≤ 1e-6 m and each transfer leg's `RootScale` equal to its own hip-height ratio. Structural");
         builder.AppendLine("numbers are recorded, not asserted.");
         builder.AppendLine();
+        builder.AppendLine("A target with no `upperChest` carries the SOMA `Chest` delta on its `chest` bone and folds");
+        builder.AppendLine("SOMA `Spine2` into that bone's local rotation (MATH section 6.3 step 3): `Spine2` is the");
+        builder.AppendLine("approximated joint, and a pair whose source has `upperChest` compares the target `chest`");
+        builder.AppendLine("against the source `upperChest`.");
+        builder.AppendLine();
         builder.AppendLine("These bars are regression tests for invertibility and consistency, not retarget accuracy:");
         builder.AppendLine("a rig whose rest arms hang 45° down passes them with an exact round trip. The source-relative");
         builder.AppendLine("metrics (segment direction error with a 6° bar, planted foot, sole, hand position) are in");
@@ -397,7 +433,7 @@ public class CrossRigTests
         builder.AppendLine();
         builder.AppendLine("Dropped joints are source joints with no target counterpart (non-chain bones such as the");
         builder.AppendLine("jaw and eyes); folded joints are torso/neck chain joints absorbed by the next mapped");
-        builder.AppendLine("descendant (SOMA `Chest` when the target has no `upperChest`); `Neck2` is interpolated in");
+        builder.AppendLine("descendant (SOMA `Spine2` when the target has no `upperChest`); `Neck2` is interpolated in");
         builder.AppendLine("both legs. The Neck2 split angle α is the angle of the SOMA `Neck2` rest-normalized");
         builder.AppendLine("rotation (half of the head's rest-normalized rotation) at its largest over the pose set;");
         builder.AppendLine("on a VRM → SOMA → VRM path the split is recombined exactly, and `2 L sin(α/2)` with");

@@ -5,12 +5,12 @@
 > something the document got wrong.
 >
 > Implementation status: Phase 1 and Phase 2 (section 5.1-5.2) are implemented in
-> `src/VrmSomaRetarget` and tested in `tests/VrmSomaRetarget.Tests`. Two points of this document
-> are superseded by `docs/MATH.md` where the code follows it: the missing `upperChest` fold puts
-> the SOMA `Chest` rotation into the local rotation of the next mapped descendant, not into VRM
-> `chest` (MATH section 6.3 step 3); and the VRMA exporter leaves eye bones out of the exported
-> node hierarchy because the format forbids them in `humanBones` and in animation channels. The
-> rotation transfer of section 4.4 is the world-delta / rest-normalized form of MATH section 5.4.
+> `src/VrmSomaRetarget` and tested in `tests/VrmSomaRetarget.Tests`. One point of this document
+> is superseded by `docs/MATH.md` where the code follows it: the VRMA exporter leaves eye bones
+> out of the exported node hierarchy because the format forbids them in `humanBones` and in
+> animation channels. The rotation transfer of section 4.4 is the world-delta / rest-normalized
+> form of MATH section 5.4. The missing-`upperChest` rule of section 3.3 is as written here
+> (VRM `chest` carries SOMA `Chest`; SOMA `Spine2` is the folded joint; MATH section 6.3 step 3).
 
 ## 1. Charter
 
@@ -214,7 +214,7 @@ skeletons disagree in structure, the mapping choice and the interpolation rule a
 | 0 | Hips | `hips` | Root on both sides. VRM `hips` is the only bone allowed a translation channel in `.vrma` |
 | 1 | Spine1 | `spine` | SOMA's first spine joint maps to VRM `spine` |
 | 2 | Spine2 | `chest` | SOMA's second spine joint maps to VRM `chest` |
-| 3 | Chest | `upperChest` | SOMA's `Chest` maps to VRM `upperChest`; if the VRM has no `upperChest`, fold into `chest` (see below) |
+| 3 | Chest | `upperChest` | SOMA's `Chest` maps to VRM `upperChest`; if the VRM has no `upperChest`, `chest` carries the SOMA `Chest` delta and SOMA `Spine2` is folded into its local rotation (see below) |
 | 4 | Neck1 | `neck` | SOMA's first neck joint maps to VRM `neck` |
 | 5 | Neck2 | (interpolated) | No VRM bone. Half-rotation between `neck` and `head` (see below) |
 | 6 | Head | `head` | |
@@ -251,10 +251,12 @@ skeletons disagree in structure, the mapping choice and the interpolation rule a
   and are not animated by a SOMA pose. A VRM with no finger bones simply drops these two
   joints per hand.
 - **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM
-  has `spine`, `chest`, `upperChest` (the last two optional). The mapping is positional: first
-  → first, second → second, third → third. If the VRM has no `upperChest`, the `Chest`
-  rotation is composed into `chest` (the VRM's last torso bone); if it has no `chest` either,
-  the whole torso bend composes into `spine`. Nothing is dropped.
+  has `spine`, `chest`, `upperChest` (the last two optional). The mapping is positional: first →
+  first, second → second, third → third. If the VRM has no `upperChest`, its `chest` is the
+  ribcage and carries the SOMA `Chest` rotation (`Δ(chest) = Δ_s(Chest)`); SOMA `Spine2` is then
+  the approximated joint and its rotation is composed into the VRM `chest`'s local rotation
+  (`N_v(chest) = N_s(Spine2) · N_s(Chest)`). If it has no `chest` either, the torso joints
+  above SOMA `Spine1` have no VRM bone and are reported as folded. Nothing is dropped.
 - **Neck chain.** SOMA has `Neck1`, `Neck2`, `Head`; VRM has `neck`, `head` (`neck` optional).
   `Neck1` → `neck`, `Head` → `head`. `Neck2` has no VRM bone: converting VRM → SOMA splits the
   head's local rotation in half, `Neck2 = slerp(I, R_head, 0.5)` and `Head = slerp(I, R_head,
@@ -459,9 +461,10 @@ the transferred pose to measure the round-trip error.
 
 **Missing-joint rules.** A joint present on the source but absent on the target is dropped and
 a diagnostic names it. A joint present on the target but absent on the source keeps its rest
-rotation (VRM-only fingers, non-humanoid bones). The interpolated joints of §3.3 (`Neck2`,
-and `Chest` folded into `chest` when `upperChest` is absent) are computed by the rules stated
-there. No joint is invented beyond those rules in v0.1.
+rotation (VRM-only fingers, non-humanoid bones). The chain joints the target cannot represent
+follow §3.3: `Neck2` is interpolated, and when `upperChest` is absent the target `chest` carries
+the SOMA `Chest` delta while SOMA `Spine2` is folded into the `chest` local rotation. No joint
+is invented beyond those rules in v0.1.
 
 ### 4.5 `Validation` — metrics, units and pass bars
 

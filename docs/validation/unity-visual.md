@@ -14,6 +14,15 @@ translations scale with each character's hip-height ratio (+1.2–1.3%). The mea
 taken with the earlier data and has not been re-run; numbers that read a world height or root
 travel shift by that amount.
 
+**Reference note (T-001255).** The committed Seed-san demo clip data
+(`VisualCheckDataDemo/Seed-san.vrma` and `.expected.json`) was regenerated when the
+missing-`upperChest` rule changed (MATH §6.3 step 3, §10.2): the VRM `chest` now carries the SOMA
+`Chest` delta and SOMA `Spine2` is folded into its local rotation. On the walk demo that changes
+Seed-san's local rotations by up to 3.19° (neck) and joint positions by up to 6.1 mm; the check
+clip data (`VisualCheckData`) and the other two characters are unchanged. The measurement below,
+the demo render and the MotionBricks GIFs were taken with the earlier data and have not been
+re-run; the Seed-san frames shift by that amount.
+
 ## What was run
 
 | Item | Value |
