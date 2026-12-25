@@ -104,6 +104,15 @@ vertical shins). The rotation convention is explicit too (`SomaRotationConventio
 default, or `.TposeRelative` for Kimodo NPZ `global_rot_mats`). The synthetic SOMA poses used by
 the tests are authored in code.
 
+## Motion producer fixtures
+
+`fixtures/producers/` holds three small derived files from public SOMA motion producers: one
+real MotionBricks `pred_global_motions` slice (56 rows × 366 values, no model weights), 32
+frames of a real Kimodo 77-joint NPZ and Kimodo's standard T-pose BVH (verbatim). Each row of
+`fixtures/producers/README.md` gives its source URL, commit, SHA-256 and licence; the decoder
+and the measured results are in [docs/validation/producers.md](../docs/validation/producers.md).
+The tests copy them to `fixtures/producers/` in the output directory.
+
 ## More characters
 
 The set covers VRM 1.0 and VRM 0.x, the home-made and the public fixtures, 1.42 m to 1.92 m,

@@ -322,8 +322,11 @@ context pose and the first target pose.
 
 MotionBricks code is Apache-2.0; the ONNX model and the Hugging Face checkpoints are under the
 NVIDIA Open Model Agreement; the repository's sample motions are evaluation-only and were not
-used here. This repository commits **no model weights and no raw output tensor dump**: this
-note carries derived measurements only, and `docs/validation/motionbricks_input.json` holds our
-own adapter's input features (derived from the CC0 `humanis-default` fixture). The script
-re-derives every number above from the SHA-256-pinned model file that the reader downloads
-from the public repository.
+used here. This note carries derived measurements only, and
+`docs/validation/motionbricks_input.json` holds our own adapter's input features (derived from
+the CC0 `humanis-default` fixture). The script re-derives every number above from the
+SHA-256-pinned model file that the reader downloads from the public repository. One small
+derived tensor from that run is committed as a test fixture —
+`fixtures/producers/motionbricks-pred-global-motions.npz`, the 56 used rows of
+`pred_global_motions` (float32) and `pred_num_tokens`, no model weights — with the decoder and
+its round-trip numbers in [producers.md](producers.md).

@@ -44,8 +44,10 @@ between any two humanoid rigs that can be described in one canonical humanoid mo
 - Not a converter for every rig on earth. A conversion is *quantified*, not exact: SOMA has no
   finger chains and VRM rigs carry extra bones, so some information is intentionally lost and
   the loss is reported as a number.
-- Not a bundler of third-party model weights or datasets. No checkpoints, no sample motions, no
-  licensed assets are shipped in this repository.
+- Not a bundler of third-party model weights or datasets. No checkpoints and no third-party sample
+  motions are shipped in this repository; the two small derived producer slices used by the
+  tests (`fixtures/producers/`) carry their own provenance and licence notes and the repository
+  holds no model weights.
 
 **v0.1 scope** (see §5 for the build order):
 
@@ -86,8 +88,8 @@ anything.
 | UniHumanoid / `HumanPoseTransfer` (part of the UniVRM distribution) | Unity-side humanoid mapping and pose transfer helpers | MIT | Prior art for pose transfer; not used by the core (Unity dependency) |
 | [NVIDIA SOMA Retargeter](https://github.com/nvidia/soma-retargeter) | SOMA-skeleton BVH → humanoid **robot** CSV (Unitree G1/H2, Booster T1, AGIBot) | Apache-2.0 code; bundled motions under the NVIDIA Sample Data Evaluation License | Direction reference only: it goes SOMA → robot, not SOMA ↔ VRM. Its contact/IK ideas inform Phase 3 |
 | [NVlabs/SOMA-X](https://github.com/NVlabs/SOMA-X) | Parametric human body model with the canonical SOMA skeleton (78 public joints, 30-joint motion subset) | Apache-2.0; optional identity backends (SMPL, MANO, MHR, Anny) keep their own licences and are user-supplied | The SOMA joint names, hierarchy and conventions (Y-up, +Z forward, right-handed, metres output, centimetres native) cited in §3.2–§3.3 |
-| [MotionBricks](https://github.com/NVlabs/motionbricks) / [nvidia/MotionBricks](https://huggingface.co/nvidia/MotionBricks) | Pose-conditioned motion generation on the 30-joint SOMA skeleton | Code Apache-2.0; **weights under the NVIDIA Open Model Agreement**; bundled BONES sample motions under the NVIDIA Sample Data Evaluation License | The 30-joint list and the pose representation (joint positions + 6D rotations, SOMA model space). **Not vendored**: no weights, no sample motions |
-| [Kimodo](https://github.com/nv-tlabs/kimodo) | Text/constraint-conditioned motion generation on the SOMA 77/30-joint skeleton | Apache-2.0 | The standard T-pose rest reference (30-joint subset of `somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, commit `e1c219c`) and the NPZ rotation convention (`global_rot_mats` are T-pose-relative). **Not vendored**: no code, no demo motions |
+| [MotionBricks](https://github.com/NVlabs/motionbricks) / [nvidia/MotionBricks](https://huggingface.co/nvidia/MotionBricks) | Pose-conditioned motion generation on the 30-joint SOMA skeleton | Code Apache-2.0; **weights under the NVIDIA Open Model Agreement**; bundled BONES sample motions under the NVIDIA Sample Data Evaluation License | The 30-joint list, the pose representation (joint positions + 6D rotations, SOMA model space) and the `pred_global_motions` decode rules (366-value layout, 3-frame boundary trim, endpoint correction, contact clamp) |
+| [Kimodo](https://github.com/nv-tlabs/kimodo) | Text/constraint-conditioned motion generation on the SOMA 77/30-joint skeleton | Apache-2.0 | The standard T-pose rest reference (30-joint subset of `somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, commit `e1c219c`), the NPZ key layout, the `global_rot_mats` T-pose-relative convention and the `from_SOMASkeleton77` subset rule. No code vendored |
 | [saori-eth/vrm-mixamo-retargeter](https://github.com/saori-eth/vrm-mixamo-retargeter) | Three.js library retargeting Mixamo FBX animations to VRM avatars | MIT | Prior art for the bone-map + height-scaling approach in JavaScript; not a dependency |
 | Humanis default (`humanis-default.vrm`) — home-made | VRM 1.0 character, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | Test fixture (see §5.4) |
 | Humanis Wick (`humanis-wick.vrm`) — home-made | VRM 1.0 character, 21 humanoid bones, 1.420 m, deliberately short-legged and large-headed | CC0 1.0 | Test fixture — the sparse short rig (see §5.4) |
@@ -512,6 +514,40 @@ result at the clip's own frame rate. The quaternions it writes are normalized an
 across frames (§4.4): the exporter applies the same per-joint flip rule, so a pose list that
 still contains sign flips is repaired on the way out. A sample whose local rotation or root
 translation is not finite is refused with `ArgumentException` rather than written to the file.
+
+### 4.7 `Producers` — MotionBricks tensors and Kimodo NPZ files
+
+Two public SOMA motion producers write data this library can read directly; the
+`VrmSomaRetarget.Producers` namespace turns either into a `SomaClip` (measured in
+[`docs/validation/producers.md`](validation/producers.md)).
+
+- **`SomaMotionBricksDecoder`** — a MotionBricks SOMA output tensor (`pred_global_motions`
+  [N, 64, 366] plus `pred_num_tokens`, wrapped as `SomaMotionBricksTensor`). One row is the root
+  feature `[x, y, z, cos θ, sin θ]`, 29 ground-relative positions (not used: a predicted
+  feature), 30 absolute global 6D rotations, 30 velocities (not used) and four foot-contact
+  confidences (`LeftFoot, LeftToeBase, RightFoot, RightToeBase`). `Decode` drops the engine's
+  three boundary rows at each end (14 tokens → 56 raw rows → 50 frames), reads the root and the
+  rotations as absolute `W_m` (the `DecodeLocalPoses` rule), and builds forward-kinematics
+  positions on the chosen rest reference at 30 Hz. Contacts are clamped to `[0, 1]` (the engine
+  rule) with one `SOMA_CONTACT_CLAMPED` warning counting the clamped values; a clamped
+  confidence at or above 0.5 becomes a contact label and the clamped confidences stay on the
+  result. Optional `StartGuide` / `EndGuide` poses apply the engine's endpoint correction (first
+  frame = last context pose, last frame = first target pose, linear fade). Non-finite rows and a
+  trim that leaves no frame are refused with an error diagnostic and no clip.
+- **`KimodoNpzReader`** — a Kimodo SOMA NPZ file (`global_rot_mats` [T, J, 3, 3],
+  `posed_joints` [T, J, 3], optional `foot_contacts` [T, 4] or [T, 6]). The 30 SOMA model joints
+  are selected **by name** from the 77-joint `somaskel77` export layout (`KimodoSkeleton`, whose
+  names and parents equal Kimodo's standard T-pose BVH) or taken in model order from an older
+  30-joint file. Like Kimodo's own `from_SOMASkeleton77`, the selected joints' local rotations in
+  the 77-joint tree are composed on the 30-joint tree, so the four hand end markers keep the
+  collapsed-tree convention of §4.3 even though the 77-joint tree parents them to finger chains.
+  The clip is built with the `TposeRelative` convention and the producer T-pose rest reference
+  (`global_rot_mats` is the world delta, rest = identity), so an all-identity file decodes to the
+  rest T-pose; positions are forward kinematics of the 30-joint tree. Malformed files, missing or
+  wrongly shaped arrays, an unexpected joint count and non-finite values are error diagnostics
+  and an invalid result, never an exception.
+- **`NpzArchive` / `NpyArray`** — the `.npz` (zip of `.npy` arrays) reader both use: total,
+  little-endian numeric and bool arrays, malformed archives refused with diagnostics.
 
 ## 5. Phases and the first slice
 
