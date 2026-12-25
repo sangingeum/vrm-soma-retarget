@@ -200,7 +200,7 @@ public class SomaAdapterTests
         var frame = SomaAdapter.EncodeFrame(skeleton.RestPose());
         Assert.Equal(267, frame.LocalPoses.Length);
 
-        // Relative positions for joints 1..29 against the section 9.4 values (producer T-pose).
+        // Relative positions for joints 1..29 against the MATH-EVIDENCE section 9.4 values (producer T-pose).
         AssertFramePosition(frame, 1, new Vector3(-0.00014f, 1.05004f, -0.00054f), "Spine1");
         AssertFramePosition(frame, 6, new Vector3(-0.00196f, 1.59829f, 0.02805f), "Head");
         AssertFramePosition(frame, 13, new Vector3(0.72361f, 1.42916f, -0.01288f), "LeftHand");

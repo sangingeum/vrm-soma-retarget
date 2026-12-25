@@ -469,7 +469,7 @@ public class SourceRelativeMetricsTests
         builder.AppendLine("is the gap the source-relative metric closes. This case is measured on the raw A-pose skeleton, bypassing");
         builder.AppendLine("the adapter: the adapter re-poses a limb segment that rests more than 10 degrees from the T-pose before");
         builder.AppendLine("any transfer (MATH section 5.4), and the same synthetic rig read through VrmAdapter reaches 0.101 deg");
-        builder.AppendLine("(arm) after normalisation (MATH section 12.5 T5(d)).");
+        builder.AppendLine("(arm) after normalisation (MATH-EVIDENCE section 12.5 T5(d)).");
         builder.AppendLine();
         builder.AppendLine("## Reproducing [NUM]");
         builder.AppendLine();

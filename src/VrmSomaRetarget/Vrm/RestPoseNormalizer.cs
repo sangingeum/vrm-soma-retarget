@@ -15,7 +15,7 @@ namespace VrmSomaRetarget.Vrm;
 /// <remarks>
 /// <para>
 /// "T-pose" is the canonical rest bone direction of the SOMA-X v0.2.0 T-pose reference
-/// (docs/MATH.md Appendix A): upper arm and forearm horizontal outward (left +X, right -X),
+/// (docs/MATH-EVIDENCE.md Appendix A): upper arm and forearm horizontal outward (left +X, right -X),
 /// thigh and shin straight down (-Y). The rest direction of a segment is
 /// <c>normalize(P_rest(child) - P_rest(joint))</c> from the skeleton's own rest forward
 /// kinematics. A shortest-arc world rotation <c>C</c> that takes the measured direction to the

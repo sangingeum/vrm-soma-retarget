@@ -10,7 +10,7 @@ internal readonly record struct RestRow(
     Quaternion WorldOrientation);
 
 /// <summary>
-/// Appendix B of docs/MATH.md: the canonical rest transforms of the VRM fixtures, five
+/// Appendix B of docs/MATH-EVIDENCE.md: the canonical rest transforms of the VRM fixtures, five
 /// decimals. B.1 lists the 28 mapped bones of <c>humanis-default.vrm</c>; B.2 lists all 21
 /// humanoid bones of <c>humanis-wick.vrm</c>; B.3 lists the 28 mapped bones of the public VRM 1.0
 /// fixture <c>VRM1_Constraint_Twist_Sample.vrm</c>; B.4 lists the 25 mapped bones of

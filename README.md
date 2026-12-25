@@ -17,8 +17,9 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 > [docs/validation/unity-visual.md](docs/validation/unity-visual.md) (the first measurement at
 > Level 3 of the mathematics document §11.0; tools `tools/visual-clip-generator` and
 > `tools/unity-visual-check`). The design lives in
-> [docs/DESIGN.md](docs/DESIGN.md); the formulas, the constants and the worked numbers are in
-> [docs/MATH.md](docs/MATH.md).
+> [docs/DESIGN.md](docs/DESIGN.md); the formulas and constants are in
+> [docs/MATH.md](docs/MATH.md) and the measurements, worked numbers and rest-pose tables in
+> [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md).
 
 ## Demo
 
@@ -90,7 +91,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md, validation/ (cross-rig matrix, source-relative metrics, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 

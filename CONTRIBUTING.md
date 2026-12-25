@@ -39,7 +39,7 @@ Check the committed `.vrma` exports the way CI does (needs Node):
 
 Guidelines:
 
-- Read [docs/DESIGN.md](docs/DESIGN.md) before changing a public API; the design document is the reference and should be updated with the code.
+- Read [docs/DESIGN.md](docs/DESIGN.md) and [docs/MATH.md](docs/MATH.md) before changing a public API: DESIGN states the canonical model, the mapping table and the phase plan; MATH is the normative specification (definitions, equations, rules, acceptance bars) and [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md) holds the measured tables, worked numbers and rest-pose tables. Update the document your change touches, with the code.
 - The core library has **no Unity dependency** (engine-independent C#, `System.Numerics`).
 - Every behaviour change comes with a test. Round-trip tests are first-class: VRM → SOMA → VRM must be quantified, not asserted as identical.
 - Test characters need a provenance record and a licence (CC0, CC-BY or your own); see `fixtures/README.md`.

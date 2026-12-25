@@ -370,7 +370,7 @@ public class CrossRigTests
         builder.AppendLine("VRM skeleton.");
         builder.AppendLine();
         builder.AppendLine("The pose set of every source is three rest-normalized poses authored in VRM semantics:");
-        builder.AppendLine("the worked arm pose (`TestPoses.WorkedVrmPose`, Appendix C), the moderate full-body");
+        builder.AppendLine("the worked arm pose (`TestPoses.WorkedVrmPose`, MATH-EVIDENCE Appendix C), the moderate full-body");
         builder.AppendLine("pose (`TestPoses.ModerateVrmPose`, root displacement (0.06, −0.03, 0.10) m) and a");
         builder.AppendLine("seeded random pose applied to every mapped joint the source has (`RandomRotations`, seed");
         builder.AppendLine("20261225, root displacement (0.12, −0.02, 0.08) m); joints a sparse fixture lacks stay at");
@@ -516,7 +516,7 @@ public class CrossRigTests
 
         builder.AppendLine();
         var vrm1Pairs = restPairs.Where(p => versions[p.A] == "1.0" && versions[p.B] == "1.0").ToArray();
-        builder.AppendLine("All seven fixtures are T-pose skeletons (docs/MATH.md section 3.1): their rest joint");
+        builder.AppendLine("All seven fixtures are T-pose skeletons (docs/MATH-EVIDENCE.md section 3.1): their rest joint");
         builder.AppendLine("positions are T-pose positions and differ only by proportion. What the table above measures");
         builder.AppendLine("is the rest orientation `O` of each joint — the bone-axis frame the adapter records. Those frames differ");
         builder.AppendLine($"substantially: over all 21 pairs the mean angle is {F(restPairs.Min(p => p.MeanWorld), 1)}°–{F(restPairs.Max(p => p.MeanWorld), 1)}° with a maximum of {F(restPairs.Max(p => p.MaxWorld), 1)}°,");

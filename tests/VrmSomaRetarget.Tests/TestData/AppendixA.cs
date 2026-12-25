@@ -1,7 +1,7 @@
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
-/// Appendix A of docs/MATH.md: the SOMA 30-joint rest pose (SOMA-X v0.2.0 T-pose world
+/// Appendix A of docs/MATH-EVIDENCE.md: the SOMA 30-joint rest pose (SOMA-X v0.2.0 T-pose world
 /// orientations and the 30-joint BVH offsets), five decimals, in SOMA model order.
 /// </summary>
 internal static class AppendixA

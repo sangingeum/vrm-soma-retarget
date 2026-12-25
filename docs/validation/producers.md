@@ -123,6 +123,6 @@ The per-fixture maxima across the seven characters are in the two tests
 - The Kimodo reader does not read `local_rot_mats`; it derives the local rotations of the 30
   selected joints from `global_rot_mats` and the 77-joint parents.
 - The four hand end-marker rest orientations and positions in the 30-joint tree are the
-  collapsed-tree ones (MATH §10.3): a 77-joint motion's curled fingertips reach the VRM distal
-  finger bones only through the end-marker rotation, not through the intermediate finger bones
-  or the fingertip position.
+  collapsed-tree ones (MATH §10.3): a 77-joint motion's curled fingertips reach the VRM finger
+  chains through the end-marker rotation, which the transfer spreads over each chain (E34); the
+  fingertip *position* of the 77-joint export is still not represented.

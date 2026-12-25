@@ -96,7 +96,7 @@ the normal test suite and fails if a profile and its fixture disagree.
 ## SOMA side
 
 The SOMA side needs no file: both SOMA 30-joint rest references are carried as data in
-`SomaAdapter` (MATH Appendix A): the default is the producer standard T-pose (Kimodo
+`SomaAdapter` (MATH-EVIDENCE Appendix A): the default is the producer standard T-pose (Kimodo
 `somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, Apache-2.0, commit
 `e1c219c`: hips 1.00000 m, shin tilt −4.72°, thigh −1.065°), and SOMA-X `t_pose_world__v0.2.0`
 with the SOMA-X 30-joint offsets is selectable (`SomaRestReference.SomaXv020`: hips 1.01282 m,
@@ -118,6 +118,7 @@ The tests copy them to `fixtures/producers/` in the output directory.
 The set covers VRM 1.0 and VRM 0.x, the home-made and the public fixtures, 1.42 m to 1.92 m,
 and both the complete and sparse optional-bone sets. A public character of a genuinely
 different shape (long-limbed, child-proportioned, heavy) is still welcome as a contribution; see
-`docs/DESIGN.md` section 7 (open question 2) and the test-character issue template. A
+`docs/DESIGN.md` §5.4 (fixtures and the test matrix) and the test-character issue template
+(`.github/ISSUE_TEMPLATE/test_character.md`). A
 contributed character needs a provenance record, a licence that allows redistribution (CC0,
 CC-BY or your own), the hashes of the shipped file and a generated profile.

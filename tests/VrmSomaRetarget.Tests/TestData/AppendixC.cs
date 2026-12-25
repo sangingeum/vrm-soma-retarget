@@ -1,7 +1,7 @@
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
-/// Appendix C of docs/MATH.md: the worked pose numbers (T4). Input on humanis-default:
+/// Appendix C of docs/MATH-EVIDENCE.md: the worked pose numbers (T4). Input on humanis-default:
 /// N(leftUpperArm) = Rz(-45 deg), N(leftLowerArm) = Ry(-90 deg), identity elsewhere, root at rest.
 /// </summary>
 internal static class AppendixC
