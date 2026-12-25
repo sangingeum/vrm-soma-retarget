@@ -456,10 +456,17 @@ output pred_global_motions  [N, 64, 366] [0:5]     root position + heading (x, y
   - **Alignment / placement**: the engine removes the last context pose's ground position and
     heading (keeping the root height), turns it to face the configured ground direction (default
     (1, 0) = +X in model space), and restores the placement after inference; the alignment is a
-    rotation about +Y by `current_angle − desired_angle` applied before encoding and undone after
-    decoding **[DOC kernels.py, runtime_api.md]**. In our adapter the input data is already in SOMA
-    model space, so alignment is the identity; a caller working in another placement must apply the
-    same transform (quaternion about Y) to the world rotation and the aligned position.
+    rotation about +Y by `current_angle − desired_angle`, applied before encoding and undone after
+    decoding, both headings in the E3 sense (so the rotation applied to the model is
+    `Ry(desired − heading)`; `compute_guide_alignment_kernel` stores the quaternion
+    `Ry(current − desired)` and rotates positions and rotations by its inverse) **[DOC kernels.py,
+    runtime_api.md]**. `SomaAlignment` implements this step on the encode path (E33): the input to
+    `EncodeFrame` must be in the aligned frame — `SomaAlignment.FromPose(lastContextPose)`,
+    `SomaAdapter.EncodeFrame(pose, alignment, nextPose)`, `Undo` for the frames the model returns.
+    Positions are rotated about the vertical axis through the removed ground position
+    (`P' = R (P − g)`), the root height is kept; the local rotations of non-root bones are the
+    same in both frames (a common rotation cancels parent-to-child). Encoding in SOMA model space
+    without the alignment is only valid when the data is already at the origin facing +X.
   - **Timing**: 30 Hz; 4 poses per token; 4 context poses and up to 4 target poses; 8 slots in one
     request (`N,8,…`); 6–16 predicted tokens; 3 boundary frames removed at each end → 18–58 valid
     frames **[DOC soma_model.md, contract.py]**. Not needed for the retarget core, but needed to
@@ -624,9 +631,14 @@ Missing-joint rules quoted from DESIGN.md §3.3:
 
 > - **Fingers.** SOMA's 30-joint layout has no finger chains: `LeftHandThumbEnd` and
 >   `LeftHandMiddleEnd` are end markers, not articulated joints. They map to the VRM distal bones
->   (`leftThumbDistal`, `leftMiddleDistal`) so the hand's overall orientation is carried; the
->   intermediate finger bones keep their rest rotation and are not animated by a SOMA pose. A VRM
->   with no finger bones simply drops these two joints per hand.
+>   (`leftThumbDistal`, `leftMiddleDistal`) so the hand's overall orientation is carried. The
+>   end-marker rotation is the finger's whole curl relative to the hand: on a VRM target the
+>   transfer spreads it evenly over the finger chain — the thumb end marker over
+>   `thumbMetacarpal`, `thumbProximal` and `thumbDistal`; the middle end marker over the three
+>   joints of each of the four chains (index, middle, ring and little), because the 30-joint
+>   layout carries one finger curl per hand. The distal bone keeps the end-marker world delta
+>   exactly and the proximal and intermediate bones bend by an equal share. A VRM with no finger
+>   bones simply drops these two joints per hand.
 > - **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM has
 >   `spine`, `chest`, `upperChest` (the last two optional). Mapping is positional: first → first,
 >   second → second, third → third. If the VRM has no `upperChest`, its `chest` is the ribcage and
@@ -642,8 +654,9 @@ Missing-joint rules quoted from DESIGN.md §3.3:
 >   round-trips exactly.
 > - **Face / Toes / VRM-only bones**: Jaw, eyes mapped one-to-one and dropped with a diagnostic when
 >   the VRM lacks them; `.vrma` writes eye bones at rest; toes optional on VRM; VRM-only bones
->   (26 finger bones other than the four mapped distals, plus non-humanoid bones) keep rest
->   rotations and are not touched.
+>   (the 26 finger bones other than the four mapped distals keep rest rotations with a VRM source
+>   and take the curl distributed from the end markers with a SOMA source, §10.3; non-humanoid
+>   bones are not touched).
 
 **Clarification C1 (order of the Neck2 split).** "Split the head's local rotation in half" in the
 quote above must be read in the **rest-normalized** rotation space `N` of §5, not in raw node-local
@@ -929,9 +942,13 @@ and optionally the 29 positions. Steps:
      `N_s(Neck1) N_s(Neck2) N_s(Head)` (or the equivalent shorter product);
    - absent `chest` as well: the torso joints above SOMA `Spine1` have no VRM bone and are
      reported as folded; `spine` carries SOMA `Spine1`. **[DERIVED]**
-4. VRM-only bones (fingers other than the four mapped distals, non-humanoid): `N_v = I`,
-   `A_v(b) = L_v(b)` (rest local rotation). `Jaw` when the VRM lacks it: dropped, diagnostic; its
-   rotation is not represented (the rest of the head is unaffected).
+4. VRM-only bones (non-humanoid): `N_v = I`, `A_v(b) = L_v(b)` (rest local rotation). The VRM
+   finger chains (the 26 finger bones other than the four mapped distals) take the SOMA finger
+   curl when the source has the end markers: for each chain `C = Δ_s(end) Δ_s(hand)⁻¹` and joint
+   `k` of `n` gets `Δ_v(k) = slerp(I, C, k/n) Δ_s(hand)` (E34) — the thumb chain from the thumb
+   end marker, the index, middle, ring and little chains from the middle end marker; with a VRM
+   source they have no counterpart and keep `N_v = I`. `Jaw` when the VRM lacks it: dropped,
+   diagnostic; its rotation is not represented (the rest of the head is unaffected).
 5. Root translation (inverse of (E20)):
 
 ```
@@ -1262,7 +1279,11 @@ wrap(x) = atan2(sin x, cos x) ∈ (−π, π]
 - `local_root_values` is the next-frame delta (zero at the last context and last target pose by
   construction **[DOC kernels.py]**); the height feature is the current root height, not a delta.
 - The ground position `g` uses the **aligned** frame when alignment is non-identity; with identity
-  alignment it is model space as written.
+  alignment it is model space as written. The MotionBricks input is encoded in the aligned frame
+  of E33: `SomaAdapter.EncodeFrame(pose, alignment, nextPose)` applies
+  `SomaAlignment.FromPose(lastContextPose)` to the pose and its successor first, so `g` and the
+  heading are measured after the alignment and the root feature of the reference pose is
+  `[0, root height, 0, cos θ_desired, sin θ_desired]` with `θ_desired = π/2` (+X).
 
 ### 9.3 Decode and reconstruction
 
@@ -1310,9 +1331,11 @@ how to handle it.
   the four end markers, where the canonical tree assumes the finger chain is straight.
 - For SOMA → VRM, SOMA's positions are **not** used to drive the VRM (the VRM has its own bone
   lengths); they can be used to validate rotation-driven FK on the SOMA rig itself, and the four
-  end-marker positions carry information (finger curl) that the 30-joint rotations do not. If a
-  downstream consumer needs that information on the VRM side, it must map it through VRM's finger
-  chain (Phase 3; v0.1 leaves the intermediate finger bones at rest).
+  end-marker *rotations* carry the finger curl that the intermediate finger bones do not (§10.3):
+  the transfer spreads that curl over the VRM finger chains (E34), so the fingertip orientation
+  matches and the chain bends. The end-marker *positions* of a 78-joint SOMA source (the curled
+  fingertip location) are not represented on the VRM side; v0.1 does not drive the VRM chains
+  from them.
 - The 90 output velocity features (`pred_global_motions[272..362]`) are per-joint 3-vectors in model
   order; the MotionBricks decoder ignores them. They are not produced by our adapter.
 
@@ -1464,13 +1487,17 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
 ```
 
 - **Mapping.** `LeftHandThumbEnd ↔ leftThumbDistal`, `LeftHandMiddleEnd ↔ leftMiddleDistal` (and
-  right). The end marker's world delta is copied to the VRM distal bone (`Δ_v(distal) = Δ_s(end)`),
-  so the *orientation* of the fingertip segment matches; the intermediate VRM finger bones
-  (`thumbMetacarpal`, `thumbProximal`, `middleProximal`, `middleIntermediate`) stay at rest, so the
-  VRM fingertip's *position* stays at its rest-chain location, and SOMA's fingertip position (which
-  encodes the real finger curl) is not represented. This cannot be exact: the 30-joint rotations
-  do not determine the intermediate finger rotations, and the two rigs' chain lengths differ
-  (0.1357 m vs 0.0907 m for the thumb).
+  right). The end marker's world delta relative to the hand is the finger's whole curl,
+  `C = Δ_s(end) · Δ_s(hand)⁻¹`. On a VRM target the curl is **spread evenly over the finger chain**
+  (E34): with `n` joints present in the chain, joint `k` (`k = 1` proximal … `k = n` distal)
+  receives `Δ_v(k) = slerp(I, C, k/n) · Δ_s(hand)`. The distal bone keeps the end-marker world
+  delta exactly (`k = n`) and each chain joint bends by `angle(C) / n` — a 60° curl bends each of
+  the three joints of a chain by 20°. The middle end marker drives **all four finger chains**
+  (index, middle, ring, little) — the 30-joint layout carries one curl per hand — and the thumb
+  end marker drives the thumb chain (`thumbMetacarpal`, `thumbProximal`, `thumbDistal`). This cannot
+  be exact: the 30-joint rotations do not determine a separate curl for each of the four fingers,
+  and the two rigs' chain lengths differ (0.1357 m vs 0.0907 m for the thumb); the fingertip
+  *position* of a curled 78-joint SOMA source is not represented on the VRM side.
 - **Measured [NUM]**: the four owned clips carry the 30-joint layout only (straight finger chain at
   rest, no intermediate finger bones to curl), so the collapsed-tree end-marker deviation cannot be
   measured on them; the loss (a) below still holds for any 78-joint SOMA source whose finger chain
@@ -1479,7 +1506,10 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
   (b) VRM → SOMA writes the collapsed-tree positions, i.e. an uncurled finger chain — consistent
   with the emitted 6D rotations, which put all finger curl in the end marker. If a consumer needs
   the true SOMA end-marker positions, pass them from the SOMA side; the VRM side does not have
-  them in v0.1.
+  them in v0.1. With the curl distributed (E34), a synthetic 60° middle end-marker rotation bends
+  every joint of the index, middle, ring and little chains by 20.00° and a 45° thumb end-marker
+  rotation bends every thumb-chain joint by 15.00°, each distal keeping the end-marker world
+  delta to 1e-3° (`FingerCurlTests`) **[NUM]**.
 
 ### 10.4 Jaw and eyes
 
@@ -1505,9 +1535,11 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
   heights in §11). SOMA foot-contact features use `LeftFoot`, `LeftToeBase`, `RightFoot`,
   `RightToeBase`; a VRM without toes reports the contact joints as absent (none of the fixtures).
 - **VRM-only bones**: in `humanis-default`, 26 humanoid finger bones are VRM-only; in
-  `humanis-wick` there are none. They keep their rest local rotations; any animation on them is
-  lost in VRM → SOMA (and is at rest after a round trip). Non-humanoid nodes (hair, face adjust,
-  scene root) are never touched.
+  `humanis-wick` there are none. With a VRM source they keep their rest local rotations; any
+  animation on them is lost in VRM → SOMA (and is at rest after a round trip). With a SOMA source
+  the 26 VRM-only finger bones (every finger bone except the four mapped distals) take the curl
+  distributed from the end markers (E34, §10.3). Non-humanoid nodes (hair, face adjust, scene
+  root) are never touched.
 
 ### 10.6 Exactness summary
 
@@ -1519,8 +1551,9 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
 | SOMA `Neck2` local rotation | set to half split | — | loses real split: ≤ 11.91° on owned clips (1.12° walk clip); head position ≤ 13.35 mm (1.14 mm walk clip); worst case 3.33 cm at 60° nod |
 | SOMA `Jaw` rotation | `N=I` | dropped if no VRM jaw | ≤ 1.87° on owned clips (1.865° `pose_puppet.json`; 0.00002° walk clip) |
 | SOMA `Spine2` / `Chest` with VRM lacking `upperChest` | `Spine2` = VRM `chest`; `Chest` gets `N=I` (= `Spine2`) | VRM `chest` = SOMA `Chest`; `Spine2` folded into its local rotation | `Chest` exact; `Spine2` returns as `Chest`'s delta (4.00° moderate pose); all joint positions ≤ 6.26 mm |
-| finger end-marker positions | collapsed-tree (uncurled) | not representable on VRM | owned clips are 30-joint only (no intermediate finger chain); loss for curled 78-joint sources |
-| VRM-only finger rotations | dropped | rest | intended loss |
+| finger curl (E34) | end-marker rotation = the whole curl (§10.3) | spread over each VRM finger chain: distal exact, each joint bends `angle(C)/n`; the middle end marker drives index, middle, ring and little | end-marker world deltas exact (distal); VRM-only finger rotations dropped on the way back |
+| finger end-marker positions | collapsed-tree (uncurled) | not representable on VRM (fingertip position); the chain bends by the distributed curl | owned clips are 30-joint only (no intermediate finger chain); loss for curled 78-joint sources |
+| VRM-only finger rotations | dropped | with a VRM source rest; with a SOMA source the curl distributed from the end markers | intended loss |
 | VRM joint positions | — | target-rig FK | exact within the rig |
 
 </br>
@@ -2077,6 +2110,10 @@ pred_global_motions decode: valid frames = 4 * pred_num_tokens - 2 * 3 (boundary
   contacts clamped to [0, 1], label threshold 0.5; root xyz + 30 absolute W_m, positions by FK; endpoint correction optional
 Kimodo NPZ subset (§9.6): model joint j taken by name; Delta(j) = Delta(parent30(j)) * (Delta_77(parent77)⁻¹ Delta_77(j)); TposeRelative, producer rest reference, 30 Hz
 heading alignment default (1, 0) in (x, z) = +X
+alignment (E33, SomaAlignment): reference = last context pose; g = (hips.x, 0, hips.z); angle = desired heading − heading (E3), desired = π/2 (+X);
+  aligned W' = Ry(angle) W, P' = Ry(angle) (P − g), root height kept; undo W = Ry(−angle) W', P = Ry(−angle) P' + g
+finger curl distribution (E34, SOMA → VRM): C = Δ(end) Δ(hand)⁻¹; chain joint k of n: Δ(k) = slerp(I, C, k/n) Δ(hand);
+  thumb chain from the thumb end marker; index, middle, ring and little chains from the middle end marker
 contact tolerances (proposed, E31a–d): h_tol = 0.02 m, p_tol = 0.03 m, v_tol = 0.15 m/s
 ground alignment policy (default, E32): Δ = −min_{j∈C} gap_j over C = {PLANTED joints}; C empty → no shift
 foot-contact solve (opt-in, §11.8): E31 fallback hysteresis 0.001 m / 0.005 m/s; blend 5 frames (3–5);
@@ -2109,6 +2146,8 @@ pass bars: DESIGN §4.5 (quoted in §11.4)
 | E26–E30 | SOMA ground position, positions, 6D, root features | tensor encode |
 | E31a–d | signed-gap contact states: band [−p_tol, h_tol] + speed; penetration < −p_tol; elevation > h_tol; moving | contacts |
 | E32, E32b | min-gap ground shift (adopted); weighted least-squares alternative | ground alignment |
+| E33 | `α = θ_desired − θ_ref`; `W' = Ry(α) W`, `P' = Ry(α) (P − g_ref)`; undo `W = Ry(−α) W'`, `P = Ry(−α) P' + g_ref` | MotionBricks alignment (`SomaAlignment`) |
+| E34 | `C = Δ(end) Δ(hand)⁻¹`; chain joint `k` of `n`: `Δ(k) = slerp(I, C, k/n) Δ(hand)`; thumb chain ← thumb end marker, index/middle/ring/little ← middle end marker | finger curl spread (`RetargetCore`) |
 | §8.2 | `q` order `(x,y,z,w)`; sign continuity; angle metric | quaternions |
 
 ### 12.4 Pseudo-code for the core
@@ -2369,11 +2408,12 @@ bound `2 L sin(α/2)` ≤ 0.0694 m, `L = 0.06433 m`). Rest-world-orientation dif
    Apache-2.0) and the selectable `SomaXv020` (SOMA-X v0.2.0 `t_pose_world__v0.2.0` + 30-joint
    offsets); they are not derivable from the 30-joint model file. Document the reference in the
    code, expose the rest reference and the rotation convention as options (§3.4).
-7. **Report diagnostics, not exceptions**, for missing optional bones (Jaw, eyes, fingers, toes,
-   upperChest, neck) and for dropped rotations; the validation report records which joints were
-   dropped/interpolated. The same rule covers malformed glTF input: wrong JSON types, a
-   non-object root, malformed accessors or animation channels produce named error diagnostics,
-   and cycles or multiple parents in `nodes[].children` are rejected before world transforms.
+7. **Report diagnostics, not exceptions**, for missing optional bones (chest, upperChest, neck,
+   jaw, eyes, shoulders, toes, fingers) and for dropped or absorbed rotations; the validation
+   report records which joints were dropped/interpolated/folded. The same rule covers malformed
+   glTF input: wrong JSON types, a non-object root, malformed accessors or animation channels
+   produce named error diagnostics, and cycles or multiple parents in `nodes[].children` are
+   rejected before world transforms.
 8. **Use the four-state contact rule (E31a–d) and min-gap alignment (E32).** Report PENETRATED /
    ELEVATED / MOVING rather than only a boolean; restrict `C` to PLANTED joints (empty → no
    shift) and state the policy if WLS (E32b) is ever substituted.
@@ -2388,6 +2428,17 @@ bound `2 L sin(α/2)` ≤ 0.0694 m, `L = 0.06433 m`). Rest-world-orientation dif
     `dot(q_t, q_{t−1}) < 0`, first frame's sign kept) to every joint of the clip result. The
     decoder and core diagnostics are aggregated once per clip by `(code, joint)` with the first
     frame and occurrence count. `VrmaExporter` writes the same sign-continuous values.
+11. **Spread the finger curl over the chain, never onto the distal alone.** The SOMA end-marker
+    rotation is the finger's whole curl relative to the hand. On a VRM target split it evenly over
+    the chain joints (E34: the distal keeps the end-marker world delta exactly) and drive index,
+    middle, ring and little from the middle end marker (§10.3). Copying the end-marker delta to
+    the distal bone alone leaves the four chains straight and bends one fingertip joint by the
+    whole curl.
+12. **Align the sequence before encoding for MotionBricks.** `EncodeFrame(pose, nextPose)` writes
+    the SOMA model-space frame. The model expects the last context pose at the origin, facing
+    +X: build `SomaAlignment.FromPose(lastContextPose)` and encode with
+    `EncodeFrame(pose, alignment, nextPose)` (E33, §9.2); undo the alignment on the predicted
+    frames. Without that step the encoded frames cannot be fed to the model.
 
 </br>
 

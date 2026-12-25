@@ -33,9 +33,13 @@ public sealed class Pose
     /// <summary>Number of joints in the pose.</summary>
     public int JointCount => LocalRotations.Length;
 
-    /// <summary>Returns a copy with the given joint positions attached (the arrays are copied).</summary>
+    /// <summary>
+    /// Returns a copy with the given joint positions attached. The returned pose owns its own
+    /// arrays: editing them, or editing <paramref name="jointPositions"/> afterwards, does not
+    /// change this pose or the array the caller passed in.
+    /// </summary>
     public Pose WithJointPositions(Vector3[]? jointPositions)
-        => new(LocalRotations, RootTranslation, jointPositions);
+        => new((Quaternion[])LocalRotations.Clone(), RootTranslation, (Vector3[]?)jointPositions?.Clone());
 
     /// <summary>Returns a deep copy of the pose.</summary>
     public Pose Clone()

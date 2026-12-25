@@ -159,6 +159,17 @@ public class VrmAdapterTests
     }
 
     [Fact]
+    public void MissingChest_Is_Reported_As_AMissingOptionalBone()
+    {
+        // The minimal synthetic rig has the 15 required bones only: no chest, upperChest, neck,
+        // shoulders, toes, jaw or eyes. chest is optional, so the rig stays valid and the
+        // absence is reported.
+        var model = VrmAdapter.Read(SyntheticGlb.Build(SyntheticGlb.MinimalVrm()));
+        Assert.True(model.IsValid, string.Join(Environment.NewLine, model.Diagnostics));
+        Assert.Contains(model.Diagnostics, d => d.Code == DiagnosticCodes.MissingOptionalBone && d.Joint == HumanoidJoint.Chest && d.Message.Contains("'chest'", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void NonPositiveScale_On_AHumanoidBone_Is_Refused()
     {
         var json = SyntheticGlb.MinimalVrm(root =>

@@ -22,12 +22,18 @@ namespace VrmSomaRetarget.Retarget;
 /// <para>
 /// Joints present on one side only follow the missing-joint rules: a target joint with no
 /// counterpart on the source keeps <c>N = I</c> (rest relative to its parent); a source joint
-/// with no counterpart on the target is dropped, or its rotation is folded into the next mapped
-/// descendant when it is a torso or neck chain joint; SOMA <c>Neck2</c> is interpolated as the
+/// with no counterpart on the target has its rotation absorbed by the next mapped descendant
+/// whenever the source joint has one — the world-delta copy hands every descendant the posed
+/// world orientation that already contains it, so a missing shoulder is reproduced exactly by
+/// the upper arm — and only a leaf joint with no mapped descendant (a jaw, a toe, a finger end
+/// marker on a target without fingers) is dropped. SOMA <c>Neck2</c> is interpolated as the
 /// half-angle rotation of the source head rotation when the target is SOMA, and composed into
 /// the head when the target is VRM. A target with no <c>upperChest</c> takes the SOMA <c>Chest</c>
 /// delta on its <c>chest</c> bone (so the ribcage follows SOMA <c>Chest</c>) and folds SOMA
 /// <c>Spine2</c> into the <c>chest</c> local rotation (MATH section 6.3 step 3, section 10.2).
+/// A SOMA source's finger end markers carry the whole curl of a finger; on a VRM target that
+/// curl is spread evenly over the finger chain, and the middle end marker drives all four
+/// finger chains (index, middle, ring, little) (MATH section 10.3).
 /// Root translation is scaled by the hip-height ratio
 /// (E19-E21) and every other position comes from forward kinematics on the target's own rest
 /// offsets.
@@ -102,6 +108,10 @@ public static class RetargetCore
                 deltaTarget[t] = parent >= 0 ? deltaTarget[parent] : Quaternion.Identity;
             }
         }
+
+        // The SOMA finger end markers carry the whole curl of a finger: spread it over the VRM
+        // finger chains so all four fingers bend (MATH section 10.3).
+        DistributeFingerCurl(source, target, deltaSource, deltaTarget);
 
         // 3. Diagnostics for source joints that the target cannot represent, and for target
         //    joints that the source does not carry.
@@ -230,7 +240,7 @@ public static class RetargetCore
                 continue;
             }
 
-            if (IsTorsoOrNeckChain(semantic))
+            if (IsTorsoOrNeckChain(semantic) || HasMappedDescendant(source, target, s))
             {
                 diagnostics.Add(new Diagnostic(
                     DiagnosticCodes.FoldedJoint,
@@ -260,7 +270,7 @@ public static class RetargetCore
     private static void AddTargetDiagnostics(Skeleton source, Skeleton target, List<Diagnostic> diagnostics)
     {
         var targetIsSoma = target.Has(HumanoidJoint.Neck2);
-        var fingersAtRest = 0;
+        var vrmOnlyFingers = 0;
         for (var t = 0; t < target.Count; t++)
         {
             var semantic = target.SemanticOf(t);
@@ -277,8 +287,9 @@ public static class RetargetCore
 
             if (HumanoidMapping.IsVrmVocabulary(semantic) && !HumanoidMapping.TryGetSomaCounterpart(semantic, out _))
             {
-                // A VRM-only finger bone on the target: rest rotations.
-                fingersAtRest++;
+                // A VRM-only finger bone on the target: it takes the curl distributed from the SOMA
+                // end markers when the source has them, otherwise it stays at rest.
+                vrmOnlyFingers++;
                 continue;
             }
 
@@ -289,12 +300,16 @@ public static class RetargetCore
                 semantic));
         }
 
-        if (fingersAtRest > 0)
+        if (vrmOnlyFingers > 0)
         {
+            var sourceDrivesFingers = source.Has(HumanoidJoint.LeftHandMiddleEnd) || source.Has(HumanoidJoint.LeftHandThumbEnd)
+                || source.Has(HumanoidJoint.RightHandMiddleEnd) || source.Has(HumanoidJoint.RightHandThumbEnd);
             diagnostics.Add(new Diagnostic(
                 DiagnosticCodes.TargetOnlyJointAtRest,
                 DiagnosticSeverity.Info,
-                $"{fingersAtRest} VRM-only finger bones have no SOMA counterpart and are carried at rest."));
+                sourceDrivesFingers
+                    ? $"{vrmOnlyFingers} VRM-only finger bones have no SOMA counterpart; the curl of the SOMA finger end markers is spread over the finger chains."
+                    : $"{vrmOnlyFingers} VRM-only finger bones have no counterpart on the source and are carried at rest."));
         }
     }
 
@@ -314,6 +329,106 @@ public static class RetargetCore
     private static bool IsTorsoOrNeckChain(HumanoidJoint semantic)
         => semantic is HumanoidJoint.Spine or HumanoidJoint.Chest or HumanoidJoint.UpperChest
             or HumanoidJoint.Neck or HumanoidJoint.Neck1 or HumanoidJoint.Neck2 or HumanoidJoint.Head;
+
+    private static readonly (HumanoidJoint[] Joints, HumanoidJoint EndMarker)[] LeftFingerChains =
+    {
+        (new[] { HumanoidJoint.LeftThumbMetacarpal, HumanoidJoint.LeftThumbProximal, HumanoidJoint.LeftThumbDistal }, HumanoidJoint.LeftHandThumbEnd),
+        (new[] { HumanoidJoint.LeftIndexProximal, HumanoidJoint.LeftIndexIntermediate, HumanoidJoint.LeftIndexDistal }, HumanoidJoint.LeftHandMiddleEnd),
+        (new[] { HumanoidJoint.LeftMiddleProximal, HumanoidJoint.LeftMiddleIntermediate, HumanoidJoint.LeftMiddleDistal }, HumanoidJoint.LeftHandMiddleEnd),
+        (new[] { HumanoidJoint.LeftRingProximal, HumanoidJoint.LeftRingIntermediate, HumanoidJoint.LeftRingDistal }, HumanoidJoint.LeftHandMiddleEnd),
+        (new[] { HumanoidJoint.LeftLittleProximal, HumanoidJoint.LeftLittleIntermediate, HumanoidJoint.LeftLittleDistal }, HumanoidJoint.LeftHandMiddleEnd),
+    };
+
+    private static readonly (HumanoidJoint[] Joints, HumanoidJoint EndMarker)[] RightFingerChains =
+    {
+        (new[] { HumanoidJoint.RightThumbMetacarpal, HumanoidJoint.RightThumbProximal, HumanoidJoint.RightThumbDistal }, HumanoidJoint.RightHandThumbEnd),
+        (new[] { HumanoidJoint.RightIndexProximal, HumanoidJoint.RightIndexIntermediate, HumanoidJoint.RightIndexDistal }, HumanoidJoint.RightHandMiddleEnd),
+        (new[] { HumanoidJoint.RightMiddleProximal, HumanoidJoint.RightMiddleIntermediate, HumanoidJoint.RightMiddleDistal }, HumanoidJoint.RightHandMiddleEnd),
+        (new[] { HumanoidJoint.RightRingProximal, HumanoidJoint.RightRingIntermediate, HumanoidJoint.RightRingDistal }, HumanoidJoint.RightHandMiddleEnd),
+        (new[] { HumanoidJoint.RightLittleProximal, HumanoidJoint.RightLittleIntermediate, HumanoidJoint.RightLittleDistal }, HumanoidJoint.RightHandMiddleEnd),
+    };
+
+    /// <summary>Whether any descendant of the source joint has a counterpart on the target.</summary>
+    private static bool HasMappedDescendant(Skeleton source, Skeleton target, int sourceIndex)
+    {
+        for (var s = 0; s < source.Count; s++)
+        {
+            if (!HasTargetCounterpart(source.SemanticOf(s), source, target))
+            {
+                continue;
+            }
+
+            for (var ancestor = source.ParentOf(s); ancestor >= 0; ancestor = source.ParentOf(ancestor))
+            {
+                if (ancestor == sourceIndex)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Spreads the curl the SOMA finger end markers carry over the VRM finger chains (MATH
+    /// section 10.3): the end marker's world rotation relative to the hand is divided evenly
+    /// between the joints of its chain, so the distal bone keeps the end-marker world delta
+    /// exactly and the proximal and intermediate bones bend by an equal share. The middle end
+    /// marker drives all four finger chains (index, middle, ring, little); the thumb end marker
+    /// drives the thumb chain. Does nothing when the source has no end marker or the target has
+    /// no finger chain.
+    /// </summary>
+    private static void DistributeFingerCurl(Skeleton source, Skeleton target, Quaternion[] deltaSource, Quaternion[] deltaTarget)
+    {
+        DistributeHandCurl(source, target, deltaSource, deltaTarget, HumanoidJoint.LeftHand, LeftFingerChains);
+        DistributeHandCurl(source, target, deltaSource, deltaTarget, HumanoidJoint.RightHand, RightFingerChains);
+    }
+
+    private static void DistributeHandCurl(
+        Skeleton source,
+        Skeleton target,
+        Quaternion[] deltaSource,
+        Quaternion[] deltaTarget,
+        HumanoidJoint hand,
+        (HumanoidJoint[] Joints, HumanoidJoint EndMarker)[] chains)
+    {
+        var targetHand = target.IndexOf(hand);
+        if (targetHand < 0)
+        {
+            return;
+        }
+
+        var handDelta = deltaTarget[targetHand];
+        foreach (var (joints, endMarker) in chains)
+        {
+            var sourceEnd = source.IndexOf(endMarker);
+            if (sourceEnd < 0 || target.IndexOf(joints[joints.Length - 1]) < 0)
+            {
+                // No end marker to read the curl from, or no distal bone to carry it.
+                continue;
+            }
+
+            var present = new List<int>(joints.Length);
+            foreach (var joint in joints)
+            {
+                var index = target.IndexOf(joint);
+                if (index >= 0)
+                {
+                    present.Add(index);
+                }
+            }
+
+            // The fingertip's world rotation relative to a rigid hand: the end marker's world
+            // delta times the hand delta's inverse.
+            var curl = QuaternionMath.Multiply(deltaSource[sourceEnd], QuaternionMath.Conjugate(handDelta));
+            for (var k = 0; k < present.Count; k++)
+            {
+                var share = QuaternionMath.Slerp(Quaternion.Identity, curl, (k + 1) / (float)present.Count);
+                deltaTarget[present[k]] = QuaternionMath.Multiply(share, handDelta);
+            }
+        }
+    }
 
     private static string Label(Skeleton skeleton, HumanoidJoint semantic)
     {
