@@ -1,0 +1,6 @@
+{
+  "clip": "pose_puppet",
+  "description": "No props: the pose_puppet demo clip (stand, lying, one-leg stand) is shown on the bare studio floor.",
+  "units": "metres, clip model space (glTF right-handed: +Y up, +Z forward)",
+  "props": []
+}

@@ -22,7 +22,9 @@ namespace UnityVisualCheck.Editor
     /// baked skinned meshes with the VRM's own materials (MToon / MToon10) or with the converted
     /// material set selected by <c>-vcShader</c> (see <see cref="ShaderVariants"/>; default
     /// <c>mtoon</c>, the VRM's own materials) and renders each frame
-    /// through a camera that follows the character along the walk axis. The demo look is a key
+    /// through a camera that follows the character along the walk axis (along +Z by default, or
+    /// in X and Z with <c>-vcFollow xz</c>) and, when a <c>-vcProps</c> spec is given, draws the
+    /// clip's primitive props. The demo look is a key
     /// directional light with soft shadows, a cool fill, trilight ambient, a neutral grey backdrop
     /// and a studio floor with stripes whose pitch divides the clip's travel so the sequence loops
     /// seamlessly. Output is 1920 x 1080 by default, MSAA 4x, linear colour space.
@@ -34,6 +36,7 @@ namespace UnityVisualCheck.Editor
         public const float VerticalFov = 30f;
         public const float TargetHeight = 0.98f;
         public const float CameraDistance = 4.4f;
+        public const float CameraDistanceFollow = 5.1f;
         public const float BorderMargin = 0.02f;
         public const float StripePitchTarget = 0.35f;
 
@@ -94,6 +97,29 @@ namespace UnityVisualCheck.Editor
                 return 2;
             }
 
+            var follow = options.TryGetValue("-vcFollow", out var followOption)
+                ? followOption.Trim().ToLowerInvariant()
+                : "z";
+            if (follow != "z" && follow != "xz")
+            {
+                Console.WriteLine("unknown -vcFollow '" + followOption + "'; expected z or xz");
+                return 2;
+            }
+
+            PropSpec propSpec = null;
+            if (options.TryGetValue("-vcProps", out var propsOption))
+            {
+                var propsPath = Path.GetFullPath(propsOption);
+                if (!File.Exists(propsPath))
+                {
+                    Console.WriteLine("props spec not found: " + propsPath);
+                    return 2;
+                }
+
+                propSpec = PropSpec.Load(propsPath);
+                Console.WriteLine("props: " + propSpec.clip + ", " + (propSpec.props != null ? propSpec.props.Length : 0) + " boxes (" + propsPath + ")");
+            }
+
             Directory.CreateDirectory(outputDirectory);
             var outlines = !options.TryGetValue("-vcOutlines", out var outlinesOption)
                 || !string.Equals(outlinesOption, "off", StringComparison.OrdinalIgnoreCase);
@@ -150,6 +176,8 @@ namespace UnityVisualCheck.Editor
                         every,
                         stripes,
                         shaderVariant,
+                        propSpec,
+                        follow == "xz",
                         failures);
                     characters.Add(character);
                 }
@@ -176,15 +204,18 @@ namespace UnityVisualCheck.Editor
                 fps = first.fps,
                 frameCount = first.frameCount,
                 every = every,
+                cameraFollow = follow,
+                propsSpec = propSpec != null ? propSpec.clip : string.Empty,
                 camera = string.Format(
                     CultureInfo.InvariantCulture,
-                    "perspective, {0} deg vertical FOV, follows the root along +Z at height {1:0.00} m, offset direction ({2:0.00}, {3:0.00}, {4:0.00}) x {5:0.00} m (front-right three-quarter view)",
+                    "perspective, {0} deg vertical FOV, follows the root {1} at height {2:0.00} m, offset direction ({3:0.00}, {4:0.00}, {5:0.00}) x {6:0.00} m (front-right three-quarter view)",
                     VerticalFov,
+                    follow == "xz" ? "in X and Z" : "along +Z",
                     TargetHeight,
                     CameraDirection.x,
                     CameraDirection.y,
                     CameraDirection.z,
-                    CameraDistance),
+                    follow == "xz" ? CameraDistanceFollow : CameraDistance),
                 lighting = shadows
                     ? string.Format(CultureInfo.InvariantCulture, "key directional light with soft shadows (strength 0.55, colour ({0:0.00}, {1:0.00}, {2:0.00}), intensity {3:0.00}) and a cool fill directional light without shadows (intensity {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity)
                     : string.Format(CultureInfo.InvariantCulture, "key and fill directional lights without shadows (key colour ({0:0.00}, {1:0.00}, {2:0.00}), intensities {3:0.00} and {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity),
@@ -326,6 +357,8 @@ namespace UnityVisualCheck.Editor
             int every,
             bool withStripes,
             string shaderVariant,
+            PropSpec propSpec,
+            bool followX,
             List<string> failures)
         {
             var expected = ExpectedClipData.Load(expectedPath);
@@ -368,6 +401,8 @@ namespace UnityVisualCheck.Editor
                 lastFrame = expected.frameCount - 1,
                 meshMinY = float.PositiveInfinity,
                 meshMinYFrame = -1,
+                meshMaxY = float.NegativeInfinity,
+                meshMaxYFrame = -1,
                 minViewportMargin = 1f,
                 minViewportMarginFrame = -1,
                 viewportMinX = 1f,
@@ -376,9 +411,11 @@ namespace UnityVisualCheck.Editor
                 viewportMaxY = 0f,
             };
             var stripes = new List<GameObject>();
+            var propInstances = new List<PropInstance>();
             var convertedMaterials = new Dictionary<Material, Material>();
             var createdMaterials = new List<Material>();
             var materialNotes = new List<string>();
+            var captureReports = new List<SequenceCaptureReport>();
             try
             {
                 var humanoid = instance.Humanoid ?? throw new InvalidOperationException("the loaded instance has no humanoid component");
@@ -426,6 +463,24 @@ namespace UnityVisualCheck.Editor
                     failures.Add(characterName + ": the loaded model has no SkinnedMeshRenderer");
                 }
 
+                if (propSpec != null)
+                {
+                    if (propSpec.clip != expected.clipName)
+                    {
+                        failures.Add($"{characterName}: the props spec names clip '{propSpec.clip}' but the expected data is '{expected.clipName}'");
+                    }
+
+                    propInstances = Props.Build(propSpec, expected, createdMaterials);
+                    Console.WriteLine(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: {1} prop boxes scaled by root scale {2:0.00000} around the rest hips (x {3:0.0000}, z {4:0.0000})",
+                        characterName,
+                        propInstances.Count,
+                        expected.rootScale,
+                        expected.restP[hips * 3],
+                        expected.restP[hips * 3 + 2]));
+                }
+
                 if (withStripes)
                 {
                     stripes = BuildStripes(travel);
@@ -447,8 +502,32 @@ namespace UnityVisualCheck.Editor
                         var clipWorld = clip.WorldRotations(frame);
                         Harness.ApplyFrame(clipWorld, clip.RestWorldRotations, expected, bones, nodeOfJoint, hips, restRotation, clip.RootTranslation(frame));
 
-                        var target = new Vector3(0f, TargetHeight, expected.ModelRoot(frame).z);
-                        stage.PlaceCamera(target + CameraDirection * CameraDistance, target);
+                        foreach (var prop in propInstances)
+                        {
+                            prop.Object.SetActive(frame >= prop.VisibleFrom && frame <= prop.VisibleTo);
+                        }
+
+                        var root = expected.ModelRoot(frame);
+                        var target = followX
+                            ? new Vector3(-root.x, TargetHeight, root.z)
+                            : new Vector3(0f, TargetHeight, root.z);
+                        stage.PlaceCamera(target + CameraDirection * (followX ? CameraDistanceFollow : CameraDistance), target);
+
+                        foreach (var prop in propInstances)
+                        {
+                            if (!prop.Object.activeSelf)
+                            {
+                                continue;
+                            }
+
+                            var boxMargin = PropMargin(stage.Camera, prop.Renderer.bounds);
+                            prop.FramesVisible++;
+                            if (boxMargin < prop.MinViewportMargin)
+                            {
+                                prop.MinViewportMargin = boxMargin;
+                                prop.MinViewportMarginFrame = frame;
+                            }
+                        }
 
                         if (frame == 0)
                         {
@@ -478,6 +557,8 @@ namespace UnityVisualCheck.Editor
                         var snapshots = new List<GameObject>();
                         var worldMeshes = new List<Mesh>();
                         var frameMargin = 1f;
+                        var frameMinY = float.PositiveInfinity;
+                        var frameMaxY = float.NegativeInfinity;
                         for (var r = 0; r < renderers.Length; r++)
                         {
                             var renderer = renderers[r];
@@ -492,10 +573,18 @@ namespace UnityVisualCheck.Editor
                             var vertices = worldMesh.vertices;
                             for (var v = 0; v < vertices.Length; v++)
                             {
+                                frameMinY = Mathf.Min(frameMinY, vertices[v].y);
+                                frameMaxY = Mathf.Max(frameMaxY, vertices[v].y);
                                 if (vertices[v].y < report.meshMinY)
                                 {
                                     report.meshMinY = vertices[v].y;
                                     report.meshMinYFrame = frame;
+                                }
+
+                                if (vertices[v].y > report.meshMaxY)
+                                {
+                                    report.meshMaxY = vertices[v].y;
+                                    report.meshMaxYFrame = frame;
                                 }
 
                                 if ((v & 7) != 0)
@@ -520,6 +609,24 @@ namespace UnityVisualCheck.Editor
                             meshRenderer.shadowCastingMode = ShadowCastingMode.On;
                             meshRenderer.receiveShadows = true;
                             snapshots.Add(snapshot);
+                        }
+
+                        if (expected.captures != null)
+                        {
+                            foreach (var capture in expected.captures)
+                            {
+                                if (capture.frame == frame)
+                                {
+                                    captureReports.Add(new SequenceCaptureReport
+                                    {
+                                        name = capture.name,
+                                        frame = frame,
+                                        meshTopY = frameMaxY,
+                                        meshBottomY = frameMinY,
+                                    });
+                                    break;
+                                }
+                            }
                         }
 
                         if (frame == 0 && shaderVariant == ShaderVariants.MToon)
@@ -617,13 +724,42 @@ namespace UnityVisualCheck.Editor
                     }
                 }
 
+                var propReports = new List<SequencePropReport>();
+                foreach (var prop in propInstances)
+                {
+                    propReports.Add(new SequencePropReport
+                    {
+                        name = prop.Name,
+                        visibleFrom = prop.VisibleFrom,
+                        visibleTo = prop.VisibleTo,
+                        framesVisible = prop.FramesVisible,
+                        minViewportMargin = prop.FramesVisible > 0 ? prop.MinViewportMargin : float.NaN,
+                        minViewportMarginFrame = prop.MinViewportMarginFrame,
+                    });
+                    if (prop.FramesVisible == 0)
+                    {
+                        failures.Add($"{characterName}: prop {prop.Name} was never visible in its frame range {prop.VisibleFrom}..{prop.VisibleTo}");
+                    }
+                    else if (prop.MinViewportMargin < BorderMargin)
+                    {
+                        failures.Add($"{characterName}: prop {prop.Name} leaves the frame margin (viewport margin {prop.MinViewportMargin:0.000} @ frame {prop.MinViewportMarginFrame})");
+                    }
+                }
+
                 report.framesRendered = renderedFrames;
                 report.materials = materialNotes.ToArray();
+                report.props = propReports.ToArray();
+                report.captures = captureReports.ToArray();
                 report.meanFrameDelta = motionCount > 0 ? (float)(motionSum / motionCount) : 0f;
 
                 if (float.IsNaN(report.meshMinY) || float.IsInfinity(report.meshMinY))
                 {
                     failures.Add(characterName + ": the skinned-mesh minimum was never measured");
+                }
+
+                if (float.IsNaN(report.meshMaxY) || float.IsInfinity(report.meshMaxY))
+                {
+                    failures.Add(characterName + ": the skinned-mesh maximum was never measured");
                 }
 
                 if (renderedFrames < 2)
@@ -659,9 +795,31 @@ namespace UnityVisualCheck.Editor
                     report.faceSkinShadedSharePrevious * 100f,
                     report.faceSkinMeanShadeTuned,
                     report.faceSkinMeanShadePrevious));
+                if (propInstances.Count > 0)
+                {
+                    var worstProp = propInstances.OrderBy(p => p.MinViewportMargin).First();
+                    Console.WriteLine(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: {1} prop boxes, worst prop viewport margin {2:0.000} @ frame {3} ({4}), mesh max y {5:0.00000} m @ frame {6}",
+                        characterName,
+                        propInstances.Count,
+                        worstProp.MinViewportMargin,
+                        worstProp.MinViewportMarginFrame,
+                        worstProp.Name,
+                        report.meshMaxY,
+                        report.meshMaxYFrame));
+                }
             }
             finally
             {
+                foreach (var prop in propInstances)
+                {
+                    if (prop.Object != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(prop.Object);
+                    }
+                }
+
                 foreach (var stripe in stripes)
                 {
                     UnityEngine.Object.DestroyImmediate(stripe);
@@ -763,6 +921,23 @@ namespace UnityVisualCheck.Editor
             report.faceSkinMeanShadePrevious = corners > 0 ? (float)(previousSum / corners) : 0f;
         }
 
+        /// <summary>Smallest viewport margin of a box's eight world-space bounding corners.</summary>
+        private static float PropMargin(Camera camera, Bounds bounds)
+        {
+            var margin = 1f;
+            for (var i = 0; i < 8; i++)
+            {
+                var corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(
+                    (i & 1) == 0 ? -1f : 1f,
+                    (i & 2) == 0 ? -1f : 1f,
+                    (i & 4) == 0 ? -1f : 1f));
+                var viewport = camera.WorldToViewportPoint(corner);
+                margin = Mathf.Min(margin, Mathf.Min(Mathf.Min(viewport.x, 1f - viewport.x), Mathf.Min(viewport.y, 1f - viewport.y)));
+            }
+
+            return margin;
+        }
+
         private static int ParseInt(Dictionary<string, string> options, string name, int fallback)
         {
             return options.TryGetValue(name, out var value) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
@@ -806,6 +981,8 @@ namespace UnityVisualCheck.Editor
         public float viewportMaxY;
         public float meshMinY;
         public int meshMinYFrame;
+        public float meshMaxY;
+        public int meshMaxYFrame;
         public long magentaPixels;
         public float meanFrameDelta;
         public int faceSkinCorners;
@@ -813,6 +990,28 @@ namespace UnityVisualCheck.Editor
         public float faceSkinShadedSharePrevious;
         public float faceSkinMeanShadeTuned;
         public float faceSkinMeanShadePrevious;
+        public SequencePropReport[] props;
+        public SequenceCaptureReport[] captures;
+    }
+
+    [Serializable]
+    public class SequenceCaptureReport
+    {
+        public string name;
+        public int frame;
+        public float meshTopY;
+        public float meshBottomY;
+    }
+
+    [Serializable]
+    public class SequencePropReport
+    {
+        public string name;
+        public int visibleFrom;
+        public int visibleTo;
+        public int framesVisible;
+        public float minViewportMargin;
+        public int minViewportMarginFrame;
     }
 
     [Serializable]
@@ -831,6 +1030,8 @@ namespace UnityVisualCheck.Editor
         public int frameCount;
         public int every;
         public string camera;
+        public string cameraFollow;
+        public string propsSpec;
         public string lighting;
         public string shaderVariant;
         public string materials;
