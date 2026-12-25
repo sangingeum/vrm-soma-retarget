@@ -1,7 +1,7 @@
 # Visual clip generator
 
-Builds the synthetic check clip and the expected data for the Unity visual check
-([`tools/unity-visual-check`](../unity-visual-check)).
+Builds the synthetic check clip, the authored walk demo clip and the expected data for the Unity
+visual check and the README demo media ([`tools/unity-visual-check`](../unity-visual-check)).
 
 ```sh
 dotnet run --project tools/visual-clip-generator -c Release
@@ -35,6 +35,48 @@ Options: `--clip <path>` (default `source-clip.json` next to this README), `--ch
    reproduces the expected positions to 1e-4 m.
 
 The tool is deterministic: the same `source-clip.json` and fixtures give the same bytes.
+
+## The walk demo clip
+
+`source-clip-demo.json` is a second, authored clip in the same keyframe format: a natural-looking
+walk cycle of two strides — 91 frames at 30 fps (3.0 s), with alternating hip, knee and ankle
+flexion, opposite arm swing, torso counter-rotation, a hip bob and a straight root advance
+(2 × 1.20 m, 0.80 m/s on the SOMA skeleton). Frame 0 and frame 90 are the same pose, so frames 0–89
+loop seamlessly. It was added for the README demo media; the check clip above is unchanged.
+
+Its keyframes are generated deterministically from an analytic gait description (one keyframe per
+frame, so the generator's slerp reproduces the authored curve):
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --author-demo tools/visual-clip-generator/source-clip-demo.json
+```
+
+and the retargeted demo data for the Unity sequence render is written to a separate directory:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/source-clip-demo.json \
+  --out tools/unity-visual-check/Assets/VisualCheckDataDemo
+```
+
+Every joint angle is a periodic function of the gait phase `p` (0 = left heel strike, 1 = the next
+left heel strike): the thigh swings ±24° with a near-linear sweep through stance (so the stance
+foot tracks the root speed), the knee flexes 8–14° in stance and up to 42° in swing, the foot
+rolls from 12° toes-up at heel strike to 20° toes-down at toe-off, the arms hang 78° down from
+the T-pose and swing ±19° opposite to the same-side leg, the pelvis yaws ±4° and rolls ±2°, the
+spine chain counter-rotates 3° per torso joint and leans 6° forward, and the neck and head bring
+the head back level. The ankle key takes the remainder of the chain so the foot holds the intended
+world pitch. The root height of every keyframe is solved from the skeleton's own forward
+kinematics so that the lowest sole proxy (heel or toe tip of either foot) rests on the ground
+plane, and the root sways ±1.8 cm sideways toward the stance leg.
+
+**There is no foot IK.** As with the check clip the stance foot is only held roughly: the
+flat-stance ankle slides about 0.04 m/s against the 0.80 m/s root speed on the SOMA skeleton, the
+heel and toe roll over their contact points, and the retargeted stride scales with each
+character's hip height (1.885 m / 2.215 m / 2.718 m of travel over the 3.0 s for Seed-san /
+humanis-default / Sakurada_Fumiriya). The clip is procedural authoring, not motion capture and not
+model-generated.
 
 ## The clip has no foot IK
 
