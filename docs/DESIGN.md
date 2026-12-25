@@ -477,7 +477,14 @@ feature tensor conventions were checked against one real inference request of th
 MotionBricks SOMA ONNX model — layout, joint order, root/heading/6D conventions, positions and
 contacts, with the measured differences — in
 [`docs/validation/motionbricks.md`](validation/motionbricks.md) (mathematics document §11.0);
-the check needs onnxruntime and the model download and is not part of CI.
+the check needs onnxruntime and the model download and is not part of CI. The Unity engine
+visual check — one synthetic SOMA clip retargeted onto `Seed-san`, `humanis-default` and
+`Sakurada_Fumiriya`, applied and rendered in Unity 6000.7.0f1 with UniVRM 0.131.4, with the joint
+positions, foot contact, skinned-mesh penetration and 15 frames measured — is in
+[`docs/validation/unity-visual.md`](validation/unity-visual.md); its data is produced by
+[`tools/visual-clip-generator`](../tools/visual-clip-generator) and run by
+[`tools/unity-visual-check`](../tools/unity-visual-check), and it is the first measurement at
+Level 3 of the mathematics document §11.0 (one clip, one camera — see the note's limits).
 
 Test matrix (v0.1):
 
@@ -493,6 +500,7 @@ Test matrix (v0.1):
 | Proportion stress | 1.70 m vs 1.42 m and 1.58 m vs 1.92 m | root translation scaled by hip-height ratio; bone lengths preserved |
 | Cross-rig matrix | every ordered pair of the seven fixtures (42 pairs) plus the 7 self-pairs, a fixed 3-pose set per source, through VRM → SOMA tensor → VRM | world-delta rotation ≤ 1e-3°, FK consistency ≤ 1e-6 m, bone lengths ≤ 1e-5, root scale = hip-height ratio; structural diagnostics recorded (`docs/validation/cross-rig.md`) |
 | MotionBricks ONNX check | public MotionBricks SOMA FP32 ONNX model, one request of 4 context + 1 target poses from `humanis-default` | not a CI test; interface, layout, joint order and conventions matched, measured differences recorded (`docs/validation/motionbricks.md`) |
+| Unity visual check | one synthetic 30 fps SOMA clip on `Seed-san`, `humanis-default` and `Sakurada_Fumiriya`; Unity 6000.7.0f1 + UniVRM 0.131.4 (`tools/unity-visual-check`) | not a CI test; Unity bone positions vs the library FK ≤ 2.6e-6 m, applied-vs-exported pose ≤ 1e-4°, contact gap 0.00000 m on planted frames, mesh minimum −0.0159 … −0.0225 m on the root-dip frames, 15 frames rendered (`docs/validation/unity-visual.md`) |
 | VRMA export | retargeted pose | file re-reads as VRM Animation 1.0 with the expected channels |
 
 ### 5.5 Repository layout, build and CI

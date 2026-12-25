@@ -1324,7 +1324,9 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
 ### 11.0 Validation scope: three levels, kept separate
 
 Every quantitative claim in this document sits on one of three levels. They are not
-interchangeable, and only the first two have evidence here:
+interchangeable; the first two carry the mathematical evidence of this document, and the third
+has one engine measurement recorded below and in
+[`docs/validation/unity-visual.md`](validation/unity-visual.md):
 
 1. **Mathematical round-trip correctness.** The transfer operators invert within tolerances on
    the canonical skeletons (E10–E12, E16–E17, E23–E24): §11.5 measures VRM → SOMA → VRM at
@@ -1343,6 +1345,22 @@ interchangeable, and only the first two have evidence here:
    quality and physical plausibility have **not** been measured and no claim is made. A pose that
    passes the bars in §11.4 can still skate or look wrong; a visually plausible clip can exceed
    a bar.
+
+**Engine visual check (first Level 3 measurement, 2026-12-25).**
+[`docs/validation/unity-visual.md`](validation/unity-visual.md): one synthetic 2.0 s clip at 30 fps
+(rest, left arm raise, head nod, knee lift, three root advances with a downward root dip) authored in
+SOMA space, retargeted by this library and applied in Unity 6000.7.0f1 with UniVRM 0.131.4 to three
+characters — `Seed-san` (VRM 1.0, 1.580 m), `humanis-default` (VRM 1.0, 1.703 m), `Sakurada_Fumiriya`
+(VRM 0.x, 1.921 m). Measured in the engine on every frame: humanoid bone world positions against this
+library's forward kinematics (max 4.9e-7 … 2.6e-6 m), the applied pose delta against the exported one
+(≤ 1e-4°), the foot contact gap on the frames the clip keeps planted (0.00000 m against each rig's
+rest foot height), the lowest skinned-mesh vertex against y = 0 (rest −0.00017 … +0.00015 m; a
+−0.0159 … −0.0225 m dip on the 11 root-dip frames) and 15 rendered frames (1280 × 720, 29 281 …
+45 456 character pixels each, no missing-material pixels). It shows that the retargeted clip lands
+where this document's forward kinematics says it should, on rigs of both VRM versions; it is one
+clip, one camera, no foot IK, no cloth or hair simulation, and it does not measure naturalness — and
+it exposes the synthetic clip's own sliding feet, a mid-step float (mesh minimum up to +4.2 cm at
+frame 54) and the root-dip penetration. Level 3 is otherwise unmeasured. **[NUM]**
 
 **Model-inference check (one request, measured 2026-12-25).** One real inference request of the
 public MotionBricks SOMA ONNX model (`mmm_v6_soma_fp32.onnx`, commit `54fc563`, SHA-256
@@ -1553,7 +1571,9 @@ rest identity       = max_b rotation error(b) for rest → other → rest
 ### 11.5 Measured validation results (real data)
 
 All rows are level-1 (round-trip mathematics) or level-2 (fixture measurement) evidence in the
-sense of §11.0; level 3 (perceptual quality) is not measured; agreement with MotionBricks model
+sense of §11.0; level 3 (perceptual quality) is not measured — the only engine measurement at that
+level is the one synthetic-clip check of [`docs/validation/unity-visual.md`](validation/unity-visual.md)
+summarised in §11.0; agreement with MotionBricks model
 inference is measured for one request in [`docs/validation/motionbricks.md`](validation/motionbricks.md).
 
 | Test | Input | Result |
@@ -1570,6 +1590,7 @@ inference is measured for one request in [`docs/validation/motionbricks.md`](val
 | Rest FK consistency | Appendix A and B rest tables | max position residual 2.1e-7 m (SOMA), 5.4e-7 m (default), 1.2e-16 m (wick), 0 m (all five public fixtures, single precision); **PASS** |
 | 6D round trip | 2000 random rotations | ≤ 2.1e-6°; **PASS** |
 | MotionBricks SOMA ONNX inference (`docs/validation/motionbricks.md`) | one request: 4 context + 1 target poses from `humanis-default`, SOMA FP32 ONNX, 56 raw frames | interface, layout, joint order, root/heading, ground offset and 6D conventions match; 6D orthonormal, 0/1680 guard trips; `encode(decode)` vs slice: 6D ≤ 5.36e-7, root xyz 0, heading 4.11°, positions 75.5 mm; FK vs the model's position block mean 11.6 mm, max 79.4 mm; decode→encode→decode 3.59e-7 m / 2.5e-5°; contacts continuous (not binary); raw context/target token error root ≤ 1.13 cm, heading ≤ 4.43°; **PASS** for layout and conventions, position block not rigid **[NUM]** |
+| Unity engine visual check (`docs/validation/unity-visual.md`) | one synthetic 2.0 s / 30 fps SOMA clip (rest, arm raise, head nod, knee lift, root advances) on three characters: Seed-san, humanis-default, Sakurada_Fumiriya; Unity 6000.7.0f1 + UniVRM 0.131.4 | humanoid bone world positions vs this library's FK ≤ 2.6e-6 m on every frame; applied vs exported pose delta ≤ 1e-4°; planted-foot gap 0.00000 m; skinned-mesh minimum −0.00017 … +0.00015 m at rest and −0.0159 … −0.0225 m on the 11 root-dip frames; 15 frames rendered, 29 281 … 45 456 character pixels, no missing-material pixels; **PASS** (one clip, one camera: Level 3 otherwise unmeasured) **[NUM]** |
 | Cross-rig transfer matrix (§11.6, §12.5 T11) | all 42 ordered pairs of the 7 fixtures + 7 self-pairs, 3 deterministic poses each, VRM → SOMA tensor → VRM | world-delta rotation ≤ 4.42e-5° (Seed-san → humanis-default, leftMiddleDistal), FK consistency 0 m, bone-length deviation ≤ 2.74e-6, root displacement error ≤ 7.64e-8 m, root scale 0.50565–1.97767 equal to the hip-height ratio; **PASS** (tables in `docs/validation/cross-rig.md`) |
 
 Note the bars that fail a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`

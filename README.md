@@ -10,7 +10,13 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 > [docs/validation/cross-rig.md](docs/validation/cross-rig.md). One real inference request of the
 > public MotionBricks SOMA ONNX model was compared field by field with the SOMA feature layout and
 > conventions in [docs/validation/motionbricks.md](docs/validation/motionbricks.md) (the check
-> script needs onnxruntime and the model download; it is not part of CI). The design lives in
+> script needs onnxruntime and the model download; it is not part of CI). One synthetic 30 fps SOMA
+> clip was retargeted onto three characters (Seed-san, humanis-default, Sakurada_Fumiriya), applied
+> and rendered in Unity 6000.7.0f1 with UniVRM 0.131.4, and measured — joint positions, foot
+> contact, skinned-mesh penetration, pose and 15 frames — in
+> [docs/validation/unity-visual.md](docs/validation/unity-visual.md) (the first measurement at
+> Level 3 of the mathematics document §11.0; tools `tools/visual-clip-generator` and
+> `tools/unity-visual-check`). The design lives in
 > [docs/DESIGN.md](docs/DESIGN.md); the formulas, the constants and the worked numbers are in
 > [docs/MATH.md](docs/MATH.md).
 
@@ -53,7 +59,8 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md and validation/ (cross-rig matrix, MotionBricks ONNX check)
+docs/                        DESIGN.md, MATH.md and validation/ (cross-rig matrix, MotionBricks ONNX check, Unity visual check)
+tools/                       visual-clip-generator (the synthetic check clip and its expected data) and unity-visual-check (the headless Unity project)
 ```
 
 ## Building
