@@ -494,8 +494,8 @@ can see a uniformly wrong retarget.
 | Metric | Definition | Unit | v0.1 pass bar |
 | --- | --- | --- | --- |
 | Segment direction error | Angle between the source and target world direction of each arm and leg segment (upper arm → lower arm → hand, upper leg → lower leg → foot) | degrees | ≤ 6° on the seven fixtures and four clips |
-| Planted-foot height error | For each planted joint-frame (clip `phases[].planted` labels, else the E31 classification of the source), the change in contact gap `y - rest_y` between source and target | metres | measured and reported (contact phase sets the bar) |
-| Planted-foot drift | Largest horizontal (XZ) travel of a planted target joint from its interval's first frame | metres | measured and reported |
+| Planted-foot height error | For each planted joint-frame (clip `phases[].planted` labels, else the E31 classification of the source), the change in contact gap `y - rest_y` between source and target | metres | ≤ 5 mm with the foot-contact solve (MATH §11.8); otherwise measured and reported |
+| Planted-foot drift | Largest horizontal (XZ) travel of a planted target joint from its interval's first frame | metres | ≤ 5 mm with the foot-contact solve (MATH §11.8); otherwise measured and reported |
 | Lowest sole gap | Minimum over the four contact joints of `y - rest_y`, minimum and maximum over the clip | metres | measured and reported |
 | Hand position relative to the body | Hand position relative to its shoulder normalised by the rig's rest shoulder-to-hand arm length; error is the distance between the source and target normalised vectors | arm lengths | measured and reported |
 
@@ -504,6 +504,17 @@ Metrics are reported as a `ValidationReport` (per-joint values plus the maxima) 
 figures) so a failing test prints which joint or segment failed and by how much. A non-finite
 angle, position or bone-length error is recorded as `double.PositiveInfinity`, so a pose
 containing NaN or infinity never passes `Passes()`.
+
+**Foot contact solve.** `Retarget/FootContactSolver.cs` is an opt-in second pass over a
+transferred clip — `TransferClip.Transfer(clip, target, ContactIkOptions)`; without options the
+transfer is unchanged (MATH §11.8). It classifies contacts from the producer labels with an E31
+hysteresis fallback, groups them into per-foot planted intervals, anchors the target foot where
+it lands (position and FK orientation), adjusts the root height with the low-pass-filtered E32
+min-gap shift, solves hip-knee-ankle analytically with the knee pole from the FK pose and an
+extension clamp, and blends in and out over 3–5 frames. Its validation note is
+[`docs/validation/foot-contact.md`](validation/foot-contact.md) (four clips × seven fixtures, IK
+off as the baseline): planted-foot drift ≤ 5 mm, height error ≤ 5 mm, leg segment direction
+change ≤ 10° and added frame-to-frame jump ≤ 5°.
 
 ### 4.6 `VrmaExporter` — writing a `.vrma`
 
@@ -583,7 +594,8 @@ Two public SOMA motion producers write data this library can read directly; the
 
 - Phase 3: two-bone IK and foot/hand contact preservation, ground alignment, joint limits,
   animation-sequence retargeting (a clip of poses), manual bone-mapping override, per-limb
-  proportion compensation.
+  proportion compensation. (Landed: the clip transfer, the foot-contact solve and the two-bone
+  leg IK of MATH §11.8 with the E32 root-height filter.)
 - Phase 4: a Unity package/adapter (UniVRM-based), Mixamo and BVH adapters, a Unity Editor
   visualization tool, a MotionBricks integration example (SOMA frames → `.vrma`).
 

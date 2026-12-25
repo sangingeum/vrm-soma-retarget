@@ -1,0 +1,131 @@
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Validation;
+
+namespace VrmSomaRetarget.Retarget;
+
+/// <summary>
+/// Options for the optional foot-contact solve: the two-bone leg IK (hip-knee-ankle), the planted-foot
+/// anchor, the E32 root-height correction (low-pass filtered) and the blend in and out.
+/// </summary>
+/// <remarks>
+/// The solve is opt-in. <see cref="TransferClip.Transfer(SomaClip, Skeleton)"/> without options returns
+/// the same poses it did before the solver existed; pass this options object to
+/// <see cref="TransferClip.Transfer(SomaClip, Skeleton, ContactIkOptions?)"/> (or call
+/// <see cref="FootContactSolver.Solve"/> directly) to enable it. The defaults are the values the
+/// validation note <c>docs/validation/foot-contact.md</c> measures: 5 blend frames, a 0.6
+/// low-pass factor, a 4 degree knee bend at the extension clamp and the E31 tolerances with a
+/// 1 mm / 0.005 m/s hysteresis margin.
+/// </remarks>
+public sealed class ContactIkOptions
+{
+    /// <summary>Master switch; <c>false</c> leaves the poses unchanged.</summary>
+    public bool Enable { get; init; } = true;
+
+    /// <summary>
+    /// Per-foot IK weights for <see cref="HumanoidJoint.LeftFoot"/> and
+    /// <see cref="HumanoidJoint.RightFoot"/>, each in <c>[0, 1]</c>. A missing entry is 1; 0 plants
+    /// no foot on that side. Any other key is rejected.
+    /// </summary>
+    public IReadOnlyDictionary<HumanoidJoint, float>? Weights { get; init; }
+
+    /// <summary>
+    /// Frames over which the IK weight ramps from 0 to 1 before a planted interval and back to 0
+    /// after it. 3 to 5 frames are the recommended values; the default is 5.
+    /// </summary>
+    public int BlendFrames { get; init; } = 5;
+
+    /// <summary>
+    /// First-order low-pass coefficient for the E32 root-height correction, in <c>(0, 1]</c>:
+    /// <c>shift[f] = shift[f-1] + alpha * (raw[f] - shift[f-1])</c>, run forward then backward so
+    /// the filter is zero-phase. 1 applies the correction unfiltered; the default 0.6 smooths it.
+    /// </summary>
+    public float RootHeightSmoothing { get; init; } = 0.6f;
+
+    /// <summary>
+    /// Smallest knee bend kept by the extension clamp, in degrees: the reach is clamped so the knee
+    /// never straightens past this bend and does not pop. Default 4; 0 disables the clamp and
+    /// allows a fully straight leg.
+    /// </summary>
+    public float MinKneeBendDegrees { get; init; } = 4f;
+
+    /// <summary>Contact tolerances of the E31 fallback (defaults: 0.02 m / 0.03 m / 0.15 m/s).</summary>
+    public ContactTolerances Tolerances { get; init; } = ContactTolerances.Default;
+
+    /// <summary>Height hysteresis margin for the E31 fallback, metres: a joint that is already planted stays planted this far outside the E31 band.</summary>
+    public float HysteresisHeight { get; init; } = 0.001f;
+
+    /// <summary>Speed hysteresis margin for the E31 fallback, metres per second: a joint that is already planted stays planted up to this much faster than the E31 velocity tolerance.</summary>
+    public float HysteresisVelocity { get; init; } = 0.005f;
+
+    /// <summary>The default options (all features on, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis).</summary>
+    public static ContactIkOptions Default { get; } = new();
+
+    /// <summary>The IK weight of one foot; 1 when no entry is given, 0 when the entry is 0.</summary>
+    public float WeightFor(HumanoidJoint foot)
+    {
+        if (Weights is null)
+        {
+            return 1f;
+        }
+
+        return Weights.TryGetValue(foot, out var weight) ? weight : 1f;
+    }
+
+    internal void Validate()
+    {
+        if (BlendFrames < 0 || BlendFrames > 30)
+        {
+            throw new ArgumentOutOfRangeException(nameof(BlendFrames), BlendFrames, "The blend frame count must lie in [0, 30].");
+        }
+
+        if (!(RootHeightSmoothing > 0f && RootHeightSmoothing <= 1f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(RootHeightSmoothing), RootHeightSmoothing, "The root height smoothing must lie in (0, 1].");
+        }
+
+        if (!(MinKneeBendDegrees >= 0f && MinKneeBendDegrees <= 45f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(MinKneeBendDegrees), MinKneeBendDegrees, "The minimum knee bend must lie in [0, 45] degrees.");
+        }
+
+        if (!float.IsFinite(HysteresisHeight) || HysteresisHeight < 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(HysteresisHeight), HysteresisHeight, "The height hysteresis must be a non-negative finite number.");
+        }
+
+        if (!float.IsFinite(HysteresisVelocity) || HysteresisVelocity < 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(HysteresisVelocity), HysteresisVelocity, "The velocity hysteresis must be a non-negative finite number.");
+        }
+
+        if (Tolerances is null)
+        {
+            throw new ArgumentNullException(nameof(Tolerances));
+        }
+
+        if (!float.IsFinite(Tolerances.HeightTolerance) || !(Tolerances.HeightTolerance > 0f)
+            || !float.IsFinite(Tolerances.PenetrationTolerance) || !(Tolerances.PenetrationTolerance > 0f)
+            || !float.IsFinite(Tolerances.VelocityTolerance) || !(Tolerances.VelocityTolerance > 0f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(Tolerances), "The contact tolerances must be positive finite numbers.");
+        }
+
+        if (Weights is not null)
+        {
+            Guard.NotNull(Weights);
+            foreach (var entry in Weights)
+            {
+                if (entry.Key != HumanoidJoint.LeftFoot && entry.Key != HumanoidJoint.RightFoot)
+                {
+                    throw new ArgumentException(
+                        $"The weights are keyed by LeftFoot or RightFoot, not {entry.Key}.", nameof(Weights));
+                }
+
+                if (!float.IsFinite(entry.Value) || entry.Value < 0f || entry.Value > 1f)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(Weights), entry.Value, $"The {entry.Key} weight must lie in [0, 1].");
+                }
+            }
+        }
+    }
+}

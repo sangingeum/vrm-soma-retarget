@@ -14,13 +14,15 @@ public sealed class TransferClipResult
         IReadOnlyList<Pose> poses,
         Skeleton target,
         IReadOnlyList<ClipDiagnostic> diagnostics,
-        float rootScale)
+        float rootScale,
+        bool contactIkApplied = false)
     {
         Clip = clip;
         Poses = poses;
         Target = target;
         Diagnostics = diagnostics;
         RootScale = rootScale;
+        ContactIkApplied = contactIkApplied;
     }
 
     /// <summary>The source clip that was transferred.</summary>
@@ -44,6 +46,9 @@ public sealed class TransferClipResult
     /// <summary>The target-to-source hip height ratio used to scale the root displacement.</summary>
     public float RootScale { get; }
 
+    /// <summary>Whether the optional foot-contact solve was applied to <see cref="Poses"/>.</summary>
+    public bool ContactIkApplied { get; }
+
     /// <summary>Optional name of the source clip.</summary>
     public string? Name => Clip.Name;
 
@@ -62,14 +67,33 @@ public sealed class TransferClipResult
 /// </summary>
 public static class TransferClip
 {
-    /// <summary>Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/>.</summary>
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> without the
+    /// foot-contact solve; the result is identical to the transfer without a contact step.
+    /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
+        => Transfer(clip, target, null);
+
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> and, when
+    /// <paramref name="contactIk"/> is given with <see cref="ContactIkOptions.Enable"/> set, applies the
+    /// opt-in foot-contact solve of <see cref="FootContactSolver"/> to the transferred poses before the
+    /// sign continuity pass. Without options (or with <c>Enable = false</c>) the poses are unchanged.
+    /// </summary>
+    public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
 
+        var contactIkEnabled = contactIk is { Enable: true };
+        if (contactIk is not null)
+        {
+            contactIk.Validate();
+        }
+
         var source = SomaAdapter.GetSkeleton(clip.RestReference);
         var rawPoses = new List<Pose>(clip.FrameCount);
+        var sourcePoses = contactIkEnabled ? new List<Pose>(clip.FrameCount) : null;
         var diagnostics = new List<ClipDiagnostic>();
         var indexByKey = new Dictionary<(string Code, HumanoidJoint? Joint), int>();
         var rootScale = 0f;
@@ -101,6 +125,11 @@ public static class TransferClip
                 AddDiagnostic(diagnostic, frame);
             }
 
+            if (sourcePoses is not null)
+            {
+                sourcePoses.Add(sourcePose);
+            }
+
             var transfer = RetargetCore.Transfer(sourcePose, source, target);
             foreach (var diagnostic in transfer.Diagnostics)
             {
@@ -114,7 +143,14 @@ public static class TransferClip
             }
         }
 
-        var poses = QuaternionSignContinuity.Apply(rawPoses);
-        return new TransferClipResult(clip, poses, target, diagnostics, rootScale);
+        var signContinuous = QuaternionSignContinuity.Apply(rawPoses);
+        IReadOnlyList<Pose> poses = signContinuous;
+        if (contactIkEnabled)
+        {
+            var solved = FootContactSolver.Solve(clip, source, sourcePoses!, target, signContinuous, contactIk);
+            poses = QuaternionSignContinuity.Apply(solved);
+        }
+
+        return new TransferClipResult(clip, poses, target, diagnostics, rootScale, contactIkEnabled);
     }
 }
