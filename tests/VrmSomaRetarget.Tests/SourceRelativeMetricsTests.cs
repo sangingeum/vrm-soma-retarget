@@ -134,7 +134,7 @@ public class SourceRelativeMetricsTests
         // from SOMA. The metric must see the 45 degree arm error even though a round trip on
         // the same rig would still be exact.
         var tPose = TestRigs.ConstraintTwistSkeleton;
-        var aPose = BuildAPose(tPose, 45.0);
+        var aPose = TestPoses.UpperArmAPose(tPose, 45.0);
         var soma = SomaAdapter.Skeleton;
         var sourcePose = TestPoses.ModerateSomaPose();
         var sourcePoses = new[] { sourcePose };
@@ -281,7 +281,7 @@ public class SourceRelativeMetricsTests
     private static APoseCase MeasureAPoseCase()
     {
         var tPose = TestRigs.ConstraintTwistSkeleton;
-        var aPose = BuildAPose(tPose, 45.0);
+        var aPose = TestPoses.UpperArmAPose(tPose, 45.0);
         var soma = SomaAdapter.Skeleton;
         var sourcePose = TestPoses.ModerateSomaPose();
         var sourcePoses = new[] { sourcePose };
@@ -370,34 +370,6 @@ public class SourceRelativeMetricsTests
 
         joint = default;
         return false;
-    }
-
-    // ---- A-pose construction ---------------------------------------------------------------
-
-    /// <summary>
-    /// The same skeleton with the upper arms' rest local rotations turned <paramref name="degreesDown"/>
-    /// down from the T-pose; every offset and every other rest rotation is unchanged.
-    /// </summary>
-    private static Skeleton BuildAPose(Skeleton rig, double degreesDown)
-    {
-        var joints = rig.Definition.Joints.ToArray();
-        foreach (var (semantic, sign) in new[]
-                 {
-                     (HumanoidJoint.LeftUpperArm, -1.0),
-                     (HumanoidJoint.RightUpperArm, 1.0),
-                 })
-        {
-            var index = rig.IndexOf(semantic);
-            var parentIndex = rig.ParentOf(index);
-            var parentWorld = rig.RestWorldRotation(parentIndex);
-            var world = rig.RestWorldRotation(index);
-            var delta = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)(sign * degreesDown * Math.PI / 180.0));
-            var newWorld = QuaternionMath.Multiply(delta, world);
-            var newLocal = QuaternionMath.Normalize(QuaternionMath.Multiply(QuaternionMath.Conjugate(parentWorld), newWorld));
-            joints[index] = joints[index] with { RestRotation = newLocal };
-        }
-
-        return new Skeleton(new SkeletonDefinition(rig.Definition.Name + "-a-pose", joints, rig.Definition.RootIndex, rig.Definition.Height));
     }
 
     private static double RestArmAngleBelowHorizontalDegrees(Skeleton rig, HumanoidJoint upper, HumanoidJoint lower)
@@ -494,8 +466,10 @@ public class SourceRelativeMetricsTests
         builder.AppendLine($"A-pose arm segments, per segment: left upper arm {F(aPose.APoseLeftUpperArmDegrees, 3)} deg, left forearm");
         builder.AppendLine($"{F(aPose.APoseLeftLowerArmDegrees, 3)} deg, right upper arm {F(aPose.APoseRightUpperArmDegrees, 3)} deg, right forearm {F(aPose.APoseRightLowerArmDegrees, 3)} deg.");
         builder.AppendLine($"The within-rig round trip of the A-pose result still passes the old bars (rotation error {E(aPose.APoseRoundTripRotationDegrees)} deg, Passes() = {(aPose.APoseRoundTripPasses ? "true" : "false")}): that");
-        builder.AppendLine("is the gap the source-relative metric closes. Rest-pose normalisation is a separate change, and this");
-        builder.AppendLine("metric only measures the error.");
+        builder.AppendLine("is the gap the source-relative metric closes. This case is measured on the raw A-pose skeleton, bypassing");
+        builder.AppendLine("the adapter: the adapter re-poses a limb segment that rests more than 10 degrees from the T-pose before");
+        builder.AppendLine("any transfer (MATH section 5.4), and the same synthetic rig read through VrmAdapter reaches 0.101 deg");
+        builder.AppendLine("(arm) after normalisation (MATH section 12.5 T5(d)).");
         builder.AppendLine();
         builder.AppendLine("## Reproducing [NUM]");
         builder.AppendLine();

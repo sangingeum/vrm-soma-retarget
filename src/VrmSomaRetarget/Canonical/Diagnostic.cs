@@ -45,6 +45,7 @@ public static class DiagnosticCodes
     public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE";
     public const string Vrm0LocalRotation = "VRM0_LOCAL_ROTATION";
     public const string Vrm0LocalScale = "VRM0_LOCAL_SCALE";
+    public const string RestPoseNormalized = "VRM_REST_POSE_NORMALIZED";
     public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION";
     public const string VrmaEyeBone = "VRMA_EYE_BONE";
     public const string VrmaChannelIgnored = "VRMA_CHANNEL_IGNORED";

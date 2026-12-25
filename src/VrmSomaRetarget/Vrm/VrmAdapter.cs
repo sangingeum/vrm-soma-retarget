@@ -113,12 +113,25 @@ public sealed class VrmModel
 /// </list>
 /// <para>
 /// The VRM 0.x rules "no local rotation for bone" and "no scale for bone" are verified and
-/// reported as warnings, not errors; "model is placed at the origin", "Y-UP", "T-Pose" and
-/// "head bone faces front" are properties of the rest pose the adapter reads as-is.
+/// reported as warnings, not errors; "model is placed at the origin", "Y-UP" and "head bone
+/// faces front" are properties of the rest pose the adapter reads as-is. A rest pose that is not
+/// a T-pose is normalised: when one of the four limb segments on either side (upper arm, forearm,
+/// thigh, shin) rests more than <see cref="RestPoseThresholdDegrees"/> away from the canonical
+/// T-pose direction, the rest local rotation of the limb joint is turned so the segment rests in
+/// the T-pose (the offsets do not change) and a <see cref="DiagnosticCodes.RestPoseNormalized"/>
+/// warning reports the joint and the measured angle (docs/MATH.md section 5.4).
 /// </para>
 /// </remarks>
 public static class VrmAdapter
 {
+    /// <summary>
+    /// Rest-pose normalisation threshold in degrees: a limb segment (upper arm, forearm, thigh or
+    /// shin) whose rest direction deviates from the T-pose direction by more than this angle is
+    /// re-posed by the skeleton builder and reported with a
+    /// <see cref="DiagnosticCodes.RestPoseNormalized"/> warning (docs/MATH.md section 5.4).
+    /// </summary>
+    public const float RestPoseThresholdDegrees = 10f;
+
     /// <summary>Reads a VRM 0.x or VRM 1.0 file from disk.</summary>
     public static VrmModel ReadFile(string path)
     {
@@ -854,6 +867,10 @@ internal static class VrmHumanoidSkeletonBuilder
         // rig without toes falls back to the left/right foot placement as the facing indicator.
         CheckForwardAxis(boneNodes, frameRotation, graph, HumanoidJoint.LeftFoot, HumanoidJoint.LeftToes, HumanoidJoint.RightFoot, diagnostics);
         CheckForwardAxis(boneNodes, frameRotation, graph, HumanoidJoint.RightFoot, HumanoidJoint.RightToes, HumanoidJoint.LeftFoot, diagnostics);
+
+        // A rest pose that is not a T-pose is re-posed before the definition is handed out:
+        // only the rest local rotations of the offending limb joints change, the offsets stay.
+        RestPoseNormalizer.Normalize(joints, diagnostics);
 
         return new SkeletonDefinition(name, joints, 0, height);
     }
