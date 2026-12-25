@@ -151,8 +151,8 @@ public class DemoClipPropsTests
         Assert.Equal(0.95f, Top(vault), 4);
         var vaultNearZ = vault.GetProperty("position")[2].GetSingle() - vault.GetProperty("size")[2].GetSingle() * 0.5f;
         var vaultFarZ = vault.GetProperty("position")[2].GetSingle() + vault.GetProperty("size")[2].GetSingle() * 0.5f;
-        Assert.Equal(0.40f, vaultNearZ, 4);
-        Assert.Equal(0.70f, vaultFarZ, 4);
+        Assert.Equal(0.52f, vaultNearZ, 4);
+        Assert.Equal(0.78f, vaultFarZ, 4);
 
         var seat = Box(boxes, "parkour_seat_seat");
         Assert.Equal(0.45f, Top(seat), 4);

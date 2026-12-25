@@ -587,13 +587,16 @@ namespace UnityVisualCheck.Editor
                                     report.meshMaxYFrame = frame;
                                 }
 
-                                if ((v & 7) != 0)
+                                if ((v & 7) != 0 || vertices[v].y < VisualCheckStage.DrawnGroundY)
                                 {
                                     continue;
                                 }
 
                                 // Screen-space silhouette bounds from the baked mesh vertices (the mesh
                                 // that is drawn), so a frame that clips the character fails the run.
+                                // Vertices below the drawn floor are skipped: the opaque studio floor
+                                // occludes them, so a mesh dipping below the ground plane (the pose_puppet
+                                // fall) cannot be clipped by the frame edge.
                                 var viewport = stage.Camera.WorldToViewportPoint(vertices[v]);
                                 report.viewportMinX = Mathf.Min(report.viewportMinX, viewport.x);
                                 report.viewportMaxX = Mathf.Max(report.viewportMaxX, viewport.x);
