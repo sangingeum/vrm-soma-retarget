@@ -120,8 +120,10 @@ Superscripts `s`, `t` mark source and target rigs. Angles in radians internally,
 - All humanoid bones in all seven fixtures have unit scale **[DATA]**, so the pose math below is
   pure rigid motion: `W_m(b) = W_m(parent(b)) · R(A(b))`, `P(b) = P(parent(b)) + W_m(parent(b)) · t(b)`,
   where `t` is the local translation and `A` the local rotation. Node matrices are accepted by the
-  adapter (decompose to TRS; no shear) but none of the seven fixtures uses `matrix` or non-unit
-  humanoid scale.
+  adapter (decompose to TRS; no shear); the sixteen JSON values are read in their column-major
+  storage order directly — glTF column-major matches `System.Numerics.Matrix4x4`'s row-major
+  row-vector layout, so they are never transposed — and none of the seven fixtures uses `matrix`
+  or non-unit humanoid scale.
 - VRM humanoid nodes may have **non-humanoid nodes between them** **[DOC humanoid.md]**; the parent of a
   humanoid bone is its nearest humanoid ancestor in the node tree. Measured **[DATA]**: in
   `humanis-default`, `hips` sits under a non-humanoid `Root` node and the eyes sit under
@@ -1563,6 +1565,8 @@ rest identity       = max_b rotation error(b) for rest → other → rest
 
 - Use the **sign-invariant** quaternion metric (or the matrix trace form); never compare quaternion
   components directly without fixing the sign.
+- A non-finite metric value (NaN or Infinity from a non-finite pose) is mapped to
+  `double.PositiveInfinity`, so it fails every bar instead of being skipped by a comparison.
 - Cross-rig position comparison is not a valid test (§7.5): compare positions only within one rig
   (round trip or after re-encoding), or compare scaled positions with a named scale rule.
 - Where a tolerance is a test assertion, remember 5-decimal table values reconstruct rotations to
@@ -1961,7 +1965,9 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
    model file. Document the reference version in the code.
 7. **Report diagnostics, not exceptions**, for missing optional bones (Jaw, eyes, fingers, toes,
    upperChest, neck) and for dropped rotations; the validation report records which joints were
-   dropped/interpolated.
+   dropped/interpolated. The same rule covers malformed glTF input: wrong JSON types, a
+   non-object root, malformed accessors or animation channels produce named error diagnostics,
+   and cycles or multiple parents in `nodes[].children` are rejected before world transforms.
 8. **Use the four-state contact rule (E31a–d) and min-gap alignment (E32).** Report PENETRATED /
    ELEVATED / MOVING rather than only a boolean; restrict `C` to PLANTED joints (empty → no
    shift) and state the policy if WLS (E32b) is ever substituted.

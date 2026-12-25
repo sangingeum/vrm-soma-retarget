@@ -208,6 +208,33 @@ internal static class SyntheticGlb
         return root;
     }
 
+    /// <summary>Reads the JSON chunk and the BIN chunk of an existing GLB file.</summary>
+    public static JsonObject ReadGlbJson(byte[] bytes, out byte[] bin)
+    {
+        bin = Array.Empty<byte>();
+        JsonNode? json = null;
+        var total = (int)Math.Min((uint)bytes.Length, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(8)));
+        var offset = 12;
+        while (offset + 8 <= total)
+        {
+            var length = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+            var type = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset + 4));
+            offset += 8;
+            if (type == 0x4E4F534Au)
+            {
+                json = JsonNode.Parse(Encoding.UTF8.GetString(bytes, offset, length));
+            }
+            else if (type == 0x004E4942u)
+            {
+                bin = bytes.AsSpan(offset, length).ToArray();
+            }
+
+            offset = (offset + length + 3) & ~3;
+        }
+
+        return json!.AsObject();
+    }
+
     private static void WriteChunk(byte[] target, ref int offset, uint type, byte[] data)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(target.AsSpan(offset), (uint)data.Length);
