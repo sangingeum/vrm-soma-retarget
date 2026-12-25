@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
     <ProjectReference Include="../../tools/retarget-cli/RetargetCli.csproj" />
+    <ProjectReference Include="../../tools/demo-clip-checks/DemoClipChecks.csproj" />
   </ItemGroup>
 
   <ItemGroup>

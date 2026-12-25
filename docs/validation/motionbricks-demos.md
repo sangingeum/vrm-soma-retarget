@@ -239,6 +239,113 @@ clip's tucked legs pass through the vault-box volume during the leap (hands reac
 contact). No foot IK, no cloth/hair simulation, no self-intersection check: the GIFs are presentation
 renders, not a quality benchmark.
 
+## The geometric clip checks
+
+Six checks measure the motion against the props before a frame is rendered. They need only the
+clip JSON, the prop spec next to it (`<clip>.props.json`) and the three VRM fixtures, so they run
+without the model, without Unity and without a network. [`tools/demo-clip-checks`](../../tools/demo-clip-checks/README.md)
+evaluates them for the SOMA clip itself and for every character the clip is retargeted onto,
+prints PASS/FAIL with the numbers for each subject, and exits non-zero when any check fails:
+
+```sh
+dotnet run --project tools/demo-clip-checks -c Release
+```
+
+| Check | Bar | Measured as |
+| --- | --- | --- |
+| Bone centreline inside a prop | 0 frames | a frame where any bone (the segment from a joint to its parent; fingers and the SOMA hand end markers excluded) touches or enters a prop box visible on that frame |
+| Time in the air without support | at most 1.2x the ballistic time | frames where every foot joint (foot and toe, both sides) is more than 5 cm above its rest height, divided by `sqrt(2 * rise / g) + sqrt(2 * drop / g)` for the hip path over the same interval (g = 9.81 m/s^2, rise and drop from the hip height at the first and last airborne frame to the highest hip in between); the worst interval is reported |
+| Mean joint speed at a step boundary | at least 75% of the mean over the 10 frames on each side | joint speed of frame f = mean over joints of the distance to frame f+1, times fps; a step boundary is a capture that ends a generation (not `start`, not a mid-transition capture); a boundary whose 20-frame side mean is below 5 cm/s is a hold (the character is at rest) and is skipped |
+| Foot joints below rest height | at most 1 cm | deepest (rest height - joint height) over the four foot joints and all frames |
+| Hips below 90% of standing height before both feet arrive | never | after the last frame at which the hips are at standing height, every frame below 90% of the standing hip height must have all four foot joints within 5 cm of their last-frame position |
+| Hand on the vault box | at least 4 frames | frames where a hand joint is within 3 cm of the vault box top and over its footprint (grown by the same 3 cm); clips without a vault box are not applicable |
+
+The prop boxes are placed the way the sequence renderer draws them: scaled by the subject's root
+scale around its rest hips and yawed about +Y. The clip JSON stores rest-normalised SOMA rotations
+(MATH E8), so the checker decodes them in SOMA-X v0.2.0, the rest reference the clips were authored
+in (see [the authored target poses](#the-authored-target-poses)).
+
+### The current clips fail the checks
+
+Run on the committed clips, every check fails on at least one clip. Frames unless stated; the
+worst value per subject is reported, and `-` marks a check that is not applicable (no vault box).
+
+**`parkour`** (144 frames, 30 Hz)
+
+| Subject | centreline | air / ballistic | step boundary | foot dip | hips early | hand on the box |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SOMA | 41 | 2.76x (0.967 s / 0.350 s, frames 76-104) | 45.6% @ 49 | 1.9 cm (RightFoot @ 26) | 32 (108-139) | 0 (closest 0.33 m) |
+| Seed-san | 44 | 3.06x (0.900 s / 0.294 s) | 33.9% @ 49 | 1.2 cm | 32 | 0 (closest 0.17 m) |
+| humanis-default | 51 | 2.79x (1.033 s / 0.370 s) | 32.1% @ 49 | 4.8 cm | 32 | 0 (closest 0.10 m) |
+| Sakurada_Fumiriya | 40 | 2.60x (1.233 s / 0.474 s) | 36.4% @ 49 | 1.6 cm | 32 | 2 (closest 0.003 m) |
+
+**`moving_chair`** (148 frames, 30 Hz)
+
+| Subject | centreline | air / ballistic | step boundary | foot dip | hips early | hand on the box |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SOMA | 0 | - | 51.5% @ 49 | 5.3 cm (RightToes @ 127) | 26 (119-144) | - |
+| Seed-san | 0 | - | 86.9% | 3.6 cm | 26 | - |
+| humanis-default | 5 | - | 86.7% | 7.8 cm | 26 | - |
+| Sakurada_Fumiriya | 4 | - | 88.8% | 6.8 cm | 26 | - |
+
+**`pose_puppet`** (99 frames, 30 Hz)
+
+| Subject | centreline | air / ballistic | step boundary | foot dip | hips early | hand on the box |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SOMA | 0 | 7.15x (0.867 s / 0.121 s, frames 44-69) | 78.1% | 17.2 cm (LeftFoot @ 76) | 0 | - |
+| Seed-san | 0 | 7.43x (0.767 s / 0.103 s) | 60.5% | 13.5 cm | 0 | - |
+| humanis-default | 0 | 7.46x (0.133 s / 0.018 s) | 57.2% | 24.0 cm | 0 | - |
+| Sakurada_Fumiriya | 0 | 5.46x (0.567 s / 0.104 s) | 62.8% | 20.6 cm | 0 | - |
+
+What the numbers say, clip by clip:
+
+- `parkour`: the limbs pass through a prop on 40 to 51 frames of 144 (SOMA 41); the vault hangs in
+  the air for 2.6 to 3.1 times the ballistic time of the same hip rise and drop (0.97 s against
+  0.35 s on SOMA); the hand is within 3 cm of the box top on 0 frames for SOMA, Seed-san and
+  humanis-default and on 2 frames for Sakurada_Fumiriya (the closest approach, 3 mm), against a bar
+  of 4; the hips leave standing height at frame 108 and the feet are not all within 5 cm of their
+  final place until frame 140 (32 frames for every subject).
+- `moving_chair`: the step boundary at the sit (frame 49) drops to 51.5% of the side mean on SOMA;
+  the deepest foot dip is 7.8 cm; the hips pass below 90% of standing height at frame 119 while
+  the feet arrive at 144 and 145 of 147 (26 frames for every subject); the left toe passes through
+  a chair-B leg on 4-5 frames of the two larger characters.
+- `pose_puppet`: the fall and the get-up float (7.2 to 7.5 times the ballistic time on SOMA and
+  two characters, 5.5 times on Sakurada_Fumiriya); the feet go 13.5 to 24.0 cm below their rest
+  height; the step boundary at the lying pose drops to 57-63% on the characters.
+
+The checks reproduce the numbers quoted in the review of the demo clips on the same clips: 41 of
+144 SOMA frames inside a prop on `parkour` (review: 41), 0.97 s of air against 0.35 s ballistic
+(review: 0.97 s and 0.35 s), 45.6% and 51.5% at frame 49 of `parkour` and `moving_chair` (review:
+45 to 53%), a 1.9, 5.3 and 17.2 cm foot dip (review: 1.9, 5.3 and about 17 cm), and the hips below
+90% from frame 119 of `moving_chair` with the feet arriving at 144 and 145 (review: from frame
+120, feet at 144 and 145; the review's bar is 90% of the standing height, 0.9115 m, where 0.9 m is
+crossed one frame later). The three characters measure 44, 51 and 40 centreline frames on
+`parkour` where the review measured 43, 50 and 39: one frame more each, the review having
+measured the library state before the chest mapping and the finger handling changed.
+
+The clip JSONs do not record the rest reference their rest-normalised rotations were written in.
+`tools/motionbricks-demo/generate.py` writes them in SOMA-X v0.2.0, so the checker decodes them in
+that reference; the library default is now the producer T-pose, and `SourceClip.ToSomaClip` (which
+the visual clip generator uses) decodes in the default. Decoding the demo clips in the producer
+T-pose instead moves the numbers by a frame or two and about half a centimetre of foot dip (for example
+42 centreline frames on `parkour` SOMA against 41, a 17.9 cm dip on `pose_puppet` against 17.2, and
+2 centreline frames on `moving_chair` SOMA against 0); the next regeneration should either record
+the rest reference in the clip JSON or decode the demo clips in SOMA-X v0.2.0.
+
+**The rendered sequences have a mesh floor limit.** The sequence renderer
+(`tools/unity-visual-check`, `Sequence.MeshPenetrationLimit = 0.02 m`) now fails a run whose skinned
+mesh dips more than 2 cm below the ground plane: the three demo runs of 2026-12-25 reported
+`failures: []` with the mesh 0.50 m underground on `pose_puppet` (Seed-san), 0.080 m on
+`moving_chair` and 0.048 m on `parkour` (see [unity-visual.md](unity-visual.md#motionbricks-demo-gifs)).
+The synthetic check clip keeps its deliberate 2 cm root dip: that dip is a reported measurement,
+not a failure, and the limit applies to the demo sequence renderer only.
+
+**CI.** The checks run in the unit tests (`DemoClipChecksTests` on synthetic geometry,
+`DemoClipPropsTests` over the committed clips and the three fixtures) but the tool is not a
+pipeline step yet: it exits non-zero on the current clips. The step
+`dotnet run --project tools/demo-clip-checks -c Release` goes into the workflow once the clips are
+regenerated and pass.
+
 ## Honest verdict per clip
 
 - **`pose_puppet`** - the two far targets both produce a recognisable motion: a backward
@@ -257,7 +364,8 @@ sideways), so the thighs stay close together and the motion reads a little stiff
 real airborne arc with tucked knees and both hands reaching to ~1 m, and the landing goes into
 the seated pose 1.30 m ahead. Awkward: the hands come down to the same height as the box top but
 there is no contact with a real obstacle, the take-off is very fast (max 4.4 m/s hand, 412 deg/s
-toe), and the foot never penetrates the ground (lowest foot joint y = +0.006 m).
+toe), and the lowest foot joint dips 1.9 cm below its rest height (frame 26; the skinned mesh dips
+4.8 cm below the floor on humanis-default) - see [the geometric clip checks](#the-geometric-clip-checks).
 
 ## What was skipped
 

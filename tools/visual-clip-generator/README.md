@@ -97,7 +97,9 @@ Each clip has a sibling `<clip>.props.json` with the primitive prop boxes the Un
 renderer draws for it (`name`, `size`, `position`, `rotation` yaw in degrees, `visibleFrom`,
 `visibleTo`, `color`, in clip model space, metres): two chairs for `moving_chair`, a duck bar on two
 posts, a vault box and a seat for `parkour`, and none for `pose_puppet`. The boxes are visual props
-only (no contact simulation). `DemoClipPropsTests` checks the specs against the clip data.
+only (no contact simulation). `DemoClipPropsTests` checks the specs against the clip data and
+[`tools/demo-clip-checks`](../demo-clip-checks/README.md) checks the clips against the boxes
+geometrically.
 
 ## The clip has no foot IK
 

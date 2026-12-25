@@ -285,6 +285,12 @@ Seed-san / humanis-default / Sakurada_Fumiriya. The 1080p MP4s of the same rende
 are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4`, `motionbricks-moving-chair.mp4`,
 `motionbricks-parkour.mp4`.
 
+**Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
+checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
+renderer now fails a run when the skinned mesh dips more than 2 cm below the ground plane. The
+three runs above predate the limit (their framing check skipped vertices below the floor) and
+would fail it on `pose_puppet` (−0.50 m), `moving_chair` (−0.080 m) and `parkour` (−0.048 m).
+
 **Camera.** Same 30° vertical FOV, same (0.80, 0.10, 0.60) three-quarter view and same 0.98 m look
 height as the walk demo, but the target follows the root in **X and Z** (`-vcFollow xz`) because
 the clips move in x (0.73 m nominal to chair B) and z (1.02 m nominal to the parkour seat). The
