@@ -19,6 +19,11 @@ floor); root translation scaled by the hip-height ratio (E19) with the displacem
 ≤ 1e-6 m and each transfer leg's `RootScale` equal to its own hip-height ratio. Structural
 numbers are recorded, not asserted.
 
+These bars are regression tests for invertibility and consistency, not retarget accuracy:
+a rig whose rest arms hang 45° down passes them with an exact round trip. The source-relative
+metrics (segment direction error with a 6° bar, planted foot, sole, hand position) are in
+[source-metrics.md](source-metrics.md) (MATH section 11.7).
+
 ## Pair matrix [NUM]
 
 | source | target | max rot err (°) | worst joint | max FK pos err (m) | max bone-length dev | scale | max root err (m) | mapped | diagnostics |

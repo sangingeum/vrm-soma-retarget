@@ -349,6 +349,11 @@ public class CrossRigTests
         builder.AppendLine("≤ 1e-6 m and each transfer leg's `RootScale` equal to its own hip-height ratio. Structural");
         builder.AppendLine("numbers are recorded, not asserted.");
         builder.AppendLine();
+        builder.AppendLine("These bars are regression tests for invertibility and consistency, not retarget accuracy:");
+        builder.AppendLine("a rig whose rest arms hang 45° down passes them with an exact round trip. The source-relative");
+        builder.AppendLine("metrics (segment direction error with a 6° bar, planted foot, sole, hand position) are in");
+        builder.AppendLine("[source-metrics.md](source-metrics.md) (MATH section 11.7).");
+        builder.AppendLine();
 
         builder.AppendLine("## Pair matrix [NUM]");
         builder.AppendLine();

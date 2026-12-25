@@ -709,16 +709,14 @@ internal static class VrmHumanoidSkeletonBuilder
                     semantic));
             }
 
-            var determinant = Mat3.FromQuaternion(WorldRotationOf(node)).Determinant;
-            if (MathF.Abs(determinant - 1f) > 1e-3f)
-            {
-                diagnostics.Add(new Diagnostic(
-                    DiagnosticCodes.Handedness,
-                    DiagnosticSeverity.Error,
-                    $"VRM humanoid bone '{HumanoidMapping.VrmBoneName(semantic)}' has a rest rotation with determinant {determinant:0.######} (expected +1); the rig may be mirrored.",
-                    semantic));
-            }
         }
+
+        // Handedness: with +Y up and the model facing +Z, every left-side limb joint sits at
+        // greater X than its right-side counterpart in the model frame (the VRM 0.x 180-degree
+        // yaw is applied through frameRotation). A swapped or mirrored rig fails here. The
+        // determinant of a rotation built from a normalised quaternion is always +1, so the
+        // placement check is the one that can actually fire.
+        CheckHandedness(boneNodes, frameRotation, graph, diagnostics);
 
         // Nearest humanoid ancestor for every bone.
         var parentSemantic = new Dictionary<HumanoidJoint, HumanoidJoint>();
@@ -852,9 +850,10 @@ internal static class VrmHumanoidSkeletonBuilder
             }
         }
 
-        // Forward-axis check: the toe joint must sit forward (+Z) of the ankle on both feet.
-        CheckForwardAxis(boneNodes, frameRotation, graph, HumanoidJoint.LeftFoot, HumanoidJoint.LeftToes, diagnostics);
-        CheckForwardAxis(boneNodes, frameRotation, graph, HumanoidJoint.RightFoot, HumanoidJoint.RightToes, diagnostics);
+        // Forward-axis check: the toe joint must sit forward (+Z) of the ankle on both feet; a
+        // rig without toes falls back to the left/right foot placement as the facing indicator.
+        CheckForwardAxis(boneNodes, frameRotation, graph, HumanoidJoint.LeftFoot, HumanoidJoint.LeftToes, HumanoidJoint.RightFoot, diagnostics);
+        CheckForwardAxis(boneNodes, frameRotation, graph, HumanoidJoint.RightFoot, HumanoidJoint.RightToes, HumanoidJoint.LeftFoot, diagnostics);
 
         return new SkeletonDefinition(name, joints, 0, height);
     }
@@ -865,28 +864,89 @@ internal static class VrmHumanoidSkeletonBuilder
         HumanoidJoint.RightThumbDistal, HumanoidJoint.RightMiddleDistal,
     };
 
+    private static readonly (HumanoidJoint Left, HumanoidJoint Right)[] HandednessPairs =
+    {
+        (HumanoidJoint.LeftUpperArm, HumanoidJoint.RightUpperArm),
+        (HumanoidJoint.LeftLowerArm, HumanoidJoint.RightLowerArm),
+        (HumanoidJoint.LeftHand, HumanoidJoint.RightHand),
+        (HumanoidJoint.LeftUpperLeg, HumanoidJoint.RightUpperLeg),
+        (HumanoidJoint.LeftLowerLeg, HumanoidJoint.RightLowerLeg),
+        (HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot),
+    };
+
+    private static void CheckHandedness(
+        Dictionary<HumanoidJoint, int> boneNodes,
+        Quaternion frameRotation,
+        GltfNodeGraph graph,
+        List<Diagnostic> diagnostics)
+    {
+        foreach (var (left, right) in HandednessPairs)
+        {
+            if (!boneNodes.TryGetValue(left, out var leftNode) || !boneNodes.TryGetValue(right, out var rightNode))
+            {
+                continue;
+            }
+
+            var leftPosition = QuaternionMath.Rotate(graph.WorldPosition[leftNode], frameRotation);
+            var rightPosition = QuaternionMath.Rotate(graph.WorldPosition[rightNode], frameRotation);
+            if (leftPosition.X <= rightPosition.X)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.Handedness,
+                    DiagnosticSeverity.Error,
+                    $"VRM humanoid bone '{HumanoidMapping.VrmBoneName(left)}' is not to the left (+X) of '{HumanoidMapping.VrmBoneName(right)}' in the rest pose; the rig may be mirrored or face the wrong way.",
+                    left));
+            }
+        }
+    }
+
     private static void CheckForwardAxis(
         Dictionary<HumanoidJoint, int> boneNodes,
         Quaternion frameRotation,
         GltfNodeGraph graph,
         HumanoidJoint foot,
         HumanoidJoint toes,
+        HumanoidJoint oppositeFoot,
         List<Diagnostic> diagnostics)
     {
-        if (!boneNodes.TryGetValue(foot, out var footNode) || !boneNodes.TryGetValue(toes, out var toesNode))
+        if (!boneNodes.TryGetValue(foot, out var footNode))
         {
             return;
         }
 
         var footPosition = QuaternionMath.Rotate(graph.WorldPosition[footNode], frameRotation);
-        var toesPosition = QuaternionMath.Rotate(graph.WorldPosition[toesNode], frameRotation);
-        if (toesPosition.Z <= footPosition.Z)
+        if (boneNodes.TryGetValue(toes, out var toesNode))
+        {
+            var toesPosition = QuaternionMath.Rotate(graph.WorldPosition[toesNode], frameRotation);
+            if (toesPosition.Z <= footPosition.Z)
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticCodes.ForwardAxis,
+                    DiagnosticSeverity.Error,
+                    $"{HumanoidMapping.VrmBoneName(toes)} is not forward (+Z) of {HumanoidMapping.VrmBoneName(foot)} in the rest pose; the rig does not face +Z.",
+                    toes));
+            }
+
+            return;
+        }
+
+        // Without a toes joint, the left/right foot placement decides the facing: with +Y up
+        // and the model facing +Z the left foot sits at greater X than the right foot.
+        if (!boneNodes.TryGetValue(oppositeFoot, out var oppositeNode))
+        {
+            return;
+        }
+
+        var oppositePosition = QuaternionMath.Rotate(graph.WorldPosition[oppositeNode], frameRotation);
+        var isLeft = foot == HumanoidJoint.LeftFoot;
+        var correctSide = isLeft ? footPosition.X > oppositePosition.X : footPosition.X < oppositePosition.X;
+        if (!correctSide)
         {
             diagnostics.Add(new Diagnostic(
                 DiagnosticCodes.ForwardAxis,
                 DiagnosticSeverity.Error,
-                $"{HumanoidMapping.VrmBoneName(toes)} is not forward (+Z) of {HumanoidMapping.VrmBoneName(foot)} in the rest pose; the rig does not face +Z.",
-                toes));
+                $"{HumanoidMapping.VrmBoneName(foot)} is not on the correct side (+X for the left foot, -X for the right) of {HumanoidMapping.VrmBoneName(oppositeFoot)} in the rest pose; the rig does not face +Z.",
+                foot));
         }
     }
 }

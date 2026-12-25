@@ -31,6 +31,19 @@ internal static class TestRigs
     public static Skeleton ShinoSkeleton => Shino.Skeleton!;
     public static Skeleton Soma => SomaAdapter.Skeleton;
 
+    /// <summary>The canonical skeleton of one fixture file name (e.g. <c>Seed-san.vrm</c>).</summary>
+    public static Skeleton SkeletonFor(string fixtureFile) => fixtureFile switch
+    {
+        "humanis-default.vrm" => DefaultSkeleton,
+        "humanis-wick.vrm" => WickSkeleton,
+        "VRM1_Constraint_Twist_Sample.vrm" => ConstraintTwistSkeleton,
+        "Seed-san.vrm" => SeedSanSkeleton,
+        "Sendagaya_Shibu.vrm" => ShibuSkeleton,
+        "Sakurada_Fumiriya.vrm" => FumiriyaSkeleton,
+        "Sendagaya_Shino.vrm" => ShinoSkeleton,
+        _ => throw new ArgumentOutOfRangeException(nameof(fixtureFile), fixtureFile, "unknown fixture"),
+    };
+
     public static string[] PublicFixtureFiles => new[]
     {
         "VRM1_Constraint_Twist_Sample.vrm",

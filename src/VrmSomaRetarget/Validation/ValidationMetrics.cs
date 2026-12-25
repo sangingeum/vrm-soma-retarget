@@ -4,10 +4,13 @@ using VrmSomaRetarget.Canonical;
 namespace VrmSomaRetarget.Validation;
 
 /// <summary>
-/// The validation metrics of DESIGN section 4.5 / MATH section 11.4: pose reconstruction error,
-/// joint position error, bone length preservation, contact preservation and round-trip
-/// consistency. Every metric is a number in metres or degrees, reported per joint and as a
-/// maximum; tests assert the bars of <see cref="ValidationBars"/>.
+/// The within-rig validation metrics of DESIGN section 4.5 / MATH section 11.4: pose
+/// reconstruction error, joint position error, bone length preservation, contact preservation and
+/// round-trip consistency. They are regression tests for invertibility and consistency, not
+/// retarget accuracy: see <see cref="SourceRelativeMetrics"/> and MATH section 11.7 for the
+/// metrics that compare the target against the source across rigs. Every metric is a number in
+/// metres or degrees, reported per joint and as a maximum; tests assert the bars of
+/// <see cref="ValidationBars"/>.
 /// </summary>
 public static class ValidationMetrics
 {
