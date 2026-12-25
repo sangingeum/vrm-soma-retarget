@@ -87,6 +87,7 @@ anything.
 | [NVIDIA SOMA Retargeter](https://github.com/nvidia/soma-retargeter) | SOMA-skeleton BVH → humanoid **robot** CSV (Unitree G1/H2, Booster T1, AGIBot) | Apache-2.0 code; bundled motions under the NVIDIA Sample Data Evaluation License | Direction reference only: it goes SOMA → robot, not SOMA ↔ VRM. Its contact/IK ideas inform Phase 3 |
 | [NVlabs/SOMA-X](https://github.com/NVlabs/SOMA-X) | Parametric human body model with the canonical SOMA skeleton (78 public joints, 30-joint motion subset) | Apache-2.0; optional identity backends (SMPL, MANO, MHR, Anny) keep their own licences and are user-supplied | The SOMA joint names, hierarchy and conventions (Y-up, +Z forward, right-handed, metres output, centimetres native) cited in §3.2–§3.3 |
 | [MotionBricks](https://github.com/NVlabs/motionbricks) / [nvidia/MotionBricks](https://huggingface.co/nvidia/MotionBricks) | Pose-conditioned motion generation on the 30-joint SOMA skeleton | Code Apache-2.0; **weights under the NVIDIA Open Model Agreement**; bundled BONES sample motions under the NVIDIA Sample Data Evaluation License | The 30-joint list and the pose representation (joint positions + 6D rotations, SOMA model space). **Not vendored**: no weights, no sample motions |
+| [Kimodo](https://github.com/nv-tlabs/kimodo) | Text/constraint-conditioned motion generation on the SOMA 77/30-joint skeleton | Apache-2.0 | The standard T-pose rest reference (30-joint subset of `somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, commit `e1c219c`) and the NPZ rotation convention (`global_rot_mats` are T-pose-relative). **Not vendored**: no code, no demo motions |
 | [saori-eth/vrm-mixamo-retargeter](https://github.com/saori-eth/vrm-mixamo-retargeter) | Three.js library retargeting Mixamo FBX animations to VRM avatars | MIT | Prior art for the bone-map + height-scaling approach in JavaScript; not a dependency |
 | Humanis default (`humanis-default.vrm`) — home-made | VRM 1.0 character, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | Test fixture (see §5.4) |
 | Humanis Wick (`humanis-wick.vrm`) — home-made | VRM 1.0 character, 21 humanoid bones, 1.420 m, deliberately short-legged and large-headed | CC0 1.0 | Test fixture — the sparse short rig (see §5.4) |
@@ -95,9 +96,14 @@ anything.
 | VRoid Studio beta samples (`Sendagaya_Shibu.vrm`, `Sendagaya_Shino.vrm`, `Sakurada_Fumiriya.vrm`) | VRM 0.x characters, 54 humanoid bones each, 1.61596 m / 1.64522 m / 1.9214 m, T-pose, faces -Z in the file | CC0 1.0 | Test fixtures (see §5.4) |
 
 **What the SOMA-X licence allows.** SOMA-X is Apache-2.0, including the skeleton definition and
-the joint naming. We do not copy SOMA-X code or assets; we restate the joint names and
-conventions in our own adapter, with a citation. The optional identity backends (SMPL, MANO)
-are not redistributed by SOMA-X and are not used here.
+the joint naming. We do not copy SOMA-X code or assets; we restate the joint names,
+conventions and the 30-joint rest reference as data in our own adapter, with a citation. The
+optional identity backends (SMPL, MANO) are not redistributed by SOMA-X and are not used here.
+
+**What the Kimodo licence allows.** Kimodo is Apache-2.0. We carry the 30-joint subset of its
+standard T-pose skeleton asset (rest offsets and world orientations) as the default SOMA rest
+reference in `SomaAdapter`, restated as data with the source commit and SHA-256 recorded in
+MATH §1 and Appendix A; no Kimodo code and none of its demo motions are vendored here.
 
 **What another VRM of a different shape could be.** The fixture set spans 1.42 m to 1.92 m across
 both VRM versions: the home-made pair covers a synthetic sparse rig and a deliberately
@@ -350,17 +356,32 @@ LeftLeg, LeftShin, LeftFoot, LeftToeBase, RightLeg, RightShin, RightFoot, RightT
 - **In**: joint positions (30 × 3, metres, SOMA model space) and 6D rotations (30 × 6, the
   first two columns of each joint's rotation matrix in SOMA model space). The adapter
   orthonormalizes each 6D rotation to a quaternion and converts the model-space rotations to
-  local rotations on the SOMA `SkeletonDefinition` (rest pose from SOMA-X's template rig,
-  restated in our own data: the hierarchy is `Hips → Spine1 → Spine2 → Chest → Neck1 → Neck2 →
+  local rotations on the SOMA `SkeletonDefinition`. Two explicit options keep both conventions
+documented:
+  - `SomaRestReference` selects the rest pose: default `ProducerTpose` — the 30-joint subset of
+    the Kimodo standard T-pose (Apache-2.0, commit `e1c219c`): hips 1.00000 m, shin tilted
+    −4.72°, thigh −1.065° — or `SomaXv020` — the SOMA-X v0.2.0 `t_pose_world__v0.2.0`
+    reference: hips 1.01282 m, vertical shins.
+  - `SomaRotationConvention` selects how rotations are read: `Absolute` (default; SOMA-X /
+    MotionBricks joint-frame world rotations `W_m`) or `TposeRelative` (Kimodo NPZ
+    `global_rot_mats` world deltas `Δ`; rest = identity). Both yield the same `Δ_s` and the
+    same VRM pose; non-finite input is an error diagnostic with a rest fallback, and an
+    all-identity input under `Absolute` raises a `TPOSE_CONVENTION_SUSPECTED` warning.
+  The hierarchy is `Hips → Spine1 → Spine2 → Chest → Neck1 → Neck2 →
   Head`, `Chest → LeftShoulder → LeftArm → LeftForeArm → LeftHand`, `Hips → LeftLeg → LeftShin
   → LeftFoot → LeftToeBase`, mirrored right; `Jaw`, `LeftEye`, `RightEye` are children of
-  `Head`).
+  `Head`. Both rest references are restated as data in our own adapter (MATH Appendix A.1 and
+  A.2); their bone lengths agree to 0.0084 mm except the middle-finger end markers (0.17 mm).
 - **Out**: the same two arrays, written from a canonical `Pose` on the SOMA skeleton: world
-  rotations to 6D columns, joint positions from forward kinematics.
+  rotations (or world deltas for `TposeRelative`) to 6D columns, joint positions from forward
+  kinematics.
 - The foot-contact joints are `LeftFoot`, `LeftToeBase`, `RightFoot`, `RightToeBase`; the
   adapter exposes them by name for the validation layer.
-- The SOMA skeleton's rest pose is SOMA-X's T-pose; the adapter carries it as data so the
-  retarget core's rest-pose normalization has a reference on both sides.
+- The SOMA skeleton's rest pose is a selectable reference (default: the producer standard
+  T-pose; SOMA-X v0.2.0 selectable); the adapter carries both as data so the retarget core's
+  rest-pose normalization has a reference on both sides. The VRM fixtures' own shin tilt is
+  −2.6° to −3.9° (0.0° for `humanis-wick`), so the reference choice shifts a rest-pose shin by
+  up to 4.72° (MATH §3.4).
 
 ### 4.4 `RetargetCore` — transferring a pose
 
@@ -373,6 +394,10 @@ orientation `O` and its world-space orientation delta `Δ = W_m Oᵀ` (MATH §5.
 W_m,t(b) = Δ_s(b) · O_t(b)
 A_t(b) = O_t(p)ᵀ · Δ_s(p)⁻¹ · Δ_s(b) · O_t(b)   ( = O_t(p)ᵀ · N_s(b) · O_t(b) )
 ```
+
+On the SOMA side a `TposeRelative` input supplies `Δ_s` directly (Kimodo NPZ
+`global_rot_mats`); an `Absolute` input supplies `W_m,s` and the adapter forms
+`Δ_s = W_m,s O_sᵀ` (MATH §3.4).
 
 `O` is a joint's rest world orientation, `W_m` its posed world orientation, `A` its local rotation
 relative to the parent's posed frame (the node-local rotation of the glTF hierarchy), and

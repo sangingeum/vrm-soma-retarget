@@ -7,6 +7,13 @@ of [docs/MATH.md](../MATH.md) §11.0 (perceptual animation quality), and it is k
 Level 1–2 results: it measures geometry, contact and pixels in an engine, not naturalness. The
 limits of that claim are stated under ["What it shows and does not show"](#what-it-shows-and-does-not-show).
 
+**Reference note (T-001251).** The committed clip data (`tools/unity-visual-check/Assets/VisualCheckData`
+and `VisualCheckDataDemo`) was regenerated when the library's default SOMA rest reference changed
+from SOMA-X v0.2.0 to the producer standard T-pose (MATH §3.4). Rotations are unchanged; root
+translations scale with each character's hip-height ratio (+1.2–1.3%). The measurement below was
+taken with the earlier data and has not been re-run; numbers that read a world height or root
+travel shift by that amount.
+
 ## What was run
 
 | Item | Value |

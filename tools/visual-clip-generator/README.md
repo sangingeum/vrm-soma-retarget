@@ -74,7 +74,7 @@ plane, and the root sways ±1.8 cm sideways toward the stance leg.
 **There is no foot IK.** As with the check clip the stance foot is only held roughly: the
 flat-stance ankle slides about 0.04 m/s against the 0.80 m/s root speed on the SOMA skeleton, the
 heel and toe roll over their contact points, and the retargeted stride scales with each
-character's hip height (1.885 m / 2.215 m / 2.718 m of travel over the 3.0 s for Seed-san /
+character's hip height (1.909 m / 2.243 m / 2.753 m of travel over the 3.0 s for Seed-san /
 humanis-default / Sakurada_Fumiriya). The clip is procedural authoring, not motion capture and not
 model-generated.
 

@@ -63,7 +63,7 @@ public class RetargetTests
     private static void AssertRotb6DRestValues(SomaPose soma)
     {
         var rot6d = SomaAdapter.ToRotation6D(soma);
-        foreach (var (joint, printed) in AppendixA.Rotation6DByJoint)
+        foreach (var (joint, printed) in ProducerTpose.Rotation6DByJoint)
         {
             for (var k = 0; k < 6; k++)
             {
@@ -378,15 +378,15 @@ public class RetargetTests
         var def = TestRigs.DefaultSkeleton;
         var wick = TestRigs.WickSkeleton;
 
-        AssertMath.ValueNear(1.0836, Soma.HipHeight / def.HipHeight, 1e-4, "sigma default -> SOMA");
-        AssertMath.ValueNear(1.7462, Soma.HipHeight / wick.HipHeight, 1e-4, "sigma wick -> SOMA");
+        AssertMath.ValueNear(1.069911, Soma.HipHeight / def.HipHeight, 1e-4, "sigma default -> SOMA");
+        AssertMath.ValueNear(1.724138, Soma.HipHeight / wick.HipHeight, 1e-4, "sigma wick -> SOMA");
         AssertMath.ValueNear(0.6205, wick.HipHeight / def.HipHeight, 1e-4, "sigma default -> wick");
 
         // Height-ratio scaling would leave the limbs short: SOMA height 1.7717 to HeadEnd.
         var heightRatioDefault = SomaAdapter.ReferenceHeight / def.Definition.Height;
         var heightRatioWick = SomaAdapter.ReferenceHeight / wick.Definition.Height;
-        AssertMath.ValueNear(1.0401, heightRatioDefault, 1e-4, "height ratio default -> SOMA");
-        AssertMath.ValueNear(1.2477, heightRatioWick, 1e-4, "height ratio wick -> SOMA");
+        AssertMath.ValueNear(1.032587, heightRatioDefault, 1e-4, "height ratio default -> SOMA");
+        AssertMath.ValueNear(1.23869, heightRatioWick, 1e-4, "height ratio wick -> SOMA");
 
         var somaLeg = Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftLowerLeg)) + Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftFoot));
         var somaArm = Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftLowerArm)) + Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftHand));
@@ -398,10 +398,10 @@ public class RetargetTests
         var wickLeg = wick.BoneLength(wick.IndexOf(HumanoidJoint.LeftLowerLeg)) + wick.BoneLength(wick.IndexOf(HumanoidJoint.LeftFoot));
         var wickArm = wick.BoneLength(wick.IndexOf(HumanoidJoint.LeftLowerArm)) + wick.BoneLength(wick.IndexOf(HumanoidJoint.LeftHand));
 
-        AssertMath.ValueNear(-0.075, heightRatioDefault * defaultLeg / somaLeg - 1.0, 0.002, "default leg shortfall under height scaling");
-        AssertMath.ValueNear(-0.179, heightRatioDefault * defaultArm / somaArm - 1.0, 0.002, "default arm shortfall under height scaling");
-        AssertMath.ValueNear(-0.263, heightRatioWick * wickLeg / somaLeg - 1.0, 0.002, "wick leg shortfall under height scaling");
-        AssertMath.ValueNear(-0.151, heightRatioWick * wickArm / somaArm - 1.0, 0.002, "wick arm shortfall under height scaling");
+        AssertMath.ValueNear(-0.082, heightRatioDefault * defaultLeg / somaLeg - 1.0, 0.002, "default leg shortfall under height scaling");
+        AssertMath.ValueNear(-0.185, heightRatioDefault * defaultArm / somaArm - 1.0, 0.002, "default arm shortfall under height scaling");
+        AssertMath.ValueNear(-0.269, heightRatioWick * wickLeg / somaLeg - 1.0, 0.002, "wick leg shortfall under height scaling");
+        AssertMath.ValueNear(-0.157, heightRatioWick * wickArm / somaArm - 1.0, 0.002, "wick arm shortfall under height scaling");
 
         // Segment ratios default -> SOMA.
         AssertMath.ValueNear(1.2036, Soma.LimbLengthRatio(def, HumanoidJoint.LeftLowerLeg), 1e-4, "thigh ratio");
@@ -409,17 +409,17 @@ public class RetargetTests
         AssertMath.ValueNear(1.2815, Soma.LimbLengthRatio(def, HumanoidJoint.LeftLowerArm), 1e-4, "upper arm ratio");
         AssertMath.ValueNear(1.2517, Soma.LimbLengthRatio(def, HumanoidJoint.LeftHand), 1e-4, "forearm ratio");
 
-        // A 0.30 m root displacement on wick maps to 0.52386 m on SOMA; the rest hips height maps to 1.01282 m.
+        // A 0.30 m root displacement on wick maps to 0.51724 m on SOMA; the rest hips height maps to 1.0 m (producer T-pose).
         var wickRest = wick.RestPose();
         var moved = new Pose((Quaternion[])wickRest.LocalRotations.Clone(), wickRest.RootTranslation + new Vector3(0.30f, 0f, 0f));
         var toSoma = RetargetCore.Transfer(moved, wick, Soma);
         var displacement = toSoma.Pose.RootTranslation - Soma.RestPosition(Soma.RootIndex);
-        AssertMath.VectorNear(new Vector3(0.52386f, 0f, 0f), displacement, 1e-3f, "wick root displacement on SOMA");
+        AssertMath.VectorNear(new Vector3(0.51724f, 0f, 0f), displacement, 1e-3f, "wick root displacement on SOMA");
         AssertMath.ValueNear(Soma.RestPosition(Soma.RootIndex).Y, toSoma.Pose.RootTranslation.Y, 1e-4, "SOMA rest hips height");
-        AssertMath.ValueNear(1.7462, toSoma.RootScale, 1e-4, "reported root scale");
+        AssertMath.ValueNear(1.724138, toSoma.RootScale, 1e-4, "reported root scale");
 
         var restToSoma = RetargetCore.Transfer(wickRest, wick, Soma);
-        AssertMath.ValueNear(1.01282, restToSoma.Pose.RootTranslation.Y, 1e-4, "rest hip height maps to the SOMA rest height");
+        AssertMath.ValueNear(1.0, restToSoma.Pose.RootTranslation.Y, 1e-4, "rest hip height maps to the SOMA rest height");
     }
 
     private static void AssertAnglesMatch(Quaternion[] source, Quaternion[] target, int sourceIndex, int targetIndex, double toleranceDegrees, string what)

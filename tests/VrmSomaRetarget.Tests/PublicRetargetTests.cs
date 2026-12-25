@@ -68,7 +68,7 @@ public class PublicRetargetTests
     private static void AssertRotb6DRestValues(SomaPose soma)
     {
         var rot6d = SomaAdapter.ToRotation6D(soma);
-        foreach (var (joint, printed) in AppendixA.Rotation6DByJoint)
+        foreach (var (joint, printed) in ProducerTpose.Rotation6DByJoint)
         {
             for (var k = 0; k < 6; k++)
             {
@@ -370,15 +370,15 @@ public class PublicRetargetTests
         var shortRig = TestRigs.SeedSanSkeleton;
         var tallRig = TestRigs.FumiriyaSkeleton;
 
-        AssertMath.ValueNear(1.27306, Soma.HipHeight / shortRig.HipHeight, 1e-4, "sigma Seed-san -> SOMA");
-        AssertMath.ValueNear(0.88298, Soma.HipHeight / tallRig.HipHeight, 1e-4, "sigma Fumiriya -> SOMA");
+        AssertMath.ValueNear(1.256945, Soma.HipHeight / shortRig.HipHeight, 1e-4, "sigma Seed-san -> SOMA");
+        AssertMath.ValueNear(0.871802, Soma.HipHeight / tallRig.HipHeight, 1e-4, "sigma Fumiriya -> SOMA");
         AssertMath.ValueNear(1.44178, tallRig.HipHeight / shortRig.HipHeight, 1e-4, "sigma Seed-san -> Fumiriya");
 
-        // Height-ratio scaling would leave the limbs wrong: SOMA height 1.7717 to HeadEnd.
+        // Height-ratio scaling would leave the limbs wrong: SOMA height 1.75894 to HeadEnd.
         var heightRatioSeed = SomaAdapter.ReferenceHeight / shortRig.Definition.Height;
         var heightRatioTall = SomaAdapter.ReferenceHeight / tallRig.Definition.Height;
-        AssertMath.ValueNear(1.12123, heightRatioSeed, 1e-4, "height ratio Seed-san -> SOMA");
-        AssertMath.ValueNear(0.92209, heightRatioTall, 1e-4, "height ratio Fumiriya -> SOMA");
+        AssertMath.ValueNear(1.113156, heightRatioSeed, 1e-4, "height ratio Seed-san -> SOMA");
+        AssertMath.ValueNear(0.915448, heightRatioTall, 1e-4, "height ratio Fumiriya -> SOMA");
 
         var somaLeg = Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftLowerLeg)) + Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftFoot));
         var somaArm = Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftLowerArm)) + Soma.BoneLength(Soma.IndexOf(HumanoidJoint.LeftHand));
@@ -390,10 +390,10 @@ public class PublicRetargetTests
         var tallLeg = tallRig.BoneLength(tallRig.IndexOf(HumanoidJoint.LeftLowerLeg)) + tallRig.BoneLength(tallRig.IndexOf(HumanoidJoint.LeftFoot));
         var tallArm = tallRig.BoneLength(tallRig.IndexOf(HumanoidJoint.LeftLowerArm)) + tallRig.BoneLength(tallRig.IndexOf(HumanoidJoint.LeftHand));
 
-        AssertMath.ValueNear(-0.042, heightRatioSeed * seedLeg / somaLeg - 1.0, 0.002, "Seed-san leg shortfall under height scaling");
-        AssertMath.ValueNear(-0.046, heightRatioSeed * seedArm / somaArm - 1.0, 0.002, "Seed-san arm shortfall under height scaling");
-        AssertMath.ValueNear(0.061, heightRatioTall * tallLeg / somaLeg - 1.0, 0.002, "Fumiriya leg excess under height scaling");
-        AssertMath.ValueNear(-0.226, heightRatioTall * tallArm / somaArm - 1.0, 0.002, "Fumiriya arm shortfall under height scaling");
+        AssertMath.ValueNear(-0.049, heightRatioSeed * seedLeg / somaLeg - 1.0, 0.002, "Seed-san leg shortfall under height scaling");
+        AssertMath.ValueNear(-0.053, heightRatioSeed * seedArm / somaArm - 1.0, 0.002, "Seed-san arm shortfall under height scaling");
+        AssertMath.ValueNear(0.053, heightRatioTall * tallLeg / somaLeg - 1.0, 0.002, "Fumiriya leg excess under height scaling");
+        AssertMath.ValueNear(-0.231, heightRatioTall * tallArm / somaArm - 1.0, 0.002, "Fumiriya arm shortfall under height scaling");
 
         // Segment ratios Seed-san -> SOMA.
         AssertMath.ValueNear(1.26227, Soma.LimbLengthRatio(shortRig, HumanoidJoint.LeftLowerLeg), 1e-4, "thigh ratio");
@@ -401,17 +401,17 @@ public class PublicRetargetTests
         AssertMath.ValueNear(1.12670, Soma.LimbLengthRatio(shortRig, HumanoidJoint.LeftLowerArm), 1e-4, "upper arm ratio");
         AssertMath.ValueNear(1.23186, Soma.LimbLengthRatio(shortRig, HumanoidJoint.LeftHand), 1e-4, "forearm ratio");
 
-        // A 0.30 m root displacement on the tall VRM 0.x rig maps to 0.26489 m on SOMA; the rest hips height maps to 1.01282 m.
+        // A 0.30 m root displacement on the tall VRM 0.x rig maps to 0.26154 m on SOMA; the rest hips height maps to 1.0 m (producer T-pose).
         var tallRest = tallRig.RestPose();
         var moved = new Pose((Quaternion[])tallRest.LocalRotations.Clone(), tallRest.RootTranslation + new Vector3(0.30f, 0f, 0f));
         var toSoma = RetargetCore.Transfer(moved, tallRig, Soma);
         var displacement = toSoma.Pose.RootTranslation - Soma.RestPosition(Soma.RootIndex);
-        AssertMath.VectorNear(new Vector3(0.26489f, 0f, 0f), displacement, 1e-3f, "Fumiriya root displacement on SOMA");
+        AssertMath.VectorNear(new Vector3(0.26154f, 0f, 0f), displacement, 1e-3f, "Fumiriya root displacement on SOMA");
         AssertMath.ValueNear(Soma.RestPosition(Soma.RootIndex).Y, toSoma.Pose.RootTranslation.Y, 1e-4, "SOMA rest hips height");
-        AssertMath.ValueNear(0.88298, toSoma.RootScale, 1e-4, "reported root scale");
+        AssertMath.ValueNear(0.871802, toSoma.RootScale, 1e-4, "reported root scale");
 
         var restToSoma = RetargetCore.Transfer(tallRest, tallRig, Soma);
-        AssertMath.ValueNear(1.01282, restToSoma.Pose.RootTranslation.Y, 1e-4, "rest hip height maps to the SOMA rest height");
+        AssertMath.ValueNear(1.0, restToSoma.Pose.RootTranslation.Y, 1e-4, "rest hip height maps to the SOMA rest height");
     }
 
     private static void AssertAnglesMatch(Quaternion[] source, Quaternion[] target, int sourceIndex, int targetIndex, double toleranceDegrees, string what)

@@ -53,6 +53,8 @@ public static class DiagnosticCodes
     // SOMA adapter.
     public const string Degenerate6D = "SOMA_DEGENERATE_6D";
     public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE";
+    public const string SomaNonFinitePose = "SOMA_NON_FINITE_POSE";
+    public const string TposeConventionSuspected = "SOMA_TPOSE_CONVENTION_SUSPECTED";
 
     // Retarget core.
     public const string DroppedJoint = "RETARGET_DROPPED_JOINT";

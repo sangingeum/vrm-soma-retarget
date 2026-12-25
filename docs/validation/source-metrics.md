@@ -36,41 +36,41 @@ FK consistency, bone-length and round-trip bars are regression tests for inverti
 
 | clip | fixture | frames | max segment err (deg) | worst segment | planted height err (mm) | planted drift (mm) | source drift (mm) | planted joint-frames | intervals | lowest sole min (mm) | lowest sole max (mm) | hand err (arm lengths) |
 | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| soma_walk_demo | humanis-default | 91 | 4.735 | RightLowerArm->RightHand | 4.35 | 10.24 | 8.25 | 56 | 8 | -5.6 | 16.1 | 0.158 |
-| soma_walk_demo | humanis-wick | 91 | 0.001 | LeftLowerArm->LeftHand | 1.52 | 9.42 | 8.25 | 56 | 8 | 1.3 | 4.3 | 0.099 |
-| soma_walk_demo | VRM1_Constraint_Twist_Sample | 91 | 3.441 | RightLowerLeg->RightFoot | 6.46 | 8.41 | 8.25 | 56 | 8 | -5.2 | 15.9 | 0.127 |
-| soma_walk_demo | Seed-san | 91 | 2.616 | RightLowerLeg->RightFoot | 4.05 | 14.27 | 8.25 | 56 | 8 | 0.9 | 13.9 | 0.107 |
-| soma_walk_demo | Sendagaya_Shibu | 91 | 4.721 | LeftLowerArm->LeftHand | 4.79 | 8.11 | 8.25 | 56 | 8 | -5.3 | 17.3 | 0.160 |
-| soma_walk_demo | Sakurada_Fumiriya | 91 | 4.746 | LeftLowerArm->LeftHand | 7.15 | 13.03 | 8.25 | 56 | 8 | -6.2 | 22.0 | 0.145 |
-| soma_walk_demo | Sendagaya_Shino | 91 | 4.721 | LeftLowerArm->LeftHand | 5.11 | 8.42 | 8.25 | 56 | 8 | -5.5 | 17.8 | 0.160 |
-| pose_puppet | humanis-default | 99 | 4.735 | RightLowerArm->RightHand | 0.72 | 18.11 | 19.86 | 19 | 4 | -240.0 | 70.5 | 0.158 |
-| pose_puppet | humanis-wick | 99 | 0.001 | RightLowerArm->RightHand | 2.97 | 11.94 | 19.86 | 19 | 4 | -103.4 | 108.3 | 0.090 |
-| pose_puppet | VRM1_Constraint_Twist_Sample | 99 | 3.441 | LeftLowerLeg->LeftFoot | 0.78 | 17.12 | 19.86 | 19 | 4 | -231.7 | 101.8 | 0.118 |
-| pose_puppet | Seed-san | 99 | 2.616 | RightLowerLeg->RightFoot | 3.18 | 15.46 | 19.86 | 19 | 4 | -135.2 | 171.5 | 0.103 |
-| pose_puppet | Sendagaya_Shibu | 99 | 4.721 | LeftLowerArm->LeftHand | 0.82 | 17.98 | 19.86 | 19 | 4 | -226.6 | 102.2 | 0.160 |
-| pose_puppet | Sakurada_Fumiriya | 99 | 4.746 | LeftLowerArm->LeftHand | 1.41 | 23.98 | 19.86 | 19 | 4 | -205.6 | 141.1 | 0.148 |
-| pose_puppet | Sendagaya_Shino | 99 | 4.721 | LeftLowerArm->LeftHand | 0.75 | 18.51 | 19.86 | 19 | 4 | -231.0 | 104.2 | 0.160 |
-| moving_chair | humanis-default | 148 | 4.735 | RightLowerArm->RightHand | 47.59 | 56.06 | 55.04 | 329 | 17 | -77.9 | 0.5 | 0.159 |
-| moving_chair | humanis-wick | 148 | 0.001 | RightUpperArm->RightLowerArm | 19.09 | 31.82 | 55.04 | 329 | 17 | -30.9 | 12.4 | 0.090 |
-| moving_chair | VRM1_Constraint_Twist_Sample | 148 | 3.441 | RightLowerLeg->RightFoot | 42.92 | 43.54 | 55.04 | 329 | 17 | -57.0 | 0.6 | 0.128 |
-| moving_chair | Seed-san | 148 | 2.616 | RightLowerLeg->RightFoot | 17.58 | 42.13 | 55.04 | 329 | 17 | -36.1 | 8.0 | 0.106 |
-| moving_chair | Sendagaya_Shibu | 148 | 4.721 | LeftLowerArm->LeftHand | 43.11 | 50.93 | 55.04 | 329 | 17 | -71.8 | 0.5 | 0.161 |
-| moving_chair | Sakurada_Fumiriya | 148 | 4.746 | LeftLowerArm->LeftHand | 24.59 | 74.23 | 55.04 | 329 | 17 | -67.9 | 19.5 | 0.145 |
-| moving_chair | Sendagaya_Shino | 148 | 4.721 | LeftLowerArm->LeftHand | 41.44 | 49.20 | 55.04 | 329 | 17 | -72.4 | 0.6 | 0.161 |
-| parkour | humanis-default | 144 | 4.735 | RightLowerArm->RightHand | 36.16 | 50.95 | 77.23 | 149 | 19 | -47.9 | 452.7 | 0.158 |
-| parkour | humanis-wick | 144 | 0.001 | LeftUpperArm->LeftLowerArm | 14.68 | 45.92 | 77.23 | 149 | 19 | -8.2 | 295.5 | 0.090 |
-| parkour | VRM1_Constraint_Twist_Sample | 144 | 3.441 | LeftLowerLeg->LeftFoot | 26.63 | 44.29 | 77.23 | 149 | 19 | -43.4 | 446.9 | 0.140 |
-| parkour | Seed-san | 144 | 2.616 | RightLowerLeg->RightFoot | 28.57 | 31.81 | 77.23 | 149 | 19 | -11.6 | 411.9 | 0.105 |
-| parkour | Sendagaya_Shibu | 144 | 4.721 | LeftLowerArm->LeftHand | 27.95 | 41.54 | 77.23 | 149 | 19 | -43.6 | 445.8 | 0.161 |
-| parkour | Sakurada_Fumiriya | 144 | 4.746 | LeftLowerArm->LeftHand | 39.53 | 122.08 | 77.23 | 149 | 19 | -16.1 | 612.6 | 0.142 |
-| parkour | Sendagaya_Shino | 144 | 4.721 | LeftLowerArm->LeftHand | 28.51 | 44.97 | 77.23 | 149 | 19 | -42.0 | 461.7 | 0.161 |
+| soma_walk_demo | humanis-default | 91 | 4.729 | RightLowerArm->RightHand | 3.99 | 10.82 | 9.61 | 56 | 8 | -5.9 | 15.9 | 0.158 |
+| soma_walk_demo | humanis-wick | 91 | 4.722 | LeftLowerLeg->LeftFoot | 6.14 | 8.38 | 9.61 | 56 | 8 | 1.2 | 4.1 | 0.099 |
+| soma_walk_demo | VRM1_Constraint_Twist_Sample | 91 | 1.281 | LeftLowerLeg->LeftFoot | 1.94 | 8.38 | 9.61 | 56 | 8 | -5.5 | 15.7 | 0.127 |
+| soma_walk_demo | Seed-san | 91 | 2.107 | RightLowerLeg->RightFoot | 3.28 | 12.65 | 9.61 | 56 | 8 | 0.7 | 13.6 | 0.107 |
+| soma_walk_demo | Sendagaya_Shibu | 91 | 4.715 | LeftLowerArm->LeftHand | 3.60 | 8.50 | 9.61 | 56 | 8 | -5.6 | 17.0 | 0.160 |
+| soma_walk_demo | Sakurada_Fumiriya | 91 | 4.740 | LeftLowerArm->LeftHand | 3.49 | 11.79 | 9.61 | 56 | 8 | -6.6 | 21.7 | 0.145 |
+| soma_walk_demo | Sendagaya_Shino | 91 | 4.715 | LeftLowerArm->LeftHand | 3.42 | 8.70 | 9.61 | 56 | 8 | -5.8 | 17.5 | 0.160 |
+| pose_puppet | humanis-default | 99 | 4.729 | RightLowerArm->RightHand | 1.42 | 18.18 | 20.07 | 20 | 4 | -248.5 | 60.3 | 0.158 |
+| pose_puppet | humanis-wick | 99 | 4.722 | LeftLowerLeg->LeftFoot | 1.88 | 12.38 | 20.07 | 20 | 4 | -108.5 | 102.0 | 0.090 |
+| pose_puppet | VRM1_Constraint_Twist_Sample | 99 | 1.281 | LeftLowerLeg->LeftFoot | 1.09 | 17.19 | 20.07 | 20 | 4 | -239.9 | 92.0 | 0.118 |
+| pose_puppet | Seed-san | 99 | 2.107 | RightLowerLeg->RightFoot | 2.47 | 17.60 | 20.07 | 20 | 4 | -142.4 | 162.8 | 0.103 |
+| pose_puppet | Sendagaya_Shibu | 99 | 4.715 | LeftLowerArm->LeftHand | 1.10 | 18.05 | 20.07 | 20 | 4 | -234.8 | 92.2 | 0.160 |
+| pose_puppet | Sakurada_Fumiriya | 99 | 4.740 | LeftLowerArm->LeftHand | 2.56 | 24.07 | 20.07 | 20 | 4 | -216.0 | 128.6 | 0.148 |
+| pose_puppet | Sendagaya_Shino | 99 | 4.715 | LeftLowerArm->LeftHand | 1.34 | 18.58 | 20.07 | 20 | 4 | -239.5 | 94.0 | 0.160 |
+| moving_chair | humanis-default | 148 | 4.729 | RightLowerArm->RightHand | 46.63 | 61.10 | 56.26 | 330 | 19 | -81.4 | 0.5 | 0.159 |
+| moving_chair | humanis-wick | 148 | 4.722 | LeftLowerLeg->LeftFoot | 18.97 | 30.73 | 56.26 | 330 | 19 | -32.5 | 9.3 | 0.090 |
+| moving_chair | VRM1_Constraint_Twist_Sample | 148 | 1.281 | LeftLowerLeg->LeftFoot | 41.54 | 48.39 | 56.26 | 330 | 19 | -60.5 | 0.6 | 0.128 |
+| moving_chair | Seed-san | 148 | 2.107 | LeftLowerLeg->LeftFoot | 13.63 | 36.63 | 56.26 | 330 | 19 | -38.3 | 3.6 | 0.106 |
+| moving_chair | Sendagaya_Shibu | 148 | 4.715 | LeftLowerArm->LeftHand | 41.79 | 55.83 | 56.26 | 330 | 19 | -75.3 | 0.5 | 0.161 |
+| moving_chair | Sakurada_Fumiriya | 148 | 4.740 | LeftLowerArm->LeftHand | 20.35 | 66.21 | 56.26 | 330 | 19 | -72.1 | 13.2 | 0.145 |
+| moving_chair | Sendagaya_Shino | 148 | 4.715 | LeftLowerArm->LeftHand | 40.54 | 54.22 | 56.26 | 330 | 19 | -76.0 | 0.5 | 0.161 |
+| parkour | humanis-default | 144 | 4.729 | RightLowerArm->RightHand | 52.99 | 26.31 | 47.16 | 123 | 18 | -52.9 | 454.6 | 0.158 |
+| parkour | humanis-wick | 144 | 4.722 | LeftLowerLeg->LeftFoot | 11.87 | 27.79 | 47.16 | 123 | 18 | -8.6 | 296.7 | 0.090 |
+| parkour | VRM1_Constraint_Twist_Sample | 144 | 1.281 | LeftLowerLeg->LeftFoot | 42.22 | 27.12 | 47.16 | 123 | 18 | -48.3 | 448.8 | 0.140 |
+| parkour | Seed-san | 144 | 2.107 | LeftLowerLeg->LeftFoot | 12.13 | 28.19 | 47.16 | 123 | 18 | -12.1 | 413.6 | 0.105 |
+| parkour | Sendagaya_Shibu | 144 | 4.715 | LeftLowerArm->LeftHand | 44.55 | 26.32 | 47.16 | 123 | 18 | -48.5 | 447.7 | 0.161 |
+| parkour | Sakurada_Fumiriya | 144 | 4.740 | LeftLowerArm->LeftHand | 17.89 | 76.16 | 47.16 | 123 | 18 | -16.7 | 614.9 | 0.142 |
+| parkour | Sendagaya_Shino | 144 | 4.715 | LeftLowerArm->LeftHand | 42.29 | 27.18 | 47.16 | 123 | 18 | -47.0 | 463.6 | 0.161 |
 
 All 28 rows pass the 6 degree segment-direction bar. Worst rows:
 
-- Segment direction: 4.746 deg on soma_walk_demo / Sakurada_Fumiriya (LeftLowerArm->LeftHand).
-- Planted-foot height error: 47.59 mm on moving_chair / humanis-default.
-- Planted-foot drift: 122.08 mm on parkour / Sakurada_Fumiriya (source drift 77.23 mm).
-- Lowest sole gap: -240.0 mm on pose_puppet / humanis-default; highest lowest point 612.6 mm on parkour / Sakurada_Fumiriya.
+- Segment direction: 4.740 deg on soma_walk_demo / Sakurada_Fumiriya (LeftLowerArm->LeftHand).
+- Planted-foot height error: 52.99 mm on parkour / humanis-default.
+- Planted-foot drift: 76.16 mm on parkour / Sakurada_Fumiriya (source drift 47.16 mm).
+- Lowest sole gap: -248.5 mm on pose_puppet / humanis-default; highest lowest point 614.9 mm on parkour / Sakurada_Fumiriya.
 - Hand position relative to the body: 0.161 arm lengths on moving_chair / Sendagaya_Shino.
 
 The planted-foot, lowest-sole and hand metrics are measured and reported without a pass bar in v0.1
@@ -85,12 +85,12 @@ against the same skeleton in its T-pose:
 
 | rig | max arm segment err (deg) | max leg segment err (deg) | max segment err (deg) | passes 6 deg bar |
 | --- | ---: | ---: | ---: | --- |
-| VRM1_Constraint_Twist_Sample T-pose | 0.101 | 3.441 | 3.441 | yes |
-| same skeleton, 45 deg A-pose | 45.000 | 3.441 | 45.000 | no |
+| VRM1_Constraint_Twist_Sample T-pose | 0.105 | 1.281 | 1.281 | yes |
+| same skeleton, 45 deg A-pose | 45.000 | 1.281 | 45.000 | no |
 
 A-pose arm segments, per segment: left upper arm 45.000 deg, left forearm
 45.000 deg, right upper arm 45.000 deg, right forearm 45.000 deg.
-The within-rig round trip of the A-pose result still passes the old bars (rotation error 2.28e-5 deg, Passes() = true): that
+The within-rig round trip of the A-pose result still passes the old bars (rotation error 1.80e-5 deg, Passes() = true): that
 is the gap the source-relative metric closes. This case is measured on the raw A-pose skeleton, bypassing
 the adapter: the adapter re-poses a limb segment that rests more than 10 degrees from the T-pose before
 any transfer (MATH section 5.4), and the same synthetic rig read through VrmAdapter reaches 0.101 deg

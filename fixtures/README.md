@@ -95,9 +95,14 @@ the normal test suite and fails if a profile and its fixture disagree.
 
 ## SOMA side
 
-The SOMA side needs no file: the SOMA 30-joint rest pose (SOMA-X `t_pose_world__v0.2.0` world
-orientations with the 30-joint BVH offsets) is carried as data in `SomaAdapter`, and the
-synthetic SOMA poses used by the tests are authored in code.
+The SOMA side needs no file: both SOMA 30-joint rest references are carried as data in
+`SomaAdapter` (MATH Appendix A): the default is the producer standard T-pose (Kimodo
+`somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, Apache-2.0, commit
+`e1c219c`: hips 1.00000 m, shin tilt −4.72°, thigh −1.065°), and SOMA-X `t_pose_world__v0.2.0`
+with the SOMA-X 30-joint offsets is selectable (`SomaRestReference.SomaXv020`: hips 1.01282 m,
+vertical shins). The rotation convention is explicit too (`SomaRotationConvention.Absolute`
+default, or `.TposeRelative` for Kimodo NPZ `global_rot_mats`). The synthetic SOMA poses used by
+the tests are authored in code.
 
 ## More characters
 
