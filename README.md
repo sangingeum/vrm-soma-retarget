@@ -81,8 +81,8 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
   Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
-  Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame)
-  Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion)
+  Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip
+  Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip
   Validation/                metrics, pass bars, contact rules, ground alignment
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
@@ -118,7 +118,15 @@ using VrmSomaRetarget.Retarget;
 using VrmSomaRetarget.Soma;
 using VrmSomaRetarget.Vrm;
 using VrmSomaRetarget.Vrma;
+```
 
+For a sequence, wrap the frames in a `SomaClip` (poses at a frame rate, with optional contact
+labels, phases and captures), transfer every frame with `TransferClip.Transfer(clip, vrm)` and
+export the result with `VrmaExporter.Export(vrm, clipResult)`. The clip result keeps every
+joint's quaternion sign continuous across frames and reports diagnostics once per clip, with
+the first frame and occurrence count.
+
+```csharp
 // 1. Read a VRM avatar (1.0 or 0.x): the humanoid bone map and the rest pose become a canonical skeleton.
 var avatar = VrmAdapter.ReadFile("fixtures/Seed-san/Seed-san.vrm");
 Skeleton vrm = avatar.Skeleton!;                      // avatar.Diagnostics names what was missing

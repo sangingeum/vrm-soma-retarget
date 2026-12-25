@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Mapping;
+using VrmSomaRetarget.Retarget;
 using VrmSomaRetarget.Vrm;
 
 namespace VrmSomaRetarget.Vrma;
@@ -41,6 +42,17 @@ public static class VrmaExporter
     {
         ArgumentNullException.ThrowIfNull(pose);
         return Export(vrmSkeleton, new[] { pose }, DefaultSampleRateHz);
+    }
+
+    /// <summary>
+    /// Exports a transferred clip at its own frame rate: each frame is a target pose already
+    /// made sign-continuous by <see cref="TransferClip"/>; the exporter re-applies the same sign
+    /// continuity to the normalized values it writes.
+    /// </summary>
+    public static byte[] Export(Skeleton vrmSkeleton, TransferClipResult clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        return Export(vrmSkeleton, clip.Poses, clip.Fps);
     }
 
     /// <summary>Exports a clip of poses sampled at <paramref name="sampleRateHz"/>.</summary>
@@ -91,6 +103,11 @@ public static class VrmaExporter
             }
         }
 
+        // Normalize and make every joint sign-continuous across frames: q and -q are the same
+        // rotation, but consecutive samples must take the shorter arc so per-component players
+        // interpolate correctly. The first frame keeps its sign.
+        var continuous = QuaternionSignContinuity.Apply(samples);
+
         // Every exported joint must be a VRM 1.0 humanoid bone; the eye bones are not part of a
         // VRMA humanoid map or animation.
         var nodeOfJoint = new int[count];
@@ -137,7 +154,7 @@ public static class VrmaExporter
             var values = new float[samples.Count * 4];
             for (var k = 0; k < samples.Count; k++)
             {
-                var q = QuaternionMath.Normalize(samples[k].LocalRotations[joint]);
+                var q = continuous[k].LocalRotations[joint];
                 values[k * 4] = q.X;
                 values[k * 4 + 1] = q.Y;
                 values[k * 4 + 2] = q.Z;
@@ -150,9 +167,9 @@ public static class VrmaExporter
         var translationValues = new float[samples.Count * 3];
         for (var k = 0; k < samples.Count; k++)
         {
-            translationValues[k * 3] = samples[k].RootTranslation.X;
-            translationValues[k * 3 + 1] = samples[k].RootTranslation.Y;
-            translationValues[k * 3 + 2] = samples[k].RootTranslation.Z;
+            translationValues[k * 3] = continuous[k].RootTranslation.X;
+            translationValues[k * 3 + 1] = continuous[k].RootTranslation.Y;
+            translationValues[k * 3 + 2] = continuous[k].RootTranslation.Z;
         }
 
         var translationAccessor = builder.AddAccessor(translationValues, 3);
@@ -311,6 +328,14 @@ public static class VrmaExporter
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         File.WriteAllBytes(path, Export(vrmSkeleton, pose));
+    }
+
+    /// <summary>Exports a transferred clip and writes it to <paramref name="path"/>.</summary>
+    public static void WriteFile(string path, Skeleton vrmSkeleton, TransferClipResult clip)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(clip);
+        File.WriteAllBytes(path, Export(vrmSkeleton, clip));
     }
 
     private static void WriteVector(Utf8JsonWriter writer, string property, Vector3 v)

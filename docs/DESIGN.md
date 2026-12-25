@@ -413,8 +413,20 @@ degrees between VRM and SOMA (MATH §5.3); it is not used. **The order of multip
 whole content of the formula.** The test suite pins the convention with a known-answer test
 (MATH §12.5 T5(b)): a single root bone with source rest identity and source local rotation
 `A_s = Rx(90°)` on a target whose rest is `Rz(90°)` gives `A_t = Rx(90°)·Rz(90°)` — world delta
-`Rx(90°)` — not `Rz(90°)·Rx(90°)`. Quaternions are normalized; sign continuity between consecutive
-clip frames is specified in MATH §8.2 and is a clip-API concern, not part of the single-pose core.
+`Rx(90°)` — not `Rz(90°)·Rx(90°)`. Quaternions are normalized; the single-pose core leaves each
+quaternion's sign free. Sign continuity between consecutive clip frames is implemented by the
+clip API described next (MATH §8.2).
+
+**Clip API (`SomaClip`, `TransferClip`).** `SomaClip` is an ordered list of SOMA poses at a frame
+rate, with an optional name, the source contact labels per frame, named phases (the contact
+joints a phase keeps planted) and named captures where the source carries them; its frames are
+read with an explicit SOMA rotation convention and rest reference. `TransferClip` decodes each
+frame with those settings, applies the single-pose transfer above, and returns the per-frame
+target poses. It then walks every joint over the frames and flips `q → −q` whenever
+`dot(q_t, q_{t−1}) < 0`, keeping the first frame's sign, so the clip result is sign-continuous.
+The per-frame diagnostics of the decoder and the core are aggregated once per clip, keyed by
+diagnostic code and joint, with the first frame they occurred on and the occurrence count. The
+single-pose `RetargetCore.Transfer` is unchanged and remains the core the wrapper calls.
 
 **T-pose vs A-pose rest.** A rig whose rest pose is not a T-pose is re-posed by the adapter before
 it reaches the core (MATH §5.4): when a limb segment (upper arm, forearm, thigh, shin) rests more
@@ -495,9 +507,11 @@ humanoid bone in the VRM T-pose hierarchy, `animations[0]` with rotation channel
 mapped bone and one translation channel for `hips`, and the `VRMC_vrm_animation` extension
 with `specVersion: "1.0"` and the `humanBones` map. Eye bones are written as rest rotations;
 finger bones present on the VRM are written as rest rotations unless the pose carries them.
-The exporter writes one sample (a static pose) in v0.1; a clip is a list of samples at 30 fps.
-A sample whose local rotation or root translation is not finite is refused with
-`ArgumentException` rather than written to the file.
+The exporter writes one static pose, a list of poses at a given sample rate, or a `TransferClip`
+result at the clip's own frame rate. The quaternions it writes are normalized and sign-continuous
+across frames (§4.4): the exporter applies the same per-joint flip rule, so a pose list that
+still contains sign flips is repaired on the way out. A sample whose local rotation or root
+translation is not finite is refused with `ArgumentException` rather than written to the file.
 
 ## 5. Phases and the first slice
 
