@@ -15,27 +15,44 @@ uv run --with onnxruntime --with numpy python tools/motionbricks-demo/generate.p
 ```
 
 Options: `--clip pose_puppet|moving_chair|parkour|all` (default all), `--tokens 8,9,...`
-(allowed token counts, default 8..14), `--poses` (print the authored target-pose table and
+(allowed token counts, default 8..16), `--poses` (print the authored target-pose table and
 exit), `--out <dir>` (default `tools/visual-clip-generator/demo-clips`).
 
 The script does three things:
 
-1. **Authors the target poses** (`pose_table()`): rest-normalised rotations on SOMA joints
-   plus a root placement. Grounded poses solve the root height from the skeleton's forward
-   kinematics so the lowest foot joint keeps its rest height. Poses: `stand`, `sit` (chair),
-   `duck`, `vault`, `lying`, `one_leg`, plus the moved chair `sit_moved` (yaw 25 deg, +0.85 m).
+1. **Authors the target poses** (`pose_table()` and `build_targets()`): rest-normalised
+   rotations on SOMA joints plus a root placement. Grounded poses solve the root height from
+   the skeleton's forward kinematics so the lowest foot joint keeps its rest height. Poses:
+   `stand`, `sit` (chair, hands on the thighs), `lean` (the half-way pose of sitting down and
+   standing up: hips +24 deg about X, spine lean 36, hip 110, knee 110, ankle 24 - feet flat,
+   hips at 0.58 m, centre of mass about 4 cm behind the heels), `duck`, `vault`, `lying`,
+   `one_leg`, `sit_floor`, plus the moved chair `sit_moved` (yaw 25 deg, +0.85 m), `lean_b`
+   and `stand_at_b`. A pass-through target is a window of four poses 1/30 s apart: walking
+   targets take four frames of `tools/visual-clip-generator/source-clip-demo.json`, the others
+   four samples of a short key-pose sequence (rest-normalised slerp between the keys) that
+   starts at the anchor pose.
 2. **Drives the ONNX model** exactly as the MotionBricks SOMA engine (`motionbricks/model/
    soma/kernels.py`) conditions it: 4 context poses (from the previous generation's last 4
-   frames when chained) + 1 target pose, the heading-aligned root and pose features, the
-   `has_*` masks of `write_motionbricks_conditions_kernel`, allowed token counts 8..14. The
-   output is trimmed by the 3 boundary frames per end, decoded from the 6D global rotations
-   with forward kinematics on the SOMA rest offsets, and corrected at both endpoints to the
-   last context pose and the target pose exactly as the engine does.
+   frames when chained) + 1 to 4 target poses (four poses pass through, one stops), the
+   heading-aligned root and pose features, the `has_*` masks of
+   `write_motionbricks_conditions_kernel`, allowed token counts 8..16. A step may hand over
+   early (MotionBricks' "Transition Early By"): the last `early` frames of the generation are
+   dropped and the next step continues from the frames that were played. The output is
+   trimmed by the 3 boundary frames per end, decoded from the 6D global rotations with
+   forward kinematics on the SOMA rest offsets, and corrected at both endpoints to the last
+   context pose and the first target pose exactly as the engine does.
 3. **Converts the frames to keyframe JSON**: `Delta(j) = R(j) O(j)^T` (O = SOMA rest world
    orientations), `N(j) = Delta(parent)^T Delta(j)`, axis-angle in degrees; `rootOffset =
    P(Hips) - P_rest(Hips)`. Readback is measured against the decoded frames (`measure_conversion`).
 
-Clips (`--out` directory): `pose_puppet.json` (stand -> lying -> one-leg stand),
-`moving_chair.json` (stand -> chair A -> stand -> chair B, 0.85 m sideways and yawed 25 deg),
-`parkour.json` (stand -> duck -> vault -> sit). Results, generation parameters and licence
-notes: `docs/validation/motionbricks-demos.md`.
+Clips (`--out` directory): `pose_puppet.json` (stand -> sit on the floor -> lying -> sit on the
+floor -> one-leg stand), `moving_chair.json` (stand -> lean over chair A -> sit -> lean over
+the feet -> side-step -> stand at chair B -> lean over its seat -> sit; the chair moves 0.85 m
+sideways and yaws 25 deg), `parkour.json` (stand -> duck -> vault -> sit). Results, generation
+parameters and licence notes: `docs/validation/motionbricks-demos.md`.
+
+The unit tests need numpy only, not the model:
+
+```sh
+uv run --with numpy python -m unittest discover -s tools/motionbricks-demo -p "test_*.py" -v
+```

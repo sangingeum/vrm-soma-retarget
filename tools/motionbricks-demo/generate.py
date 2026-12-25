@@ -3,7 +3,7 @@
 
 Feeds the MotionBricks SOMA FP32 ONNX model (not part of this repository) with the same
 conditioning tensors its own SOMA engine writes (4 context poses + 1..4 target poses, the
-masks of write_motionbricks_conditions_kernel, allowed token counts 8..14), trims the 3
+masks of write_motionbricks_conditions_kernel, allowed token counts 8..16), trims the 3
 boundary frames per end, applies the engine's endpoint correction, and converts the
 ``pred_global_motions`` frames into this repository's keyframe JSON format (the format
 read by tools/visual-clip-generator: rest-normalised SOMA rotations, axis-angle degrees
@@ -18,6 +18,13 @@ The conversion is the math of docs/MATH.md sections 5 and 9: the model's 6D rota
 global model-space rotations R; the keyframe stores the rest-normalised local rotation
 N(j) = delta(parent)^T delta(j) with delta(j) = R(j) O(j)^T and O the SOMA rest-pose
 world orientations (Appendix A).  The root offset is P(Hips) - P_rest(Hips).
+
+A step asks the model for one to four target poses: four poses 1/30 s apart are passed
+through, one pose stops at it.  A step may hand over early (MotionBricks' "Transition Early
+By"): the last `early` frames of the generated motion are dropped and the next step
+continues from the frames that were played.  Walking targets take their four poses from our
+own walk cycle (tools/visual-clip-generator/source-clip-demo.json); the others are sampled
+from a short authored key-pose sequence.
 """
 
 from __future__ import annotations
@@ -96,6 +103,16 @@ FRAME_POS = slice(5, 92)
 FRAME_ROT = slice(92, 272)
 BOUNDARY = 3  # MODEL_BOUNDARY_FRAMES: 3 trimmed frames per end
 SAMPLE_RATE = 30.0
+WINDOW = 4  # poses in a pass-through target token: 4 poses 1/30 s apart, or 1 to stop
+TOKEN_COUNTS_LOW = 8  # fewest tokens the generator asks for; the model's range is 6..16
+TOKEN_COUNTS_HIGH = 16  # most tokens the model generates
+DEFAULT_TOKEN_COUNTS = tuple(range(TOKEN_COUNTS_LOW, TOKEN_COUNTS_HIGH + 1))
+SIT_DOWN_FRAMES = 12  # a sit-down key-pose sequence: stand -> lean -> sit, 12 frames per key
+SIDE_STEP_FRAME = 48  # source-clip-demo.json frame where the left foot lands, weight between the feet
+SIDE_STEP_HEADING = 12.0  # degrees (MATH E3)
+SIDE_STEP_ROOT = (0.45, 0.15)  # root offset (x, z) in metres
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SOURCE_CLIP = os.path.join(REPO_ROOT, "tools", "visual-clip-generator", "source-clip-demo.json")
 
 
 # --------------------------------------------------------------------------- quaternions
@@ -419,6 +436,7 @@ def build_request(rest, context, targets, allowed_tokens):
         has_local[0, s] = 0 if (s == 3 or s == n_total - 1) else on
     allowed = np.zeros((1, 11), dtype=np.int32)
     for count in allowed_tokens:
+        assert 6 <= count <= 16, "the model generates 6 to 16 tokens of 4 poses"
         allowed[0, count - 6] = 1
 
     inputs = {
@@ -590,6 +608,23 @@ def forearm_r(bend=0.0):
     return rot_axis((0, 1, 0), bend)
 
 
+def arms_on_thighs(swing=-10.0, down=88.0, bend=62.0):
+    """Both arms lowered onto the thighs, for seated poses.
+
+    A lowered arm swings forward about X (the lateral axis), not about Y: at 88 degrees down a
+    turn about the vertical axis only twists the arm about its own length and moves the hand
+    about 2 cm, which left the hands hanging outside the seat.  With this form the left wrist
+    lands at (0.18, 0.61, 0.01) in `sit`, on the thigh.  `arm_l/arm_r(down, forward)` stays
+    for raised arms such as `vault`.
+    """
+    return {
+        "LeftArm": rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), -down),
+        "RightArm": rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), down),
+        "LeftForeArm": forearm_l(bend),
+        "RightForeArm": forearm_r(bend),
+    }
+
+
 def leg(side, hip=0.0, knee=0.0, ankle=0.0):
     """hip: forward flexion; knee: flexion; ankle: dorsiflexion (all degrees)."""
     s = "Left" if side == "L" else "Right"
@@ -634,8 +669,18 @@ def pose_table():
         "spec": {
             **spine(lean=7, neck=-3, head=-2),
             **leg("L", hip=90, knee=90, ankle=2), **leg("R", hip=90, knee=90, ankle=2),
-            "LeftArm": arm_l(down=78, forward=12), "RightArm": arm_r(down=78, forward=12),
-            "LeftForeArm": forearm_l(24), "RightForeArm": forearm_r(24),
+            **arms_on_thighs(),
+        },
+    }
+    table["lean"] = {
+        "xz": (0.0, 0.0), "ground": True,
+        "labels": "lean: Hips +24 deg about X, spine lean 36, hip 110, knee 110, ankle 24; feet flat, "
+                  "hips at 0.58 m, centre of mass about 5 cm behind the heels (placed by build_poses)",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), 24),
+            **spine(lean=36),
+            **leg("L", hip=110, knee=110, ankle=24), **leg("R", hip=110, knee=110, ankle=24),
+            **arms_on_thighs(),
         },
     }
     table["duck"] = {
@@ -676,12 +721,65 @@ def pose_table():
             **leg("L"), **leg("R", hip=70, knee=95, ankle=8),
         },
     }
+    table["sit_floor"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
+        "labels": "sit on the floor: hips on the ground, legs extended forward, hands on the floor beside the hips",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), -10),
+            **spine(lean=8, neck=4),
+            **leg("L", hip=86, knee=10, ankle=0), **leg("R", hip=86, knee=10, ankle=0),
+            "LeftArm": arm_l(down=72), "RightArm": arm_r(down=72),
+            "LeftForeArm": forearm_l(18), "RightForeArm": forearm_r(18),
+        },
+    }
     return table
 
 
 def ground_shift(rest, pose):
     """Vertical shift that puts the lowest foot joint back at its rest height."""
     return -min(float(pose.positions[j, 1] - rest.P[j, 1]) for j in FOOT_JOINTS)
+
+
+def ankle_forward(pose):
+    """Mean ankle position along the forward axis (metres)."""
+    return float(0.5 * (pose.positions[JOINT["LeftFoot"], 2] + pose.positions[JOINT["RightFoot"], 2]))
+
+
+# Approximate segment masses (fraction of body mass) and centres, after Dempster / Winter:
+# (name, mass, proximal joint, distal joint, centre fraction from the proximal joint).
+SEGMENTS = (
+    ("head", 0.081, 5, 4, 0.5),
+    ("trunk", 0.497, 0, 3, 0.55),
+    ("upper arm left", 0.028, 11, 12, 0.436),
+    ("upper arm right", 0.028, 17, 18, 0.436),
+    ("forearm left", 0.016, 12, 13, 0.430),
+    ("forearm right", 0.016, 18, 19, 0.430),
+    ("hand left", 0.006, 13, 15, 0.5),
+    ("hand right", 0.006, 19, 21, 0.5),
+    ("thigh left", 0.100, 22, 23, 0.433),
+    ("thigh right", 0.100, 26, 27, 0.433),
+    ("shin left", 0.0465, 23, 24, 0.433),
+    ("shin right", 0.0465, 27, 28, 0.433),
+    ("foot left", 0.0145, 24, 25, 0.5),
+    ("foot right", 0.0145, 28, 29, 0.5),
+)
+
+
+def centre_of_mass(pose):
+    """Whole-body centre of mass from SEGMENTS (an approximate balance check, not a measurement)."""
+    P = pose.positions
+    total = np.zeros(3)
+    for _name, mass, proximal, distal, fraction in SEGMENTS:
+        total = total + mass * (P[proximal] + fraction * (P[distal] - P[proximal]))
+    return total
+
+
+def heel_z(pose):
+    """Forward position of the heels: a quarter of the foot length behind the ankle joints."""
+    P = pose.positions
+    heels = [P[ankle] - 0.25 * (P[toe] - P[ankle])
+             for ankle, toe in ((JOINT["LeftFoot"], JOINT["LeftToeBase"]), (JOINT["RightFoot"], JOINT["RightToeBase"]))]
+    return float(0.5 * (heels[0][2] + heels[1][2]))
 
 
 def build_poses(rest):
@@ -694,38 +792,147 @@ def build_poses(rest):
         else:
             pose = pose_from_normalized(rest, entry["spec"], (xz[0], entry.get("y", 0.0), xz[1]))
         poses[name] = pose
+    # The lean pose is the half-way pose of sitting down and standing up: its feet stay where
+    # the seated feet are (the sit pose's ankles), which puts the hips above the front edge of
+    # chair A at z -0.07 (the seat box is 0.42 m deep and centred at z -0.28).
+    lean = poses["lean"]
+    poses["lean"] = translate(lean, (0.0, 0.0, ankle_forward(poses["sit"]) - ankle_forward(lean)))
     # The chair moved 0.85 m to the character's left and yawed 25 degrees.
     poses["sit_moved"] = transform_pose(poses["sit"], 25.0, (0.85, 0.0, 0.0))
+    poses["lean_b"] = transform_pose(poses["lean"], 25.0, (0.85, 0.0, 0.0))
     # Standing up from chair A: the feet stay where the seated pose left them (ankle z 0.179,
     # standing ankle z 0.027, so the stand pose moves +0.152 m forward).
     poses["stand_at_a"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.152))
+    # The same standing pose moved with chair B.
+    poses["stand_at_b"] = transform_pose(poses["stand_at_a"], 25.0, (0.85, 0.0, 0.0))
     # The parkour seat 1.30 m ahead of the start line.
     poses["sit_ahead"] = transform_pose(poses["sit"], 0.0, (0.0, 0.0, 1.30))
+    poses.update(build_targets(rest, poses))
     return poses
+
+
+def blend_pose(rest, a, b, w):
+    """Rest-normalised slerp between two poses, with a linear root offset."""
+    na = normalized_from_pose(rest, a)
+    nb = normalized_from_pose(rest, b)
+    normalized = {}
+    for j in range(30):
+        normalized[SOMA30[j]] = quat_to_mat(quat_slerp(mat_to_quat(na[j]), mat_to_quat(nb[j]), w))
+    root = (1.0 - w) * (a.positions[0] - rest.P[0]) + w * (b.positions[0] - rest.P[0])
+    return pose_from_normalized(rest, normalized, root)
+
+
+def pose_at_frame(rest, keys, frame):
+    """The pose at `frame` of a key-pose sequence [(frame, pose), ...], slerped between keys."""
+    if frame <= keys[0][0]:
+        return keys[0][1]
+    for (f0, p0), (f1, p1) in zip(keys, keys[1:]):
+        if frame <= f1:
+            if frame == f1:
+                return p1
+            return blend_pose(rest, p0, p1, (frame - f0) / float(f1 - f0))
+    return keys[-1][1]
+
+
+def sample_key_poses(rest, keys, start, count=WINDOW):
+    """`count` poses one frame (1/30 s) apart from a key-pose sequence, starting at `start`."""
+    return [pose_at_frame(rest, keys, start + i) for i in range(count)]
+
+
+def place_window(rest, window_poses, heading_deg, root_xz):
+    """Turn a window so its first pose reads heading_deg, then move its first root to root_xz.
+
+    heading_deg follows MATH E3 (0 faces +Z, 90 faces +X); root_xz is in metres from the SOMA
+    hips rest position.
+    """
+    yaw = math.radians(heading_deg) - heading_rad(window_poses[0].positions)
+    turned = [rotate_about_y(p, yaw, np.zeros(3)) for p in window_poses]
+    off = turned[0].positions[0] - rest.P[0]
+    shift = (root_xz[0] - off[0], 0.0, root_xz[1] - off[2])
+    return [translate(p, shift) for p in turned]
+
+
+def source_clip_poses(rest):
+    """Our own authored walk cycle, as poses (tools/visual-clip-generator/source-clip-demo.json)."""
+    with open(SOURCE_CLIP, encoding="utf-8") as f:
+        doc = json.load(f)
+    return [pose_from_keyframe(rest, kf) for kf in doc["keyframes"]]
+
+
+def window(name):
+    """The pose names of a 4-pose pass-through target (see build_targets)."""
+    return [f"{name}_{i}" for i in range(WINDOW)]
+
+
+def build_targets(rest, poses):
+    """The 4-pose pass-through target windows, by name.
+
+    A window is four poses 1/30 s apart: MotionBricks' target token where four poses are passed
+    through and one pose stops.  A walking target takes a four-frame window of our own walk
+    cycle; the others are four samples of a short authored key-pose sequence that starts at
+    the anchor pose.
+    """
+    out = {}
+    # Sitting down at chair A: stand -> lean (the anchor) -> sit, SIT_DOWN_FRAMES per key.
+    sit_down_a = [(0, poses["stand"]), (SIT_DOWN_FRAMES, poses["lean"]),
+                  (2 * SIT_DOWN_FRAMES, poses["sit"])]
+    for i, pose in enumerate(sample_key_poses(rest, sit_down_a, SIT_DOWN_FRAMES)):
+        out[f"to_sit_a_{i}"] = pose
+    # Standing up at chair A: the lean pose (the anchor), then stand_at_a three frames later.
+    stand_up_a = [(0, poses["lean"]), (WINDOW - 1, poses["stand_at_a"])]
+    for i, pose in enumerate(sample_key_poses(rest, stand_up_a, 0)):
+        out[f"to_stand_a_{i}"] = pose
+    # The side step to chair B: our own walk cycle at the frame the left foot lands with the
+    # weight between the feet, four frames from there, facing SIDE_STEP_HEADING.
+    clip = source_clip_poses(rest)
+    side_step = place_window(rest, clip[SIDE_STEP_FRAME:SIDE_STEP_FRAME + WINDOW],
+                             SIDE_STEP_HEADING, SIDE_STEP_ROOT)
+    for i, pose in enumerate(side_step):
+        out[f"side_step_{i}"] = pose
+    # At chair B: stand_at_b -> lean_b -> sit_moved, SIT_DOWN_FRAMES per key.  The stand window
+    # is the sequence at frame 0, the sit window the same sequence at frame SIT_DOWN_FRAMES.
+    sit_down_b = [(0, poses["stand_at_b"]), (SIT_DOWN_FRAMES, poses["lean_b"]),
+                  (2 * SIT_DOWN_FRAMES, poses["sit_moved"])]
+    for i, pose in enumerate(sample_key_poses(rest, sit_down_b, 0)):
+        out[f"stand_at_b_{i}"] = pose
+    for i, pose in enumerate(sample_key_poses(rest, sit_down_b, SIT_DOWN_FRAMES)):
+        out[f"to_sit_b_{i}"] = pose
+    return out
 
 
 # ------------------------------------------------------------------------- the clips
 
 def build_clips(poses):
-    """Each clip is a list of steps: context pose names (or None = chain), target pose names."""
+    """Each clip is a list of steps: context pose names (or None = chain), target names, early.
+
+    `targets` names one pose (stop at it) or four poses (pass through them, 1/30 s apart).
+    `early` is MotionBricks' "Transition Early By": the last frames of the generation are
+    dropped and the next step continues from the frames that were played.
+    """
     stand = ["stand", "stand", "stand", "stand"]
     return {
         "pose_puppet": {
-            "description": "Pose puppet: the standing context is held for four frames, the first target is lying on the floor and the second is a one-leg stand; each generation bridges the gap to its target.",
+            "description": "Pose puppet: the standing context is held for four frames, then the character sits down on the floor, lies on its back, sits up on the floor again and rises to a one-leg stand; each generation bridges the gap to its target.",
             "steps": [
-                {"name": "stand_to_lying", "context": stand, "targets": ["lying"]},
-                {"name": "lying_to_one_leg", "context": None, "targets": ["one_leg"]},
+                {"name": "stand_to_sit_floor", "context": stand, "targets": ["sit_floor"]},
+                {"name": "sit_floor_to_lying", "context": None, "targets": ["lying"]},
+                {"name": "lying_to_sit_floor", "context": None, "targets": ["sit_floor"]},
+                {"name": "sit_floor_to_one_leg", "context": None, "targets": ["one_leg"]},
             ],
             "phases": [
                 {"name": "stand", "firstFrame": 0, "lastFrame": 3, "planted": ["leftFoot", "leftToes", "rightFoot", "rightToes"]},
             ],
         },
         "moving_chair": {
-            "description": "Moving chair: the character stands in front of chair A and sits (generation 1); the chair target then moves 0.85 m sideways and yaws 25 degrees; generation 2 stands the character back up at the chair and generation 3 re-approaches and sits on chair B.",
+            "description": "Moving chair: the character stands in front of chair A and leans over the seat (to_sit_a), sits (sit), leans over its feet (to_stand_a), side-steps to chair B (side_step), stands in front of it (stand_at_b), leans over its seat (to_sit_b) and sits on chair B (sit_moved). Between the two sits the chair target moves 0.85 m to the character's left and yaws 25 degrees.",
             "steps": [
-                {"name": "stand_to_sit_a", "context": stand, "targets": ["sit"]},
-                {"name": "sit_a_to_stand", "context": None, "targets": ["stand_at_a"]},
-                {"name": "stand_to_sit_b", "context": None, "targets": ["sit_moved"]},
+                {"name": "to_sit_a", "context": stand, "targets": window("to_sit_a"), "early": 10},
+                {"name": "sit", "context": None, "targets": ["sit"], "early": 0},
+                {"name": "to_stand_a", "context": None, "targets": window("to_stand_a"), "early": 4},
+                {"name": "side_step", "context": None, "targets": window("side_step"), "early": 6},
+                {"name": "stand_at_b", "context": None, "targets": window("stand_at_b"), "early": 6},
+                {"name": "to_sit_b", "context": None, "targets": window("to_sit_b"), "early": 10},
+                {"name": "sit_moved", "context": None, "targets": ["sit_moved"], "early": 0},
             ],
             "phases": [],
         },
@@ -744,24 +951,28 @@ def build_clips(poses):
 def run_clip(session, rest, poses, spec, allowed_tokens, verbose=True):
     frames_out = []
     steps_report = []
-    context_names = None
     for step in spec["steps"]:
         if step["context"] is not None:
             context = [poses[n] for n in step["context"]]
         else:
             context = frames_out[-4:]
-        targets = [poses[n] for n in step["targets"]]
-        world, info = run_generation(session, rest, context, targets, allowed_tokens)
+        targets = [poses[n] for n in step["targets"]]  # 4 poses 1/30 s apart to pass through, 1 to stop
+        world, info = run_generation(session, rest, context, targets, step.get("tokens", allowed_tokens))
         if frames_out:
             world = world[1:]  # the first frame is the previous last frame (endpoint correction)
+        early = step.get("early", 0)  # MotionBricks' "Transition Early By"
+        assert 0 <= early < len(world), "early must leave at least one frame of the generation"
+        if early:
+            world = world[:-early]
         frames_out.extend(world)
         info["step"] = step["name"]
         info["context"] = step["context"] if step["context"] is not None else ["chained"] * 4
         info["targets"] = step["targets"]
+        info["early"] = early
         info["total_frames"] = len(frames_out)
         steps_report.append(info)
         if verbose:
-            print(f"  step {step['name']:18s} tokens {info['tokens']:2d} raw {info['raw_frames']:2d} valid {info['valid_frames']:2d} "
+            print(f"  step {step['name']:18s} tokens {info['tokens']:2d} raw {info['raw_frames']:2d} valid {info['valid_frames']:2d} early {early:2d} "
                   f"chained_total {len(frames_out):3d}  block FK err max {info['block_fk_error_max']:.4f} m mean {info['block_fk_error_mean']:.4f} m"
                   f"  raw endpoint err: start {info['raw_start_pos_err']*1000:.1f} mm end {info['raw_end_pos_err']*1000:.1f} mm / {info['raw_end_rot_err']:.1f} deg")
             sys.stdout.flush()
@@ -800,7 +1011,8 @@ def default_captures(name, frame_count, steps_report):
     if first_len > 1:
         captures.append({"name": "first_transition_mid", "frame": first_len // 2})
     for step, end in zip(steps_report, ends):
-        captures.append({"name": step["targets"][0], "frame": end})
+        label = step["targets"][0] if len(step["targets"]) == 1 else step["step"]
+        captures.append({"name": label, "frame": end})
     return captures
 
 
@@ -809,7 +1021,7 @@ def main():
     parser.add_argument("--model", default=os.environ.get("MOTIONBRICKS_ONNX", ""), help="path to mmm_v6_soma_fp32.onnx")
     parser.add_argument("--out", default=None, help="output directory (default tools/visual-clip-generator/demo-clips)")
     parser.add_argument("--clip", choices=["pose_puppet", "moving_chair", "parkour", "all"], default="all")
-    parser.add_argument("--tokens", default=None, help="comma-separated allowed token counts (default 8..14)")
+    parser.add_argument("--tokens", default=None, help="comma-separated allowed token counts (default 8..16)")
     parser.add_argument("--poses", action="store_true", help="print the authored pose table and exit")
     args = parser.parse_args()
 
@@ -825,7 +1037,7 @@ def main():
 
     import onnxruntime as ort
 
-    allowed = tuple(int(x) for x in args.tokens.split(",")) if args.tokens else tuple(range(8, 15))
+    allowed = tuple(int(x) for x in args.tokens.split(",")) if args.tokens else DEFAULT_TOKEN_COUNTS
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     out_dir = args.out or os.path.join(repo_root, "tools", "visual-clip-generator", "demo-clips")
     os.makedirs(out_dir, exist_ok=True)
@@ -857,7 +1069,7 @@ def print_pose_table(rest, poses):
         hand = 0.5 * (pose.positions[JOINT["LeftHand"]] + pose.positions[JOINT["RightHand"]])
         toe = min(pose.positions[JOINT["LeftToeBase"]][1], pose.positions[JOINT["RightToeBase"]][1])
         print(f"  {name:10s} rootOffset ({off[0]:6.3f}, {off[1]:6.3f}, {off[2]:6.3f})  head y {head[1]:5.3f}  hands ({hand[0]:6.2f}, {hand[1]:5.2f}, {hand[2]:5.2f})  lowest toe y {toe:5.3f}  [{entry['labels']}]")
-    for name in ("sit_moved", "stand_at_a", "sit_ahead"):
+    for name in ("sit_moved", "stand_at_a", "stand_at_b", "lean_b", "sit_ahead"):
         pose = poses[name]
         off = pose.positions[0] - rest.P[0]
         print(f"  {name:10s} rootOffset ({off[0]:6.3f}, {off[1]:6.3f}, {off[2]:6.3f})")
