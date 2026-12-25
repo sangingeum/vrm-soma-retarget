@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Restore
         run: dotnet restore
@@ -24,3 +24,21 @@ jobs:
 
       - name: Test
         run: dotnet test -c Release --no-build --logger "console;verbosity=normal"
+
+  validate-exports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate the .vrma files with the Khronos glTF Validator
+        working-directory: tools/gltf-validate
+        run: npm ci && node validate.mjs
+
+      - name: Play the .vrma files in three-vrm
+        working-directory: tools/three-vrm-check
+        run: npm ci && node check.mjs

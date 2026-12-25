@@ -1,0 +1,14 @@
+{
+  "name": "three-vrm-check",
+  "private": true,
+  "type": "module",
+  "description": "Play the repository's .vrma exports in three-vrm and compare the joint positions with the expected clip data.",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "3.7.0",
+    "@pixiv/three-vrm-animation": "3.7.0",
+    "three": "0.188.0"
+  }
+}
