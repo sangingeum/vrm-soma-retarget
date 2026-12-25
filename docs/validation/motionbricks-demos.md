@@ -206,14 +206,36 @@ numbers.
   chair A and chair B stand in the room from frame 0. With chair A in view after the stand-up the
   centreline check picks up one frame per character (frames 169-170, `chair_a_leg_1` /
   `RightFoot`); the table above carries the numbers.
-- **Re-render**: one render of the regenerated clips (229 / 280 / 411 frames); the GIFs are
+- **Re-render**: one render of the regenerated clips (229 / 280 / 411 frames); the GIFs were then
   `motionbricks-pose-puppet.gif` 4.15 MB, `motionbricks-moving-chair.gif` 5.06 MB (128 colours) and
-  `motionbricks-parkour.gif` 3.38 MB. The three sequence runs report `failures` for the mesh floor
-  limit only (0.02 m, see unity-visual.md) and 0 magenta pixels; the clips still fail the section
-  9.3 checks that the tables above record.
+  `motionbricks-parkour.gif` 3.38 MB (re-rendered with the spring-bone simulation in T-001264; the
+  current sizes are in that section below). The three sequence runs report `failures` for the mesh
+  floor limit only (0.02 m, see unity-visual.md) and 0 magenta pixels; the clips still fail the
+  section 9.3 checks that the tables above record.
 - **Measurement fix**: the sequence stage now sets the camera aspect from its own width and height,
   so the viewport margins are measured in the 16:9 render aspect (before, `WorldToViewportPoint`
   read the 4:3 screen aspect and inflated every reported x offset by 4/3).
+
+## Skirt spring-bone simulation and re-render (T-001264)
+
+Skirt physics is now simulated via the model's **VRM spring bones** — not cloth: the sequence
+renderer steps the VRM 1.0 spring-bone runtime (`Vrm10FastSpringboneRuntimeStandalone` in the
+batch-mode edit-mode session) at a fixed 1/30 s per clip frame, resetting to the rest rotation at
+frame 0 (`-vcSpringBones on`, the renderer's default). **Obi cloth awaits the owner's package.**
+humanis-default's six skirt chains (18 spring joints in 6 springs, 3 spring joints each: back /
+front / side, left and right; the rigid root bone hangs from the upper leg) swing with the walk
+and the sit — worst skirt joint deviation from the rigid pose 52.08° @ 64 (`pose_puppet`), 47.72°
+@ 233 (`moving_chair`) and 106.43° @ 164 (`parkour`), skirt tail displacement up to 0.155 / 0.147
+/ 0.297 m. Sleeves, bust and hair move with the same runtime (9 springs on Seed-san, 13 on the
+migrated Sakurada_Fumiriya, hair and wire only). There is no cloth solver and no collision beyond
+the model's own colliders (28 colliders in 12 groups on humanis-default; the skirt chains collide
+only with the two upper-leg collider groups). Seed-san's mesh floor dip in `pose_puppet` grows to
+−0.6209 m @ 98 (moving hair tails); the remaining numbers and the D-4 cameras/props are unchanged. The GIFs are
+`motionbricks-pose-puppet.gif` 4.21 MB (229 frames), `motionbricks-moving-chair.gif` 5.08 MB (280
+frames, 128 colours) and `motionbricks-parkour.gif` 3.42 MB (411 frames); the 1080p MP4s are 0.82
+/ 1.04 / 0.64 MB. Measured details and the per-character spring table are in
+[unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
+
 ## Tests updated for the regenerated clips
 
 - `ClipApiTests`: `pose_puppet` 229 frames (was 99), 6 captures, last capture `one_leg` at 228.
