@@ -118,6 +118,32 @@ internal static class TestPoses
         return vrm.PoseFromNormalizedRotations(rotations, root);
     }
 
+    /// <summary>
+    /// The same skeleton with the upper arms' rest local rotations turned <paramref name="degreesDown"/>
+    /// down from the T-pose (the A-pose rig of MATH section 11.7); every offset and every other rest
+    /// rotation is unchanged.
+    /// </summary>
+    public static Skeleton UpperArmAPose(Skeleton rig, double degreesDown)
+    {
+        var joints = rig.Definition.Joints.ToArray();
+        foreach (var (semantic, sign) in new[]
+                 {
+                     (HumanoidJoint.LeftUpperArm, -1.0),
+                     (HumanoidJoint.RightUpperArm, 1.0),
+                 })
+        {
+            var index = rig.IndexOf(semantic);
+            var parentWorld = rig.RestWorldRotation(rig.ParentOf(index));
+            var world = rig.RestWorldRotation(index);
+            var delta = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)(sign * degreesDown * Math.PI / 180.0));
+            var newWorld = QuaternionMath.Multiply(delta, world);
+            var newLocal = QuaternionMath.Normalize(QuaternionMath.Multiply(QuaternionMath.Conjugate(parentWorld), newWorld));
+            joints[index] = joints[index] with { RestRotation = newLocal };
+        }
+
+        return new Skeleton(new SkeletonDefinition(rig.Definition.Name + "-a-pose", joints, rig.Definition.RootIndex, rig.Definition.Height));
+    }
+
     /// <summary>A nod of <paramref name="nodDegrees"/> about +X with the rest split on Neck2 and Head.</summary>
     public static Pose HeadNodSomaPose(float nodDegrees)
     {

@@ -142,7 +142,7 @@ public class RetargetTests
     {
         // Single root bone: source rest identity, source local Rx(90); target rest Rz(90).
         // The correct transfer gives A_t = Rx(90) Rz(90) (world delta Rx(90)); the bone-local
-        // product of DESIGN section 4.4 would give Rz(90) Rx(90), 90 degrees away.
+        // product (E13 of MATH section 5.4) would give Rz(90) Rx(90), 90 degrees away.
         var source = new Skeleton(new SkeletonDefinition(
             "source", new[] { new JointDefinition(HumanoidJoint.Hips, -1, Vector3.Zero, Quaternion.Identity) }, 0, 1f));
         var target = new Skeleton(new SkeletonDefinition(

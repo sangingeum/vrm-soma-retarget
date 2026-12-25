@@ -5,13 +5,12 @@
 > something the document got wrong.
 >
 > Implementation status: Phase 1 and Phase 2 (section 5.1-5.2) are implemented in
-> `src/VrmSomaRetarget` and tested in `tests/VrmSomaRetarget.Tests`. Three points of this document
-> are superseded by `docs/MATH.md` where the code follows it: the rotation transfer is the
-> world-delta / rest-normalized form of MATH section 5.4 (the bone-local product of section 4.4 is
-> not used cross-rig); the missing `upperChest` fold puts the SOMA `Chest` rotation into the local
-> rotation of the next mapped descendant, not into VRM `chest` (MATH section 6.3 step 3); and the
-> VRMA exporter leaves eye bones out of the exported node hierarchy because the format forbids
-> them in `humanBones` and in animation channels.
+> `src/VrmSomaRetarget` and tested in `tests/VrmSomaRetarget.Tests`. Two points of this document
+> are superseded by `docs/MATH.md` where the code follows it: the missing `upperChest` fold puts
+> the SOMA `Chest` rotation into the local rotation of the next mapped descendant, not into VRM
+> `chest` (MATH section 6.3 step 3); and the VRMA exporter leaves eye bones out of the exported
+> node hierarchy because the format forbids them in `humanBones` and in animation channels. The
+> rotation transfer of section 4.4 is the world-delta / rest-normalized form of MATH section 5.4.
 
 ## 1. Charter
 
@@ -302,7 +301,13 @@ No Unity, no UniVRM: a VRM file is a glTF 2.0 binary (`.vrm`/`.glb`) whose JSON 
    and `System.Numerics.Matrix4x4` row-major row-vector coincide, so the 16 values are not
    transposed) and decomposed to TRS when possible; non-uniform or non-unit scale on
    non-humanoid intermediate nodes is composed as-is. The rest pose is the file's bind pose; both
-   VRM versions require it to be a T-pose.
+   VRM versions require it to be a T-pose. A rest pose that is not a T-pose is normalised: when a
+   limb segment (upper arm, forearm, thigh or shin) rests more than 10° from the canonical T-pose
+   direction (arms horizontal out, legs down), the adapter turns only that joint's rest local
+   rotation by the world rotation that brings the segment onto the T-pose direction — the offsets
+   are unchanged — and reports a `VRM_REST_POSE_NORMALIZED` warning naming the joint and the
+   measured angle (MATH §5.4). The shoulder, spine, neck and foot rest directions differ
+   anatomically and are not corrected.
    For VRM 0.x the rest world transforms are rotated by `R = Ry(180)` into the VRM 1.0 frame
    (`P' = R P`, `O' = R O`): the model faces -Z in VRM 0.x and +Z in VRM 1.0, and because `R`
    is a rotation the non-root canonical local transforms are unchanged.
@@ -359,24 +364,41 @@ LeftLeg, LeftShin, LeftFoot, LeftToeBase, RightLeg, RightShin, RightFoot, RightT
 
 ### 4.4 `RetargetCore` — transferring a pose
 
-**Rotation transfer.** For each mapped joint, the motion's local rotation is expressed relative
-to its rest local rotation and re-applied on the target's rest local rotation:
+**Rotation transfer.** Rotations transfer in world space through each joint's rest (T-pose) world
+orientation `O` and its world-space orientation delta `Δ = W_m Oᵀ` (MATH §5.2, E10–E12):
 
 ```
-ΔR_local(b)      = R_local_rest_source(b)⁻¹ · R_local_motion_source(b)
-R_local_target(b) = R_local_rest_target(b) · ΔR_local(b)
-                  = R_local_rest_target(b) · R_local_rest_source(b)⁻¹ · R_local_motion_source(b)
+Δ_s(b) = W_m,s(b) · O_s(b)ᵀ
+Δ_t(b) = Δ_s(b)
+W_m,t(b) = Δ_s(b) · O_t(b)
+A_t(b) = O_t(p)ᵀ · Δ_s(p)⁻¹ · Δ_s(b) · O_t(b)   ( = O_t(p)ᵀ · N_s(b) · O_t(b) )
 ```
 
-`R_local_rest` and `R_local_motion` are the joint's local rotations relative to its parent
-(rest and posed). The delta is expressed in the bone's own rest frame, so a 90° bend about the
-source bone's local X becomes a 90° bend about the target bone's local X — that is the
-rest-pose normalization. **The order of multiplication is the whole content of the formula**:
-`R_rest_target⁻¹ · R_motion_source · R_rest_source` is a different rotation and is not the
-local transfer. The test suite pins the convention with a known-answer test: a 90° bend about
-local X on a target whose rest is rotated 90° about Z must bend about the target's own local X,
-not about world X. Quaternions are normalized and sign-continuous (shortest arc) between
-frames.
+`O` is a joint's rest world orientation, `W_m` its posed world orientation, `A` its local rotation
+relative to the parent's posed frame (the node-local rotation of the glTF hierarchy), and
+`N = O(p)ᵀ A O(b)` the rest-normalized local rotation (E6–E9). Equivalently: copy `N` from the
+source joint to the mapped target joint and rebuild the target's local rotation with E8. The
+transfer is expressed against **each rig's own rest orientations**, so a rest pose maps to the rest
+pose and a world-space rotation applied to a source joint appears as the same world-space rotation
+on the target.
+
+The local-frame form `A_t = L_t L_s⁻¹ A_s` (the delta expressed in the bone's own rest frame) is
+equal to this only when the two rigs' rest frames commute (`K δ = δ K`) and is off by tens of
+degrees between VRM and SOMA (MATH §5.3); it is not used. **The order of multiplication is the
+whole content of the formula.** The test suite pins the convention with a known-answer test
+(MATH §12.5 T5(b)): a single root bone with source rest identity and source local rotation
+`A_s = Rx(90°)` on a target whose rest is `Rz(90°)` gives `A_t = Rx(90°)·Rz(90°)` — world delta
+`Rx(90°)` — not `Rz(90°)·Rx(90°)`. Quaternions are normalized; sign continuity between consecutive
+clip frames is specified in MATH §8.2 and is a clip-API concern, not part of the single-pose core.
+
+**T-pose vs A-pose rest.** A rig whose rest pose is not a T-pose is re-posed by the adapter before
+it reaches the core (MATH §5.4): when a limb segment (upper arm, forearm, thigh, shin) rests more
+than 10° from the canonical T-pose direction, the adapter turns that joint's rest local rotation
+so the segment rests in the T-pose, leaves the offsets unchanged and reports a
+`VRM_REST_POSE_NORMALIZED` warning with the joint and the measured angle. Shoulder, spine, neck
+and foot rest directions differ anatomically and are not corrected. With the rest correspondence
+`C(b)` — the world rotation that takes the target's rest bone direction to the source's — the
+transfer reads `Δ_t(b) = Δ_s(b) · C(b)`, which the re-posed rest makes identical to (E10)–(E12).
 
 **Proportion compensation.** Rotations transfer exactly; translations do not. The root
 translation is scaled by the ratio of the two rigs' hip heights (`height_target / height_source`,

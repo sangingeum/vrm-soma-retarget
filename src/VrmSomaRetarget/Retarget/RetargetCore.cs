@@ -15,9 +15,9 @@ namespace VrmSomaRetarget.Retarget;
 /// (equations E10-E12 of the mathematics document): <c>Delta_t = Delta_s</c>,
 /// <c>W_m,t = Delta_s O_t</c>, <c>A_t = O_t(p)^T N_s O_t</c>. This is the form the VRM Animation
 /// specification's <c>NormalizedLocalRotation</c> and SOMA-X's T-pose-relative local rotations
-/// both define. The bone-local delta product of DESIGN section 4.4 is <em>not</em> used: it
-/// agrees with the correct form only when the two rigs' rest frames coincide or commute, and
-/// the measured rest frames do not (see MATH section 5.4).
+/// both define. The bone-local delta product (E13 of the mathematics document) is <em>not</em>
+/// used: it agrees with the correct form only when the two rigs' rest frames coincide or commute,
+/// and the measured rest frames do not (see MATH section 5.4).
 /// </para>
 /// <para>
 /// Joints present on one side only follow the missing-joint rules: a target joint with no

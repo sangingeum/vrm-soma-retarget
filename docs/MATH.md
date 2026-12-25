@@ -626,10 +626,11 @@ require. Note what is *not* preserved: world orientations `W_m` themselves diffe
 
 ### 5.3 The local-frame delta form and when it agrees
 
-DESIGN.md §4.4 states the transfer in the local frame:
+DESIGN.md §4.4 states the world-delta transfer of §5.2. The bone-local form — what an earlier
+revision of DESIGN.md §4.4 printed — states the transfer in the local frame instead:
 
 ```
-A_t(b) = L_t(b) · L_s(b)⁻¹ · A_s(b)            (DESIGN §4.4, E13)
+A_t(b) = L_t(b) · L_s(b)⁻¹ · A_s(b)                                   (E13)
 ```
 
 This is **not** (E12) in general. Let `δ(b) = L_s(b)⁻¹ A_s(b)` (the joint's rotation delta in its
@@ -664,35 +665,67 @@ rounding; it is the rest-axis convention mismatch.
   with `R_abs = O_pᵀ R_rel O_j`, which is (E8) with the same `N`. Because both formats define the
   pose relative to each rig's own T-pose rest orientations, transferring `N` (equivalently `Δ`)
   delivers "the same visual orientation relative to rest" — the spec's definition of the same
-  posture, allowing the subtle T-pose differences quoted in §3.2. The `DESIGN.md` §4.4 formula
-  (E13) transfers the bend about the bone's own local axis instead; it is only valid when the two
+  posture, allowing the subtle T-pose differences quoted in §3.2. The bone-local formula (E13)
+  transfers the bend about the bone's own local axis instead; it is only valid when the two
   rigs' rest frames coincide or commute (`K δ = δ K`), which the fixtures do not satisfy. **The
-  implementation must use (E10)–(E12); the DESIGN.md §4.4 equation and its known-answer test
-  ("a 90° bend about local X on a target whose rest is rotated 90° about Z must bend about the
-  target's own local X") encode the local-axis convention and must not be used as the cross-rig
-  transfer.** The corrected known-answer test is in §12.5 T5: a source rest-identity joint given
-  world delta `Rz(−45°)` produces `W_m,t = Rz(−45°) · O_t` on the target, whatever `O_t` is.
+  implementation must use (E10)–(E12).** An earlier revision of DESIGN.md §4.4 printed (E13) and
+  a known-answer test of "a 90° bend about local X on a target whose rest is rotated 90° about Z
+  must bend about the target's own local X"; that test encodes the local-axis convention and must
+  not be used as the cross-rig transfer. DESIGN §4.4 now states the world-delta form. The
+  corrected known-answer test is in §12.5 T5: a source rest-identity joint given world delta
+  `Rz(−45°)` produces `W_m,t = Rz(−45°) · O_t` on the target, whatever `O_t` is.
 - **When rest orientations differ by more than an axis convention (T-pose vs A-pose).** Formula
   (E10) still maps rest to rest and keeps each bone's world delta relative to its own rest, but it
   no longer corresponds to the same anatomical bend: a 20° arm-lowering delta on a source whose
   rest arm already hangs at 45° below horizontal produces a target arm at 20° below horizontal,
   not 65°. Neither (E12) nor (E13) is a transfer of the same *posture* across a rest-posture
-  difference (the two rigs' T-pose axes no longer describe the same anatomical direction). The
-  general fix is an explicit rest correspondence `U(b)`: a rotation mapping the source rest
-  orientation onto the target rest orientation for the same anatomical posture, `U(b) O_s(b) =
-  O_t(b)` at rest; then
+  difference (the two rigs' T-pose axes no longer describe the same anatomical direction). Let
+  `d(b) = normalize(P_rest(child) − P_rest(b))` be the world direction of a bone segment and
+  `C(b)` the world rotation that takes the **target's** rest bone direction to the **source's**
+  rest bone direction, `C(b) d_t(b) = d_s(b)` (shortest arc: axis `d_t × d_s`, angle
+  `2 atan2(|d_s − d_t|, |d_s + d_t|)`). It multiplies on the right:
 
 ```
-Δ_t(b) = U(b) · Δ_s(b) · U(b)⁻¹        (E14)
-W_m,t(b) = U(b) · W_m,s(b)
+Δ_t(b) = Δ_s(b) · C(b)          W_m,t(b) = Δ_s(b) · C(b) · O_t(b)              (E14)
 ```
 
-  so a source rest pose maps to the target rest pose and a rotation about an axis fixed by the
-  source rest maps to the corresponding target axis. With `U(b) = O_t(b) O_s(b)⁻¹` and a rest
-  parent, (E14) reduces to (E13); with `U = I` it is (E10). For a globally rotated model `U` is
-  constant; for an A-pose limb `U` is a per-bone alignment (e.g. rotate the arm rest direction onto
-  the target's T-pose direction) and must be supplied by the adapter — it cannot be derived from
-  orientation conventions alone. **[DERIVED]**
+  At the source rest (`Δ_s = I`) the target is `W_m,t = C O_t`, whose bone direction is `C d_t =
+  d_s`; in a pose the target segment direction is `Δ_s C d_t = Δ_s d_s`, the source's own posed
+  direction. **[DERIVED]** The first draft of (E14) instead constrained `U(b) O_s(b) = O_t(b)`
+  under the conjugation `Δ_t = U Δ_s U⁻¹`. That constraint forces `U = O_t O_s⁻¹`, so `W_m,t = U
+  W_m,s = O_t O_s⁻¹ W_m,s`, which with the parent at rest is the bone-local form (E13) that §5.3
+  proves wrong (measured difference 0.0000°), and its `U = I` case is (E10) only when the rest
+  orientations already agree. It also misses the example it was written for: an arm 65° below
+  horizontal from a source resting 45° down comes out at 20°. Arm-direction error on a T-pose
+  target from a source resting 45° down **[DERIVED, NUM]**:
+
+  | Pose | E10 | E14 draft | E14 corrected |
+  | --- | ---: | ---: | ---: |
+  | 20° down | 45.0° | 45.0° | 0.00° |
+  | 60° forward | 45.0° | 35.2° | 0.00° |
+  | mixed | 45.0° | 33.2° | 0.00° |
+
+  **Implementation: the adapter re-poses the rest, the core stays on (E10)–(E12).** Rotating the
+  target rest by `C` gives `O'_t = C O_t`; transfer (E11) on the re-posed rig is `W_m,t = Δ_s O'_t
+  = Δ_s C O_t`, which is (E14). "T-pose" here is the canonical SOMA-X v0.2.0 rest bone direction
+  (Appendix A): upper arm and forearm horizontal outward (left `+X`, right `−X`), thigh and shin
+  straight down (`−Y`). For each side the adapter compares the rest direction of the four **limb
+  segments** — upper arm `upperArm → lowerArm`, forearm `lowerArm → hand`, thigh `upperLeg →
+  lowerLeg`, shin `lowerLeg → foot` — with those directions; when the angle exceeds **10°** it
+  turns that limb joint's rest **local** rotation by the world rotation `C` that takes the
+  measured direction onto the canonical one (`O'(b) = C O(b)`, `L'(b) = O(p)ᵀ O'(b)`) and emits a
+  warning diagnostic `VRM_REST_POSE_NORMALIZED` naming the joint and the measured angle. The
+  offsets `t` are in the parent's rest frame and do not change; the children's rest offsets
+  follow the turned parent, and only the rest local rotation `L` changes. The shoulder (18–26°
+  from SOMA), spine (up to 15°), neck (8–17°) and foot (1–9°) rest directions differ anatomically
+  and are **not** corrected. The local rotations `Transfer` returns are node-local rotations of
+  the hierarchy and keep their value on the original file; an exported `.vrma` also satisfies the
+  VRM T-pose requirement. In the seven fixtures the largest limb-segment deviation is 4.7°
+  (`Sakurada_Fumiriya`, left forearm), so none is re-posed and their numbers are unchanged; the
+  synthetic 30° and 45° A-pose rigs are re-posed to the T-pose and reach an arm segment direction
+  error of 0.101° against SOMA, the T-pose rig's own value (§12.5 T5(d)). The same normalisation
+  was measured on 200 random poses in the review that prompted it: the worst arm-segment error
+  against a 45° A-pose rig falls from 45.0° to 0.10°. **[DERIVED, NUM]**
 - **Mirror-image rest orientations.** If a rig's rest pose is mirrored (left/right rest frames
   related by `M = diag(−1,1,1)`), `O_right = M O_left M` and the same conjugation applies to `N`;
   no determinant-negative matrix ever enters a rotation. Mirroring does not change (E10)–(E12); it
@@ -930,8 +963,10 @@ L_t(b) / L_s(b)  = target parent→child length / source parent→child length
 
 **[DERIVED]**: both sides are `|O_t(p) t_t| = L_t` and `O_t(p) t_t` parallel to
 `O_s(p) t_s = P_s(b) − P_s(p)`. If the two rests have the same orientation (`O_t(p) = O_s(p)`),
-(E22) is the plain `t_t = (L_t/L_s) t_s`. With a rest correspondence `U` (§5.4): choose `t_t` so that
-`O_t(p) t_t = (L_t/L_s) · U(b) · O_s(p) t_s`, i.e. `t_t = (L_t/L_s) O_t(p)⁻¹ U(b) O_s(p) t_s`.
+(E22) is the plain `t_t = (L_t/L_s) t_s`. With the rest direction correspondence `C` of §5.4 (target
+rest bone direction to source rest bone direction): choose `t_t` so that its world direction equals
+the source's, `O_t(p) t_t = (L_t/L_s) · C(b)⁻¹ · O_s(p) t_s`, i.e. `t_t = (L_t/L_s) O_t(p)⁻¹ C(b)⁻¹
+O_s(p) t_s`.
 The per-bone scale for Phase-3 IK/contact work is `L_t(b)/L_s(b)` for each mapped parent→child
 segment; `LimbLengthRatio` in the canonical API returns it. In v0.1 the target skeleton already
 has its fixed rest offsets, so (E22) is used only when synthesising proportions; with FK on the
@@ -1719,8 +1754,11 @@ local rotations turned 45° down (offsets unchanged), transferred from the moder
 gives 45.000° on all four arm segments and 3.441° on the legs: the source-relative metric fails
 the 6° bar (`Passes()` false), while the same skeleton in its T-pose passes (arm 0.101°, legs
 3.441°). The SOMA → A-pose → SOMA round trip still passes the bars of §11.4 with rotation
-error 2.28e-5° (`Passes()` true), which is why those bars cannot see the error. Normalising
-the rest pose is a separate change; this metric only measures the error.
+error 2.28e-5° (`Passes()` true), which is why those bars cannot see the error. The case is
+measured on the raw A-pose skeleton (`TestPoses.UpperArmAPose`), bypassing the adapter: a file
+whose limb segments rest more than 10° from the T-pose is re-posed by the adapter before any
+transfer (§5.4), and the same synthetic rig read through `VrmAdapter` reaches 0.101° (arm) after
+normalisation (§12.5 T5(d)).
 
 </br>
 
@@ -1764,6 +1802,8 @@ ground alignment policy (default, E32): Δ = −min_{j∈C} gap_j over C = {PLAN
 root scaling policy (E19–E21): hip-height ratio (VRM Animation guidance; alternatives §7.4)
 6D orthonormalisation guards, in order: any NaN/±Infinity value → R = I; |x_raw|² < 1e-24 (zero first column) → x = (1,0,0);
   |x × y_raw| < 1e-8 (parallel columns) → deterministic perpendicular; degenerate flag set
+rest-pose normalisation (adapter, §5.4): threshold 10° on the four limb segments per side (upper arm, lower arm, upper leg, lower leg);
+  each re-posed joint raises the warning VRM_REST_POSE_NORMALIZED with its name and the measured angle
 table tolerance: 1e-4 per quaternion / position / 6D component; angle assertions 1e-3°
 pass bars: DESIGN §4.5 (quoted in §11.4)
 ```
@@ -1776,8 +1816,8 @@ pass bars: DESIGN §4.5 (quoted in §11.4)
 | E4–E5 | VRM spec `N = W L⁻¹ A W⁻¹`, `B = L W⁻¹ N W` | authoritative pose compatibility |
 | E6–E9 | `N = O(p) A O(b)ᵀ = Δ(p)ᵀ Δ(b)`; `A = O(p)ᵀ N O(b)` | normalisation |
 | E10–E12 | `Δ_t = Δ_s`; `W_m,t = Δ_s O_t`; `A_t = O_t(p)ᵀ N_s O_t(b)` | transfer |
-| E13 | `A_t = L_t L_s⁻¹ A_s` (DESIGN §4.4; only when `K δ = δ K`) | **do not use cross-rig** |
-| E14 | `Δ_t = U Δ_s U⁻¹` with rest correspondence `U` | A-pose/T-pose rest alignment |
+| E13 | `A_t = L_t L_s⁻¹ A_s` (bone-local form; only when `K δ = δ K`) | **do not use cross-rig** |
+| E14 | `Δ_t(b) = Δ_s(b) · C(b)`; `W_m,t(b) = Δ_s(b) · C(b) · O_t(b)`; `C` takes the target's rest bone direction to the source's (`C d_t = d_s`) | rest-pose difference (A-pose); the adapter re-poses the rest with it (§5.4) |
 | E15–E18 | rest FK; pose FK; `Δ = W_m Oᵀ` | skeleton/pose |
 | E19–E21 | `σ = h_target_hips_rest / h_source_hips_rest` (policy, §7.4); root scaling both ways | root motion |
 | E22 | `t_t(b) = (L_t/L_s) O_t(p)ᵀ O_s(p) t_s(b)` | per-bone translation scaling |
@@ -1901,10 +1941,19 @@ Round trip on that fixture: mapped rotation error 1.3e-5° (LeftThumbDistal), po
 length deviation 8.3e-7.
 
 **T5 — Transfer invariant and convention.** (a) For every mapped joint, `Δ_t = Δ_s` to ≤ 1e-6 in all
-of T3/T4. (b) Corrected known-answer (replaces DESIGN §4.4's local-X test): single root bone,
-source rest identity, source local `A_s = Rx(90°)`; target rest `Rz(90°)`; transfer gives
+of T3/T4. (b) Corrected known-answer (replaces the local-X known-answer of the earlier DESIGN
+§4.4): single root bone, source rest identity, source local `A_s = Rx(90°)`; target rest
+`Rz(90°)`; transfer gives
 `A_t = Rx(90°)·Rz(90°)` (world delta `Rx(90°)`), not `Rz(90°)·Rx(90°)`. (c) On a pose where rests
-coincide (`O_s = O_t` for all bones), (E12) and (E13) agree to 1e-9°.
+coincide (`O_s = O_t` for all bones), (E12) and (E13) agree to 1e-9°. (d) Rest-pose normalisation
+(§5.4, `RestPoseNormalizationTests`): `VRM1_Constraint_Twist_Sample` with the upper arms' rest
+local rotations turned 30° and 45° down, read through `VrmAdapter`, is re-posed to the T-pose
+(rest arm direction 0.000° from the T-pose rig, arm rest positions within 4e-6 m), with one
+`VRM_REST_POSE_NORMALIZED` warning per arm naming the joint and `30.0 deg` / `45.0 deg`; the
+transfer from SOMA gives an arm segment direction error of 0.101° (the T-pose rig's own value,
+while the un-normalised A-pose skeleton gives 30.0° / 45.0°); the returned local rotations applied
+to the original A-pose skeleton give the same world directions (≤ 1e-3°); the seven fixtures raise
+no warning (largest limb deviation 4.7°), and a turned shoulder is not re-posed.
 
 **T6 — 6D conversions.** 2000 random rotations: `6D→R→q→R→6D` error ≤ 1e-4 rad (2.1e-6° measured);
 180° rotations about X, Y, Z, (1,1,1) reconstruct exactly with det +1; left-handed input
@@ -2000,9 +2049,9 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
 
 ### 12.6 Notes for the implementer
 
-1. **Use (E10)–(E12), not DESIGN §4.4's (E13).** The latter is the same only in the `K δ = δ K`
-   cases and is off by tens of degrees between VRM and SOMA (§5.3–§5.4). The design's known-answer
-   test must be restated as T5(b); a code comment should cite §5.4.
+1. **Use (E10)–(E12), not the bone-local (E13).** The latter is the same only in the `K δ = δ K`
+   cases and is off by tens of degrees between VRM and SOMA (§5.3–§5.4). DESIGN §4.4 states the
+   world-delta form and its known-answer test is T5(b); a code comment should cite §5.4.
 2. **Compute canonical `t` and `L` from world rest transforms**, never by copying node TRS when
    intermediate nodes exist (§3.1; eyes in default).
 3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with
@@ -2073,10 +2122,12 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
    places the interpolated joint's share proportionally to the segment lengths. There is no data
    preferring one; the equal split is the design's rule and round-trips exactly either way.
    **[DERIVED]**
-8. **VRM T-pose subtle differences.** The transfer uses the measured rest orientations, so the
-   default fixture's 2.67° arm droop is absorbed as its rest posture (allowed by the spec's "same
-   posture" definition). A rig with a genuinely different A-pose needs the explicit rest
-   correspondence `U` of §5.4. **[DERIVED]**
+8. **VRM T-pose subtle differences and A-pose rigs.** The transfer uses the measured rest
+   orientations, so the default fixture's 2.67° arm droop is absorbed as its rest posture
+   (allowed by the spec's "same posture" definition). A limb segment that rests more than 10°
+   away from the canonical T-pose direction is re-posed by the adapter (rest local rotation only,
+   with a `VRM_REST_POSE_NORMALIZED` warning, §5.4); the shoulder, spine, neck and foot rest
+   directions are not corrected. Smaller differences stay as rest posture. **[DERIVED]**
 9. **Eye bones in `.vrma`.** The VRMA spec forbids `leftEye`/`rightEye` in `humanBones` and animating
    them; the canonical mapping still carries them when a VRM has them. **[DOC]**
 10. **Centre-of-mass / mesh height.** Height ratios used in this document are defined on joint
