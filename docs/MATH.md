@@ -1336,7 +1336,9 @@ has one engine measurement recorded below and in
    0.000000° (six decimals) on the sample clip, and the 6D round trip at ≤ 2.1e-6°. This is
    evidence about the formulas and the implementation on the sampled poses and frames; it is
    not a proof for all inputs, and it says nothing about whether a pose is physically plausible
-   or looks right. **[DERIVED, NUM]**
+   or looks right. A pose that is uniformly wrong passes — a 45° A-pose retarget passes these
+   bars and fails the source-relative metrics of §11.7 — because the bars test invertibility,
+   not retarget accuracy. **[DERIVED, NUM]**
 2. **Real-skeleton compatibility.** The seven VRM fixtures (`humanis-default.vrm`, `humanis-wick.vrm`
    and the five public files of §1), the SOMA-X `t_pose_world__v0.2.0` reference and the 30-joint hierarchy
    of one MotionBricks sample clip were parsed and measured: bone counts, rest transforms,
@@ -1543,6 +1545,15 @@ preservation but does not enforce it.**
 
 ### 11.4 Validation metrics and pass bars (DESIGN.md §4.5)
 
+**What these bars measure.** The first five rows compare a pose with its own round trip or
+re-encoding on the same rig. World-delta rotation ≤ 1e-3°, FK consistency ≤ 1e-6 m, bone-length
+preservation and round-trip consistency are **invertibility and consistency regression tests**,
+not evidence that a retarget is right: a SOMA pose transferred onto a rig whose rest arms hang
+45° down is off by 45° in every pose and still passes every one of them with a round-trip error
+below 0.00001° (§11.7). Retarget accuracy is measured by the **source-relative metrics** of
+§11.7 (segment direction error ≤ 6°, planted-foot height and drift, lowest sole gap,
+body-relative hand position), which compare the target pose with the source pose across rigs.
+
 Quoted bars (all metrics computed on the canonical skeleton, reported per joint and as a maximum):
 
 | Metric | Definition | Unit | v0.1 pass bar |
@@ -1579,6 +1590,9 @@ sense of §11.0; level 3 (perceptual quality) is not measured — the only engin
 level is the one synthetic-clip check of [`docs/validation/unity-visual.md`](validation/unity-visual.md)
 summarised in §11.0; agreement with MotionBricks model
 inference is measured for one request in [`docs/validation/motionbricks.md`](validation/motionbricks.md).
+These rows are round-trip and artefact-consistency measurements: regression evidence for
+invertibility, not retarget accuracy. The source-relative accuracy figures are in §11.7 and
+[`docs/validation/source-metrics.md`](validation/source-metrics.md).
 
 | Test | Input | Result |
 | --- | --- | --- |
@@ -1667,6 +1681,46 @@ global hips frame (`O(hips)^T O(joint)`) leaves 0.0°–111.1° mean and up to 1
 per-file bone-axis conventions (hips, spine, chest, shoulders, upper legs, eyes, fingers). So the
 fixtures genuinely exercise rest-pose-normalised transfer (E8–E12); the local-rotation form (E13)
 would be off by these angles.
+
+### 11.7 Source-relative validation metrics [NUM]
+
+`tests/VrmSomaRetarget.Tests/SourceRelativeMetricsTests.cs` measures four metrics that compare
+the target pose with the **source** pose across rigs
+(`src/VrmSomaRetarget/Validation/SourceRelativeMetrics.cs`). They are scale-free or
+rest-normalised, so the seven fixtures' different proportions are comparable. The full 28-row
+report (4 clips × 7 fixtures) and the A-pose case are in
+[`docs/validation/source-metrics.md`](validation/source-metrics.md) **[NUM]**.
+
+Definitions **[DERIVED]**:
+
+| Metric | Definition | Unit | v0.1 pass bar |
+| --- | --- | --- | --- |
+| Segment direction error | For each of the eight arm and leg segments (`upperArm -> lowerArm -> hand`, `upperLeg -> lowerLeg -> foot`), the angle between the source and target world directions `normalize(P(child) - P(parent))` from each rig's own forward kinematics; `2 atan2(|s - t|, |s + t|)` for unit directions `s`, `t` | degrees | ≤ 6° on all four clips × seven fixtures |
+| Planted-foot height error | At the frames/joints the clip's `phases[].planted` labels mark planted, and elsewhere where the source's E31 classification is PLANTED (gap within the band and speed ≤ 0.15 m/s), `|target gap - source gap|` with `gap = y - rest_y` per rig (same form as contact preservation) | metres | reported (no bar before foot contact) |
+| Planted-foot drift | Over each maximal run of consecutive planted frames of one joint, the largest horizontal (XZ) distance of the target joint from its interval's first-frame position; the source drift is reported for comparison | metres | reported |
+| Lowest sole gap | Per frame, the minimum over the four contact joints of `y - rest_y` on the target; reported as the minimum (deepest penetration) and maximum (highest the lowest point floats) over the clip | metres | reported |
+| Hand position relative to the body | `q(hand) = (P(hand) - P(shoulder)) / L_arm` with `L_arm` the rig's rest shoulder-to-hand distance; error `max_h ||q_source - q_target||` | arm lengths | reported |
+
+The four clips are `tools/visual-clip-generator/source-clip-demo.json` and
+`demo-clips/{pose_puppet,moving_chair,parkour}.json`, sampled on the SOMA skeleton and transferred
+with `RetargetCore.Transfer` to all seven fixtures. Measured over the 28 rows **[NUM]**:
+
+- segment direction error: 0.001°–4.746° (worst `soma_walk_demo` on `Sakurada_Fumiriya`, left
+  forearm), every row inside the 6° bar;
+- planted-foot height error: up to 47.6 mm (`moving_chair` on `humanis-default`);
+- planted-foot drift: up to 122.1 mm (`parkour` on `Sakurada_Fumiriya`, source drift 77.2 mm);
+- lowest sole gap: from −240.0 mm (`pose_puppet` on `humanis-default`) to +612.6 mm
+  (`parkour` on `Sakurada_Fumiriya`);
+- hand position relative to the body: up to 0.161 arm lengths (`moving_chair` on
+  `Sendagaya_Shino`).
+
+**The 45° A-pose case.** `VRM1_Constraint_Twist_Sample`'s skeleton with the upper arms' rest
+local rotations turned 45° down (offsets unchanged), transferred from the moderate SOMA pose,
+gives 45.000° on all four arm segments and 3.441° on the legs: the source-relative metric fails
+the 6° bar (`Passes()` false), while the same skeleton in its T-pose passes (arm 0.101°, legs
+3.441°). The SOMA → A-pose → SOMA round trip still passes the bars of §11.4 with rotation
+error 2.28e-5° (`Passes()` true), which is why those bars cannot see the error. Normalising
+the rest pose is a separate change; this metric only measures the error.
 
 </br>
 

@@ -29,8 +29,10 @@ between any two humanoid rigs that can be described in one canonical humanoid mo
 - A **retarget core** that transfers rotations between rigs of different proportions and rest
   poses, compensates for proportion, carries root motion, and reconstructs joints a rig does
   not have.
-- A **validation** layer that quantifies every conversion (reconstruction error, joint position
-  error, bone length, contact, round-trip consistency) instead of asserting that two poses are
+- A **validation** layer that quantifies every conversion — round-trip regression metrics
+  (reconstruction error, joint position error, bone length, contact, round-trip consistency)
+  and source-relative metrics that compare the target against the source (segment direction,
+  planted foot, sole height, hand position) — instead of asserting that two poses are
   "the same".
 - A **VRMA exporter** that writes a retargeted pose or clip as a VRM Animation (`.vrma`) file
   any VRM 1.0 runtime can play.
@@ -405,6 +407,12 @@ there. No joint is invented beyond those rules in v0.1.
 Every metric is computed in metres or degrees on the canonical skeleton, and every test
 asserts a bar rather than an identity.
 
+**Within-rig regression metrics.** The first group compares a pose with its own round trip or
+re-encoding on the same rig. They are **invertibility and consistency regression tests, not
+evidence of retarget quality**: a SOMA pose transferred onto a rig whose rest arms hang 45°
+down is off by 45° in every pose and still passes all of them with a round-trip error below
+0.00001° (MATH §11.7).
+
 | Metric | Definition | Unit | v0.1 pass bar |
 | --- | --- | --- | --- |
 | Pose reconstruction error | Max angle between the source joint's world rotation and the pose reconstructed after a round trip (VRM → SOMA → VRM), over the mapped joints | degrees | ≤ 1.0° |
@@ -414,10 +422,24 @@ asserts a bar rather than an identity.
 | Round-trip consistency | The above three metrics computed on the round trip, reported per joint and as a maximum | degrees / metres | same bars |
 | Rest-pose identity | Retargeting a rest pose to another rig and back returns the rest pose | degrees | ≤ 1e-3° |
 
-Metrics are reported as a `ValidationReport` (per-joint values plus the maxima) so a failing
-test prints which joint failed and by how much. A non-finite angle, position or bone-length
-error is recorded as `double.PositiveInfinity`, so a pose containing NaN or infinity never
-passes `Passes()`.
+**Source-relative metrics.** The second group compares the target pose with the **source** pose
+across rigs (MATH §11.7, measured report in
+[`docs/validation/source-metrics.md`](validation/source-metrics.md)). They are the metrics that
+can see a uniformly wrong retarget.
+
+| Metric | Definition | Unit | v0.1 pass bar |
+| --- | --- | --- | --- |
+| Segment direction error | Angle between the source and target world direction of each arm and leg segment (upper arm → lower arm → hand, upper leg → lower leg → foot) | degrees | ≤ 6° on the seven fixtures and four clips |
+| Planted-foot height error | For each planted joint-frame (clip `phases[].planted` labels, else the E31 classification of the source), the change in contact gap `y - rest_y` between source and target | metres | measured and reported (contact phase sets the bar) |
+| Planted-foot drift | Largest horizontal (XZ) travel of a planted target joint from its interval's first frame | metres | measured and reported |
+| Lowest sole gap | Minimum over the four contact joints of `y - rest_y`, minimum and maximum over the clip | metres | measured and reported |
+| Hand position relative to the body | Hand position relative to its shoulder normalised by the rig's rest shoulder-to-hand arm length; error is the distance between the source and target normalised vectors | arm lengths | measured and reported |
+
+Metrics are reported as a `ValidationReport` (per-joint values plus the maxima) or a
+`SourceRelativeReport` (per-segment values plus the maxima, planted-foot, sole and hand
+figures) so a failing test prints which joint or segment failed and by how much. A non-finite
+angle, position or bone-length error is recorded as `double.PositiveInfinity`, so a pose
+containing NaN or infinity never passes `Passes()`.
 
 ### 4.6 `VrmaExporter` — writing a `.vrma`
 
@@ -515,6 +537,7 @@ Test matrix (v0.1):
 | Round trip | SOMA → VRM A → SOMA → VRM B → SOMA (both fixture pairs) | §4.5 bars |
 | Proportion stress | 1.70 m vs 1.42 m and 1.58 m vs 1.92 m | root translation scaled by hip-height ratio; bone lengths preserved |
 | Cross-rig matrix | every ordered pair of the seven fixtures (42 pairs) plus the 7 self-pairs, a fixed 3-pose set per source, through VRM → SOMA tensor → VRM | world-delta rotation ≤ 1e-3°, FK consistency ≤ 1e-6 m, bone lengths ≤ 1e-5, root scale = hip-height ratio; structural diagnostics recorded (`docs/validation/cross-rig.md`) |
+| Source-relative metrics | the four clips in `tools/visual-clip-generator/` × the seven fixtures; plus the 45° A-pose case | segment direction error ≤ 6° on all 28 rows; planted-foot height and drift, lowest sole gap and body-relative hand position measured and reported (`docs/validation/source-metrics.md`); the 45° A-pose case fails the 6° bar with a 45° arm error |
 | MotionBricks ONNX check | public MotionBricks SOMA FP32 ONNX model, one request of 4 context + 1 target poses from `humanis-default` | not a CI test; interface, layout, joint order and conventions matched, measured differences recorded (`docs/validation/motionbricks.md`) |
 | Unity visual check | one synthetic 30 fps SOMA clip on `Seed-san`, `humanis-default` and `Sakurada_Fumiriya`; Unity 6000.7.0f1 + UniVRM 0.131.4 (`tools/unity-visual-check`) | not a CI test; Unity bone positions vs the library FK ≤ 2.6e-6 m, applied-vs-exported pose ≤ 1e-4°, contact gap 0.00000 m on planted frames, mesh minimum −0.0159 … −0.0225 m on the root-dip frames, 15 frames rendered (`docs/validation/unity-visual.md`) |
 | VRMA export | retargeted pose | file re-reads as VRM Animation 1.0 with the expected channels |

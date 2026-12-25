@@ -63,7 +63,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - **VRM adapter (1.0 and 0.x)** — humanoid bone mapping, metadata and rest pose read straight from the glTF JSON (no Unity dependency in the core); VRM 0.x bone names, the thumb-chain rename and the 180-degree Y frame conversion are handled.
 - **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
 - **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
-- **Validation framework** — pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency (VRM → SOMA → VRM).
+- **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
 
 Planned later: two-bone IK and foot/hand contact preservation, automatic and manual bone mapping override, a Unity package/adapter, Mixamo/BVH adapters.
@@ -87,7 +87,7 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md, validation/ (cross-rig matrix, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, MATH.md, validation/ (cross-rig matrix, source-relative metrics, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
 tools/                       visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs) and unity-visual-check (the headless Unity project)
 ```
 
@@ -139,6 +139,10 @@ byte[] vrma = VrmaExporter.Export(vrm, retargeted.Pose);
 Read a `.vrma` back with `VrmaReader.Read(bytes)`. Quantify any conversion with
 `ValidationMetrics.Compare(...)` — a round trip is reported as numbers in degrees and metres
 against the pass bars of [docs/DESIGN.md](docs/DESIGN.md) section 4.5, never asserted identical.
+`SourceRelativeMetrics` measures the target against the source across rigs instead (segment
+direction error, planted-foot height and drift, lowest sole gap, body-relative hand position) —
+the metrics that can see a uniformly wrong retarget; the measured report is
+[docs/validation/source-metrics.md](docs/validation/source-metrics.md).
 
 ## License
 
