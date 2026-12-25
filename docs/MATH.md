@@ -364,6 +364,19 @@ B.LocalRotation         = L_B · W_B⁻¹ · NormalizedLocalRotation · W_B   (V
   `humanoid.humanBones` map (without eye bones if they cannot be defined for the target), rotation
   channels for every animated bone, one translation channel for `hips`, no scale channels, and
   `specVersion: "1.0"`.
+- **General reading.** A channel value is a node-local transform relative to the node's parent in
+  the file, and that parent need not be a humanoid bone: `humanoid.humanBones` binds by node
+  index and the rest of the hierarchy is free. The reader therefore evaluates every sample
+  through the full node chain — the rest TRS for a node without a channel, the sampled value for
+  a node with one — to world transforms, and converts them to the canonical locals
+  `A(b) = W(parent)^T W(b)` (root: `A(root) = W(root)`) and the model-space hips translation.
+  When a joint's node sits directly under its humanoid parent's node, the sampled value is
+  already that canonical local and is used unchanged. All channels are sampled on one common
+  time base, the sorted union of their key times, so channels keyed at different times are
+  interpolated instead of index-clamped. `LINEAR` (slerp for rotations, linear for
+  translations), `STEP` and `CUBICSPLINE` (value/tangent triplets, glTF 2.0 Appendix C) are
+  supported; any other interpolation is rejected with the error diagnostic
+  `VRMA_UNSUPPORTED_INTERPOLATION` and `IsValid == false`.
 
 ### 3.3 NVIDIA SOMA 30-joint skeleton and motion representation
 
@@ -2332,7 +2345,14 @@ bound `2 L sin(α/2)` ≤ 0.0694 m, `L = 0.06433 m`). Rest-world-orientation dif
    cases and is off by tens of degrees between VRM and SOMA (§5.3–§5.4). DESIGN §4.4 states the
    world-delta form and its known-answer test is T5(b); a code comment should cite §5.4.
 2. **Compute canonical `t` and `L` from world rest transforms**, never by copying node TRS when
-   intermediate nodes exist (§3.1; eyes in default).
+   intermediate nodes exist (§3.1; eyes in default). The same rule governs `.vrma` animation
+   channels (§3.2): a channel value is the node-local transform relative to the node's parent in
+   the file, which need not be a humanoid bone, so every sample is composed through the full
+   node chain to world transforms and converted to the canonical locals `A(b) = W(parent)^T W(b)`
+   and the model-space hips translation (taken directly when the node sits directly under its
+   humanoid parent). All channels are sampled on the common time base, the sorted union of their
+   key times; `LINEAR`, `STEP` and `CUBICSPLINE` are supported and any other interpolation is an
+   error diagnostic `VRMA_UNSUPPORTED_INTERPOLATION`.
 3. **Do the Neck2 split in `N` space** (§6.2 step 3, §10.1), with
    `slerp_half(q) = normalize(q.x, q.y, q.z, 1 + q.w) = (v, 1 + w) / sqrt(2(1 + w))` after
    flipping the sign so `q.w ≥ 0`; `normalize(...)` covers the whole quaternion (all four

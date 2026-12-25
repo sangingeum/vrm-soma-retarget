@@ -49,6 +49,7 @@ public static class DiagnosticCodes
     public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION";
     public const string VrmaEyeBone = "VRMA_EYE_BONE";
     public const string VrmaChannelIgnored = "VRMA_CHANNEL_IGNORED";
+    public const string VrmaUnsupportedInterpolation = "VRMA_UNSUPPORTED_INTERPOLATION";
 
     // SOMA adapter.
     public const string Degenerate6D = "SOMA_DEGENERATE_6D";

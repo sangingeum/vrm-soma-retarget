@@ -125,4 +125,14 @@ public static class QuaternionMath
     /// <summary>The rotation whose matrix is <c>R(source) * R(rest)^T</c>: the world-space orientation delta.</summary>
     public static Quaternion Delta(Quaternion world, Quaternion restWorld)
         => Multiply(world, Conjugate(restWorld));
+
+    /// <summary>
+    /// Returns <paramref name="q"/> or its negation, whichever has a non-negative dot product
+    /// with <paramref name="reference"/>: the same rotation with the reference's sign convention.
+    /// </summary>
+    public static Quaternion AlignSign(Quaternion q, Quaternion reference)
+    {
+        var dot = q.X * reference.X + q.Y * reference.Y + q.Z * reference.Z + q.W * reference.W;
+        return dot < 0f ? Quaternion.Negate(q) : q;
+    }
 }

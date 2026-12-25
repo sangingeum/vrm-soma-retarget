@@ -345,6 +345,15 @@ to its node index. The specification's rules the exporter must honour: no scale 
 humanoid bones, no translation channels on bones other than `hips`, eye bones carry no
 animation (gaze is `lookAt`), and 30 fps is the recommended sampling rate. The adapter's
 reader is the inverse of this: it reads a `.vrma` into a `Pose` on the canonical skeleton.
+Reading is general, not only the exporter's own shape: a channel value is a node-local
+transform relative to the node's parent in the file, and that parent need not be a humanoid
+bone, so each sample is composed through the full node chain to world transforms and then
+converted to the canonical locals `A(b) = W(parent)^T W(b)` and the model-space hips
+translation (a joint whose node sits directly under its humanoid parent's node keeps the
+sampled value as is). All channels are sampled on one common time base, the sorted union of
+their key times; `LINEAR`, `STEP` and `CUBICSPLINE` (value/tangent triplets) are supported,
+and any other interpolation is rejected with the error diagnostic
+`VRMA_UNSUPPORTED_INTERPOLATION`.
 
 ### 4.3 `SomaAdapter` — the 30-joint layout
 
