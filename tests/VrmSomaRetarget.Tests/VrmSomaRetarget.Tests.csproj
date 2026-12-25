@@ -22,6 +22,8 @@
   <ItemGroup>
     <None Include="../../fixtures/*/*.vrm" Link="fixtures/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fixtures/*/*.profile.json" Link="fixtures/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tools/unity-visual-check/Assets/VisualCheckData/*.expected.json" Link="visual-check/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tools/unity-visual-check/Assets/VisualCheckData/*.vrma" Link="visual-check/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
