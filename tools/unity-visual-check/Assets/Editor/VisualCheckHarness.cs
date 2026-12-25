@@ -655,7 +655,7 @@ namespace UnityVisualCheck.Editor
             return report;
         }
 
-        private static void ApplyFrame(Quaternion[] world, Quaternion[] restWorld, ExpectedClipData expected, Transform[] bones, int[] nodeOfJoint, int hips, Quaternion[] restRotation, Vector3 rootTranslation)
+        internal static void ApplyFrame(Quaternion[] world, Quaternion[] restWorld, ExpectedClipData expected, Transform[] bones, int[] nodeOfJoint, int hips, Quaternion[] restRotation, Vector3 rootTranslation)
         {
             // The clip's pose is applied as a rest-normalised world delta: delta = W * O^-1 (the
             // rotation the pose adds to the clip's own T-pose, in world axes), multiplied into the
@@ -686,7 +686,7 @@ namespace UnityVisualCheck.Editor
         /// A plain mesh of a baked skinned mesh with its vertices and normals in world space, for
         /// the capture render (see the capture block in RunCharacter).
         /// </summary>
-        private static Mesh BuildWorldMesh(SkinnedMeshRenderer renderer, Mesh baked)
+        internal static Mesh BuildWorldMesh(SkinnedMeshRenderer renderer, Mesh baked)
         {
             var matrix = renderer.transform.localToWorldMatrix;
             var vertices = baked.vertices;

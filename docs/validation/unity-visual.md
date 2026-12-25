@@ -204,6 +204,40 @@ character pixels) with no border clipping and no missing-material pixels.
   workaround above), so the pixels come from the same deformed vertices that were measured, but
   through a plain `MeshRenderer` rather than the live skinned renderer.
 
+## Demo sequence render (README media)
+
+The harness has a second entry point, `UnityVisualCheck.Editor.Sequence.Run`, that renders every
+frame of a clip instead of the five capture frames and uses a demo look (1920 × 1080, MSAA 4×,
+linear colour space, the VRM's own MToon / MToon10 materials on the baked-mesh snapshot, a
+soft-shadow key light plus a fill light over trilight ambient, a neutral grey backdrop and a
+shadow-receiving studio floor; details in
+[`tools/unity-visual-check/README.md`](../../tools/unity-visual-check/README.md#render-the-demo-sequence-readme-media)).
+It reads the separate walk demo clip data in `tools/unity-visual-check/Assets/VisualCheckDataDemo/`
+(`soma_walk_demo`, 91 frames at 30 fps, two 1.20 m strides, authored by
+`tools/visual-clip-generator --author-demo`) with a root-following 30° camera, writes one PNG per
+frame plus `sequence-report.json`, and leaves the validation data, `report.json` and the 15 capture
+frames above untouched. The README media (`docs/media/demo-walk.gif`, `demo-walk-single.gif`,
+`demo-walk.mp4`, `demo-walk-poster.png`) is encoded from those frames with the ffmpeg commands in
+the tool README.
+
+```sh
+# author and retarget the demo clip onto the three fixtures (writes Assets/VisualCheckDataDemo)
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/source-clip-demo.json \
+  --out tools/unity-visual-check/Assets/VisualCheckDataDemo
+
+# render 1920 x 1080 PNG frames for all three characters (about a minute on llvmpipe)
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  Unity -batchmode -projectPath tools/unity-visual-check \
+  -executeMethod UnityVisualCheck.Editor.Sequence.Run -vcOut /tmp/vrm-soma-retarget-demo-frames
+```
+
+Run of 2026-12-25: exit 0, `SEQUENCE OK: 3 characters`, 91 frames each; mesh minimum y
+−0.00025 m (Seed-san), −0.00482 m (humanis-default) and −0.00721 m (Sakurada_Fumiriya), no magenta
+pixels, minimum viewport margin 0.054 / 0.067 / 0.061, frame 0 character pixels 130 493 / 109 235 /
+120 006. The demo render is not part of the measurements in this note: it is a presentation render
+of an authored clip, not a quality benchmark.
+
 ## Regenerating
 
 All files this note quotes are committed: the three `.vrma` clips and `.expected.json` files under
