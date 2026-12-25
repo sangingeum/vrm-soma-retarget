@@ -125,7 +125,9 @@ relative to the Unity project directory), `-vcOut <dir>` (default a temp directo
 `-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`,
 `-vcShader <variant>` (default `mtoon`; see "Shader variants" below), `-vcOutlines off` (MToon
 outlines off: the speckle diagnostic), `-vcSpringBones on|off` (default on: step the VRM 1.0
-spring-bone runtime; see "Spring-bone simulation" below), `-vcFollow z|xz|fixed` (camera target
+spring-bone runtime; see "Spring-bone simulation" below), `-vcSpringGravity <power>` (default
+0.3: the `gravityPower` override on every spring joint; 0 reproduces the gravity-free run),
+`-vcFollow z|xz|fixed` (camera target
 follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
@@ -216,16 +218,35 @@ the runtime explicitly (`Vrm10Instance.Runtime.SpringBone`, an `IVrm10SpringBone
   and stepped; only the render and the image measurements skip frames.
 
 The run measures what the simulation did and reports it: top-level `springBones`,
-`springBoneRuntime`, `springBoneStepSeconds`, and per character a `springBone` object with the
-spring / joint / skirt-joint / collider counts and the worst deviation from the rigid pose — each
-spring joint's world rotation against `anchor world rotation x rest offset` (the rigid chain), the
-skirt joints' worst angle, and the skirt chain tail's worst world displacement from its rigid
-position (`anchor.localToWorldMatrix x rest local offset`). A rigid run reports 0 for all three.
-When `-vcSpringBones on` and a character has spring joints, the run fails when no joint (or no
-skirt joint, for a character with skirt springs) moved away from rigid. Determinism was checked by
-running the same 8-frame slice twice: `sequence-report.json` and every PNG were byte-identical.
+`springBoneRuntime`, `springBoneStepSeconds`, `springBoneGravityPower` and `springBoneGravity`,
+and per character a `springBone` object with the spring / joint / skirt-joint / collider counts,
+the gravity override applied (`gravityPower`, `gravityOverrideJoints`, the model's `gravityDir`)
+and the worst deviation from the rigid pose — each spring joint's world rotation against `anchor
+world rotation x rest offset` (the rigid chain), the skirt joints' worst angle, and the skirt
+chain tail's worst world displacement from its rigid position (`anchor.localToWorldMatrix x rest
+local offset`). A rigid run reports 0 for all three. When `-vcSpringBones on` and a character has
+spring joints, the run fails when no joint (or no skirt joint, for a character with skirt
+springs) moved away from rigid. Determinism was checked by running the same 8-frame slice twice:
+`sequence-report.json` and every PNG were byte-identical; the same was checked with the gravity
+override on (a 9-frame slice of parkour, humanis-default, `-vcEvery 50`).
 In a batch-mode log UniVRM also prints `Vrm10Runtime expects runtime behaviour.` with a stack
 trace when the runtime object is first created; that warning is expected in edit mode.
+
+### Spring gravity (`-vcSpringGravity`)
+
+Every spring joint of all three fixtures carries `gravityPower: 0` (and `gravityDir`
+(0, -1, 0)), and the runtime multiplies the two into its verlet step, so without an override the
+spring bones feel no gravity at all — the skirt follows only inertia, stiffness and drag.
+`-vcSpringGravity <power>` (default 0.3) sets every spring joint's `m_gravityPower` to that
+value after the model loads and **before** `ReconstructSpringBone()` builds the spring buffers:
+`VRM10SpringBoneJoint.Blittable` snapshots the joint's fields into the `BlittableJointMutable`
+the job reads, so the override has to land before the buffer is built (changing the joint after
+`ReconstructSpringBone` would need another rebuild). `m_gravityDir` is not touched: it stays the
+model's own world-space direction (0, -1, 0), which the job adds directly — each 1/30 s step adds
+`gravityDir x gravityPower x step` to the joint tail. `-vcSpringGravity 0` leaves the models'
+own value and reproduces the gravity-free numbers. The default 0.3 was chosen from a sweep of
+0.1 / 0.3 / 0.5 over the three demo clips (the per-clip numbers are in
+[`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)).
 
 What it is not: cloth. There is no cloth solver and no collision beyond the model's own colliders
 (humanis-default's skirt chains collide only with the two upper-leg collider groups, three
@@ -432,13 +453,15 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   docs/media/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.21 MB, 229
-frames), `motionbricks-moving-chair.gif` (5.08 MB, 280 frames, 128 colours) and
-`motionbricks-parkour.gif` (3.42 MB, 411 frames); their measured report numbers are in
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.17 MB, 229
+frames), `motionbricks-moving-chair.gif` (5.09 MB, 280 frames, 128 colours) and
+`motionbricks-parkour.gif` (3.39 MB, 411 frames); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
-They were re-rendered with the spring-bone simulation on (the default); `-vcSpringBones off`
-reproduces the earlier rigid-skirt frames. The 1080p H.264 MP4s of humanis-default in
-`docs/media/` are 0.82 MB (`pose-puppet`), 1.04 MB (`moving-chair`) and 0.64 MB (`parkour`).
+They were re-rendered with the spring-bone simulation on (the default) and the spring gravity
+override at its default 0.3 (`-vcSpringGravity`, see "Spring gravity" above); `-vcSpringBones
+off` reproduces the earlier rigid-skirt frames and `-vcSpringGravity 0` the gravity-free spring
+numbers of the T-001264 render. The 1080p H.264 MP4s of humanis-default in `docs/media/` are
+0.75 MB (`pose-puppet`), 1.01 MB (`moving-chair`) and 0.62 MB (`parkour`).
 
 ## Layout
 

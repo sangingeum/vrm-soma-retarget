@@ -25,6 +25,8 @@
     "springBones": true,
     "springBoneRuntime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
     "springBoneStepSeconds": 0.03333333507180214,
+    "springBoneGravityPower": 0.30000001192092896,
+    "springBoneGravity": "override: every spring joint's gravityPower set to 0.3 after load and before ReconstructSpringBone; gravityDir is not changed (the model's own world direction, (0, -1, 0) on all three characters), so the job's external force is gravityDir x gravityPower x step",
     "characters": [
         {
             "character": "Sakurada_Fumiriya",
@@ -139,7 +141,7 @@
             "firstFrame": 0,
             "lastFrame": 228,
             "framesRendered": 229,
-            "characterPixelsFrame0": 37222,
+            "characterPixelsFrame0": 37217,
             "minViewportMargin": 0.2188853621482849,
             "minViewportMarginFrame": 172,
             "viewportMinX": 0.4019308090209961,
@@ -151,7 +153,7 @@
             "meshMaxY": 1.9215537309646606,
             "meshMaxYFrame": 228,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.22662249207496643,
+            "meanFrameDelta": 0.2259291261434555,
             "faceSkinCorners": 3300,
             "faceSkinShadedShareTuned": 0.3648484945297241,
             "faceSkinShadedSharePrevious": 0.4887878894805908,
@@ -168,7 +170,7 @@
                 {
                     "name": "first_transition_mid",
                     "frame": 29,
-                    "meshTopY": 1.3959113359451294,
+                    "meshTopY": 1.3264310359954834,
                     "meshBottomY": -0.16275811195373535
                 },
                 {
@@ -181,7 +183,7 @@
                     "name": "lying",
                     "frame": 114,
                     "meshTopY": 0.30714571475982666,
-                    "meshBottomY": -0.025624975562095642
+                    "meshBottomY": -0.051077187061309814
                 },
                 {
                     "name": "sit_floor",
@@ -201,15 +203,18 @@
                 "runtime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
                 "runtimeType": "Vrm10FastSpringboneRuntimeStandalone",
                 "stepSeconds": 0.03333333507180214,
+                "gravityPower": 0.30000001192092896,
+                "gravityOverrideJoints": 51,
+                "gravityDir": "(0.000, -1.000, 0.000)",
                 "springs": 13,
                 "joints": 51,
                 "skirtSprings": 0,
                 "skirtJoints": 0,
                 "colliders": 22,
                 "colliderGroups": 10,
-                "maxJointAngleFromRigidDeg": 146.04331970214844,
-                "maxJointAngleFromRigidJoint": "HairJoint-7e210ce5-9ce0-4184-b3d7-4142f06ec9fd",
-                "maxJointAngleFromRigidFrame": 28,
+                "maxJointAngleFromRigidDeg": 88.36277770996094,
+                "maxJointAngleFromRigidJoint": "HairJoint-48832974-1ad8-4e30-8903-41299da5e704",
+                "maxJointAngleFromRigidFrame": 63,
                 "maxSkirtJointAngleFromRigidDeg": 0.0,
                 "maxSkirtJointAngleFromRigidJoint": "",
                 "maxSkirtJointAngleFromRigidFrame": -1,
@@ -250,19 +255,19 @@
             "firstFrame": 0,
             "lastFrame": 228,
             "framesRendered": 229,
-            "characterPixelsFrame0": 44701,
+            "characterPixelsFrame0": 44695,
             "minViewportMargin": 0.22904354333877563,
             "minViewportMarginFrame": 54,
             "viewportMinX": 0.39553093910217285,
             "viewportMaxX": 0.6192216277122498,
             "viewportMinY": 0.22904354333877563,
             "viewportMaxY": 0.6491143703460693,
-            "meshMinY": -0.6208557486534119,
+            "meshMinY": -0.6278804540634155,
             "meshMinYFrame": 98,
             "meshMaxY": 1.5799710750579834,
             "meshMaxYFrame": 228,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.41183096170425415,
+            "meanFrameDelta": 0.40987616777420044,
             "faceSkinCorners": 18924,
             "faceSkinShadedShareTuned": 0.26727965474128723,
             "faceSkinShadedSharePrevious": 0.4909638464450836,
@@ -286,19 +291,19 @@
                     "name": "sit_floor",
                     "frame": 57,
                     "meshTopY": 0.8863205313682556,
-                    "meshBottomY": -0.28890660405158997
+                    "meshBottomY": -0.32805371284484863
                 },
                 {
                     "name": "lying",
                     "frame": 114,
                     "meshTopY": 0.32828956842422485,
-                    "meshBottomY": -0.44823360443115234
+                    "meshBottomY": -0.5047956705093384
                 },
                 {
                     "name": "sit_floor",
                     "frame": 171,
                     "meshTopY": 0.8863205313682556,
-                    "meshBottomY": -0.3388097882270813
+                    "meshBottomY": -0.3576408624649048
                 },
                 {
                     "name": "one_leg",
@@ -312,15 +317,18 @@
                 "runtime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
                 "runtimeType": "Vrm10FastSpringboneRuntimeStandalone",
                 "stepSeconds": 0.03333333507180214,
+                "gravityPower": 0.30000001192092896,
+                "gravityOverrideJoints": 28,
+                "gravityDir": "(0.000, -1.000, 0.000)",
                 "springs": 9,
                 "joints": 28,
                 "skirtSprings": 0,
                 "skirtJoints": 0,
                 "colliders": 8,
                 "colliderGroups": 2,
-                "maxJointAngleFromRigidDeg": 47.107215881347656,
+                "maxJointAngleFromRigidDeg": 52.58525466918945,
                 "maxJointAngleFromRigidJoint": "robo_wire.005",
-                "maxJointAngleFromRigidFrame": 103,
+                "maxJointAngleFromRigidFrame": 109,
                 "maxSkirtJointAngleFromRigidDeg": 0.0,
                 "maxSkirtJointAngleFromRigidJoint": "",
                 "maxSkirtJointAngleFromRigidFrame": -1,
@@ -356,60 +364,60 @@
             "firstFrame": 0,
             "lastFrame": 228,
             "framesRendered": 229,
-            "characterPixelsFrame0": 35448,
+            "characterPixelsFrame0": 35351,
             "minViewportMargin": 0.22748321294784546,
             "minViewportMarginFrame": 176,
             "viewportMinX": 0.4108632504940033,
             "viewportMaxX": 0.6265550255775452,
             "viewportMinY": 0.22748321294784546,
-            "viewportMaxY": 0.6801275014877319,
+            "viewportMaxY": 0.6794915795326233,
             "meshMinY": -0.4082273840904236,
             "meshMinYFrame": 51,
-            "meshMaxY": 1.7028274536132813,
+            "meshMaxY": 1.7009485960006714,
             "meshMaxYFrame": 0,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.22985118627548218,
-            "faceSkinCorners": 2368,
-            "faceSkinShadedShareTuned": 0.3711993098258972,
-            "faceSkinShadedSharePrevious": 0.5,
-            "faceSkinMeanShadeTuned": 0.6297965049743652,
-            "faceSkinMeanShadePrevious": 0.49198412895202637,
+            "meanFrameDelta": 0.21878163516521454,
+            "faceSkinCorners": 2416,
+            "faceSkinShadedShareTuned": 0.3675496578216553,
+            "faceSkinShadedSharePrevious": 0.49751654267311096,
+            "faceSkinMeanShadeTuned": 0.6318215131759644,
+            "faceSkinMeanShadePrevious": 0.4934557378292084,
             "props": [],
             "captures": [
                 {
                     "name": "start",
                     "frame": 0,
-                    "meshTopY": 1.7028274536132813,
+                    "meshTopY": 1.7009485960006714,
                     "meshBottomY": 0.0003958255401812494
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 29,
-                    "meshTopY": 1.2699350118637085,
+                    "meshTopY": 1.2424362897872925,
                     "meshBottomY": -0.13874483108520508
                 },
                 {
                     "name": "sit_floor",
                     "frame": 57,
-                    "meshTopY": 0.8887888789176941,
-                    "meshBottomY": -0.16710838675498962
+                    "meshTopY": 0.8813557624816895,
+                    "meshBottomY": -0.2647651433944702
                 },
                 {
                     "name": "lying",
                     "frame": 114,
-                    "meshTopY": 0.33817058801651,
-                    "meshBottomY": -0.16564849019050598
+                    "meshTopY": 0.2864980399608612,
+                    "meshBottomY": -0.24781815707683563
                 },
                 {
                     "name": "sit_floor",
                     "frame": 171,
-                    "meshTopY": 0.888435423374176,
-                    "meshBottomY": -0.16465803980827332
+                    "meshTopY": 0.8813557624816895,
+                    "meshBottomY": -0.27695322036743164
                 },
                 {
                     "name": "one_leg",
                     "frame": 228,
-                    "meshTopY": 1.7015308141708374,
+                    "meshTopY": 1.6978428363800049,
                     "meshBottomY": -0.00013473437866196036
                 }
             ],
@@ -418,27 +426,30 @@
                 "runtime": "UniVRM Vrm10FastSpringboneRuntimeStandalone (fast spring-bone job runtime), stepped explicitly in batch mode: ReconstructSpringBone, RestoreInitialTransform at frame 0, Process(1/30 s) after each frame's pose",
                 "runtimeType": "Vrm10FastSpringboneRuntimeStandalone",
                 "stepSeconds": 0.03333333507180214,
+                "gravityPower": 0.30000001192092896,
+                "gravityOverrideJoints": 77,
+                "gravityDir": "(0.000, -1.000, 0.000)",
                 "springs": 31,
                 "joints": 77,
                 "skirtSprings": 6,
                 "skirtJoints": 18,
                 "colliders": 28,
                 "colliderGroups": 12,
-                "maxJointAngleFromRigidDeg": 156.50828552246094,
-                "maxJointAngleFromRigidJoint": "HairJoint-bf2c75fe-a67b-4fa8-9a94-013cdcb4cc14",
-                "maxJointAngleFromRigidFrame": 31,
-                "maxSkirtJointAngleFromRigidDeg": 52.07646560668945,
-                "maxSkirtJointAngleFromRigidJoint": "J_Sec_R_SkirtSide2",
-                "maxSkirtJointAngleFromRigidFrame": 64,
-                "maxSkirtTailDisplacementM": 0.15546056628227234,
-                "maxSkirtTailDisplacementJoint": "J_Sec_R_SkirtSide2_end",
-                "maxSkirtTailDisplacementFrame": 63
+                "maxJointAngleFromRigidDeg": 111.19435119628906,
+                "maxJointAngleFromRigidJoint": "HairJoint-0bd78052-b816-4eeb-b365-e1028351e578",
+                "maxJointAngleFromRigidFrame": 139,
+                "maxSkirtJointAngleFromRigidDeg": 80.55645751953125,
+                "maxSkirtJointAngleFromRigidJoint": "J_Sec_R_SkirtFront2",
+                "maxSkirtJointAngleFromRigidFrame": 67,
+                "maxSkirtTailDisplacementM": 0.28657862544059753,
+                "maxSkirtTailDisplacementJoint": "J_Sec_R_SkirtFront2_end",
+                "maxSkirtTailDisplacementFrame": 198
             }
         }
     ],
     "failures": [
         "Sakurada_Fumiriya: the skinned mesh dips -0.434 m below the floor at frame 49 (limit 0.020 m)",
-        "Seed-san: the skinned mesh dips -0.621 m below the floor at frame 98 (limit 0.020 m)",
+        "Seed-san: the skinned mesh dips -0.628 m below the floor at frame 98 (limit 0.020 m)",
         "humanis-default: the skinned mesh dips -0.408 m below the floor at frame 51 (limit 0.020 m)"
     ]
 }

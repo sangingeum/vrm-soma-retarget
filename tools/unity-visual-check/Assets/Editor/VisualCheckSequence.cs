@@ -31,7 +31,9 @@ namespace UnityVisualCheck.Editor
     /// seamlessly. Output is 1920 x 1080 by default, MSAA 4x, linear colour space. With
     /// -vcSpringBones on (the default) the VRM 1.0 spring-bone runtime is stepped a fixed 1/30 s
     /// per clip frame through SpringBoneSimulation; -vcSpringBones off keeps the rigid
-    /// spring-bone joints of the earlier renders.
+    /// spring-bone joints of the earlier renders. -vcSpringGravity &lt;power&gt; overrides every
+    /// spring joint's gravityPower before the spring buffers are built (default
+    /// DefaultSpringGravityPower; 0 reproduces the gravity-free run).
     /// </summary>
     public static class Sequence
     {
@@ -46,6 +48,12 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>Deepest dip of the skinned mesh below the ground plane (y = 0) a rendered sequence frame may show, metres.</summary>
         public const float MeshPenetrationLimit = 0.02f;
+
+        /// <summary>
+        /// Default gravityPower applied to every spring joint (the fixtures ship 0, so their spring
+        /// bones feel no gravity; -vcSpringGravity overrides it, 0 reproduces the gravity-free run).
+        /// </summary>
+        public const float DefaultSpringGravityPower = 0.3f;
 
         // Studio light intensities (the tuned look: the key light sits in the 0.9-1.0 band the
         // look list asks for, near-white and only slightly warm, so white cloth keeps its folds;
@@ -105,6 +113,19 @@ namespace UnityVisualCheck.Editor
                 else if (!string.Equals(springBonesOption, "on", StringComparison.OrdinalIgnoreCase))
                 {
                     Console.WriteLine("unknown -vcSpringBones '" + springBonesOption + "'; expected on or off");
+                    return 2;
+                }
+            }
+
+            var springGravity = DefaultSpringGravityPower;
+            if (options.TryGetValue("-vcSpringGravity", out var springGravityOption))
+            {
+                if (!float.TryParse(springGravityOption, NumberStyles.Float, CultureInfo.InvariantCulture, out springGravity)
+                    || float.IsNaN(springGravity)
+                    || float.IsInfinity(springGravity)
+                    || springGravity < 0f)
+                {
+                    Console.WriteLine("invalid -vcSpringGravity '" + springGravityOption + "'; expected a power >= 0 (0 reproduces the gravity-free run)");
                     return 2;
                 }
             }
@@ -176,6 +197,9 @@ namespace UnityVisualCheck.Editor
             Console.WriteLine("spring bones: " + (springBones
                 ? "on (" + SpringBoneSimulation.RuntimeDescription + ")"
                 : SpringBoneSimulation.OffDescription));
+            Console.WriteLine("spring gravity: " + (springBones
+                ? SpringBoneSimulation.GravityDescription(springGravity)
+                : SpringBoneSimulation.GravityOffDescription));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -226,6 +250,7 @@ namespace UnityVisualCheck.Editor
                         repoRoot,
                         every,
                         springBones,
+                        springGravity,
                         stripes,
                         shaderVariant,
                         propSpec,
@@ -285,6 +310,8 @@ namespace UnityVisualCheck.Editor
                 springBones = springBones,
                 springBoneRuntime = springBones ? SpringBoneSimulation.RuntimeDescription : SpringBoneSimulation.OffDescription,
                 springBoneStepSeconds = springBones ? SpringBoneSimulation.StepSeconds : 0f,
+                springBoneGravityPower = springBones ? springGravity : 0f,
+                springBoneGravity = springBones ? SpringBoneSimulation.GravityDescription(springGravity) : SpringBoneSimulation.GravityOffDescription,
                 characters = characters.ToArray(),
                 failures = failures.ToArray(),
             };
@@ -414,6 +441,7 @@ namespace UnityVisualCheck.Editor
             string repoRoot,
             int every,
             bool springBones,
+            float springGravity,
             bool withStripes,
             string shaderVariant,
             PropSpec propSpec,
@@ -538,7 +566,7 @@ namespace UnityVisualCheck.Editor
                     }
                 }
 
-                var simulation = SpringBoneSimulation.Create(instance, springBones);
+                var simulation = SpringBoneSimulation.Create(instance, springBones, springGravity);
                 var hips = expected.IndexOfJoint("hips");
                 var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if (renderers.Length == 0)
@@ -907,7 +935,7 @@ namespace UnityVisualCheck.Editor
                     report.faceSkinMeanShadePrevious));
                 Console.WriteLine(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0}: spring bones {1}, {2} springs, {3} joints ({4} skirt joints in {5} springs), {6} colliders in {7} groups; max joint angle from rigid {8:0.00} deg ({9} @ frame {10}), max skirt joint angle {11:0.00} deg ({12} @ frame {13}), max skirt tail displacement {14:0.000} m ({15} @ frame {16})",
+                    "{0}: spring bones {1}, {2} springs, {3} joints ({4} skirt joints in {5} springs), {6} colliders in {7} groups; max joint angle from rigid {8:0.00} deg ({9} @ frame {10}), max skirt joint angle {11:0.00} deg ({12} @ frame {13}), max skirt tail displacement {14:0.000} m ({15} @ frame {16}), gravityPower override {17:0.###} on {18} joints (gravityDir {19})",
                     characterName,
                     report.springBone.enabled ? report.springBone.runtimeType : "off",
                     report.springBone.springs,
@@ -924,7 +952,10 @@ namespace UnityVisualCheck.Editor
                     report.springBone.maxSkirtJointAngleFromRigidFrame,
                     report.springBone.maxSkirtTailDisplacementM,
                     report.springBone.maxSkirtTailDisplacementJoint,
-                    report.springBone.maxSkirtTailDisplacementFrame));
+                    report.springBone.maxSkirtTailDisplacementFrame,
+                    report.springBone.gravityPower,
+                    report.springBone.gravityOverrideJoints,
+                    report.springBone.gravityDir));
                 if (propInstances.Count > 0)
                 {
                     var worstProp = propInstances.OrderBy(p => p.MinViewportMargin).First();
@@ -1152,6 +1183,9 @@ namespace UnityVisualCheck.Editor
         public string runtime;
         public string runtimeType;
         public float stepSeconds;
+        public float gravityPower;
+        public int gravityOverrideJoints;
+        public string gravityDir;
         public int springs;
         public int joints;
         public int skirtSprings;
@@ -1198,6 +1232,8 @@ namespace UnityVisualCheck.Editor
         public bool springBones;
         public string springBoneRuntime;
         public float springBoneStepSeconds;
+        public float springBoneGravityPower;
+        public string springBoneGravity;
         public SequenceCharacterReport[] characters;
         public string[] failures;
     }

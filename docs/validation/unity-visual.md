@@ -213,9 +213,10 @@ character pixels) with no border clipping and no missing-material pixels.
 - **No cloth, hair or spring-bone simulation in the validation harness.** `Harness.Run` does not
   step the VRM spring-bone runtime; hair and skirts follow the bones rigidly in the measurement
   above. The demo sequence renderer (`Sequence.Run`) does step it — `-vcSpringBones on`, the
-  default — and the MotionBricks GIFs below were rendered that way (VRM spring bones, not cloth;
-  no collision beyond the model's own colliders); that is a presentation render, not one of the
-  measurements above.
+  default — with a `gravityPower` override on every spring joint (`-vcSpringGravity`, default
+  0.3, because the fixtures ship `gravityPower: 0`), and the MotionBricks GIFs below were
+  rendered that way (VRM spring bones, not cloth; no collision beyond the model's own colliders);
+  that is a presentation render, not one of the measurements above.
 - **No self-intersection or body-vs-body check.** Only the ground plane is tested.
 - **One camera, one light rig, one render class.** 1280 × 720, oblique front-left, shadows off.
   The fidelity of the materials under other lights, pipelines or URP is not tested.
@@ -276,25 +277,26 @@ rendered with the demo sequence renderer at 1920 × 1080, 4× MSAA, linear colou
 tuned MToon look described in the tool README, then encoded to a **960 × 480 three-up, 30 fps GIF**
 (Seed-san | humanis-default | Sakurada_Fumiriya). This re-render keeps the D-4 clips, cameras and
 props of review section 9.2 D5 and turns the VRM spring-bone simulation on for every clip
-(`-vcSpringBones on`, the sequence renderer's default): the table is the spring-on render:
+(`-vcSpringBones on`, the sequence renderer's default) with the spring-gravity override described
+below (`-vcSpringGravity`, default 0.3): the table is the spring-on render:
 
 | Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.21 MB | 229 | 0.219 (Sakurada @ 172) | — (no props) | −0.6209 @ 98 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
-| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 5.08 MB | 280 | 0.235 (Seed-san @ 254) | 0.272 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
-| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 3.42 MB | 411 | 0.383 (Seed-san @ 96) | 0.056 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
+| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.17 MB | 229 | 0.219 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
+| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 5.09 MB | 280 | 0.235 (Seed-san @ 254) | 0.272 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
+| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 3.39 MB | 411 | 0.383 (Seed-san @ 96) | 0.056 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
 
 All three runs rendered every frame of every character at 1920 × 1080, 4× MSAA, `Linear`, shader
 `mtoon` with outlines on, 0 magenta pixels, and a mean frame-to-frame delta of 0.22–0.40
-(moving_chair), 0.08–0.12 (parkour) and 0.23–0.41 (pose_puppet) (per-character values in each
+(moving_chair), 0.08–0.12 (parkour) and 0.22–0.41 (pose_puppet) (per-character values in each
 run's `sequence-report.json`). Frame-0 character pixels (against a character-free reference with
-the floor and props in both images) were 44 572 / 32 124 / 33 990 (moving_chair), 6 539 / 5 427 /
-5 783 (parkour) and 44 701 / 35 448 / 37 222 (pose_puppet), for Seed-san / humanis-default /
+the floor and props in both images) were 44 564 / 32 075 / 33 977 (moving_chair), 6 532 / 5 428 /
+5 783 (parkour) and 44 695 / 35 351 / 37 217 (pose_puppet), for Seed-san / humanis-default /
 Sakurada_Fumiriya. **`failures` is not empty** — every run fails the mesh floor limit below (two
 characters on moving_chair, three on parkour, three on pose_puppet) and exits 1; every other check
 passes, including the spring-bone checks (0 failures). The 1080p MP4s of the same renders
-(humanis-default) are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4` (0.82 MB),
-`motionbricks-moving-chair.mp4` (1.04 MB), `motionbricks-parkour.mp4` (0.64 MB).
+(humanis-default) are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4` (0.75 MB),
+`motionbricks-moving-chair.mp4` (1.01 MB), `motionbricks-parkour.mp4` (0.62 MB).
 
 **Spring-bone simulation (T-001264).** These renders step the VRM 1.0 spring-bone runtime
 (`-vcSpringBones on`, the sequence renderer's default; the tool README's "Spring-bone simulation"
@@ -318,23 +320,52 @@ rotation vs anchor world rotation x rest offset; skirt tail world position vs it
 
 | Clip | Character | Springs / joints | Max angle from rigid | Max skirt joint angle | Max skirt tail displacement |
 | --- | --- | ---: | ---: | ---: | ---: |
-| pose_puppet | Seed-san | 9 / 28 | 47.11° @ 103 (robo_wire.005) | — | — |
-| pose_puppet | humanis-default | 31 / 77 | 156.51° @ 31 | 52.08° @ 64 (J_Sec_R_SkirtSide2) | 0.155 m @ 63 (J_Sec_R_SkirtSide2_end) |
-| pose_puppet | Sakurada_Fumiriya | 13 / 51 | 146.04° @ 28 | — | — |
-| moving_chair | Seed-san | 9 / 28 | 87.96° @ 271 (robo_wire.005) | — | — |
-| moving_chair | humanis-default | 31 / 77 | 130.13° @ 256 | 47.72° @ 233 (J_Sec_R_SkirtSide2) | 0.147 m @ 232 (J_Sec_R_SkirtSide2_end) |
-| moving_chair | Sakurada_Fumiriya | 13 / 51 | 173.51° @ 266 | — | — |
-| parkour | Seed-san | 9 / 28 | 69.65° @ 319 (robo_wire.005) | — | — |
-| parkour | humanis-default | 31 / 77 | 157.46° @ 321 | 106.43° @ 164 (J_Sec_L_SkirtBack2) | 0.297 m @ 164 (J_Sec_L_SkirtBack2_end) |
-| parkour | Sakurada_Fumiriya | 13 / 51 | 102.45° @ 130 | — | — |
+| pose_puppet | Seed-san | 9 / 28 | 52.59° @ 109 (robo_wire.005) | — | — |
+| pose_puppet | humanis-default | 31 / 77 | 111.19° @ 139 | 80.56° @ 67 (J_Sec_R_SkirtFront2) | 0.287 m @ 198 (J_Sec_R_SkirtFront2_end) |
+| pose_puppet | Sakurada_Fumiriya | 13 / 51 | 88.36° @ 63 (hair) | — | — |
+| moving_chair | Seed-san | 9 / 28 | 85.93° @ 248 (robo_wire.005) | — | — |
+| moving_chair | humanis-default | 31 / 77 | 139.87° @ 130 | 46.61° @ 119 (J_Sec_L_SkirtFront2) | 0.181 m @ 119 (J_Sec_L_SkirtFront2_end) |
+| moving_chair | Sakurada_Fumiriya | 13 / 51 | 133.62° @ 265 (hair) | — | — |
+| parkour | Seed-san | 9 / 28 | 65.64° @ 299 (hair_tail_1) | — | — |
+| parkour | humanis-default | 31 / 77 | 179.56° @ 320 | 79.74° @ 309 (J_Sec_L_SkirtFront2) | 0.248 m @ 180 (J_Sec_L_SkirtFront2_end) |
+| parkour | Sakurada_Fumiriya | 13 / 51 | 64.09° @ 121 (hair) | — | — |
 
-The largest deviations on Seed-san are its robo wire and on the other two characters hair joints;
-only humanis-default has skirt springs. With `-vcSpringBones off` the same measurement reports 0
-for every character and the frames are the earlier rigid-skirt renders. The spring simulation
-changes one measured number of the demo renders: `pose_puppet`'s Seed-san mesh minimum dips to
-−0.6209 m @ 98 (the moving hair tails; it was −0.6012 m @ 93); the other mesh minima, margins and
-prop margins are unchanged. **An Obi cloth setup is still pending the owner's package** — this is
-VRM spring bones on the existing model, not cloth.
+**Gravity override (T-001265).** All three fixtures ship `gravityPower: 0` on every spring joint
+(humanis-default: 77 joints, 31 springs; `gravityDir` (0, −1, 0) on all of them), and the runtime
+multiplies `gravityDir` by `gravityPower`, so the gravity term was zero and the skirt followed
+only inertia, stiffness and drag. The sequence renderer's `-vcSpringGravity <power>` sets every
+spring joint's `gravityPower` to that value after the model loads and **before**
+`ReconstructSpringBone()` builds the spring buffers (the buffer snapshots each joint's
+`VRM10SpringBoneJoint` fields into `BlittableJointMutable`, which the job reads). `gravityDir` is
+not changed: it stays the model's own world-space direction (0, −1, 0), so each 1/30 s step adds
+`gravityDir x gravityPower x step` to the joint tail. The default is 0.3; `-vcSpringGravity 0`
+reproduces the T-001264 numbers exactly (52.08 / 47.72 / 106.43° and 0.155 / 0.147 / 0.297 m). A
+sweep of the three test values on the same clips (humanis-default skirt, worst joint angle / tail
+displacement):
+
+| Clip | gravityPower 0 (T-001264) | 0.1 | 0.3 (default, committed) | 0.5 |
+| --- | --- | --- | --- | --- |
+| pose_puppet | 52.08° / 0.155 m | 53.13° / 0.173 m | 80.56° / 0.287 m | 106.65° / 0.375 m |
+| moving_chair | 47.72° / 0.147 m | 38.51° / 0.122 m | 46.61° / 0.181 m | 69.05° / 0.253 m |
+| parkour | 106.43° / 0.297 m | 100.90° / 0.279 m | 79.74° / 0.248 m | 100.38° / 0.349 m |
+
+0.1 leaves the skirt close to the gravity-free behaviour; 0.5 swings pose_puppet past 100° and
+0.37 m of tail travel (the skirt can swing clear of the body because there is no cloth collision);
+0.3 is the middle value and is the default — the skirt hangs and lags in every clip and the
+maxima stay in the same range as the gravity-free render (gravity lets the skirt hang down, so on
+parkour its deviation from the rigid pose drops while pose_puppet's swinging skirt rises). The
+per-character `springBone` object in the sequence report records `gravityPower`,
+`gravityOverrideJoints` and the model's `gravityDir` for the run; the top-level report records
+`springBoneGravityPower` and a `springBoneGravity` description.
+
+The largest deviations on Seed-san are its robo wire (and its tail hair on parkour) and on the
+other two characters hair joints; only humanis-default has skirt springs. With `-vcSpringBones
+off` the same measurement reports 0 for every character and the frames are the earlier rigid-skirt
+renders. The spring simulation changes one measured number of the demo renders: `pose_puppet`'s
+Seed-san mesh minimum dips to −0.6279 m @ 98 (the moving hair tails; it was −0.6012 m @ 93
+without spring bones, −0.6209 m with gravity off); the other mesh minima, margins and prop
+margins are unchanged. **An Obi cloth setup is still pending the owner's package** — this is VRM
+spring bones on the existing model, not cloth.
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
 checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
@@ -343,7 +374,7 @@ regenerated clips still dip below it — the foot dips the geometric checks reco
 ([motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): moving_chair
 `humanis-default` −0.036 m @ 118 and `Sakurada_Fumiriya` −0.021 m @ 163 (Seed-san −0.0198 m,
 inside the limit); parkour −0.025 to −0.029 m (Seed-san @ 392, humanis-default @ 135, Sakurada @
-327); pose_puppet −0.41 to −0.62 m during the fall and get-up. The frames are written and the GIFs
+327); pose_puppet −0.41 to −0.63 m during the fall and get-up. The frames are written and the GIFs
 encoded from these clips anyway; the limit is a report failure, not a re-render trigger.
 
 **Camera (D-4).** Same 30° vertical FOV, 0.98 m look height and 1920 × 1080 frames, but the three
@@ -352,7 +383,7 @@ clips no longer share one camera (review section 9.2 D5):
 - **moving_chair** — a **fixed** camera (`-vcFollow fixed`: the target held on the middle of the
   clip's root path) at offset direction (−0.48, 0.10, 0.87), 8.2 m away, so the move to chair B is
   across the screen (0.84 m, 0.00 m of it in depth). The floor stripes are **on**: a fixed camera
-  keeps them still, so they cost almost nothing in the GIF (5.08 MB for 280 frames at 128
+  keeps them still, so they cost almost nothing in the GIF (5.09 MB for 280 frames at 128
   colours).
 - **parkour** — a **side view** (offset direction (1, 0.10, 0)) that follows the root along **+Z
   only** (`-vcFollow z`) at 16 m. 16 m is the smallest distance that keeps the whole course (the
@@ -418,5 +449,6 @@ xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity
   -executeMethod UnityVisualCheck.Editor.Harness.Run -logFile Logs/visual-check.log
 ```
 
-The demo sequence renderer's spring-bone simulation is on by default; pass `-vcSpringBones off`
-for the earlier rigid renders.
+The demo sequence renderer's spring-bone simulation is on by default (with the 0.3 `gravityPower`
+override: `-vcSpringGravity 0` keeps the spring bones but leaves gravity off, the T-001264
+numbers); pass `-vcSpringBones off` for the earlier rigid renders.
