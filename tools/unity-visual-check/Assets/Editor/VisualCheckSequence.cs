@@ -22,9 +22,10 @@ namespace UnityVisualCheck.Editor
     /// baked skinned meshes with the VRM's own materials (MToon / MToon10) or with the converted
     /// material set selected by <c>-vcShader</c> (see <see cref="ShaderVariants"/>; default
     /// <c>mtoon</c>, the VRM's own materials) and renders each frame
-    /// through a camera that follows the character along the walk axis (along +Z by default, or
-    /// in X and Z with <c>-vcFollow xz</c>) and, when a <c>-vcProps</c> spec is given, draws the
-    /// clip's primitive props. The demo look is a key
+    /// through a camera that follows the character along the walk axis (along +Z by default, in
+    /// X and Z with <c>-vcFollow xz</c>, or fixed with <c>-vcFollow fixed</c>) and, when a
+    /// <c>-vcProps</c> spec is given, draws the clip's primitive props. <c>-vcDirection x,y,z</c>
+    /// sets the camera offset direction from the look target (default (0.80, 0.10, 0.60)). The demo look is a key
     /// directional light with soft shadows, a cool fill, trilight ambient, a neutral grey backdrop
     /// and a studio floor with stripes whose pitch divides the clip's travel so the sequence loops
     /// seamlessly. Output is 1920 x 1080 by default, MSAA 4x, linear colour space.
@@ -103,10 +104,27 @@ namespace UnityVisualCheck.Editor
             var follow = options.TryGetValue("-vcFollow", out var followOption)
                 ? followOption.Trim().ToLowerInvariant()
                 : "z";
-            if (follow != "z" && follow != "xz")
+            if (follow != "z" && follow != "xz" && follow != "fixed")
             {
-                Console.WriteLine("unknown -vcFollow '" + followOption + "'; expected z or xz");
+                Console.WriteLine("unknown -vcFollow '" + followOption + "'; expected z, xz or fixed");
                 return 2;
+            }
+
+            var direction = CameraDirection;
+            if (options.TryGetValue("-vcDirection", out var directionOption))
+            {
+                var parts = directionOption.Split(',');
+                if (parts.Length != 3
+                    || !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var dirX)
+                    || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var dirY)
+                    || !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var dirZ)
+                    || (dirX == 0f && dirY == 0f && dirZ == 0f))
+                {
+                    Console.WriteLine("invalid -vcDirection '" + directionOption + "'; expected x,y,z with at least one non-zero");
+                    return 2;
+                }
+
+                direction = new Vector3(dirX, dirY, dirZ).normalized;
             }
 
             var distance = follow == "xz" ? CameraDistanceFollow : CameraDistance;
@@ -190,7 +208,8 @@ namespace UnityVisualCheck.Editor
                         stripes,
                         shaderVariant,
                         propSpec,
-                        follow == "xz",
+                        follow,
+                        direction,
                         distance,
                         failures);
                     characters.Add(character);
@@ -222,14 +241,15 @@ namespace UnityVisualCheck.Editor
                 propsSpec = propSpec != null ? propSpec.clip : string.Empty,
                 camera = string.Format(
                     CultureInfo.InvariantCulture,
-                    "perspective, {0} deg vertical FOV, follows the root {1} at height {2:0.00} m, offset direction ({3:0.00}, {4:0.00}, {5:0.00}) x {6:0.00} m (front-right three-quarter view)",
+                    "perspective, {0} deg vertical FOV, {1} at height {2:0.00} m, offset direction ({3:0.00}, {4:0.00}, {5:0.00}) x {6:0.00} m",
                     VerticalFov,
-                    follow == "xz" ? "in X and Z" : "along +Z",
+                    follow == "xz" ? "follows the root in X and Z" : follow == "fixed" ? "fixed on the middle of the root path" : "follows the root along +Z",
                     TargetHeight,
-                    CameraDirection.x,
-                    CameraDirection.y,
-                    CameraDirection.z,
+                    direction.x,
+                    direction.y,
+                    direction.z,
                     distance),
+                cameraDistance = distance,
                 lighting = shadows
                     ? string.Format(CultureInfo.InvariantCulture, "key directional light with soft shadows (strength 0.55, colour ({0:0.00}, {1:0.00}, {2:0.00}), intensity {3:0.00}) and a cool fill directional light without shadows (intensity {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity)
                     : string.Format(CultureInfo.InvariantCulture, "key and fill directional lights without shadows (key colour ({0:0.00}, {1:0.00}, {2:0.00}), intensities {3:0.00} and {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity),
@@ -372,7 +392,8 @@ namespace UnityVisualCheck.Editor
             bool withStripes,
             string shaderVariant,
             PropSpec propSpec,
-            bool followX,
+            string follow,
+            Vector3 direction,
             float distance,
             List<string> failures)
         {
@@ -404,6 +425,27 @@ namespace UnityVisualCheck.Editor
             var characterDirectory = Path.Combine(outputDirectory, characterName);
             Directory.CreateDirectory(characterDirectory);
             var travel = expected.ModelRoot(expected.frameCount - 1).z - expected.ModelRoot(0).z;
+            // The fixed camera target: the middle of the clip's root path in Unity's mirrored world,
+            // at the shared look height, so a clip that travels across the view stays framed.
+            var fixedTarget = new Vector3(0f, TargetHeight, 0f);
+            if (follow == "fixed")
+            {
+                var minX = float.PositiveInfinity;
+                var maxX = float.NegativeInfinity;
+                var minZ = float.PositiveInfinity;
+                var maxZ = float.NegativeInfinity;
+                for (var frame = 0; frame < expected.frameCount; frame++)
+                {
+                    var pathRoot = expected.ModelRoot(frame);
+                    minX = Mathf.Min(minX, -pathRoot.x);
+                    maxX = Mathf.Max(maxX, -pathRoot.x);
+                    minZ = Mathf.Min(minZ, pathRoot.z);
+                    maxZ = Mathf.Max(maxZ, pathRoot.z);
+                }
+
+                fixedTarget = new Vector3((minX + maxX) * 0.5f, TargetHeight, (minZ + maxZ) * 0.5f);
+            }
+
             var stripeCount = Mathf.Max(4, Mathf.RoundToInt(travel / StripePitchTarget));
             var report = new SequenceCharacterReport
             {
@@ -523,10 +565,12 @@ namespace UnityVisualCheck.Editor
                         }
 
                         var root = expected.ModelRoot(frame);
-                        var target = followX
+                        var target = follow == "xz"
                             ? new Vector3(-root.x, TargetHeight, root.z)
-                            : new Vector3(0f, TargetHeight, root.z);
-                        stage.PlaceCamera(target + CameraDirection * distance, target);
+                            : follow == "fixed"
+                                ? fixedTarget
+                                : new Vector3(0f, TargetHeight, root.z);
+                        stage.PlaceCamera(target + direction * distance, target);
 
                         foreach (var prop in propInstances)
                         {
@@ -1059,6 +1103,7 @@ namespace UnityVisualCheck.Editor
         public int every;
         public string camera;
         public string cameraFollow;
+        public float cameraDistance;
         public string propsSpec;
         public string lighting;
         public string shaderVariant;

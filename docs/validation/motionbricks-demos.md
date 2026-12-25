@@ -91,7 +91,7 @@ directions by the earlier generator change; this is the first regeneration that 
 
 ## The geometric clip checks (review section 9.3)
 
-`dotnet run --project tools/demo-clip-checks -c Release`: 72 checks, 30 pass, 34 fail, 8 not
+`dotnet run --project tools/demo-clip-checks -c Release`: 72 checks, 27 pass, 37 fail, 8 not
 applicable; the tool exits 1. The six bars are the review bars: centreline inside a prop 0 frames,
 air without support at most 1.2x the ballistic time, mean joint speed at a step boundary at least
 75% of the side mean, foot joints below rest height at most 1 cm, hips below 90% of standing height
@@ -102,9 +102,9 @@ before both feet are within 5 cm of their final place never, hand on the vault b
 | Subject | centreline | air / ballistic | step boundary | foot dip | hips early | hand on the box |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | SOMA | PASS 0 | PASS none | PASS 90.1% | FAIL 1.8 cm (LeftFoot @ 130) | PASS 0 | - |
-| Seed-san | PASS 0 | PASS none | PASS 80.4% | FAIL 1.5 cm (RightFoot @ 39) | FAIL 5 (252-256) | - |
-| humanis-default | PASS 0 | FAIL 3.01x (0.067 s over 229-230 vs 0.022 s) | PASS 79.2% | FAIL 3.2 cm (LeftFoot @ 117) | FAIL 10 (249-258) | - |
-| Sakurada_Fumiriya | PASS 0 | FAIL 3.01x (0.333 s over 222-231 vs 0.111 s) | PASS 83.1% | FAIL 1.6 cm (LeftToes @ 157) | FAIL 12 (249-260) | - |
+| Seed-san | FAIL 1 (chair_a_leg_1 / RightFoot @ 170) | PASS none | PASS 80.4% | FAIL 1.5 cm (RightFoot @ 39) | FAIL 5 (252-256) | - |
+| humanis-default | FAIL 1 (chair_a_leg_1 / RightFoot @ 169) | FAIL 3.01x (0.067 s over 229-230 vs 0.022 s) | PASS 79.2% | FAIL 3.2 cm (LeftFoot @ 117) | FAIL 10 (249-258) | - |
+| Sakurada_Fumiriya | FAIL 1 (chair_a_leg_1 / RightFoot @ 169) | FAIL 3.01x (0.333 s over 222-231 vs 0.111 s) | PASS 83.1% | FAIL 1.6 cm (LeftToes @ 157) | FAIL 12 (249-260) | - |
 
 **`parkour`** (411 frames)
 
@@ -148,11 +148,13 @@ Sakurada `parkour` has a 1-frame air interval with no hip rise at all (ratio Inf
 holds the `lying` pose with all four foot joints up to 27 cm above rest for 1.6 s (11.2x), and the
 generated fall drives the toe joints 32 to 45 cm below their rest height at frames 49 to 51.
 
-**Centreline.** `moving_chair` is clean on every subject (chair A up to the `to_stand_a` capture,
-chair B from just after the `stand_at_b` capture: the approaching foot passes over the seat before the arrival). `parkour` crosses the vault box: 28 frames on SOMA (first hit vault_box /
-RightLowerLeg @ 281), 25, 18 and 27 on the characters, because the tucked legs pass through the box
-volume during the glide.
-
+**Centreline.** `moving_chair` is clean on SOMA; on the three characters it is 1 frame
+(`chair_a_leg_1` / `RightFoot` @ 170 Seed-san, @ 169 humanis-default and Sakurada_Fumiriya).
+Chair A is visible for the whole clip since D-4 (both chairs are in view from frame 0), and the
+right foot passes through its front leg during the side step after the stand-up; before D-4
+chair A was hidden after the `to_stand_a` capture (157) and the table read 0. `parkour` crosses
+the vault box: 28 frames on SOMA (first hit vault_box / RightLowerLeg @ 281), 25, 18 and 27 on
+the characters, because the tucked legs pass through the box volume during the glide.
 **Hand on the vault box.** SOMA holds a hand within 3 cm of the box top for 11 frames (PASS). The
 hand height does not scale with the root: the same plant pose retargets to Seed-san 0.842 m against
 its scaled top 0.628, humanis-default 1.001 against 0.738 and Sakurada_Fumiriya 1.228 against 0.906,
@@ -171,8 +173,9 @@ contact solve on, planted-foot height error reaches 27 mm on `parkour` (bar 5 mm
 direction change 28 degrees (bar 10), added frame-to-frame jump 41.7 degrees on `pose_puppet` (bar 5,
 the raw clip itself jumps that far) and planted-foot drift 10 mm (bar 5). The four bar tests now gate
 the authored walk clip `source-clip-demo.json` only (its numbers still meet them); the generated
-clips stay in the report as information. `docs/validation/foot-contact.md` keeps the walk clip table
-and was not regenerated in this round.
+clips stay in the report as information. `docs/validation/foot-contact.md` was regenerated in D-4 for
+the 229 / 280 / 411-frame clips; its bar counts and worst rows now carry the regenerated clips'
+numbers.
 
 ## Generator, pose and prop changes in this round (D-3)
 
@@ -184,17 +187,39 @@ and was not regenerated in this round.
   box at (0, 0.4, 5.5) of size (1.2, 0.8, 0.3), all visible 0..410.
 - **`moving_chair`**: `to_stand_a` anchors on `stand_at_a` with the side step as velocity hint;
   `stand_at_b` uses a 6-frame hint toward `lean_b`; `sit_moved` takes 8 to 9 tokens. Chairs: seat top
-  0.55 m, chair A visible 0..157, chair B 236..279.
+  0.55 m, chair A visible 0..157, chair B 236..279 (D-4 changed the windows: both chairs
+  visible 0..279).
 - **`sit`, `lean`, `duck` reshaped**: thigh slope 15 degrees (hip/knee 75/75 for the sit, 77/110 for
   the duck) and 10 degrees for the lean (100/100), with lifts of 0.03, 0.01 and 0.02 m; the generator
   pose table now takes a per-pose `lift`.
 
+
+## Camera, props and the render (D-4)
+
+- **Camera** (review section 9.2 D5): `moving_chair` is rendered with a fixed camera at offset
+  direction (−0.48, 0.10, 0.87), 8.2 m, with the floor stripes on; `parkour` with a side view
+  (offset direction (1, 0.10, 0)) that follows the root along +Z only, 16 m (the smallest distance
+  that keeps the whole course inside the 2 % prop margin); `pose_puppet` is unchanged. The new
+  viewport margins and the camera details are in
+  [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
+- **`moving_chair.props.json`**: both chairs are visible 0..279 (12 boxes, no hand-over window):
+  chair A and chair B stand in the room from frame 0. With chair A in view after the stand-up the
+  centreline check picks up one frame per character (frames 169-170, `chair_a_leg_1` /
+  `RightFoot`); the table above carries the numbers.
+- **Re-render**: one render of the regenerated clips (229 / 280 / 411 frames); the GIFs are
+  `motionbricks-pose-puppet.gif` 4.15 MB, `motionbricks-moving-chair.gif` 5.06 MB (128 colours) and
+  `motionbricks-parkour.gif` 3.38 MB. The three sequence runs report `failures` for the mesh floor
+  limit only (0.02 m, see unity-visual.md) and 0 magenta pixels; the clips still fail the section
+  9.3 checks that the tables above record.
+- **Measurement fix**: the sequence stage now sets the camera aspect from its own width and height,
+  so the viewport margins are measured in the 16:9 render aspect (before, `WorldToViewportPoint`
+  read the 4:3 screen aspect and inflated every reported x offset by 4/3).
 ## Tests updated for the regenerated clips
 
 - `ClipApiTests`: `pose_puppet` 229 frames (was 99), 6 captures, last capture `one_leg` at 228.
 - `DemoClipPropsTests`: `parkour` is the four-box course (no seat, vault box 0.3 m deep at z 5.5,
-  0.8 m high, 1.2 m wide, at least 2.8 m of run-up after the bar); `moving_chair` chair hand-over is
-  read from the `to_stand_a` and `stand_at_b` captures; the air ratio test accepts a positive
+  0.8 m high, 1.2 m wide, at least 2.8 m of run-up after the bar); `moving_chair` both chairs are
+  visible from frame 0 to the last frame (D-4); the air ratio test accepts a positive
   infinity (zero ballistic time is the worst case of the same failure).
 - `FootContactTests`: the four bar tests gate the authored walk clip; the generated clips stay in the
   report.

@@ -74,6 +74,10 @@ namespace UnityVisualCheck.Editor
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Background;
             camera.fieldOfView = VerticalFov;
+            // WorldToViewportPoint (the sequence renderer's frame-margin check) reads the camera
+            // aspect, which otherwise defaults to the batch-mode screen aspect (4:3 against these
+            // 16:9 render targets) and scaled every reported x offset by 4/3.
+            camera.aspect = (float)width / height;
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 100f;
             camera.allowMSAA = true;

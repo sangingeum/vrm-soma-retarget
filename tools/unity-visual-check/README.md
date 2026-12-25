@@ -123,10 +123,11 @@ relative to the Unity project directory), `-vcOut <dir>` (default a temp directo
 (render every nth frame, default 1), `-vcWidth <px>` / `-vcHeight <px>` (default 1920 x 1080),
 `-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`,
 `-vcShader <variant>` (default `mtoon`; see "Shader variants" below), `-vcOutlines off` (MToon
-outlines off: the speckle diagnostic), `-vcFollow z|xz` (camera target follows the root along +Z
-only, the default, or in X and Z for the MotionBricks demo clips), `-vcDistance <m>` (camera
-distance from the look target; default 4.4, or 5.1 with `-vcFollow xz`) and `-vcProps <file>` (a
-`*.props.json` primitive prop spec, below).
+outlines off: the speckle diagnostic), `-vcFollow z|xz|fixed` (camera target follows the root
+along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
+`-vcDirection x,y,z` (offset direction from the look target to the camera; default
+(0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
+with `-vcFollow xz` or `fixed`) and `-vcProps <file>` (a `*.props.json` primitive prop spec, below).
 
 The demo look (kept separate from the validation render, whose options are unchanged):
 
@@ -160,8 +161,11 @@ The demo look (kept separate from the validation render, whose options are uncha
 - **Camera**: one perspective camera, 30° vertical FOV, 4.4 m from a target 0.98 m above the
   ground, offset direction (0.80, 0.10, 0.60) from the target (a front-right three-quarter view).
   The target follows the root along +Z every frame, so the character stays centred while it
-  advances (with `-vcFollow xz` it follows the root in X and Z, for the MotionBricks demo clips);
-  the same camera settings are used for all three characters, so their heights compare directly.
+  advances; `-vcFollow xz` follows the root in X and Z, `-vcFollow fixed` holds the target on the
+  middle of the clip's root path (X and Z), and `-vcDirection x,y,z` sets another offset
+  direction. The camera aspect is set from the stage size, so the viewport margins are measured
+  in the render target's own aspect and not the batch-mode screen's. The same camera settings are
+  used for all three characters, so their heights compare directly.
 
 The committed `docs/media/demo-walk.gif`, `demo-walk-single.gif`, `demo-walk.mp4` and
 `demo-walk-poster.png` are encoded from the tuned `mtoon` look (key light 0.95 and the tuned
@@ -311,24 +315,29 @@ frame (their projected viewport x ranges are 0.356–0.709, 0.394–0.620 and 0.
 ### MotionBricks demo clips (pose_puppet, moving_chair, parkour)
 
 The three MotionBricks-generated clips in `tools/visual-clip-generator/demo-clips/` are rendered the
-same way, with the clip's prop spec, the root-follow camera in X and Z and a per-clip camera
-distance so the character and props stay inside the 720 x 1080 pane crop:
+same way, with the clip's prop spec and a per-clip camera so the character and the props stay
+inside the 720 x 1080 pane crop: `moving_chair` uses a fixed camera along the offset direction
+(-0.48, 0.10, 0.87) so the move to chair B runs across the screen, with the floor stripes on;
+`parkour` uses a side view that follows the root along +Z only (direction (1, 0.10, 0));
+`pose_puppet` keeps the root follow in X and Z with the default direction.
 
 ```sh
 # retarget each clip onto the three fixtures (scratch output; not committed)
 dotnet run --project tools/visual-clip-generator -c Release -- \
   --clip tools/visual-clip-generator/demo-clips/<clip>.json --out artifacts/unity-visual-demo/<clip>
 
-# render 1920 x 1080 PNG frames: 99 / 148 / 144 frames per character
-for pair in pose_puppet:7.5 moving_chair:5.8 parkour:7.2; do
-  clip=${pair%%:*}; dist=${pair##*:}
+# render 1920 x 1080 PNG frames: 229 / 280 / 411 frames per character
+BASE="$PWD/artifacts/unity-visual-demo"
+run() {  # clip distance direction follow stripes [props]
   xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
     -executeMethod UnityVisualCheck.Editor.Sequence.Run \
-    -vcData "$PWD/artifacts/unity-visual-demo/$clip" \
-    -vcProps "$PWD/tools/visual-clip-generator/demo-clips/$clip.props.json" \
-    -vcFollow xz -vcDistance $dist -vcStripes off \
-    -vcOut "$PWD/artifacts/unity-visual-demo/frames/$clip"
-done
+    -vcData "$BASE/$1" -vcFollow "$4" -vcDirection "$3" -vcDistance "$2" -vcStripes "$5" \
+    ${6:+-vcProps "$PWD/tools/visual-clip-generator/demo-clips/$1.props.json"} \
+    -vcOut "$BASE/frames/$1"
+}
+run moving_chair 8.2 -0.48,0.10,0.87 fixed on props
+run parkour 16.0 1,0.10,0 z off props
+run pose_puppet 7.5 0.80,0.10,0.60 xz off
 ```
 
 (Paths passed to the editor must be absolute or relative to the Unity project directory: the editor
@@ -342,17 +351,25 @@ the character's root scale around the rest hips (`restHip.xz + rootScale * posit
 `rootScale * position.y`, size `rootScale * size`), mirrored in x with its yaw sign flipped, and
 shown only on frames `visibleFrom..visibleTo`. The report records each box's minimum viewport margin
 and the run fails if a visible box leaves the 2 % margin or is never visible. The boxes are visual
-props: nothing simulates or asserts contact with the character.
+props: nothing simulates or asserts contact with the character. `moving_chair.props.json` keeps
+both chairs visible from frame 0 to the last frame (12 boxes, 0..279): the clip is a static room
+with two chairs, and the character uses chair A and then chair B.
 
-`-vcFollow xz` makes the camera target follow the root in X and Z (default `z`: +Z only, the walk
-demo); `-vcDistance <m>` sets the camera distance (default 4.4, or 5.1 with `-vcFollow xz`).
+`-vcFollow z|xz|fixed` sets the camera target: `z` (the default) follows the root along +Z only,
+`xz` follows it in X and Z, and `fixed` holds the target on the middle of the clip's root path (the
+midpoint of the root's X and Z range over the frames, at the 0.98 m look height). `-vcDirection
+x,y,z` sets the offset direction from the look target to the camera (default (0.80, 0.10, 0.60));
+`-vcDistance <m>` sets the camera distance (default 4.4, or 5.1 with `-vcFollow xz` or `fixed`).
+The viewport margins are measured in the render target's own aspect: the stage sets the camera
+aspect from its width and height, because in batch mode the screen aspect defaults to 4:3 against
+these 16:9 frames and scaled every reported x offset.
 
 Encode the three-up GIF (960 x 480, 30 fps; Seed-san | humanis-default | Sakurada_Fumiriya) with
-the same filter as the walk demo and the per-clip crop offset (pose_puppet 668, moving_chair 666,
-parkour 655; 720 x 1080 panes); moving_chair uses `max_colors=128` to stay under 5 MB:
+the same filter as the walk demo and the per-clip crop offset (pose_puppet 652, moving_chair 617,
+parkour 610; 720 x 1080 panes); moving_chair uses `max_colors=128` to stay under 5 MB:
 
 ```sh
-# $CLIP = pose_puppet | moving_chair | parkour; $N = 99 | 148 | 144; $X = 668 | 666 | 655
+# $CLIP = pose_puppet | moving_chair | parkour; $N = 229 | 280 | 411; $X = 652 | 617 | 610
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
@@ -365,9 +382,9 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   docs/media/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (2.06 MB),
-`motionbricks-moving-chair.gif` (4.97 MB, 128 colours) and `motionbricks-parkour.gif` (4.80 MB);
-their measured report numbers are in
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.15 MB, 229
+frames), `motionbricks-moving-chair.gif` (5.06 MB, 280 frames, 128 colours) and
+`motionbricks-parkour.gif` (3.38 MB, 411 frames); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
 
 ## Layout
