@@ -641,6 +641,8 @@ Test matrix (v0.1):
 | MotionBricks ONNX check | public MotionBricks SOMA FP32 ONNX model, one request of 4 context + 1 target poses from `humanis-default` | not a CI test; interface, layout, joint order and conventions matched, measured differences recorded (`docs/validation/motionbricks.md`) |
 | Unity visual check | one synthetic 30 fps SOMA clip on `Seed-san`, `humanis-default` and `Sakurada_Fumiriya`; Unity 6000.7.0f1 + UniVRM 0.131.4 (`tools/unity-visual-check`) | not a CI test; Unity bone positions vs the library FK ≤ 2.6e-6 m, applied-vs-exported pose ≤ 1e-4°, contact gap 0.00000 m on planted frames, mesh minimum −0.0159 … −0.0225 m on the root-dip frames, 15 frames rendered (`docs/validation/unity-visual.md`) |
 | VRMA export | retargeted pose | file re-reads as VRM Animation 1.0 with the expected channels |
+| glTF validation | the six committed `.vrma` files, Khronos glTF Validator (`tools/gltf-validate`) | 0 errors, 0 warnings (CI) |
+| three-vrm playback | the six committed `.vrma` files, `@pixiv/three-vrm` 3.7.0 and `@pixiv/three-vrm-animation` 3.7.0, every frame (`tools/three-vrm-check`) | worst joint error 2.5e-6 m against the expected clip data, bar 1e-5 m (CI) |
 
 ### 5.5 Repository layout, build and CI
 
@@ -661,8 +663,10 @@ docs/                           this document
   new xunit`, has first-class `[Theory]`/`[MemberData]` for the per-joint and per-fixture test
   matrix above, and needs no adapter package. NUnit would work equally well; the choice is
   made once and not revisited.
-- **CI**: GitHub Actions, one job on `ubuntu-latest`: `dotnet restore`, `dotnet build -c
-  Release`, `dotnet test -c Release`. No secrets, no network beyond NuGet.
+- **CI**: GitHub Actions, two jobs on `ubuntu-latest`. `build-and-test` runs `dotnet restore`,
+  `dotnet build -c Release` and `dotnet test -c Release` on .NET 10. `validate-exports` runs the
+  Khronos glTF Validator and the three-vrm playback check on Node 22 (`npm ci` in each tool
+  directory). No secrets; network is NuGet and the npm registry.
 
 ### 5.6 What the repository still needs for contributors
 

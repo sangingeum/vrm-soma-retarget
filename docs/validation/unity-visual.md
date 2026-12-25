@@ -214,9 +214,11 @@ character pixels) with no border clipping and no missing-material pixels.
 - **No self-intersection or body-vs-body check.** Only the ground plane is tested.
 - **One camera, one light rig, one render class.** 1280 × 720, oblique front-left, shadows off.
   The fidelity of the materials under other lights, pipelines or URP is not tested.
-- **The applier is this harness's own**, not a VRM runtime's animation player nor UniVRM's `.vrma`
-  importer: the `.vrma` is read back by `VrmaReader` and by the harness's minimal node-chain reader,
-  but clip playback in an application is not exercised here.
+- **Unity playback is read through this harness's own applier**, not UniVRM's `.vrma`
+  importer: the `.vrma` is read back by `VrmaReader` and by the harness's minimal node-chain reader.
+  The runtime-import side is covered separately by `tools/three-vrm-check`, which plays every
+  committed `.vrma` in `@pixiv/three-vrm` 3.7.0 and compares every frame's humanoid joint
+  positions with the expected data (worst error 2.5e-6 m); it is not a Unity importer check.
 - **Three characters** (two VRM 1.0, one migrated VRM 0.x, all T-pose rest); no A-pose rig, no
   non-humanoid rest pose, no scale ≠ 1 rig.
 - **Capture renders are pure-mesh snapshots of the baked vertices** (the stale-`Camera.Render()`

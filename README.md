@@ -91,7 +91,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
 docs/                        DESIGN.md, MATH.md, validation/ (cross-rig matrix, source-relative metrics, MotionBricks ONNX check, Unity visual check) and media/ (the README demo GIF, MP4 and poster)
-tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs) and unity-visual-check (the headless Unity project)
+tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 
 ## Building
@@ -105,6 +105,20 @@ the `net10.0` build uses the framework's copy. No other runtime dependency is us
 dotnet build
 dotnet test
 ```
+
+## Validating the exported clips
+
+The committed `.vrma` files are checked two ways, both run in CI with Node 22:
+
+```bash
+(cd tools/gltf-validate && npm ci && node validate.mjs)      # Khronos glTF Validator
+(cd tools/three-vrm-check && npm ci && node check.mjs)       # three-vrm playback against the expected joint positions
+```
+
+The validator fails on any error or warning. The playback check plays every clip through
+`@pixiv/three-vrm-animation`'s own VRM Animation importer and fails when the worst joint error
+exceeds 1e-5 m. Both scripts find the files from their own location, so they run from any
+directory.
 
 ## Quick start
 
