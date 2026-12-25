@@ -1189,7 +1189,9 @@ VRM node.rotation / animation rotation channel (x,y,z,w) --> q (already canonica
 
 - `R → q` uses the largest-diagonal branch; the result is normalized; `q` and `−q` are the same
   rotation. Normalize after every multiply. Sign continuity between frames: flip `q` when
-  `q_prev · q_curr < 0`. Angle metric: `2 acos(min(1, |q₁·q₂|))`.
+  `q_prev · q_curr < 0`. The clip API (`SomaClip` / `TransferClip`) implements this rule per
+  joint over the whole clip and keeps the first frame's sign; `VrmaExporter` writes those values
+  (§12.6 note 10). Angle metric: `2 acos(min(1, |q₁·q₂|))`.
 - The 6D encodes both the limb axis and the twist (unlike a direction-only 3-vector): the first
   column is the joint's x axis, the second its y axis; the third is `x × y`. Two 6D values that
   differ by the sign of the second column represent different rotations (twist by 180°), and the
@@ -2187,6 +2189,13 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
    document is level 1 (round-trip mathematics) and level 2 (the seven fixtures, the SOMA
    references, the Kimodo standard T-pose assets and the four owned clips); see §11.0 and §13
    item 3 for the explicit limits.
+10. **Clip API sign continuity and per-clip diagnostics.** `SomaClip` carries the ordered SOMA
+    poses, frame rate, contact labels, phases and captures; `TransferClip` decodes every frame
+    with the clip's rotation convention and rest reference, calls the unchanged single-pose
+    `RetargetCore.Transfer`, and then applies the §8.2 rule (`q → −q` when
+    `dot(q_t, q_{t−1}) < 0`, first frame's sign kept) to every joint of the clip result. The
+    decoder and core diagnostics are aggregated once per clip by `(code, joint)` with the first
+    frame and occurrence count. `VrmaExporter` writes the same sign-continuous values.
 
 </br>
 

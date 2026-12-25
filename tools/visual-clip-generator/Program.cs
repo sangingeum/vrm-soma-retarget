@@ -42,8 +42,7 @@ public static class Program
         }
 
         var clip = SourceClip.Load(clipPath);
-        var soma = SomaAdapter.Skeleton;
-        var somaRootRest = soma.RestPosition(soma.RootIndex);
+        var somaClip = clip.ToSomaClip();
         Directory.CreateDirectory(outDir);
 
         Console.WriteLine($"clip {clip.Name}: {clip.FrameCount} frames at {clip.Fps} Hz ({clip.DurationSeconds:0.###} s), {clip.Keyframes.Count} keyframes");
@@ -59,7 +58,7 @@ public static class Program
                 continue;
             }
 
-            failures += ExportCharacter(character, vrmPath, clip, soma, somaRootRest, outDir, repoRoot);
+            failures += ExportCharacter(character, vrmPath, clip, somaClip, outDir, repoRoot);
         }
 
         return failures == 0 ? 0 : 1;
@@ -69,8 +68,7 @@ public static class Program
         string character,
         string vrmPath,
         SourceClip clip,
-        Skeleton soma,
-        Vector3 somaRootRest,
+        SomaClip somaClip,
         string outDir,
         string repoRoot)
     {
@@ -87,20 +85,16 @@ public static class Program
         }
 
         var skeleton = model.Skeleton;
-        var samples = new List<Pose>(clip.FrameCount);
-        var positions = new List<Vector3[]>(clip.FrameCount);
-        float rootScale = 0f;
-        for (var frame = 0; frame < clip.FrameCount; frame++)
+        var transfer = TransferClip.Transfer(somaClip, skeleton);
+        var samples = transfer.Poses;
+        var positions = new List<Vector3[]>(samples.Count);
+        for (var frame = 0; frame < samples.Count; frame++)
         {
-            var pose = clip.Sample(frame, soma, somaRootRest);
-            var transfer = RetargetCore.Transfer(pose, soma, skeleton);
-            rootScale = transfer.RootScale;
-            samples.Add(transfer.Pose);
-            positions.Add(skeleton.JointPositions(transfer.Pose));
+            positions.Add(skeleton.JointPositions(samples[frame]));
         }
 
         var vrmaPath = Path.Combine(outDir, character + ".vrma");
-        var vrmaBytes = VrmaExporter.Export(skeleton, samples, clip.Fps);
+        var vrmaBytes = VrmaExporter.Export(skeleton, transfer);
         File.WriteAllBytes(vrmaPath, vrmaBytes);
 
         // Read the exported clip back and require that it reproduces the expected world positions.
@@ -117,7 +111,7 @@ public static class Program
             return 1;
         }
 
-        for (var frame = 0; frame < clip.FrameCount; frame++)
+        for (var frame = 0; frame < samples.Count; frame++)
         {
             var reread = readBack.Skeleton.JointPositions(readBack.Samples[frame]);
             for (var joint = 0; joint < skeleton.Count; joint++)
@@ -130,9 +124,9 @@ public static class Program
         }
 
         var expectedPath = Path.Combine(outDir, character + ".expected.json");
-        ExpectedClip.Write(expectedPath, character, Path.GetRelativePath(repoRoot, vrmPath).Replace('\\', '/'), model, skeleton, clip, samples, positions, rootScale);
+        ExpectedClip.Write(expectedPath, character, Path.GetRelativePath(repoRoot, vrmPath).Replace('\\', '/'), model, skeleton, somaClip, samples, positions, transfer.RootScale);
         Console.WriteLine(
-            $"{character}: {skeleton.Count} joints, {model.Version}, height {model.Height:0.0000} m, hip height {skeleton.HipHeight:0.00000} m, root scale {rootScale:0.00000}, vrma {vrmaBytes.Length} bytes, read-back max {selfCheckMaxM:0.000000} m");
+            $"{character}: {skeleton.Count} joints, {model.Version}, height {model.Height:0.0000} m, hip height {skeleton.HipHeight:0.00000} m, root scale {transfer.RootScale:0.00000}, vrma {vrmaBytes.Length} bytes, read-back max {selfCheckMaxM:0.000000} m");
         return selfCheckMaxM <= 1e-4 ? 0 : 1;
     }
 

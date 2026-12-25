@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Mapping;
+using VrmSomaRetarget.Soma;
 using VrmSomaRetarget.Vrm;
 
 namespace VisualClipGenerator;
@@ -21,7 +22,7 @@ public static class ExpectedClip
         string vrmRelativePath,
         VrmModel model,
         Skeleton skeleton,
-        SourceClip clip,
+        SomaClip clip,
         IReadOnlyList<Pose> poses,
         IReadOnlyList<Vector3[]> positions,
         float rootScale)
@@ -91,7 +92,7 @@ public static class ExpectedClip
             writer.WriteStartArray("planted");
             foreach (var joint in phase.Planted)
             {
-                writer.WriteStringValue(joint);
+                writer.WriteStringValue(HumanoidMapping.VrmBoneName(joint));
             }
 
             writer.WriteEndArray();

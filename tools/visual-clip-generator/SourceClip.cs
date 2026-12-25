@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Mapping;
+using VrmSomaRetarget.Soma;
 
 namespace VisualClipGenerator;
 
@@ -121,6 +122,74 @@ public sealed class SourceClip
 
         var rootOffset = Vector3.Lerp(before.RootOffset, after.RootOffset, t);
         return soma.PoseFromNormalizedRotations(rotations, somaRootRest + rootOffset);
+    }
+
+    /// <summary>
+    /// Builds the library clip for this source clip: every frame is sampled onto the SOMA
+    /// skeleton and encoded as a <see cref="SomaPose"/>; the phases and captures become the
+    /// clip's <see cref="SomaClipPhase"/> and <see cref="SomaClipCapture"/> lists, and the
+    /// phases' planted joints become per-frame contact labels.
+    /// </summary>
+    public SomaClip ToSomaClip()
+    {
+        var soma = SomaAdapter.Skeleton;
+        var somaRootRest = soma.RestPosition(soma.RootIndex);
+        var frames = new SomaPose[FrameCount];
+        for (var frame = 0; frame < FrameCount; frame++)
+        {
+            frames[frame] = SomaAdapter.Encode(Sample(frame, soma, somaRootRest));
+        }
+
+        var phases = new SomaClipPhase[Phases.Count];
+        var labels = new IReadOnlyCollection<HumanoidJoint>?[FrameCount];
+        var hasLabels = false;
+        for (var i = 0; i < Phases.Count; i++)
+        {
+            var phase = Phases[i];
+            var planted = new HashSet<HumanoidJoint>();
+            foreach (var name in phase.Planted)
+            {
+                if (!TryParseJointName(name, out var joint))
+                {
+                    throw new InvalidDataException($"clip '{Name}' names an unknown planted joint '{name}'");
+                }
+
+                planted.Add(joint);
+            }
+
+            phases[i] = new SomaClipPhase(phase.Name, phase.FirstFrame, phase.LastFrame, planted.ToArray());
+            if (planted.Count > 0)
+            {
+                hasLabels = true;
+                for (var frame = Math.Max(0, phase.FirstFrame); frame <= Math.Min(FrameCount - 1, phase.LastFrame); frame++)
+                {
+                    labels[frame] = planted;
+                }
+            }
+        }
+
+        var captures = Captures.Select(capture => new SomaClipCapture(capture.Name, capture.Frame)).ToArray();
+        return new SomaClip(Name, Fps, frames, hasLabels ? labels : null, phases, captures);
+    }
+
+    private static bool TryParseJointName(string name, out HumanoidJoint joint)
+    {
+        if (HumanoidMapping.TryParseVrmBoneName(name, out joint))
+        {
+            return true;
+        }
+
+        for (var i = 0; i < HumanoidMapping.SomaJointNames.Count; i++)
+        {
+            if (HumanoidMapping.SomaJointNames[i] == name)
+            {
+                joint = HumanoidMapping.SomaJointSemantics[i];
+                return true;
+            }
+        }
+
+        joint = default;
+        return false;
     }
 
     private const int SomaJointCount = 30;

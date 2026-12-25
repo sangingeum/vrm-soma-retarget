@@ -22,11 +22,13 @@ Options: `--clip <path>` (default `source-clip.json` next to this README), `--ch
    named in a keyframe are at rest.
    The clip is 61 frames at 30 fps (2.0 s): rest, left arm raise, head nod, left knee lift, then
    three root advances with a downward root dip.
-2. Samples the clip into SOMA poses (`SomaAdapter.Skeleton.PoseFromNormalizedRotations`) and runs
-   `RetargetCore.Transfer` onto each character's canonical VRM skeleton read from the fixture
-   (`VrmAdapter.ReadFile`).
+2. Samples the clip into a `SomaClip` (SOMA poses at the clip frame rate, with the source contact
+   labels, phases and captures) and runs `TransferClip.Transfer` onto each character's canonical
+   VRM skeleton read from the fixture (`VrmAdapter.ReadFile`). The clip result's quaternions are
+   sign-continuous across frames and its diagnostics are reported once per clip.
 3. Writes per character:
-   - `<character>.vrma` — the retargeted clip through `VrmaExporter.Export` (30 fps).
+   - `<character>.vrma` — the retargeted clip through `VrmaExporter.Export(skeleton, clipResult)`
+     (at the clip frame rate).
    - `<character>.expected.json` — the per-frame world position and local rotation of every
      humanoid joint (canonical model space, glTF right-handed, metres), the joint hierarchy
      (`parents`), the rest positions, the clip's phases with the contact joints the source
