@@ -123,7 +123,10 @@ relative to the Unity project directory), `-vcOut <dir>` (default a temp directo
 (render every nth frame, default 1), `-vcWidth <px>` / `-vcHeight <px>` (default 1920 x 1080),
 `-vcCharacter a,b` (render a subset), `-vcShadows off`, `-vcColorSpace gamma`, `-vcStripes off`,
 `-vcShader <variant>` (default `mtoon`; see "Shader variants" below), `-vcOutlines off` (MToon
-outlines off: the speckle diagnostic).
+outlines off: the speckle diagnostic), `-vcFollow z|xz` (camera target follows the root along +Z
+only, the default, or in X and Z for the MotionBricks demo clips), `-vcDistance <m>` (camera
+distance from the look target; default 4.4, or 5.1 with `-vcFollow xz`) and `-vcProps <file>` (a
+`*.props.json` primitive prop spec, below).
 
 The demo look (kept separate from the validation render, whose options are unchanged):
 
@@ -157,20 +160,23 @@ The demo look (kept separate from the validation render, whose options are uncha
 - **Camera**: one perspective camera, 30° vertical FOV, 4.4 m from a target 0.98 m above the
   ground, offset direction (0.80, 0.10, 0.60) from the target (a front-right three-quarter view).
   The target follows the root along +Z every frame, so the character stays centred while it
-  advances; the same camera settings are used for all three characters, so their heights compare
-  directly.
+  advances (with `-vcFollow xz` it follows the root in X and Z, for the MotionBricks demo clips);
+  the same camera settings are used for all three characters, so their heights compare directly.
 
 The committed `docs/media/demo-walk.gif`, `demo-walk-single.gif`, `demo-walk.mp4` and
 `demo-walk-poster.png` are encoded from the tuned `mtoon` look (key light 0.95 and the tuned
 MToon look) with the same framing, filenames and encoding commands as before. The comparison
 media under `docs/media/shader-compare/` hold all six variants re-rendered under the same light.
 
-The run exits 0 only when every frame keeps the projected vertex silhouette inside a 2 % viewport
-margin, draws no magenta pixels, differs from the previous frame, and frame 0 has a pixel-counted
-character silhouette (against a character-free reference of the same camera) that does not touch
-the border. The report records the travel, the minimum mesh vertex height, the viewport bounds and
-margins, the frame 0 character pixels and the mean frame-to-frame delta. On `llvmpipe` a full run
-(3 characters x 91 frames at 1920 x 1080) takes about a minute.
+The run exits 0 only when every frame keeps the projected vertex silhouette (vertices at or above
+the drawn floor: the opaque studio floor hides anything below the ground plane) inside a 2 %
+viewport margin, draws no magenta pixels, differs from the previous frame, and frame 0 has a
+pixel-counted character silhouette (against a character-free reference of the same camera) that does
+not touch the border; with `-vcProps` every visible prop box must also stay inside the 2 % margin
+and be visible on at least one frame. The report records the travel, the minimum mesh vertex height,
+the maximum mesh vertex height, the viewport bounds and margins, per-box prop margins, per-capture
+mesh top and bottom, the frame 0 character pixels and the mean frame-to-frame delta. On `llvmpipe` a
+full run (3 characters x 91 frames at 1920 x 1080) takes about a minute.
 
 ### Shader variants (`-vcShader`)
 
@@ -302,12 +308,75 @@ ffmpeg -y -framerate 30 -start_number 0 -i Seed-san/Seed-san_%04d.png \
 The 720-pixel-wide crop at x = 660 covers the whole silhouette of all three characters on every
 frame (their projected viewport x ranges are 0.356–0.709, 0.394–0.620 and 0.368–0.640).
 
+### MotionBricks demo clips (pose_puppet, moving_chair, parkour)
+
+The three MotionBricks-generated clips in `tools/visual-clip-generator/demo-clips/` are rendered the
+same way, with the clip's prop spec, the root-follow camera in X and Z and a per-clip camera
+distance so the character and props stay inside the 720 x 1080 pane crop:
+
+```sh
+# retarget each clip onto the three fixtures (scratch output; not committed)
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/demo-clips/<clip>.json --out artifacts/unity-visual-demo/<clip>
+
+# render 1920 x 1080 PNG frames: 99 / 148 / 144 frames per character
+for pair in pose_puppet:7.5 moving_chair:5.8 parkour:7.2; do
+  clip=${pair%%:*}; dist=${pair##*:}
+  xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
+    -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+    -vcData "$PWD/artifacts/unity-visual-demo/$clip" \
+    -vcProps "$PWD/tools/visual-clip-generator/demo-clips/$clip.props.json" \
+    -vcFollow xz -vcDistance $dist -vcStripes off \
+    -vcOut "$PWD/artifacts/unity-visual-demo/frames/$clip"
+done
+```
+
+(Paths passed to the editor must be absolute or relative to the Unity project directory: the editor
+changes the working directory to `tools/unity-visual-check`.)
+
+`-vcProps <file>` adds the clip's primitive prop boxes: `tools/visual-clip-generator/demo-clips/<clip>.props.json`
+is a list of flat boxes (`name`, `size`, `position`, `rotation` (Euler degrees, yaw only),
+`visibleFrom`, `visibleTo`, `color`) in the clip's model space (glTF right-handed, metres). Each box
+is a Unity cube with a Standard-shader material (neutral colour, gloss 0.10, metallic 0), scaled by
+the character's root scale around the rest hips (`restHip.xz + rootScale * position.xz`, height
+`rootScale * position.y`, size `rootScale * size`), mirrored in x with its yaw sign flipped, and
+shown only on frames `visibleFrom..visibleTo`. The report records each box's minimum viewport margin
+and the run fails if a visible box leaves the 2 % margin or is never visible. The boxes are visual
+props: nothing simulates or asserts contact with the character.
+
+`-vcFollow xz` makes the camera target follow the root in X and Z (default `z`: +Z only, the walk
+demo); `-vcDistance <m>` sets the camera distance (default 4.4, or 5.1 with `-vcFollow xz`).
+
+Encode the three-up GIF (960 x 480, 30 fps; Seed-san | humanis-default | Sakurada_Fumiriya) with
+the same filter as the walk demo and the per-clip crop offset (pose_puppet 668, moving_chair 666,
+parkour 655; 720 x 1080 panes); moving_chair uses `max_colors=128` to stay under 5 MB:
+
+```sh
+# $CLIP = pose_puppet | moving_chair | parkour; $N = 99 | 148 | 144; $X = 668 | 666 | 655
+ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
+  -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
+  -framerate 30 -start_number 0 -i $OUT/$CLIP/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
+  -filter_complex "[0:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -loop 0 docs/validation/unity-visual/motionbricks-$CLIP.gif
+
+# 1080p MP4 of humanis-default
+ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
+  -frames:v $N -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
+  docs/media/motionbricks-$CLIP.mp4
+```
+
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (2.06 MB),
+`motionbricks-moving-chair.gif` (4.97 MB, 128 colours) and `motionbricks-parkour.gif` (4.80 MB);
+their measured report numbers are in
+[`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
+
 ## Layout
 
 ```
 Packages/manifest.json            UniVRM v0.131.4 and lilToon 2.4.1 git packages and the registry packages they need
 ProjectSettings/ProjectVersion.txt the editor version pin (the rest of ProjectSettings is generated)
 Assets/Editor/VisualCheckSequence.cs demo sequence render: whole clip, demo look, PNG frame sequence
+Assets/Editor/VisualCheckProps.cs    primitive prop boxes for the demo clips (`-vcProps` spec, placement, visibility)
 Assets/Editor/VisualCheckShaderVariants.cs  -vcShader material conversions (UniUnlit, Standard, Legacy Diffuse, lilToon)
 Assets/Editor/VisualCheckMToonLook.cs       the tuned MToon look (per-class shade colours, toony/shift, rim, ink outlines)
 Assets/Editor/VisualCheckHarness.cs  entry point, per-frame apply / measure loop, report
