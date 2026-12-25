@@ -215,10 +215,10 @@ public static class SourceRelativeMetrics
     public static IReadOnlyDictionary<LimbSegment, double> SegmentDirectionErrors(
         Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
     {
-        ArgumentNullException.ThrowIfNull(sourceRig);
-        ArgumentNullException.ThrowIfNull(sourcePose);
-        ArgumentNullException.ThrowIfNull(targetRig);
-        ArgumentNullException.ThrowIfNull(targetPose);
+        Guard.NotNull(sourceRig);
+        Guard.NotNull(sourcePose);
+        Guard.NotNull(targetRig);
+        Guard.NotNull(targetPose);
 
         var sourcePositions = sourceRig.JointPositions(sourcePose);
         var targetPositions = targetRig.JointPositions(targetPose);
@@ -264,8 +264,8 @@ public static class SourceRelativeMetrics
     /// </summary>
     public static IReadOnlyDictionary<HumanoidJoint, Vector3> HandPositionRelativeToBody(Skeleton rig, Pose pose)
     {
-        ArgumentNullException.ThrowIfNull(rig);
-        ArgumentNullException.ThrowIfNull(pose);
+        Guard.NotNull(rig);
+        Guard.NotNull(pose);
         var positions = rig.JointPositions(pose);
         return HandPositionRelativeToBody(rig, positions);
     }
@@ -302,10 +302,10 @@ public static class SourceRelativeMetrics
     public static double HandPositionErrorArmLengths(
         Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
     {
-        ArgumentNullException.ThrowIfNull(sourceRig);
-        ArgumentNullException.ThrowIfNull(sourcePose);
-        ArgumentNullException.ThrowIfNull(targetRig);
-        ArgumentNullException.ThrowIfNull(targetPose);
+        Guard.NotNull(sourceRig);
+        Guard.NotNull(sourcePose);
+        Guard.NotNull(targetRig);
+        Guard.NotNull(targetPose);
         var source = HandPositionRelativeToBody(sourceRig, sourcePose);
         var target = HandPositionRelativeToBody(targetRig, targetPose);
         return HandErrorFromVectors(source, target);
@@ -342,8 +342,8 @@ public static class SourceRelativeMetrics
     /// </summary>
     public static double LowestSoleGap(Skeleton rig, Pose pose)
     {
-        ArgumentNullException.ThrowIfNull(rig);
-        ArgumentNullException.ThrowIfNull(pose);
+        Guard.NotNull(rig);
+        Guard.NotNull(pose);
         return LowestSoleGapFromPositions(rig, rig.JointPositions(pose));
     }
 
@@ -395,10 +395,10 @@ public static class SourceRelativeMetrics
         IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? plantedJointsPerFrame = null,
         float fps = 30f)
     {
-        ArgumentNullException.ThrowIfNull(sourceRig);
-        ArgumentNullException.ThrowIfNull(targetRig);
-        ArgumentNullException.ThrowIfNull(sourcePoses);
-        ArgumentNullException.ThrowIfNull(targetPoses);
+        Guard.NotNull(sourceRig);
+        Guard.NotNull(targetRig);
+        Guard.NotNull(sourcePoses);
+        Guard.NotNull(targetPoses);
         if (sourcePoses.Count == 0)
         {
             throw new ArgumentException("At least one frame is required.", nameof(sourcePoses));

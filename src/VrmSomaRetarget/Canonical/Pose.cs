@@ -15,7 +15,7 @@ public sealed class Pose
 {
     public Pose(Quaternion[] localRotations, Vector3 rootTranslation, Vector3[]? jointPositions = null)
     {
-        ArgumentNullException.ThrowIfNull(localRotations);
+        Guard.NotNull(localRotations);
         LocalRotations = localRotations;
         RootTranslation = rootTranslation;
         JointPositions = jointPositions;

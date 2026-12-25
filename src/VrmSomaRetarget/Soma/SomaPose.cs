@@ -13,8 +13,8 @@ public sealed class SomaPose
 
     public SomaPose(Vector3[] positions, Quaternion[] globalRotations)
     {
-        ArgumentNullException.ThrowIfNull(positions);
-        ArgumentNullException.ThrowIfNull(globalRotations);
+        Guard.NotNull(positions);
+        Guard.NotNull(globalRotations);
         if (positions.Length != JointCount)
         {
             throw new ArgumentException($"Expected {JointCount} joint positions, got {positions.Length}.", nameof(positions));

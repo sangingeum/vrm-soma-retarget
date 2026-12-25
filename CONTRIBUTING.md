@@ -15,7 +15,8 @@ New here? Start with [docs/DESIGN.md](docs/DESIGN.md) — it states the canonica
 
 ## Development
 
-Requirements: .NET 8 SDK.
+Requirements: .NET 10 SDK. The core library targets `netstandard2.1` (Unity's Mono backend) and
+`net10.0`; `System.Text.Json` is the only package reference on `netstandard2.1`.
 
 ```bash
 dotnet build

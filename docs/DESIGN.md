@@ -39,8 +39,8 @@ between any two humanoid rigs that can be described in one canonical humanoid mo
 **What it is not.**
 
 - Not a generative motion model. It moves motion between representations; it does not create it.
-- Not a Unity package (v0.1). The core is plain C# on .NET 8 with `System.Numerics`; a Unity
-  adapter is a later phase and a separate package.
+- Not a Unity package (v0.1). The core is plain C# targeting `netstandard2.1` and `net10.0`
+  with `System.Numerics`; a Unity adapter is a later phase and a separate package.
 - Not a converter for every rig on earth. A conversion is *quantified*, not exact: SOMA has no
   finger chains and VRM rigs carry extra bones, so some information is intentionally lost and
   the loss is reported as a number.
@@ -645,7 +645,7 @@ Test matrix (v0.1):
 ### 5.5 Repository layout, build and CI
 
 ```
-src/VrmSomaRetarget/            the library (net8.0, System.Numerics, no Unity dependency)
+src/VrmSomaRetarget/            the library (netstandard2.1 and net10.0, System.Numerics, no Unity dependency)
   Canonical/                    HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton
 tests/VrmSomaRetarget.Tests/    unit and round-trip tests
 fixtures/                       the home-made and public VRM characters, provenance, licences and measured profiles
@@ -653,8 +653,10 @@ docs/                           this document
 .github/workflows/ci.yml        dotnet build + dotnet test on push and pull request
 ```
 
-- **.NET 8** (`net8.0`), `System.Numerics` for vectors and quaternions, no third-party runtime
-  dependency in the core.
+- **.NET 10** for tests and tools (`net10.0`); the library also targets `netstandard2.1` so it
+  loads in Unity's Mono backend (Unity exposes .NET Standard 2.1 up to 6.7).
+  `System.Numerics` for vectors and quaternions. `System.Text.Json` is the one package
+  reference, on the `netstandard2.1` target only; the `net10.0` target uses the framework copy.
 - **Test framework: xUnit.** Chosen over NUnit because it is the default template for `dotnet
   new xunit`, has first-class `[Theory]`/`[MemberData]` for the per-joint and per-fixture test
   matrix above, and needs no adapter package. NUnit would work equally well; the choice is

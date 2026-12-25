@@ -22,7 +22,7 @@ public sealed class Skeleton
 
     public Skeleton(SkeletonDefinition definition)
     {
-        ArgumentNullException.ThrowIfNull(definition);
+        Guard.NotNull(definition);
         Definition = definition;
         Count = definition.Joints.Count;
         RootIndex = definition.RootIndex;
@@ -139,7 +139,7 @@ public sealed class Skeleton
     /// </summary>
     public float LimbLengthRatio(Skeleton other, int joint)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        Guard.NotNull(other);
         var otherLength = other.BoneLength(joint);
         return otherLength <= 0f ? 0f : BoneLength(joint) / otherLength;
     }
@@ -147,7 +147,7 @@ public sealed class Skeleton
     /// <summary>Limb length ratio by joint semantics.</summary>
     public float LimbLengthRatio(Skeleton other, HumanoidJoint joint)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        Guard.NotNull(other);
         var index = IndexOf(joint);
         var otherIndex = other.IndexOf(joint);
         if (index < 0 || otherIndex < 0)
@@ -167,7 +167,7 @@ public sealed class Skeleton
     /// </summary>
     public Quaternion[] ForwardKinematics(Pose pose, out Vector3[] positions)
     {
-        ArgumentNullException.ThrowIfNull(pose);
+        Guard.NotNull(pose);
         if (pose.LocalRotations.Length != Count)
         {
             throw new ArgumentException(
@@ -241,7 +241,7 @@ public sealed class Skeleton
     /// </summary>
     public Pose LocalFromWorld(Quaternion[] worldRotations, Vector3 rootTranslation)
     {
-        ArgumentNullException.ThrowIfNull(worldRotations);
+        Guard.NotNull(worldRotations);
         if (worldRotations.Length != Count)
         {
             throw new ArgumentException(
@@ -275,7 +275,7 @@ public sealed class Skeleton
         IReadOnlyDictionary<HumanoidJoint, Quaternion> normalizedRotations,
         Vector3? rootTranslation = null)
     {
-        ArgumentNullException.ThrowIfNull(normalizedRotations);
+        Guard.NotNull(normalizedRotations);
         var deltas = new Quaternion[Count];
         var world = new Quaternion[Count];
         var local = new Quaternion[Count];

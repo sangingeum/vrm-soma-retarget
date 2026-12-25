@@ -36,9 +36,9 @@ public sealed class SomaFeatureFrame
 
     public SomaFeatureFrame(float[] localPoses, float[] globalRootValues, float[] localRootValues)
     {
-        ArgumentNullException.ThrowIfNull(localPoses);
-        ArgumentNullException.ThrowIfNull(globalRootValues);
-        ArgumentNullException.ThrowIfNull(localRootValues);
+        Guard.NotNull(localPoses);
+        Guard.NotNull(globalRootValues);
+        Guard.NotNull(localRootValues);
         if (localPoses.Length != LocalPosesLength)
         {
             throw new ArgumentException($"Expected {LocalPosesLength} local pose values, got {localPoses.Length}.", nameof(localPoses));

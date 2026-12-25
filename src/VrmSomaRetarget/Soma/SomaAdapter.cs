@@ -279,7 +279,7 @@ public static class SomaAdapter
     /// </summary>
     public static SomaPose Encode(Pose somaPose, SomaRotationConvention convention, SomaRestReference restReference = DefaultRestReference)
     {
-        ArgumentNullException.ThrowIfNull(somaPose);
+        Guard.NotNull(somaPose);
         var skeleton = GetSkeleton(restReference);
         var world = skeleton.ForwardKinematics(somaPose, out var positions);
         if (convention == SomaRotationConvention.TposeRelative)
@@ -325,7 +325,7 @@ public static class SomaAdapter
         SomaRestReference restReference,
         out IReadOnlyList<Diagnostic> diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(somaPose);
+        Guard.NotNull(somaPose);
         var skeleton = GetSkeleton(restReference);
         var list = new List<Diagnostic>();
         if (!IsFinite(somaPose))
@@ -398,7 +398,7 @@ public static class SomaAdapter
     /// <summary>The 180 rotation values (30 joints times 6) of a <see cref="SomaPose"/>.</summary>
     public static float[] ToRotation6D(SomaPose pose)
     {
-        ArgumentNullException.ThrowIfNull(pose);
+        Guard.NotNull(pose);
         var values = new float[SomaPose.JointCount * Rotation6D.Size];
         for (var j = 0; j < SomaPose.JointCount; j++)
         {
@@ -477,7 +477,7 @@ public static class SomaAdapter
     /// </summary>
     public static SomaFeatureFrame EncodeFrame(Pose somaPose, Pose? nextPose = null)
     {
-        ArgumentNullException.ThrowIfNull(somaPose);
+        Guard.NotNull(somaPose);
         var world = Skeleton.ForwardKinematics(somaPose, out var p);
 
         var local = new float[SomaFeatureFrame.LocalPosesLength];

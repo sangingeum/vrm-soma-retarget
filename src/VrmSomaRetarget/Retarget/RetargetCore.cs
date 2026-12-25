@@ -38,9 +38,9 @@ public static class RetargetCore
     /// <summary>Transfers <paramref name="sourcePose"/> from <paramref name="source"/> to <paramref name="target"/>.</summary>
     public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
     {
-        ArgumentNullException.ThrowIfNull(sourcePose);
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(target);
+        Guard.NotNull(sourcePose);
+        Guard.NotNull(source);
+        Guard.NotNull(target);
 
         var diagnostics = new List<Diagnostic>();
 

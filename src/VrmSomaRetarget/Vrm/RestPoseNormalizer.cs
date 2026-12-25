@@ -56,8 +56,8 @@ internal static class RestPoseNormalizer
     /// </summary>
     public static void Normalize(JointDefinition[] joints, List<Diagnostic> diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(joints);
-        ArgumentNullException.ThrowIfNull(diagnostics);
+        Guard.NotNull(joints);
+        Guard.NotNull(diagnostics);
 
         var indexOf = new Dictionary<HumanoidJoint, int>(joints.Length);
         for (var i = 0; i < joints.Length; i++)

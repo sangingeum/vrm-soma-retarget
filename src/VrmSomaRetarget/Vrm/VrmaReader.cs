@@ -73,14 +73,14 @@ public static class VrmaReader
     /// <summary>Reads a <c>.vrma</c> file from disk.</summary>
     public static VrmaClip ReadFile(string path)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        Guard.NotNullOrEmpty(path);
         return Read(File.ReadAllBytes(path), Path.GetFileNameWithoutExtension(path));
     }
 
     /// <summary>Reads a <c>.vrma</c> file from memory.</summary>
     public static VrmaClip Read(byte[] glbBytes, string? name = null)
     {
-        ArgumentNullException.ThrowIfNull(glbBytes);
+        Guard.NotNull(glbBytes);
         var diagnostics = new List<Diagnostic>();
         var emptyNodes = new Dictionary<HumanoidJoint, int>();
         var emptySamples = Array.Empty<Pose>();

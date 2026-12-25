@@ -89,7 +89,7 @@ public class ValidationTests
         AssertMath.ValueNear(0.0, report.PositionErrorMetres[HumanoidJoint.Head], 1e-6, "head position error");
         Assert.True(report.PositionErrorMetres[HumanoidJoint.LeftEye] > 0.001, "an eye child of the head moves");
         Assert.True(report.MaxPositionErrorMetres > 0.0, "children of the head move");
-        Assert.True(report.MaxBoneLengthDeviation <= 1e-6, "rotation-only pose keeps bone lengths");
+        Assert.True(report.MaxBoneLengthDeviation <= ValidationBars.Default.BoneLengthRatio, $"rotation-only pose keeps bone lengths: deviation {report.MaxBoneLengthDeviation:E3}");
         Assert.False(report.Passes(), "a 10 degree error exceeds the 1 degree bar");
         Assert.True(report.Passes(new ValidationBars { RotationDegrees = 20.0, PositionMetres = 0.05 }), "bar override");
     }

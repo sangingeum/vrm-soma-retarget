@@ -65,8 +65,8 @@ public static class TransferClip
     /// <summary>Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/>.</summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
     {
-        ArgumentNullException.ThrowIfNull(clip);
-        ArgumentNullException.ThrowIfNull(target);
+        Guard.NotNull(clip);
+        Guard.NotNull(target);
 
         var source = SomaAdapter.GetSkeleton(clip.RestReference);
         var rawPoses = new List<Pose>(clip.FrameCount);

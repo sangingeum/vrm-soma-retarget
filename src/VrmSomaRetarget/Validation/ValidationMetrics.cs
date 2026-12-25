@@ -26,9 +26,9 @@ public static class ValidationMetrics
         Pose actual,
         IReadOnlyCollection<HumanoidJoint>? joints = null)
     {
-        ArgumentNullException.ThrowIfNull(rig);
-        ArgumentNullException.ThrowIfNull(reference);
-        ArgumentNullException.ThrowIfNull(actual);
+        Guard.NotNull(rig);
+        Guard.NotNull(reference);
+        Guard.NotNull(actual);
 
         var referenceWorld = rig.ForwardKinematics(reference, out var referencePositions);
         var actualWorld = rig.ForwardKinematics(actual, out var actualPositions);
@@ -84,8 +84,8 @@ public static class ValidationMetrics
     /// </summary>
     public static double MaxBoneLengthDeviation(Skeleton rig, Pose actual)
     {
-        ArgumentNullException.ThrowIfNull(rig);
-        ArgumentNullException.ThrowIfNull(actual);
+        Guard.NotNull(rig);
+        Guard.NotNull(actual);
         var positions = rig.JointPositions(actual);
         return BoneLengthDeviation(rig, positions).Deviation;
     }
@@ -135,10 +135,10 @@ public static class ValidationMetrics
     public static IReadOnlyDictionary<HumanoidJoint, double> ContactHeightChanges(
         Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
     {
-        ArgumentNullException.ThrowIfNull(sourceRig);
-        ArgumentNullException.ThrowIfNull(sourcePose);
-        ArgumentNullException.ThrowIfNull(targetRig);
-        ArgumentNullException.ThrowIfNull(targetPose);
+        Guard.NotNull(sourceRig);
+        Guard.NotNull(sourcePose);
+        Guard.NotNull(targetRig);
+        Guard.NotNull(targetPose);
 
         var sourcePositions = sourceRig.JointPositions(sourcePose);
         var targetPositions = targetRig.JointPositions(targetPose);

@@ -78,7 +78,7 @@ Planned later: two-bone IK and foot/hand contact preservation, automatic and man
 ## Repository layout
 
 ```
-src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity dependency)
+src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Numerics, no Unity dependency)
   Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath
   Clips/                     SourceClip (the keyframe JSON clip format reader)
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
@@ -96,7 +96,10 @@ tools/                       retarget-cli (the command-line tool), visual-clip-g
 
 ## Building
 
-Requirements: .NET 8 SDK. No Unity, no third-party runtime dependency in the core.
+Requirements: .NET 10 SDK. No Unity. The library targets `netstandard2.1` (so it loads in
+Unity's default Mono backend) and `net10.0`. On `netstandard2.1` it takes one third-party
+dependency, `System.Text.Json`, because that API is not part of the .NET Standard 2.1 surface;
+the `net10.0` build uses the framework's copy. No other runtime dependency is used.
 
 ```bash
 dotnet build
@@ -198,7 +201,7 @@ Or build once and run the binary:
 
 ```bash
 dotnet build -c Release
-./tools/retarget-cli/bin/Release/net8.0/retarget fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
+./tools/retarget-cli/bin/Release/net10.0/retarget fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
 ```
 
 The command shape is:

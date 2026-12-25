@@ -135,14 +135,14 @@ public static class VrmAdapter
     /// <summary>Reads a VRM 0.x or VRM 1.0 file from disk.</summary>
     public static VrmModel ReadFile(string path)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        Guard.NotNullOrEmpty(path);
         return Read(File.ReadAllBytes(path), Path.GetFileNameWithoutExtension(path));
     }
 
     /// <summary>Reads a VRM 0.x or VRM 1.0 file from memory.</summary>
     public static VrmModel Read(byte[] glbBytes, string? name = null)
     {
-        ArgumentNullException.ThrowIfNull(glbBytes);
+        Guard.NotNull(glbBytes);
         var diagnostics = new List<Diagnostic>();
         if (!GlbFile.TryRead(glbBytes, out var glb, out var error))
         {

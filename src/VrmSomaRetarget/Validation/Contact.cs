@@ -74,7 +74,7 @@ public static class Contact
     /// </summary>
     public static float MinGapShift(IReadOnlyList<float> gaps)
     {
-        ArgumentNullException.ThrowIfNull(gaps);
+        Guard.NotNull(gaps);
         if (gaps.Count == 0)
         {
             return 0f;
@@ -95,7 +95,7 @@ public static class Contact
     /// </summary>
     public static float WeightedLeastSquaresShift(IReadOnlyList<float> gaps, IReadOnlyList<float>? weights = null)
     {
-        ArgumentNullException.ThrowIfNull(gaps);
+        Guard.NotNull(gaps);
         if (gaps.Count == 0)
         {
             return 0f;
