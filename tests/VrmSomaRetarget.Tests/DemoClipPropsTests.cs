@@ -10,9 +10,9 @@ namespace VrmSomaRetarget.Tests;
 /// The committed primitive prop specs of the MotionBricks demo clips
 /// (<c>tools/visual-clip-generator/demo-clips/*.props.json</c>) and the geometric clip checks of
 /// the review (docs/validation/motionbricks-demos.md, "The geometric clip checks"): every box is
-/// well formed and inside the clip's frame range, the chair hand-over and the seated roots agree
-/// with the clip's own captures, and the six geometric checks evaluate for every clip on SOMA and
-/// on the three characters. The bars themselves are enforced by <c>tools/demo-clip-checks</c>:
+/// well formed and inside the clip's frame range, both chairs are visible from frame 0 and the seats
+/// agree with the clip's own seated roots, and the six geometric checks evaluate for every clip on
+/// SOMA and on the three characters. The bars themselves are enforced by <c>tools/demo-clip-checks</c>:
 /// they fail on the current clips (the note records the numbers) and are not asserted here, so
 /// this class stays green when the regenerated clips pass and the tool goes into CI.
 /// </summary>
@@ -78,7 +78,7 @@ public class DemoClipPropsTests
     }
 
     [Fact]
-    public void MovingChair_ChairsHandOverAtTheStandUpAndSeatsSitUnderTheSeatedRoot()
+    public void MovingChair_BothChairsAreVisibleFromFrameZeroAndTheSeatsSitUnderTheSeatedRoot()
     {
         var clip = SourceClip.Load(DemoFile("moving_chair.json"));
         using var props = JsonDocument.Parse(File.ReadAllBytes(DemoFile("moving_chair.props.json")));
@@ -90,19 +90,11 @@ public class DemoClipPropsTests
         Assert.Equal(6, chairA.Count);
         Assert.Equal(6, chairB.Count);
 
-        // Chair A is shown up to and including the frame the character has stood up at (the clip's
-        // own to_stand_a capture); chair B appears just after the arrival at stand_at_b (its
-        // capture), so the foot that passes over the seat on the approach cannot hit it.
-        var standUp = CaptureFrame(clip, "to_stand_a");
-        var arrive = CaptureFrame(clip, "stand_at_b");
-        Assert.All(chairA, b =>
+        // Both chairs are fixed scene furniture: every box is visible from frame 0 to the last
+        // frame, so neither chair appears mid-clip (the character uses chair A and then chair B).
+        Assert.All(boxes, b =>
         {
             Assert.Equal(0, b.GetProperty("visibleFrom").GetInt32());
-            Assert.Equal(standUp, b.GetProperty("visibleTo").GetInt32());
-        });
-        Assert.All(chairB, b =>
-        {
-            Assert.Equal(arrive + 1, b.GetProperty("visibleFrom").GetInt32());
             Assert.Equal(clip.FrameCount - 1, b.GetProperty("visibleTo").GetInt32());
         });
 

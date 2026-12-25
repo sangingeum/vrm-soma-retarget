@@ -1,6 +1,6 @@
 {
   "clip": "moving_chair",
-  "description": "Two simple primitive chairs (a seat, a back and four legs) for the moving_chair demo clip. Chair A is behind the character from frame 0 to the stand-up capture; chair B stands at the moved, yawed seat after the arrival at stand_at_b (the approaching foot passes over the seat). Seat top 0.55 m, set by the reshaped sit pose (hips 0.722 m, thighs sloping down 15 deg). Visual props only: no contact simulation and no claim of real furniture.",
+  "description": "Two simple primitive chairs (a seat, a back and four legs) for the moving_chair demo clip. Both chairs stand in view from frame 0 to the last frame: the character sits on chair A, stands, side-steps to chair B and sits on it. Seat top 0.55 m, set by the reshaped sit pose (hips 0.722 m, thighs sloping down 15 deg). Visual props only: no contact simulation and no claim of real furniture.",
   "units": "metres, clip model space (glTF right-handed: +Y up, +Z forward); the renderer scales the boxes by each character root scale around the character rest hips and mirrors x into Unity",
   "props": [
     {
@@ -21,7 +21,7 @@
         0
       ],
       "visibleFrom": 0,
-      "visibleTo": 157,
+      "visibleTo": 279,
       "color": [
         0.53,
         0.57,
@@ -46,7 +46,7 @@
         0
       ],
       "visibleFrom": 0,
-      "visibleTo": 157,
+      "visibleTo": 279,
       "color": [
         0.53,
         0.57,
@@ -71,7 +71,7 @@
         0
       ],
       "visibleFrom": 0,
-      "visibleTo": 157,
+      "visibleTo": 279,
       "color": [
         0.3,
         0.32,
@@ -96,7 +96,7 @@
         0
       ],
       "visibleFrom": 0,
-      "visibleTo": 157,
+      "visibleTo": 279,
       "color": [
         0.3,
         0.32,
@@ -121,7 +121,7 @@
         0
       ],
       "visibleFrom": 0,
-      "visibleTo": 157,
+      "visibleTo": 279,
       "color": [
         0.3,
         0.32,
@@ -146,7 +146,7 @@
         0
       ],
       "visibleFrom": 0,
-      "visibleTo": 157,
+      "visibleTo": 279,
       "color": [
         0.3,
         0.32,
@@ -170,7 +170,7 @@
         25.0,
         0
       ],
-      "visibleFrom": 236,
+      "visibleFrom": 0,
       "visibleTo": 279,
       "color": [
         0.53,
@@ -195,7 +195,7 @@
         25.0,
         0
       ],
-      "visibleFrom": 236,
+      "visibleFrom": 0,
       "visibleTo": 279,
       "color": [
         0.53,
@@ -220,7 +220,7 @@
         25.0,
         0
       ],
-      "visibleFrom": 236,
+      "visibleFrom": 0,
       "visibleTo": 279,
       "color": [
         0.3,
@@ -245,7 +245,7 @@
         25.0,
         0
       ],
-      "visibleFrom": 236,
+      "visibleFrom": 0,
       "visibleTo": 279,
       "color": [
         0.3,
@@ -270,7 +270,7 @@
         25.0,
         0
       ],
-      "visibleFrom": 236,
+      "visibleFrom": 0,
       "visibleTo": 279,
       "color": [
         0.3,
@@ -295,7 +295,7 @@
         25.0,
         0
       ],
-      "visibleFrom": 236,
+      "visibleFrom": 0,
       "visibleTo": 279,
       "color": [
         0.3,

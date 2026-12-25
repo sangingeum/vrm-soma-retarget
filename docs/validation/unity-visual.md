@@ -19,9 +19,10 @@ travel shift by that amount.
 missing-`upperChest` rule changed (MATH §6.3 step 3, §10.2): the VRM `chest` now carries the SOMA
 `Chest` delta and SOMA `Spine2` is folded into its local rotation. On the walk demo that changes
 Seed-san's local rotations by up to 3.19° (neck) and joint positions by up to 6.1 mm; the check
-clip data (`VisualCheckData`) and the other two characters are unchanged. The measurement below,
-the demo render and the MotionBricks GIFs were taken with the earlier data and have not been
-re-run; the Seed-san frames shift by that amount.
+clip data (`VisualCheckData`) and the other two characters are unchanged. The measurement below and
+the walk demo render were taken with the earlier data and have not been re-run; the Seed-san
+frames shift by that amount. The MotionBricks GIFs were re-rendered in D-4 from the regenerated
+clips with the current library and the new cameras (see [MotionBricks demo GIFs](#motionbricks-demo-gifs)).
 
 ## What was run
 
@@ -264,38 +265,65 @@ of an authored clip, not a quality benchmark.
 
 The three MotionBricks-generated clips in
 [`tools/visual-clip-generator/demo-clips/`](../../tools/visual-clip-generator/demo-clips) (pose_puppet
-99 frames, moving_chair 148 frames, parkour 144 frames at 30 fps; generation and verdicts in
+229 frames, moving_chair 280 frames, parkour 411 frames at 30 fps; generation and verdicts in
 [motionbricks-demos.md](motionbricks-demos.md)) were retargeted onto the same three characters and
 rendered with the demo sequence renderer at 1920 × 1080, 4× MSAA, linear colour space and the
 tuned MToon look described in the tool README, then encoded to a **960 × 480 three-up, 30 fps GIF**
-(Seed-san | humanis-default | Sakurada_Fumiriya):
+(Seed-san | humanis-default | Sakurada_Fumiriya). This is the D-4 render — the regenerated clips,
+the camera and prop changes of review section 9.2 D5, one render:
 
 | Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 99 | 2.06 MB | 99 | 0.220 (Sakurada @ 43) | — (no props) | −0.5046 @ 34 / −0.2390 @ 75 / −0.2107 @ 75 | 0 |
-| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 148 | 4.97 MB | 148 | 0.119 (Sakurada @ 131) | 0.165 (Sakurada @ 48) | −0.0459 @ 128 / −0.0805 @ 129 / −0.0804 @ 129 | 0 |
-| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 144 | 4.80 MB | 144 | 0.224 (Sakurada @ 83) | 0.182 (Sakurada @ 25) | −0.0113 @ 20 / −0.0479 @ 141 / −0.0168 @ 20 | 0 |
+| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.15 MB | 229 | 0.219 (Sakurada @ 172) | — (no props) | −0.6012 @ 93 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
+| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 5.06 MB | 280 | 0.235 (Seed-san @ 254) | 0.272 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
+| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 3.38 MB | 411 | 0.383 (Seed-san @ 96) | 0.056 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
 
-All three runs exited 0 with `failures: []`, 0 magenta pixels, 1920 × 1080 frames, 4× MSAA,
-`Linear`, shader `mtoon` with outlines on, and a mean frame-to-frame delta of 0.36–0.75
-(per-character values in each run's `sequence-report.json`). Frame-0 character pixels (against a
-character-free reference with the floor and props in both images) were 44 703 / 35 339 / 37 218
-(pose_puppet), 35 007 / 22 438 / 21 621 (parkour) and 73 722 / 58 902 / 61 692 (moving_chair), for
-Seed-san / humanis-default / Sakurada_Fumiriya. The 1080p MP4s of the same renders (humanis-default)
-are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4`, `motionbricks-moving-chair.mp4`,
-`motionbricks-parkour.mp4`.
+All three runs rendered every frame of every character at 1920 × 1080, 4× MSAA, `Linear`, shader
+`mtoon` with outlines on, 0 magenta pixels, and a mean frame-to-frame delta of 0.22–0.40
+(moving_chair), 0.08–0.13 (parkour) and 0.22–0.41 (pose_puppet) (per-character values in each
+run's `sequence-report.json`). Frame-0 character pixels (against a character-free reference with
+the floor and props in both images) were 44 572 / 32 046 / 33 985 (moving_chair), 6 539 / 5 413 /
+5 783 (parkour) and 44 701 / 35 338 / 37 218 (pose_puppet), for Seed-san / humanis-default /
+Sakurada_Fumiriya. **`failures` is not empty** — every run fails the mesh floor limit below (two
+characters on moving_chair, three on parkour, three on pose_puppet) and exits 1; every other check
+passes. The 1080p MP4s of the same renders (humanis-default) are in [`docs/media/`](../media):
+`motionbricks-pose-puppet.mp4` (0.76 MB), `motionbricks-moving-chair.mp4` (0.99 MB),
+`motionbricks-parkour.mp4` (0.62 MB).
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
 checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
-renderer now fails a run when the skinned mesh dips more than 2 cm below the ground plane. The
-three runs above predate the limit (their framing check skipped vertices below the floor) and
-would fail it on `pose_puppet` (−0.50 m), `moving_chair` (−0.080 m) and `parkour` (−0.048 m).
+renderer fails a run when the skinned mesh dips more than 2 cm below the ground plane. The
+regenerated clips still dip below it — the foot dips the geometric checks record
+([motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): moving_chair
+`humanis-default` −0.036 m @ 118 and `Sakurada_Fumiriya` −0.021 m @ 163 (Seed-san −0.0198 m,
+inside the limit); parkour −0.025 to −0.029 m (Seed-san @ 392, humanis-default @ 135, Sakurada @
+327); pose_puppet −0.41 to −0.60 m during the fall and get-up. The frames are written and the GIFs
+encoded from these clips anyway; the limit is a report failure, not a re-render trigger.
 
-**Camera.** Same 30° vertical FOV, same (0.80, 0.10, 0.60) three-quarter view and same 0.98 m look
-height as the walk demo, but the target follows the root in **X and Z** (`-vcFollow xz`) because
-the clips move in x (0.73 m nominal to chair B) and z (1.02 m nominal to the parkour seat). The
-camera distance is per clip (`-vcDistance`: 7.5 m pose_puppet, 7.2 m parkour, 5.8 m moving_chair)
-so the character and props stay inside the 720 × 1080 pane crop the 960 × 480 three-up GIF uses.
+**Camera (D-4).** Same 30° vertical FOV, 0.98 m look height and 1920 × 1080 frames, but the three
+clips no longer share one camera (review section 9.2 D5):
+
+- **moving_chair** — a **fixed** camera (`-vcFollow fixed`: the target held on the middle of the
+  clip's root path) at offset direction (−0.48, 0.10, 0.87), 8.2 m away, so the move to chair B is
+  across the screen (0.84 m, 0.00 m of it in depth). The floor stripes are **on**: a fixed camera
+  keeps them still, so they cost almost nothing in the GIF (5.06 MB for 280 frames at 128
+  colours).
+- **parkour** — a **side view** (offset direction (1, 0.10, 0)) that follows the root along **+Z
+  only** (`-vcFollow z`) at 16 m. 16 m is the smallest distance that keeps the whole course (the
+  vault box at z 5.5, scaled by each character's root scale) inside the 2 % prop margin on every
+  frame with the props visible 0..410; the character is then about 200–240 px tall in the 1080p
+  frame.
+- **pose_puppet** — unchanged: the (0.80, 0.10, 0.60) three-quarter view following the root in X
+  and Z at 7.5 m.
+
+Two measurement fixes came with this render. The stage now sets the camera aspect from its own
+width and height: before, `WorldToViewportPoint` read the batch-mode screen aspect (4:3) against
+these 16:9 frames and inflated every reported x offset by 4/3, so the earlier margin numbers were
+optimistic in x; the margins in the table are the drawn frame's. And the frame-0 border check
+diffs against a character-free reference that includes the character's shadow: Seed-san's static
+`robo_arm` accessory (a non-humanoid mesh on its backpack, at rest about 1.5 m to the side, in the
+old renders too) sets the moving_chair distance — at 7.0 m its shadow touches the image border, at
+8.2 m it does not.
 
 **Props.** The props are simple primitive boxes (Standard shader, neutral colours) from a spec next
 to each clip, `tools/visual-clip-generator/demo-clips/<clip>.props.json`: size, position, rotation
@@ -303,24 +331,28 @@ to each clip, `tools/visual-clip-generator/demo-clips/<clip>.props.json`: size, 
 by each character's root scale around the rest hips (the retarget scales the root motion the same
 way) and mirrored into Unity with the character:
 
-- **moving_chair** — two chairs, each a seat top at 0.45 m, a back and four legs: chair A centred at
-  (0, z −0.28), facing +Z, visible frames 0–98; chair B at (0.732, z −0.254) yawed +25°, visible
-  frames 99–147, so the chair reads as moving from A to B at the stand-up.
-- **parkour** — an overhead duck bar on two posts (lower edge 1.65 m nominal, centre z 0.45), a vault
-  box (top 0.95 m, footprint z 0.52–0.78) and a seat (top 0.45 m, centre z 1.02, the seated root).
-  The rounded placements suggested in [motionbricks-demos.md](motionbricks-demos.md) (bar at z ≈ 0,
-  box z 0.85–1.25, seat z 1.30) collide with the clip's own poses and with each other; the spec
-  uses the generated joint track instead (see that note).
+- **moving_chair** — two chairs, each a seat top at 0.55 m, a back and four legs: chair A centred at
+  (0, z −0.28), facing +Z; chair B at (0.732, z −0.254) yawed +25°. **Both chairs are visible from
+  frame 0 to frame 279** (12 boxes): the clip is a static room, the character uses chair A and
+  then chair B, and no chair appears mid-clip. With chair A in view after the stand-up, the
+  geometric centreline check records one frame per character where the right foot passes through
+  chair A's front leg (frames 169–170; [motionbricks-demos.md](motionbricks-demos.md)).
+- **parkour** — the duck bar on two posts at z 2.0 (lower edge 1.59 m nominal) and the vault box at
+  z 5.5 (0.3 m deep, 0.8 m high, 1.2 m wide), all four boxes visible 0..410; no seat (dropped in
+  the D-3 course).
 - **pose_puppet** — no props: the clip is shown on the bare studio floor.
 
 **What these GIFs are and are not.** The clips are **model-generated** with the public
 MotionBricks SOMA ONNX model (NVIDIA Open Model Agreement; our own authored target poses and the
-pinned model download are the only inputs, and no weights or raw tensor dumps are committed). The
-props are **simple primitives placed for orientation, not real furniture**, and there is **no
-prop-contact assertion or contact simulation**: the hands reach the vault-box height, the parkour
-clip's tucked legs pass through the box volume during the leap, and the characters do not grip or
-push any prop. **pose_puppet shows the ground penetration of its own clip**: the skinned mesh dips
-0.21–0.50 m below y = 0 during the fall and get-up (the model has no foot IK; Seed-san's backpack
+pinned model download are the only inputs, and no weights or raw tensor dumps are committed), and
+**they still fail some of the review's section 9.3 geometric checks** (the vault-box centreline
+and glide air, the foot dips, the hips-early frames and the hand-on-box bar; the per-subject table
+is in [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)). The props are
+**simple primitives placed for orientation, not real furniture**, and there is **no prop-contact
+assertion or contact simulation**: the hands reach toward the vault-box height, the parkour clip's
+tucked legs pass through the box volume during the leap, and the characters do not grip or push
+any prop. **pose_puppet shows the ground penetration of its own clip**: the skinned mesh dips
+0.41–0.60 m below y = 0 during the fall and get-up (the model has no foot IK; Seed-san's backpack
 and hair tails make it the deepest), which is hidden by the opaque studio floor and excluded from
 the silhouette margin (only vertices above the drawn floor are measured); the lying pose also
 leaves the toes above the floor. These are presentation renders of generated clips, not quality
