@@ -384,6 +384,47 @@ joint track; see [Rendered demos](#rendered-demos).
 it, before it sits) was not generated; the demo moves the chair after the sit as specified, and
 the re-approach starts from the seated pose.
 
+## Generator changes since the committed clips
+
+The three committed clips above were generated with one target pose per step and token counts
+8..14. The generator ([`tools/motionbricks-demo/generate.py`](../../tools/motionbricks-demo/generate.py))
+now also implements what the demo review asked for, and the clips have **not** been regenerated
+with it yet: every number in the tables above is still the earlier clips'.
+
+- **Moving targets.** A step names one to four target poses: four poses 1/30 s apart are passed
+  through, one pose stops. The request masks follow: `has_local_root_values` is `[1,1,1,0]` over
+  a four-pose target's slots and `[0,0,0,0]` for a stop target. Walking targets take a four-frame
+  window of our own walk cycle (`tools/visual-clip-generator/source-clip-demo.json`, frames
+  48-51: the left foot lands, the weight between the feet); the others are four samples, one
+  frame apart, of a short key-pose sequence (rest-normalised slerp between the keys) that starts
+  at the anchor pose.
+- **Early hand-over.** A step may hand over early (MotionBricks' "Transition Early By"): the
+  last `early` frames of the generation are dropped and the next generation takes its four
+  context poses from the frames that were played.
+- **Tokens 8..16** instead of 8..14 (the model generates 6 to 16 tokens of four poses).
+- **The lean pose** (`lean`): `Hips` +24 deg about X, `spine(lean=36)`,
+  `leg(hip=110, knee=110, ankle=24)`. Forward kinematics: feet flat (0.00 deg), hips 0.578 m,
+  ankles at the seated ankles' z (0.179 m) so the hips sit above the front edge of the seat
+  (z -0.071 m), and the centre of mass (approximate segment masses) 5.6 cm behind the heels,
+  against 31 cm for the seated pose with its vertical shins.
+- **Hands on the thighs** (`arms_on_thighs`): the lowered arm swings about X, not about Y -
+  `rot_axis((1,0,0), -10) @ rot_axis((0,0,1), -88)` with a 62 deg elbow puts the left wrist at
+  (0.180, 0.608, 0.009) m in `sit`, on the thigh (the right one mirrored). Raised arms such as
+  `vault` keep the `arm_l/arm_r(down, forward)` form (left hand still at (0.074, 0.977, 1.167) m).
+- **`moving_chair` is a six-step plan** (seven generations): `to_sit_a` (four poses, 10 frames
+  early), `sit` (one pose), `to_stand_a` (four poses, 4 early), `side_step` (the walk window at
+  root (0.45, 0.15) m facing 12 deg, 6 early), `stand_at_b` (four poses at (0.914, 0.138) m
+  facing 25 deg, 6 early), `to_sit_b` (four poses, 10 early) and `sit_moved` (one pose at
+  (0.732, -0.254) m, 25 deg).
+- **`pose_puppet`** gains a `sit_floor` target in both directions: stand -> sit on the floor ->
+  lying -> sit on the floor -> one-leg stand.
+
+The generator's unit tests need numpy only and use stand-in generations instead of the model:
+
+```sh
+uv run --with numpy python -m unittest discover -s tools/motionbricks-demo -p "test_*.py" -v
+```
+
 ## Licence
 
 MotionBricks code is Apache-2.0; the ONNX model and the Hugging Face checkpoints are under the
