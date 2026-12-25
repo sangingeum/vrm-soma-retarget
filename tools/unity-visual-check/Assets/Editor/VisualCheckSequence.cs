@@ -37,6 +37,11 @@ namespace UnityVisualCheck.Editor
         public const float BorderMargin = 0.02f;
         public const float StripePitchTarget = 0.35f;
 
+        // Studio light intensities (the second-round look: the key light is lower so white cloth
+        // keeps its folds instead of clipping to white; the fill is unchanged).
+        public const float KeyLightIntensity = 0.8f;
+        public const float FillLightIntensity = 0.35f;
+
         /// <summary>Direction from the camera target towards the camera (front-right three-quarter view).</summary>
         public static readonly Vector3 CameraDirection = new Vector3(0.80f, 0.10f, 0.60f).normalized;
 
@@ -167,10 +172,11 @@ namespace UnityVisualCheck.Editor
                     CameraDirection.z,
                     CameraDistance),
                 lighting = shadows
-                    ? "key directional light with soft shadows (strength 0.55) and a cool fill directional light without shadows; trilight ambient"
-                    : "key and fill directional lights without shadows; trilight ambient",
+                    ? string.Format(CultureInfo.InvariantCulture, "key directional light with soft shadows (strength 0.55, intensity {0:0.00}) and a cool fill directional light without shadows (intensity {1:0.00}); trilight ambient", KeyLightIntensity, FillLightIntensity)
+                    : string.Format(CultureInfo.InvariantCulture, "key and fill directional lights without shadows (intensities {0:0.00} and {1:0.00}); trilight ambient", KeyLightIntensity, FillLightIntensity),
                 shaderVariant = shaderVariant,
                 materials = ShaderVariants.Describe(shaderVariant),
+                mtoonLook = shaderVariant == ShaderVariants.MToon ? MToonLook.DescribePolicy() : string.Empty,
                 floor = stripes
                     ? "flat floor with darker stripe bands whose pitch divides the clip's travel (the stripe pattern repeats at the loop point)"
                     : "plain flat floor",
@@ -223,7 +229,7 @@ namespace UnityVisualCheck.Editor
             {
                 var light = key.GetComponent<Light>();
                 light.color = new Color(1.0f, 0.96f, 0.89f);
-                light.intensity = 1.25f;
+                light.intensity = KeyLightIntensity;
                 light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
                 light.shadowStrength = 0.55f;
                 light.shadowBias = 0.02f;
@@ -236,7 +242,7 @@ namespace UnityVisualCheck.Editor
             {
                 var light = fill.GetComponent<Light>();
                 light.color = new Color(0.80f, 0.87f, 1.0f);
-                light.intensity = 0.35f;
+                light.intensity = FillLightIntensity;
                 light.shadows = LightShadows.None;
                 fill.transform.rotation = Quaternion.LookRotation(new Vector3(0.55f, -0.25f, -0.70f).normalized, Vector3.up);
             }
@@ -711,6 +717,7 @@ namespace UnityVisualCheck.Editor
         public string lighting;
         public string shaderVariant;
         public string materials;
+        public string mtoonLook;
         public string floor;
         public string shadowQuality;
         public SequenceCharacterReport[] characters;
