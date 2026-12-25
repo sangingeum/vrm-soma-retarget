@@ -201,7 +201,8 @@ numbers.
   (offset direction (1, 0.10, 0)) that follows the root along +Z only, 16 m (the smallest distance
   that keeps the whole course inside the 2 % prop margin); `pose_puppet` is unchanged. The new
   viewport margins and the camera details are in
-  [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
+  [unity-visual.md](unity-visual.md#motionbricks-demo-gifs). (Superseded by the camera pass below:
+  `moving_chair` 5.1 m at (0.90, 0.10, 0.44), `parkour` 5.1 m, `pose_puppet` 5.6 m.)
 - **`moving_chair.props.json`**: both chairs are visible 0..279 (12 boxes, no hand-over window):
   chair A and chair B stand in the room from frame 0. With chair A in view after the stand-up the
   centreline check picks up one frame per character (frames 169-170, `chair_a_leg_1` /
@@ -240,10 +241,48 @@ joint deviation from the rigid pose is 80.56° @ 67 (`pose_puppet`), 46.61° @ 1
 cloth solver and no collision beyond the model's own colliders (28 colliders in 12 groups on
 humanis-default; the skirt chains collide only with the two upper-leg collider groups).
 Seed-san's mesh floor dip in `pose_puppet` grows to −0.6279 m @ 98 (moving hair tails); the
-remaining numbers and the D-4 cameras/props are unchanged. The GIFs are
-`motionbricks-pose-puppet.gif` 4.17 MB (229 frames), `motionbricks-moving-chair.gif` 5.09 MB (280
-frames, 128 colours) and `motionbricks-parkour.gif` 3.39 MB (411 frames); the 1080p MP4s are 0.75
-/ 1.01 / 0.62 MB. Measured details and the per-character spring table are in
+remaining numbers and the D-4 props are unchanged. After the camera pass below the GIFs are
+`motionbricks-pose-puppet.gif` 4.73 MB (229 frames), `motionbricks-moving-chair.gif` 4.80 MB (186
+frames at 20 fps) and `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360); the
+1080p MP4s are 1.07 / 1.60 / 2.43 MB. Measured details and the per-character spring table are in
+[unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
+
+## Camera pass (T-001266)
+
+The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view
+that shows the side as well as the front. All four clips were re-rendered at 1920 × 1080 with the
+spring-bone simulation on and
+gravity 0.3; the distances are the closest the 720 × 1080 pane crop allows (the crop must hold the
+whole projected silhouette on every frame; the character-height target was 75–85 % of the
+1080-px pane, reached by the tallest character but capped for the shorter ones by the crop):
+
+| Clip | Camera | Frame-0 silhouette % (Seed / humanis / Sakurada) | Before | Crop x |
+| --- | --- | --- | --- | ---: |
+| walk | 4.2 m, (0.80, 0.10, 0.60), follow z, plain floor | 69.6 / 75.4 / 86.0 | 66.3 / 71.9 / 81.9 (4.4 m) | 639 |
+| moving_chair | 5.1 m, (0.90, 0.10, 0.44), fixed, stripes on | 62.1 / 66.2 / 75.9 | 35.9 / 37.9 / 43.0 (8.2 m) | 559 |
+| parkour | 5.1 m, (1, 0.10, 0), follow z, plain floor | 58.3 / 62.3 / 70.4 | 18.7 / 19.7 / 22.3 (16 m) | 616 |
+| pose_puppet | 5.6 m, (0.80, 0.10, 0.60), follow xz, plain floor | 53.9 / 56.9 / 64.4 | 40.0 / 42.3 / 48.0 (7.5 m) | 672 |
+
+The chair camera is a three-quarter front-right profile view (64° from the front): the side reads
+as a profile while the front stays visible. The front-left angle (−0.70, 0.10, 0.70) was rejected
+because Seed-san's 1.57 m robot arm on its left side takes the clip-wide union to 1300 px at
+4.6 m (the pane is 720 px); from the right side it is foreshortened (union 703 px at 5.1 m, pane
+crop x = 559). Both chairs stay visible 0..279 and inside the 2 % margin (worst 0.093,
+`chair_a_leg_3` at frame 0).
+
+The closer parkour follow-Z camera lets the far prop leave the frame: the vault box is out at
+frame 1 (margin −0.513 / −0.714 / −1.039) and the duck bar at frame 409 (−0.420 / −0.607 /
+−0.910), which the sequence report records as 4 prop-margin failures per character; the props
+stay inside the 2 % margin when they matter (duck bar 0.348 / 0.255 / 0.092 at frames 143 and
+184; vault box 0.096 / 0.085 / 0.068 at frame 296). The sequence reports now also record each
+capture frame's silhouette bounds (`silhouetteMinX` / `MaxX` / `MinY` / `MaxY`).
+
+The three GIFs were re-encoded to stay under 5 MB with the larger character: pose_puppet 960 × 480
+at 30 fps, 64 colours (4.73 MB); moving_chair 960 × 480 at 20 fps, 48 colours (4.80 MB); parkour
+720 × 360 at 20 fps, 40 colours (4.84 MB). The walk media were re-encoded at crop x = 639:
+demo-walk.gif 4.79 MB (960 × 480, 30 fps), demo-walk-single.gif 1.75 MB (960 × 540),
+demo-walk.mp4 0.66 MB, demo-walk-poster.png 0.39 MB (1440 × 720); the `docs/media/shader-compare/`
+media keep the earlier 4.4 m framing and were not re-encoded. Full numbers and margins in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
 
 ## Tests updated for the regenerated clips

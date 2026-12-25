@@ -680,6 +680,10 @@ namespace UnityVisualCheck.Editor
                         var snapshots = new List<GameObject>();
                         var worldMeshes = new List<Mesh>();
                         var frameMargin = 1f;
+                        var frameSilhouetteMinX = float.PositiveInfinity;
+                        var frameSilhouetteMaxX = float.NegativeInfinity;
+                        var frameSilhouetteMinY = float.PositiveInfinity;
+                        var frameSilhouetteMaxY = float.NegativeInfinity;
                         var frameMinY = float.PositiveInfinity;
                         var frameMaxY = float.NegativeInfinity;
                         for (var r = 0; r < renderers.Length; r++)
@@ -721,6 +725,10 @@ namespace UnityVisualCheck.Editor
                                 // occludes them, so a mesh dipping below the ground plane (the pose_puppet
                                 // fall) cannot be clipped by the frame edge.
                                 var viewport = stage.Camera.WorldToViewportPoint(vertices[v]);
+                                frameSilhouetteMinX = Mathf.Min(frameSilhouetteMinX, viewport.x);
+                                frameSilhouetteMaxX = Mathf.Max(frameSilhouetteMaxX, viewport.x);
+                                frameSilhouetteMinY = Mathf.Min(frameSilhouetteMinY, viewport.y);
+                                frameSilhouetteMaxY = Mathf.Max(frameSilhouetteMaxY, viewport.y);
                                 report.viewportMinX = Mathf.Min(report.viewportMinX, viewport.x);
                                 report.viewportMaxX = Mathf.Max(report.viewportMaxX, viewport.x);
                                 report.viewportMinY = Mathf.Min(report.viewportMinY, viewport.y);
@@ -749,6 +757,10 @@ namespace UnityVisualCheck.Editor
                                         frame = frame,
                                         meshTopY = frameMaxY,
                                         meshBottomY = frameMinY,
+                                        silhouetteMinX = frameSilhouetteMinX,
+                                        silhouetteMaxX = frameSilhouetteMaxX,
+                                        silhouetteMinY = frameSilhouetteMinY,
+                                        silhouetteMaxY = frameSilhouetteMaxY,
                                     });
                                     break;
                                 }
@@ -1163,6 +1175,10 @@ namespace UnityVisualCheck.Editor
         public int frame;
         public float meshTopY;
         public float meshBottomY;
+        public float silhouetteMinX;
+        public float silhouetteMaxX;
+        public float silhouetteMinY;
+        public float silhouetteMaxY;
     }
 
     [Serializable]
