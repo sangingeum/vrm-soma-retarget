@@ -19,6 +19,11 @@ floor); root translation scaled by the hip-height ratio (E19) with the displacem
 ≤ 1e-6 m and each transfer leg's `RootScale` equal to its own hip-height ratio. Structural
 numbers are recorded, not asserted.
 
+A target with no `upperChest` carries the SOMA `Chest` delta on its `chest` bone and folds
+SOMA `Spine2` into that bone's local rotation (MATH section 6.3 step 3): `Spine2` is the
+approximated joint, and a pair whose source has `upperChest` compares the target `chest`
+against the source `upperChest`.
+
 These bars are regression tests for invertibility and consistency, not retarget accuracy:
 a rig whose rest arms hang 45° down passes them with an exact round trip. The source-relative
 metrics (segment direction error with a 6° bar, planted foot, sole, hand position) are in
@@ -30,44 +35,44 @@ metrics (segment direction error with a 6° bar, planted foot, sole, hand positi
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | humanis-default | humanis-wick | 3.64e-5 | rightHand | 0.00e+0 | 6.56e-7 | 0.62055 | 1.96e-8 | 21 | 12 |
 | humanis-default | VRM1_Constraint_Twist_Sample | 3.48e-5 | rightHand | 0.00e+0 | 2.74e-6 | 0.97156 | 2.79e-8 | 28 | 6 |
-| humanis-default | Seed-san | 3.43e-5 | rightHand | 0.00e+0 | 1.31e-6 | 0.85120 | 3.25e-8 | 25 | 9 |
+| humanis-default | Seed-san | 3.43e-5 | rightHand | 0.00e+0 | 1.43e-6 | 0.85120 | 3.25e-8 | 25 | 9 |
 | humanis-default | Sendagaya_Shibu | 3.59e-5 | rightHand | 0.00e+0 | 1.19e-6 | 0.97333 | 4.11e-8 | 28 | 6 |
 | humanis-default | Sakurada_Fumiriya | 3.59e-5 | rightHand | 0.00e+0 | 2.03e-6 | 1.22724 | 3.73e-8 | 28 | 6 |
 | humanis-default | Sendagaya_Shino | 3.59e-5 | rightHand | 0.00e+0 | 1.43e-6 | 1.00040 | 5.45e-8 | 28 | 6 |
 | humanis-wick | humanis-default | 2.58e-5 | leftHand | 0.00e+0 | 1.55e-6 | 1.61148 | 3.00e-8 | 21 | 12 |
 | humanis-wick | VRM1_Constraint_Twist_Sample | 2.61e-5 | head | 0.00e+0 | 1.07e-6 | 1.56565 | 1.71e-8 | 21 | 12 |
-| humanis-wick | Seed-san | 2.67e-5 | rightUpperArm | 0.00e+0 | 1.31e-6 | 1.37169 | 2.24e-8 | 21 | 15 |
+| humanis-wick | Seed-san | 2.94e-5 | rightUpperArm | 0.00e+0 | 1.31e-6 | 1.37169 | 2.24e-8 | 21 | 15 |
 | humanis-wick | Sendagaya_Shibu | 2.58e-5 | leftHand | 0.00e+0 | 1.31e-6 | 1.56850 | 2.11e-8 | 21 | 12 |
 | humanis-wick | Sakurada_Fumiriya | 2.58e-5 | leftHand | 0.00e+0 | 2.38e-6 | 1.97767 | 2.39e-8 | 21 | 12 |
 | humanis-wick | Sendagaya_Shino | 2.58e-5 | leftHand | 0.00e+0 | 1.19e-6 | 1.61212 | 3.35e-8 | 21 | 12 |
 | VRM1_Constraint_Twist_Sample | humanis-default | 2.85e-5 | leftMiddleDistal | 0.00e+0 | 2.15e-6 | 1.02927 | 1.12e-8 | 28 | 6 |
-| VRM1_Constraint_Twist_Sample | humanis-wick | 2.42e-5 | leftHand | 0.00e+0 | 5.36e-7 | 0.63871 | 2.27e-8 | 21 | 12 |
-| VRM1_Constraint_Twist_Sample | Seed-san | 2.25e-5 | rightHand | 0.00e+0 | 1.43e-6 | 0.87612 | 3.62e-8 | 25 | 9 |
+| VRM1_Constraint_Twist_Sample | humanis-wick | 2.82e-5 | leftLowerArm | 0.00e+0 | 5.36e-7 | 0.63871 | 2.27e-8 | 21 | 12 |
+| VRM1_Constraint_Twist_Sample | Seed-san | 2.18e-5 | rightMiddleDistal | 0.00e+0 | 1.31e-6 | 0.87612 | 3.62e-8 | 25 | 9 |
 | VRM1_Constraint_Twist_Sample | Sendagaya_Shibu | 2.60e-5 | leftThumbDistal | 0.00e+0 | 1.19e-6 | 1.00182 | 3.35e-8 | 28 | 6 |
 | VRM1_Constraint_Twist_Sample | Sakurada_Fumiriya | 2.60e-5 | leftThumbDistal | 0.00e+0 | 1.79e-6 | 1.26316 | 5.25e-8 | 28 | 6 |
 | VRM1_Constraint_Twist_Sample | Sendagaya_Shino | 2.60e-5 | leftThumbDistal | 0.00e+0 | 1.37e-6 | 1.02968 | 4.08e-8 | 28 | 6 |
 | Seed-san | humanis-default | 2.75e-5 | leftHand | 0.00e+0 | 1.55e-6 | 1.17481 | 4.10e-8 | 25 | 9 |
-| Seed-san | humanis-wick | 2.32e-5 | leftLowerArm | 0.00e+0 | 3.58e-7 | 0.72903 | 2.36e-8 | 21 | 15 |
+| Seed-san | humanis-wick | 2.25e-5 | leftHand | 0.00e+0 | 3.58e-7 | 0.72903 | 2.36e-8 | 21 | 15 |
 | Seed-san | VRM1_Constraint_Twist_Sample | 1.83e-5 | leftShoulder | 0.00e+0 | 1.67e-6 | 1.14140 | 4.17e-8 | 25 | 9 |
 | Seed-san | Sendagaya_Shibu | 2.04e-5 | rightMiddleDistal | 0.00e+0 | 1.07e-6 | 1.14348 | 5.27e-8 | 25 | 9 |
 | Seed-san | Sakurada_Fumiriya | 2.04e-5 | rightMiddleDistal | 0.00e+0 | 2.15e-6 | 1.44178 | 1.12e-8 | 25 | 9 |
 | Seed-san | Sendagaya_Shino | 2.04e-5 | rightMiddleDistal | 0.00e+0 | 1.25e-6 | 1.17528 | 1.86e-8 | 25 | 9 |
 | Sendagaya_Shibu | humanis-default | 2.92e-5 | leftThumbDistal | 0.00e+0 | 2.15e-6 | 1.02740 | 1.12e-8 | 28 | 6 |
-| Sendagaya_Shibu | humanis-wick | 2.74e-5 | leftHand | 0.00e+0 | 5.36e-7 | 0.63755 | 1.92e-8 | 21 | 12 |
+| Sendagaya_Shibu | humanis-wick | 2.63e-5 | leftLowerArm | 0.00e+0 | 5.36e-7 | 0.63755 | 1.92e-8 | 21 | 12 |
 | Sendagaya_Shibu | VRM1_Constraint_Twist_Sample | 2.85e-5 | leftMiddleDistal | 0.00e+0 | 2.74e-6 | 0.99818 | 1.19e-8 | 28 | 6 |
-| Sendagaya_Shibu | Seed-san | 2.76e-5 | neck | 0.00e+0 | 9.54e-7 | 0.87452 | 2.74e-8 | 25 | 9 |
+| Sendagaya_Shibu | Seed-san | 2.93e-5 | leftMiddleDistal | 0.00e+0 | 1.25e-6 | 0.87452 | 2.74e-8 | 25 | 9 |
 | Sendagaya_Shibu | Sakurada_Fumiriya | 2.59e-5 | leftHand | 0.00e+0 | 1.49e-6 | 1.26087 | 5.83e-8 | 28 | 6 |
 | Sendagaya_Shibu | Sendagaya_Shino | 2.59e-5 | leftHand | 0.00e+0 | 1.55e-6 | 1.02781 | 2.64e-8 | 28 | 6 |
 | Sakurada_Fumiriya | humanis-default | 2.92e-5 | leftThumbDistal | 0.00e+0 | 2.15e-6 | 0.81484 | 1.98e-8 | 28 | 6 |
-| Sakurada_Fumiriya | humanis-wick | 2.74e-5 | leftHand | 0.00e+0 | 5.36e-7 | 0.50565 | 1.77e-8 | 21 | 12 |
+| Sakurada_Fumiriya | humanis-wick | 2.63e-5 | leftLowerArm | 0.00e+0 | 5.36e-7 | 0.50565 | 1.77e-8 | 21 | 12 |
 | Sakurada_Fumiriya | VRM1_Constraint_Twist_Sample | 2.85e-5 | leftMiddleDistal | 0.00e+0 | 2.74e-6 | 0.79166 | 2.79e-8 | 28 | 6 |
-| Sakurada_Fumiriya | Seed-san | 2.76e-5 | neck | 0.00e+0 | 1.19e-6 | 0.69359 | 2.17e-8 | 25 | 9 |
+| Sakurada_Fumiriya | Seed-san | 2.93e-5 | leftMiddleDistal | 0.00e+0 | 1.25e-6 | 0.69359 | 2.17e-8 | 25 | 9 |
 | Sakurada_Fumiriya | Sendagaya_Shibu | 2.59e-5 | leftHand | 0.00e+0 | 8.34e-7 | 0.79310 | 2.53e-8 | 28 | 6 |
 | Sakurada_Fumiriya | Sendagaya_Shino | 2.59e-5 | leftHand | 0.00e+0 | 1.55e-6 | 0.81516 | 3.37e-8 | 28 | 6 |
 | Sendagaya_Shino | humanis-default | 2.92e-5 | leftThumbDistal | 0.00e+0 | 2.15e-6 | 0.99960 | 5.08e-8 | 28 | 6 |
-| Sendagaya_Shino | humanis-wick | 2.74e-5 | leftHand | 0.00e+0 | 5.36e-7 | 0.62030 | 1.68e-8 | 21 | 12 |
+| Sendagaya_Shino | humanis-wick | 2.63e-5 | leftLowerArm | 0.00e+0 | 5.36e-7 | 0.62030 | 1.68e-8 | 21 | 12 |
 | Sendagaya_Shino | VRM1_Constraint_Twist_Sample | 2.85e-5 | leftMiddleDistal | 0.00e+0 | 2.74e-6 | 0.97117 | 5.40e-8 | 28 | 6 |
-| Sendagaya_Shino | Seed-san | 2.76e-5 | neck | 0.00e+0 | 9.54e-7 | 0.85086 | 3.16e-8 | 25 | 9 |
+| Sendagaya_Shino | Seed-san | 2.93e-5 | leftMiddleDistal | 0.00e+0 | 1.25e-6 | 0.85086 | 3.16e-8 | 25 | 9 |
 | Sendagaya_Shino | Sendagaya_Shibu | 2.59e-5 | leftHand | 0.00e+0 | 8.34e-7 | 0.97294 | 4.66e-8 | 28 | 6 |
 | Sendagaya_Shino | Sakurada_Fumiriya | 2.59e-5 | leftHand | 0.00e+0 | 1.49e-6 | 1.22675 | 2.24e-8 | 28 | 6 |
 
@@ -87,7 +92,7 @@ Worst rows:
 | fixture | max rot err (°) | max FK pos err (m) | max bone-length dev | scale | max root err (m) | mapped | diagnostics |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | humanis-default | 3.92e-5 | 0.00e+0 | 2.15e-6 | 1.00000 | 0.00e+0 | 28 | 6 |
-| humanis-wick | 2.55e-5 | 0.00e+0 | 3.58e-7 | 1.00000 | 7.45e-9 | 21 | 18 |
+| humanis-wick | 3.24e-5 | 0.00e+0 | 3.58e-7 | 1.00000 | 7.45e-9 | 21 | 18 |
 | VRM1_Constraint_Twist_Sample | 3.08e-5 | 0.00e+0 | 2.74e-6 | 1.00000 | 7.45e-9 | 28 | 6 |
 | Seed-san | 2.16e-5 | 0.00e+0 | 1.31e-6 | 1.00000 | 1.49e-8 | 25 | 12 |
 | Sendagaya_Shibu | 2.59e-5 | 0.00e+0 | 8.34e-7 | 1.00000 | 1.05e-8 | 28 | 6 |
@@ -98,7 +103,7 @@ Worst rows:
 
 Dropped joints are source joints with no target counterpart (non-chain bones such as the
 jaw and eyes); folded joints are torso/neck chain joints absorbed by the next mapped
-descendant (SOMA `Chest` when the target has no `upperChest`); `Neck2` is interpolated in
+descendant (SOMA `Spine2` when the target has no `upperChest`); `Neck2` is interpolated in
 both legs. The Neck2 split angle α is the angle of the SOMA `Neck2` rest-normalized
 rotation (half of the head's rest-normalized rotation) at its largest over the pose set;
 on a VRM → SOMA → VRM path the split is recombined exactly, and `2 L sin(α/2)` with
@@ -107,46 +112,46 @@ SOMA Head position loss (MATH section 10.1).
 
 | source | target | dropped | folded | target-only at rest | Neck2 α (°) | 2L sin(α/2) (m) |
 | --- | --- | --- | --- | --- | ---: | ---: |
-| humanis-default | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| humanis-default | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | humanis-default | VRM1_Constraint_Twist_Sample | jaw | — | jaw | 65.25 | 0.0694 |
-| humanis-default | Seed-san | jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| humanis-default | Seed-san | jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | humanis-default | Sendagaya_Shibu | jaw | — | jaw | 65.25 | 0.0694 |
 | humanis-default | Sakurada_Fumiriya | jaw | — | jaw | 65.25 | 0.0694 |
 | humanis-default | Sendagaya_Shino | jaw | — | jaw | 65.25 | 0.0694 |
 | humanis-wick | humanis-default | jaw | — | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | humanis-wick | VRM1_Constraint_Twist_Sample | jaw | — | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
-| humanis-wick | Seed-san | jaw, leftEye, rightEye | upperChest | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
+| humanis-wick | Seed-san | jaw, leftEye, rightEye | Spine2 | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | humanis-wick | Sendagaya_Shibu | jaw | — | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | humanis-wick | Sakurada_Fumiriya | jaw | — | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | humanis-wick | Sendagaya_Shino | jaw | — | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | VRM1_Constraint_Twist_Sample | humanis-default | jaw | — | jaw | 65.25 | 0.0694 |
-| VRM1_Constraint_Twist_Sample | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
-| VRM1_Constraint_Twist_Sample | Seed-san | jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| VRM1_Constraint_Twist_Sample | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
+| VRM1_Constraint_Twist_Sample | Seed-san | jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | VRM1_Constraint_Twist_Sample | Sendagaya_Shibu | jaw | — | jaw | 65.25 | 0.0694 |
 | VRM1_Constraint_Twist_Sample | Sakurada_Fumiriya | jaw | — | jaw | 65.25 | 0.0694 |
 | VRM1_Constraint_Twist_Sample | Sendagaya_Shino | jaw | — | jaw | 65.25 | 0.0694 |
 | Seed-san | humanis-default | jaw | — | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
-| Seed-san | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | upperChest | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
+| Seed-san | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | Spine2 | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | Seed-san | VRM1_Constraint_Twist_Sample | jaw | — | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | Seed-san | Sendagaya_Shibu | jaw | — | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | Seed-san | Sakurada_Fumiriya | jaw | — | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | Seed-san | Sendagaya_Shino | jaw | — | jaw, leftEye, rightEye, upperChest | 64.15 | 0.0683 |
 | Sendagaya_Shibu | humanis-default | jaw | — | jaw | 65.25 | 0.0694 |
-| Sendagaya_Shibu | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| Sendagaya_Shibu | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shibu | VRM1_Constraint_Twist_Sample | jaw | — | jaw | 65.25 | 0.0694 |
-| Sendagaya_Shibu | Seed-san | jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| Sendagaya_Shibu | Seed-san | jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shibu | Sakurada_Fumiriya | jaw | — | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shibu | Sendagaya_Shino | jaw | — | jaw | 65.25 | 0.0694 |
 | Sakurada_Fumiriya | humanis-default | jaw | — | jaw | 65.25 | 0.0694 |
-| Sakurada_Fumiriya | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| Sakurada_Fumiriya | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | Sakurada_Fumiriya | VRM1_Constraint_Twist_Sample | jaw | — | jaw | 65.25 | 0.0694 |
-| Sakurada_Fumiriya | Seed-san | jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| Sakurada_Fumiriya | Seed-san | jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | Sakurada_Fumiriya | Sendagaya_Shibu | jaw | — | jaw | 65.25 | 0.0694 |
 | Sakurada_Fumiriya | Sendagaya_Shino | jaw | — | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shino | humanis-default | jaw | — | jaw | 65.25 | 0.0694 |
-| Sendagaya_Shino | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| Sendagaya_Shino | humanis-wick | LeftHandMiddleEnd, LeftHandThumbEnd, RightHandMiddleEnd, RightHandThumbEnd, jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shino | VRM1_Constraint_Twist_Sample | jaw | — | jaw | 65.25 | 0.0694 |
-| Sendagaya_Shino | Seed-san | jaw, leftEye, rightEye | upperChest | jaw | 65.25 | 0.0694 |
+| Sendagaya_Shino | Seed-san | jaw, leftEye, rightEye | Spine2 | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shino | Sendagaya_Shibu | jaw | — | jaw | 65.25 | 0.0694 |
 | Sendagaya_Shino | Sakurada_Fumiriya | jaw | — | jaw | 65.25 | 0.0694 |
 

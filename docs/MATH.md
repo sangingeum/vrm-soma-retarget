@@ -579,7 +579,7 @@ position of the T-pose. This equals the node's own TRS only when no non-humanoid
 | 0 | Hips | `hips` | Root on both sides. VRM `hips` is the only bone allowed a translation channel in `.vrma` |
 | 1 | Spine1 | `spine` | SOMA's first spine joint maps to VRM `spine` |
 | 2 | Spine2 | `chest` | SOMA's second spine joint maps to VRM `chest` |
-| 3 | Chest | `upperChest` | SOMA's `Chest` maps to VRM `upperChest`; if the VRM has no `upperChest`, fold into `chest` |
+| 3 | Chest | `upperChest` | SOMA's `Chest` maps to VRM `upperChest`; if the VRM has no `upperChest`, VRM `chest` carries the SOMA `Chest` delta and SOMA `Spine2` is folded into its local rotation |
 | 4 | Neck1 | `neck` | SOMA's first neck joint maps to VRM `neck` |
 | 5 | Neck2 | (interpolated) | No VRM bone. Half-rotation between `neck` and `head` |
 | 6 | Head | `head` | |
@@ -616,8 +616,11 @@ Missing-joint rules quoted from DESIGN.md §3.3:
 >   with no finger bones simply drops these two joints per hand.
 > - **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM has
 >   `spine`, `chest`, `upperChest` (the last two optional). Mapping is positional: first → first,
->   second → second, third → third. If the VRM has no `upperChest`, the `Chest` rotation is composed
->   into `chest`; if it has no `chest` either, the whole torso bend composes into `spine`.
+>   second → second, third → third. If the VRM has no `upperChest`, its `chest` is the ribcage and
+>   carries the SOMA `Chest` rotation (`Δ(chest) = Δ_s(Chest)`); SOMA `Spine2` is then the
+>   approximated joint and its rotation is composed into the VRM `chest`'s local rotation
+>   (`N_v(chest) = N_s(Spine2) · N_s(Chest)`). If it has no `chest` either, the torso joints above
+>   SOMA `Spine1` have no VRM bone and are reported as folded.
 > - **Neck chain.** `Neck1` → `neck`, `Head` → `head`. `Neck2` has no VRM bone: converting VRM →
 >   SOMA splits the head's local rotation in half, `Neck2 = slerp(I, R_head, 0.5)` and
 >   `Head = slerp(I, R_head, 0.5)` (their product is `R_head`); converting SOMA → VRM composes
@@ -640,9 +643,10 @@ inserted rotations in the product; §10 gives the exact formulas and the measure
 **Measured coverage [DATA]**: in `humanis-default`, 28 of the 30 SOMA joints map to a present VRM
 bone (`Jaw` is absent; all four end markers map to the distal finger bones); 26 VRM humanoid bones
 are VRM-only (the 26 finger bones other than the four mapped distals). In `humanis-wick`, 21 SOMA
-joints have a VRM bone: Jaw, LeftEye, RightEye, the four finger end markers, and upperChest→Chest
-are absent on the VRM side. `humanis-wick` has no bone corresponding to SOMA `Chest` (its torso is
-spine→chest→neck), so the fold rule applies; §10.2 derives the exact form of the fold.
+joints have a VRM bone: Jaw, LeftEye, RightEye, Neck2 (interpolated), the four finger end markers
+and SOMA `Spine2` are not represented directly (the VRM has no `upperChest`; its torso is
+spine→chest→neck). SOMA `Chest` is carried on the VRM `chest` delta and SOMA `Spine2` is the folded
+joint; §10.2 derives the exact form of the fold.
 
 ## 5. Rest-pose normalization and rotation transfer
 
@@ -888,29 +892,30 @@ and optionally the 29 positions. Steps:
 
 1. `Δ_s(j) = W_m,s(j) · O_s(j)ᵀ` for the 30 joints (if only 6D is available, reconstruct
    `W_m,s(j)` with (E24) first; if only local rotations are available, FK first).
-2. For every mapped VRM bone `b_v` with SOMA counterpart `j_s`: `Δ_v(b_v) = Δ_s(j_s)`.
+2. For every mapped VRM bone `b_v` with SOMA counterpart `j_s`: `Δ_v(b_v) = Δ_s(j_s)`. On a target
+   with no `upperChest`, `chest` takes the SOMA `Chest` counterpart and SOMA `Spine2` has no VRM
+   bone (the rule below).
 3. VRM local rotations of mapped bones, with automatic handling of missing SOMA intermediates:
    `N_v(b_v) = Δ_v(p_v(b_v))⁻¹ · Δ_v(b_v)`, where `Δ_v(p_v)` is the Δ of the VRM parent bone when it
    is mapped, `I` for the root, and the nearest mapped ancestor's Δ if the parent is VRM-only
    (VRM-only finger bones get `N = I` instead, step 4). Then `A_v(b_v) = O_v(p_v)ᵀ N_v(b_v) O_v(b_v)`.
-   This one rule covers:
+   **Absent `upperChest` rule.** When the target VRM has no `upperChest`, its `chest` is the
+   ribcage joint and takes the SOMA `Chest` delta: `Δ_v(chest) = Δ_s(Chest)`. SOMA `Spine2` is
+   then the approximated joint: its rotation is absorbed into the VRM `chest`'s local rotation,
+   `N_v(chest) = Δ_s(Spine1)⁻¹ Δ_s(Chest) = N_s(Spine2) · N_s(Chest)`. This is what DESIGN §3.3
+   originally said; the VRM guidance about applying a missing bone's rotation to descendants is
+   about same-named bones across two VRMs and does not settle a cross-format mapping. The rule
+   covers:
    - present `upperChest`: `N_v(upperChest) = Δ_s(Spine2)⁻¹ Δ_s(Chest) = N_s(Chest)`;
-   - absent `upperChest` (e.g. `humanis-wick`, chest↔Spine2, neck↔Neck1):
-     `N_v(neck) = Δ_s(Spine2)⁻¹ Δ_s(Neck1) = N_s(Chest) · N_s(Neck1)` — the missing SOMA `Chest`
-     rotation is absorbed into the VRM neck's local rotation, preserving the *world* deltas of the
-     mapped bones `chest` (SOMA Spine2) and `neck` (SOMA Neck1);
+   - absent `upperChest` (e.g. `humanis-wick`, `Seed-san`; `spine`←SOMA `Spine1`,
+     `chest`←SOMA `Chest`, `neck`←SOMA `Neck1`): `Δ_v(chest) = Δ_s(Chest)`,
+     `Δ_v(neck) = Δ_s(Neck1)`, `N_v(chest) = N_s(Spine2) · N_s(Chest)`, `N_v(neck) = N_s(Neck1)` —
+     the ribcage orientation is exact and the missing SOMA `Spine2` rotation sits in the VRM
+     chest's local rotation;
    - absent `neck`: `N_v(head) = Δ_s(counterpart of head's VRM parent)⁻¹ Δ_s(Head)` =
-     `N_s(Chest) N_s(Neck1) N_s(Neck2) N_s(Head)` (or the equivalent shorter product);
-   - absent `chest` as well: the whole torso bend above SOMA Spine1 accumulates the same way.
-
-   Note on wording: DESIGN.md §3.3 says "the `Chest` rotation is composed into `chest`".
-   Composing it into the VRM `chest` would make the VRM chest's world delta equal to SOMA
-   `Chest`'s instead of SOMA `Spine2`'s, breaking the mapped `Spine2 ↔ chest` pair. The rule above
-   keeps every *mapped* bone's world orientation equal to its SOMA counterpart (the design's own
-   "visual posture of each bone in the source animation is in the same orientation as the
-   corresponding bone in the destination model") and puts the difference in the local rotation of
-   the next mapped descendant. Both choices leave neck/head world orientations exact; the rule
-   above is the one consistent with the mapping table. **[DERIVED]**
+     `N_s(Neck1) N_s(Neck2) N_s(Head)` (or the equivalent shorter product);
+   - absent `chest` as well: the torso joints above SOMA `Spine1` have no VRM bone and are
+     reported as folded; `spine` carries SOMA `Spine1`. **[DERIVED]**
 4. VRM-only bones (fingers other than the four mapped distals, non-humanoid): `N_v = I`,
    `A_v(b) = L_v(b)` (rest local rotation). `Jaw` when the VRM lacks it: dropped, diagnostic; its
    rotation is not represented (the rest of the head is unaffected).
@@ -935,7 +940,9 @@ SOMA returns the same world delta on every mapped SOMA joint (≤ 2.8e-5° over 
 144). The losses are SOMA's `Neck2` split (residual ≤ 1.120°, 6.528°, 8.098°, 11.914° on its local
 rotation and head position ≤ 1.14 mm, 7.23 mm, 9.08 mm, 13.35 mm on those clips; §10.1), the
 dropped SOMA `Jaw` rotation when the VRM has no jaw (≤ 0.00002°, 1.865°, 0.814°, 0.895° on those
-clips; §10.4), and the end-marker positions (§10.3).
+clips; §10.4), and the end-marker positions (§10.3). On a target with no `upperChest`, SOMA `Spine2`
+is the approximated joint: its round-trip world delta becomes SOMA `Chest`'s, a change of
+`angle(N_s(Chest))` (4.00° on the moderate test pose; §10.2).
 
 ### 6.4 Degenerate cases
 
@@ -1403,26 +1410,33 @@ label the four SOMA contact joints: columns 0..3 of `[T, 4]`, or columns 0, 1, 3
 
 - Present `upperChest` (humanis-default): `Spine1↔spine`, `Spine2↔chest`, `Chest↔upperChest` —
   every mapped world delta is exact; no loss.
-- Absent `upperChest` (humanis-wick): SOMA `Chest` has no VRM bone. Rule (§6.3 step 3): preserve the
-  mapped bones' world deltas (`spine` = SOMA `Spine1`, `chest` = SOMA `Spine2`, `neck` = SOMA
-  `Neck1`, `head` = SOMA `Head`), which puts the missing SOMA `Chest` rotation into the VRM neck's
-  local rotation:
-  `N_v(neck) = Δ_s(Spine2)⁻¹ Δ_s(Neck1) = N_s(Chest) · N_s(Neck1)`.
-  `neck` and `head` world orientations are then exact; `chest` matches SOMA `Spine2`; SOMA `Chest`'s
-  own world orientation has no VRM counterpart. The pivot difference: a SOMA `Chest` rotation
-  swings Neck1/Head about the SOMA Chest joint, which is 0.07594 m above Spine2; the VRM applies
-  the same rotation at its neck joint (0.140 m above chest in wick), so the neck/head *positions*
-  follow the VRM skeleton's own pivot. In v0.1 positions are target-rig positions anyway; the
-  world orientations of the mapped bones are exact. VRM → SOMA for wick: SOMA `Chest` gets `N = I`
-  and `Δ_s(Chest) = Δ_s(Spine2) = Δ_v(chest)`, which makes `Δ_s(Neck1) = Δ_v(neck)` exact; no
-  loss. Note the wording difference from DESIGN.md §3.3 discussed in §6.3 (fold into the next
-  mapped descendant, not into `chest`, to keep the `Spine2↔chest` pair exact).
-- Measured for the public fixture `Seed-san` (VRM 1.0, no `upperChest`, all 30 fingers): the fold
-  is identical (`N_v(neck) = N_s(Chest) · N_s(Neck1)`); Seed-san's neck pivot is 0.23259 m above its
-  chest joint (humanis-wick: 0.140 m), while the SOMA `Chest` pivot is 0.07594 m above Spine2. A
-  SOMA → Seed-san → SOMA round trip keeps the 25 mapped rotations exact (max 0.00003°) and moves
-  Neck1 by 0.018369 m with the 4° chest bend of the test pose — above the 1 cm bar, so Neck1's
-  position is excluded from the position comparison (§11.4, §12.5).
+- Absent `upperChest` (`humanis-wick`, `Seed-san`): the VRM has only `spine` and `chest` for the
+  three SOMA torso joints. Rule (§6.3 step 3): the VRM `chest` is the ribcage joint and takes the
+  SOMA `Chest` delta, `Δ_v(chest) = Δ_s(Chest)`, so the neck, head, both shoulders and both arms
+  follow the SOMA `Chest` orientation. SOMA `Spine2` is the approximated joint: its rotation is
+  absorbed into the VRM `chest`'s local rotation,
+  `N_v(chest) = Δ_s(Spine1)⁻¹ Δ_s(Chest) = N_s(Spine2) · N_s(Chest)`; `spine` carries SOMA `Spine1`
+  and `neck` carries SOMA `Neck1`. Measured on the three MotionBricks demo clips (`pose_puppet`,
+  `moving_chair`, `parkour`; 99 / 148 / 144 frames): the ribcage orientation lag between the
+  retargeted `chest` and SOMA `Chest` is **0°** (measured ≤ 1.0e-5° on both `Seed-san` and
+  `humanis-wick`). Before this rule it followed SOMA `Spine2` and lagged by up to **18.91° /
+  11.11° / 12.88°** on those clips; switching to the new rule moves the Seed-san neck, head and arm
+  joints by up to **0.0756 m** (wick 0.0455 m) — the correction the review quoted as 7.6 cm.
+  `neck` and `head` world orientations are exact; SOMA `Chest`'s own world orientation now equals
+  `chest`'s. The pivot difference: a SOMA `Chest` rotation swings Neck1/Head about the SOMA Chest
+  joint, 0.07594 m above Spine2, while the VRM chest pivot is the VRM's own chest joint (Seed-san's
+  neck pivot is 0.23259 m above its chest joint; humanis-wick's is 0.140 m). In v0.1 positions are
+  target-rig positions anyway; the world orientations of the mapped bones are exact. VRM → SOMA
+  for a VRM without `upperChest`: SOMA `Chest` gets `N = I` and
+  `Δ_s(Chest) = Δ_s(Spine2) = Δ_v(chest)`; no loss.
+- On SOMA → VRM → SOMA the loss is therefore SOMA `Spine2`: its world delta returns as SOMA
+  `Chest`'s, an error equal to `angle(N_s(Chest))` (4.00° on the moderate test pose), while SOMA
+  `Chest`, `Neck1`, `Head` and every mapped arm rotation return exactly. Measured on the moderate
+  SOMA pose: on `Seed-san` the 25 compared rotations are exact (max 2.3e-5°), on `humanis-wick`
+  the 21 compared rotations (no fingers) are exact (max 1.5e-5°); the SOMA `Chest` joint shifts by
+  **0.005301 m** (predicted `2 L sin(α/2)` with `L = 0.07594 m`, `α = 4.00°`), the Head joint by
+  **0.006257 m** (the Spine2 shift plus the `Neck2` split), and every SOMA joint position stays
+  inside the 1 cm bar (max 6.26 mm) — no position joint is excluded any more.
 
 ### 10.3 Fingers and the four end markers
 
@@ -1491,7 +1505,7 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
 | world orientation of `Head`, `Neck1`/`neck` | exact | exact | exact |
 | SOMA `Neck2` local rotation | set to half split | — | loses real split: ≤ 11.91° on owned clips (1.12° walk clip); head position ≤ 13.35 mm (1.14 mm walk clip); worst case 3.33 cm at 60° nod |
 | SOMA `Jaw` rotation | `N=I` | dropped if no VRM jaw | ≤ 1.87° on owned clips (1.865° `pose_puppet.json`; 0.00002° walk clip) |
-| SOMA `Chest` rotation with VRM lacking `upperChest` | absorbed (`N=I`) | into next mapped descendant's local rotation | world delta of neck/head exact; SOMA Chest has no VRM bone |
+| SOMA `Spine2` / `Chest` with VRM lacking `upperChest` | `Spine2` = VRM `chest`; `Chest` gets `N=I` (= `Spine2`) | VRM `chest` = SOMA `Chest`; `Spine2` folded into its local rotation | `Chest` exact; `Spine2` returns as `Chest`'s delta (4.00° moderate pose); all joint positions ≤ 6.26 mm |
 | finger end-marker positions | collapsed-tree (uncurled) | not representable on VRM | owned clips are 30-joint only (no intermediate finger chain); loss for curled 78-joint sources |
 | VRM-only finger rotations | dropped | rest | intended loss |
 | VRM joint positions | — | target-rig FK | exact within the rig |
@@ -1788,7 +1802,7 @@ invertibility, not retarget accuracy. The source-relative accuracy figures are i
 | VRM → SOMA → VRM, worked pose (§12.5 T4 public) | VRM1_Constraint_Twist_Sample + arm/elbow pose | mapped rotation error 1.3e-5° (LeftThumbDistal), position 0, bone length deviation 8.3e-7; **PASS** |
 | SOMA → VRM → SOMA, owned clips | `source-clip-demo.json` (91 frames), `pose_puppet.json` (99), `moving_chair.json` (148), `parkour.json` (144); default `humanis-default` | 28 mapped joints rotation ≤ 2.8e-5°; `Neck2` local rotation change ≤ 1.120° / 6.528° / 8.098° / 11.914°; `Head` world rotation ≤ 1.7e-5°, `Head` position error ≤ 1.137 / 7.23 / 9.08 / 13.35 mm (mean 1.128 / 3.30 / 5.50 / 9.57 mm); `Jaw` rotation change ≤ 0.00002° / 1.865° / 0.814° / 0.895°; positional bar 1 cm **PASS on the walk clip** (1.14 mm) but exceeded on `parkour` (13.35 mm) and worst-case 3.33 cm at a 60° nod |
 | SOMA → VRM → SOMA (public, complete) | VRM1_Constraint_Twist_Sample, moderate SOMA pose | mapped rotation 2.28e-5°; head position error 1.51 mm; contact 0; **PASS** |
-| SOMA → VRM → SOMA (public, sparse) | Seed-san, moderate SOMA pose | 25 mapped rotations 3.0e-5° (RightUpperArm); 11 position joints 0; Neck1 shifted 0.018369 m (predicted 0.018369 m), above the 1 cm bar because of the `upperChest` fold (§10.2); bone length deviation 1.7e-6; contact 0; rotations/bone lengths/contact **PASS**; Neck1 position excluded with the documented reason |
+| SOMA → VRM → SOMA (public, sparse) | Seed-san, moderate SOMA pose | 25 compared rotations ≤ 2.3e-5° (SOMA `Spine2` is the folded joint and returns as SOMA `Chest`'s delta: 4.00° = `angle(N_s(Chest))`, §10.2); every one of the 30 position joints within 6.26 mm (SOMA `Chest` 0.005301 m, predicted 0.005301 m; Head 0.006257 m); bone length deviation 1.4e-6; contact 0; **PASS** |
 | Proportion stress (public) | Seed-san → Sakurada_Fumiriya, 0.30 m root step | root scale 1.44178, scaled root exact to 1e-5 m, bone length deviation 3.0e-6, world deltas ≤ 1e-3°; SOMA → Fumiriya → SOMA 1.86e-5°; **PASS** |
 | Bone-length preservation | any mapped target pose | float floor (0 in exact arithmetic — target rest offsets fixed, FK is rigid; ≤ 2.74e-6 measured over the cross-rig matrix, §11.6); **PASS** ≤ 1e-4 |
 | Rest FK consistency | Appendix A and B rest tables | max position residual 1.6e-5 m (SOMA producer, five-decimal rows), 2.1e-7 m (SOMA-X v0.2.0), 5.4e-7 m (default), 1.2e-16 m (wick), 0 m (all five public fixtures, single precision); **PASS** |
@@ -1797,13 +1811,13 @@ invertibility, not retarget accuracy. The source-relative accuracy figures are i
 | Unity engine visual check (`docs/validation/unity-visual.md`) | one synthetic 2.0 s / 30 fps SOMA clip (rest, arm raise, head nod, knee lift, root advances) on three characters: Seed-san, humanis-default, Sakurada_Fumiriya; Unity 6000.7.0f1 + UniVRM 0.131.4 | humanoid bone world positions vs this library's FK ≤ 2.6e-6 m on every frame; applied vs exported pose delta ≤ 1e-4°; planted-foot gap 0.00000 m; skinned-mesh minimum −0.00017 … +0.00015 m at rest and −0.0159 … −0.0225 m on the 11 root-dip frames; 15 frames rendered, 29 281 … 45 456 character pixels, no missing-material pixels; **PASS** (one clip, one camera: Level 3 otherwise unmeasured) **[NUM]** |
 | Cross-rig transfer matrix (§11.6, §12.5 T11) | all 42 ordered pairs of the 7 fixtures + 7 self-pairs, 3 deterministic poses each, VRM → SOMA tensor → VRM | world-delta rotation ≤ 3.64e-5° (humanis-default → humanis-wick, rightHand), FK consistency 0 m, bone-length deviation ≤ 2.74e-6, root displacement error ≤ 5.83e-8 m, root scale 0.50565–1.97767 equal to the hip-height ratio; **PASS** (tables in `docs/validation/cross-rig.md`) |
 
-Note the bars that fail a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`
-can move the Head joint 3.33 cm (> 1 cm) because of the interpolated `Neck2` rule, and on Seed-san
-the missing `upperChest` moves Neck1 by 1.84 cm with the 4° chest bend of the moderate pose. On the
-owned walk clip the error is ≤ 1.14 mm, inside the bar (on `parkour` it reaches 13.35 mm; §11.5).
-A test with a large head rotation should
-either allow the documented worst case or carry `Neck2` separately (Phase 3); the `upperChest` fold
-is a property of any VRM without `upperChest` (both `humanis-wick` and `Seed-san`).
+Note the bar that fails a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`
+can move the Head joint 3.33 cm (> 1 cm) because of the interpolated `Neck2` rule. On the owned
+walk clip the error is ≤ 1.14 mm, inside the bar (on `parkour` it reaches 13.35 mm; §11.5). A test
+with a large head rotation should either allow the documented worst case or carry `Neck2`
+separately (Phase 3). The missing-`upperChest` fold no longer moves the upper body out of the bar:
+SOMA `Spine2` is the approximated joint and its 4° bend on the moderate pose moves SOMA `Chest` by
+0.005301 m and the Head by 0.006257 m, inside the 1 cm bar (§10.2).
 
 ### 11.6 Cross-rig validation matrix [NUM]
 
@@ -1833,18 +1847,20 @@ error m / root scale / shared mapped joints) **[NUM]**:
 | source \ target | humanis-default | humanis-wick | VRM1_Constraint_Twist_Sample | Seed-san | Sendagaya_Shibu | Sakurada_Fumiriya | Sendagaya_Shino |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | humanis-default | 3.92e-5 / 0 / 1.00000 / 28 | 3.64e-5 / 0 / 0.62055 / 21 | 3.48e-5 / 0 / 0.97156 / 28 | 3.43e-5 / 0 / 0.85120 / 25 | 3.59e-5 / 0 / 0.97333 / 28 | 3.59e-5 / 0 / 1.22724 / 28 | 3.59e-5 / 0 / 1.00040 / 28 |
-| humanis-wick | 2.58e-5 / 0 / 1.61148 / 21 | 2.55e-5 / 0 / 1.00000 / 21 | 2.61e-5 / 0 / 1.56565 / 21 | 2.67e-5 / 0 / 1.37169 / 21 | 2.58e-5 / 0 / 1.56850 / 21 | 2.58e-5 / 0 / 1.97767 / 21 | 2.58e-5 / 0 / 1.61212 / 21 |
-| VRM1_Constraint_Twist_Sample | 2.85e-5 / 0 / 1.02927 / 28 | 2.42e-5 / 0 / 0.63871 / 21 | 3.08e-5 / 0 / 1.00000 / 28 | 2.25e-5 / 0 / 0.87612 / 25 | 2.60e-5 / 0 / 1.00182 / 28 | 2.60e-5 / 0 / 1.26316 / 28 | 2.60e-5 / 0 / 1.02968 / 28 |
-| Seed-san | 2.75e-5 / 0 / 1.17481 / 25 | 2.32e-5 / 0 / 0.72903 / 21 | 1.83e-5 / 0 / 1.14140 / 25 | 2.16e-5 / 0 / 1.00000 / 25 | 2.04e-5 / 0 / 1.14348 / 25 | 2.04e-5 / 0 / 1.44178 / 25 | 2.04e-5 / 0 / 1.17528 / 25 |
-| Sendagaya_Shibu | 2.92e-5 / 0 / 1.02740 / 28 | 2.74e-5 / 0 / 0.63755 / 21 | 2.85e-5 / 0 / 0.99818 / 28 | 2.76e-5 / 0 / 0.87452 / 25 | 2.59e-5 / 0 / 1.00000 / 28 | 2.59e-5 / 0 / 1.26087 / 28 | 2.59e-5 / 0 / 1.02781 / 28 |
-| Sakurada_Fumiriya | 2.92e-5 / 0 / 0.81484 / 28 | 2.74e-5 / 0 / 0.50565 / 21 | 2.85e-5 / 0 / 0.79166 / 28 | 2.76e-5 / 0 / 0.69359 / 25 | 2.59e-5 / 0 / 0.79310 / 28 | 2.59e-5 / 0 / 1.00000 / 28 | 2.59e-5 / 0 / 0.81516 / 28 |
-| Sendagaya_Shino | 2.92e-5 / 0 / 0.99960 / 28 | 2.74e-5 / 0 / 0.62030 / 21 | 2.85e-5 / 0 / 0.97117 / 28 | 2.76e-5 / 0 / 0.85086 / 25 | 2.59e-5 / 0 / 0.97294 / 28 | 2.59e-5 / 0 / 1.22675 / 28 | 2.59e-5 / 0 / 1.00000 / 28 |
+| humanis-wick | 2.58e-5 / 0 / 1.61148 / 21 | 3.24e-5 / 0 / 1.00000 / 21 | 2.61e-5 / 0 / 1.56565 / 21 | 2.94e-5 / 0 / 1.37169 / 21 | 2.58e-5 / 0 / 1.56850 / 21 | 2.58e-5 / 0 / 1.97767 / 21 | 2.58e-5 / 0 / 1.61212 / 21 |
+| VRM1_Constraint_Twist_Sample | 2.85e-5 / 0 / 1.02927 / 28 | 2.82e-5 / 0 / 0.63871 / 21 | 3.08e-5 / 0 / 1.00000 / 28 | 2.18e-5 / 0 / 0.87612 / 25 | 2.60e-5 / 0 / 1.00182 / 28 | 2.60e-5 / 0 / 1.26316 / 28 | 2.60e-5 / 0 / 1.02968 / 28 |
+| Seed-san | 2.75e-5 / 0 / 1.17481 / 25 | 2.25e-5 / 0 / 0.72903 / 21 | 1.83e-5 / 0 / 1.14140 / 25 | 2.16e-5 / 0 / 1.00000 / 25 | 2.04e-5 / 0 / 1.14348 / 25 | 2.04e-5 / 0 / 1.44178 / 25 | 2.04e-5 / 0 / 1.17528 / 25 |
+| Sendagaya_Shibu | 2.92e-5 / 0 / 1.02740 / 28 | 2.63e-5 / 0 / 0.63755 / 21 | 2.85e-5 / 0 / 0.99818 / 28 | 2.93e-5 / 0 / 0.87452 / 25 | 2.59e-5 / 0 / 1.00000 / 28 | 2.59e-5 / 0 / 1.26087 / 28 | 2.59e-5 / 0 / 1.02781 / 28 |
+| Sakurada_Fumiriya | 2.92e-5 / 0 / 0.81484 / 28 | 2.63e-5 / 0 / 0.50565 / 21 | 2.85e-5 / 0 / 0.79166 / 28 | 2.93e-5 / 0 / 0.69359 / 25 | 2.59e-5 / 0 / 0.79310 / 28 | 2.59e-5 / 0 / 1.00000 / 28 | 2.59e-5 / 0 / 0.81516 / 28 |
+| Sendagaya_Shino | 2.92e-5 / 0 / 0.99960 / 28 | 2.63e-5 / 0 / 0.62030 / 21 | 2.85e-5 / 0 / 0.97117 / 28 | 2.93e-5 / 0 / 0.85086 / 25 | 2.59e-5 / 0 / 0.97294 / 28 | 2.59e-5 / 0 / 1.22675 / 28 | 2.59e-5 / 0 / 1.00000 / 28 |
 
 **Structural differences [NUM].** The shared mapped joint count is 21 whenever `humanis-wick` is
 involved (the sparse 21-bone rig), 25 whenever `Seed-san` is involved (no `upperChest`, eyes or
 jaw) and 28 for the five complete 54-bone rigs (all without `jaw`, so 28 of the 29 mapped pairs).
-Per pair the diagnostics record: `Neck2` interpolated in both legs (always); `upperChest` folded
-into the VRM neck whenever the target is `humanis-wick` or `Seed-san` (§10.2); `jaw` dropped
+The target `chest` of a rig without `upperChest` carries SOMA `Chest`, so a pair whose source has
+`upperChest` compares it with the source `upperChest`; `Spine2` is the folded joint. Per pair the
+diagnostics record: `Neck2` interpolated in both legs (always); `Spine2` folded into the VRM
+`chest` whenever the target is `humanis-wick` or `Seed-san` (§10.2); `jaw` dropped
 whenever the target lacks it (all seven fixtures), and the eyes dropped when the target is
 `humanis-wick` or `Seed-san`; the four SOMA finger end markers dropped when the target is
 `humanis-wick`; target-only joints held at rest when the source lacks them (`upperChest`, eyes,
@@ -2138,12 +2154,15 @@ the walk clip and 11.914° over the four owned clips); `Head` world rotation err
 `Head` position error equals the measured `2 L sin(α/2)` (walk clip frame 0: 0.00114 m; max
 1.137 mm on the walk clip, 13.35 mm on `parkour`). `Jaw` dropped with diagnostic when the VRM
 has no jaw. With
-`humanis-wick` the SOMA `Chest` rotation is absorbed into the VRM neck's local rotation and
-`Spine2↔chest`, `Neck1↔neck` world deltas remain exact. On the public sparse fixture `Seed-san`
-the same fold occurs (25 mapped rotations ≤ 3.0e-5°, bone length deviation 1.7e-6, 11 unaffected
-position joints exact); Neck1 shifts 0.018369 m after the 4° chest bend (predicted 0.018369 m,
-above the 1 cm bar, so excluded from the position comparison). `SOMA → VRM1_Constraint_Twist_Sample
-→ SOMA` has rotation error ≤ 2.3e-5° and head position error 1.51 mm.
+`humanis-wick` (no `upperChest`) the VRM `chest` carries the SOMA `Chest` delta and SOMA `Spine2`
+is folded into its local rotation: `N_v(chest) = N_s(Spine2) · N_s(Chest)`; `Chest↔chest`,
+`Neck1↔neck` and `Head↔head` world deltas remain exact, and the round trip loses only SOMA
+`Spine2` (rotation error 4.00° = `angle(N_s(Chest))`, position exact). On the public sparse fixture
+`Seed-san` the same fold occurs: 25 compared rotations ≤ 2.3e-5° (SOMA `Spine2` excluded), all 30
+position joints within 6.26 mm (SOMA `Chest` 0.005301 m = `2 L sin(α/2)` with `L = 0.07594 m`,
+`α = 4.00°`; Head 0.006257 m), bone length deviation 1.4e-6, contact 0 — every bar **PASS**.
+`SOMA → VRM1_Constraint_Twist_Sample → SOMA` has rotation error ≤ 2.3e-5° and head position error
+1.51 mm.
 
 **T8 — Proportions.** `σ(default→SOMA) = 1.069911`, `σ(wick→SOMA) = 1.724138`, `σ(default→wick) =
 0.6205`. Height-ratio scaling (1.032587 default→SOMA) leaves the leg 8.2% short and the arm 18.5%
@@ -2206,10 +2225,10 @@ bone-length deviation ≤ 1e-5 (measured 2.74e-6), root translation scaled by th
 with displacement error ≤ 1e-6 m (measured 5.83e-8 m) and each leg's `RootScale` equal to its own
 hip-height ratio, overall scales 0.50565 (Sakurada_Fumiriya → humanis-wick) to 1.97767
 (humanis-wick → Sakurada_Fumiriya); shared mapped joints 21 (`humanis-wick`), 25 (`Seed-san`) or
-28 (complete rigs, no jaw); structural diagnostics recorded per pair (folded `upperChest` on
-targets without it, dropped `jaw` / eyes / end markers on targets without them, interpolated
-`Neck2` on every pair, `Neck2` split α ≤ 65.25°, bound `2 L sin(α/2)` ≤ 0.0694 m, `L = 0.06433
-m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–175.8°, max 180.0°
+28 (complete rigs, no jaw); structural diagnostics recorded per pair (folded `Spine2` on
+targets without `upperChest`, whose `chest` carries the SOMA `Chest` delta; dropped `jaw` / eyes /
+end markers on targets without them, interpolated `Neck2` on every pair, `Neck2` split α ≤ 65.25°,
+bound `2 L sin(α/2)` ≤ 0.0694 m, `L = 0.06433 m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–175.8°, max 180.0°
 (VRM 0.x pairs 0.000°, VRM 1.0 pairs mean 21.0°–115.1°). All 42 pairs and 7 self-pairs **PASS**
 (tables in `docs/validation/cross-rig.md`, §11.6).
 
@@ -2227,8 +2246,9 @@ m`). Rest-world-orientation difference between fixtures: pairwise mean 0.0°–1
 4. **Never scale bone lengths with a single height ratio** (§7.2). Rotations transfer without
    scale; positions come from target FK; root motion uses `σ = hip-height ratio` (E19–E21), a
    policy choice from the VRM Animation guidance, with alternatives listed in §7.4.
-5. **Handle the torso fold by preserving mapped world deltas** (§6.3 step 3), which makes the
-   missing-joint rules automatic for any subset of optional bones.
+5. **Handle the torso fold as §6.3 step 3 states**: a target with no `upperChest` carries the SOMA
+   `Chest` delta on `chest` and folds SOMA `Spine2` into the `chest` local rotation; every other
+   optional-bone rule stays automatic.
 6. **Keep the SOMA rest constants (Appendix A) as data** in the SomaAdapter: the default
    `ProducerTpose` (Kimodo `somaskel77_standard_tpose.bvh` rest offsets and
    `standard_t_pose_global_offsets_rots.p` rest world orientations, commit `e1c219c`,

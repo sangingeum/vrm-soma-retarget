@@ -12,9 +12,10 @@ public class PublicRoundTripTests
     private static readonly HumanoidJoint[] SomaJointsLostOnTheSeedSanRig =
     {
         // Neck2 is interpolated on every VRM; Seed-san has no upperChest, eyes or jaw (it has
-        // all 30 finger bones, so the four finger end markers survive).
+        // all 30 finger bones, so the four finger end markers survive). Its chest carries SOMA
+        // Chest, so SOMA Spine2 is the folded joint (MATH section 10.2).
         HumanoidJoint.Neck2,
-        HumanoidJoint.UpperChest,
+        HumanoidJoint.Chest,
         HumanoidJoint.Jaw,
         HumanoidJoint.LeftEye,
         HumanoidJoint.RightEye,
@@ -42,24 +43,19 @@ public class PublicRoundTripTests
         var rotationJoints = HumanoidMapping.SomaJointSemantics.Where(j => !SomaJointsLostOnTheSeedSanRig.Contains(j)).ToArray();
         Assert.Equal(25, rotationJoints.Length);
 
-        // The world rotations of all 25 surviving joints are exact. A joint's position is comparable
-        // only when no ancestor's rotation was lost on the way: Seed-san has no upperChest and
-        // folds the SOMA Chest rotation into its neck's local rotation (section 10.2), so after the
-        // round trip the SOMA Chest joint is back at rest and its descendants (the neck, head,
-        // both shoulders, both arms and the four end markers, fourteen joints) sit where Spine2's
-        // orientation puts them. The remaining eleven rotation joints (hips, spine, chest and the
-        // two leg chains) are compared for position as well; the upper-body shift is measured
-        // separately below.
-        var lost = new HashSet<HumanoidJoint>(SomaJointsLostOnTheSeedSanRig);
-        var positionJoints = rotationJoints.Where(j => !IsBelowAny(Soma, j, lost)).ToArray();
-        Assert.Equal(11, positionJoints.Length);
+        // The world rotations of all 25 surviving joints are exact; SOMA Spine2 is the folded
+        // joint (Seed-san has no upperChest, and its chest carries the SOMA Chest delta, section
+        // 10.2). Every joint position, Spine2's included, stays inside the bar: a lost rotation
+        // moves only the joints below it, and the Spine2 fold moves them by the 0.07594 m
+        // Spine2-to-Chest rest offset at the chest bend angle.
+        var positionJoints = SomaAdapter.Definition.Joints.Select(j => j.Semantic).ToArray();
+        Assert.Equal(30, positionJoints.Length);
 
         var rotationReport = ValidationMetrics.Compare(Soma, pose0, pose2, rotationJoints);
         var contact = ValidationMetrics.ContactHeightChanges(Soma, pose0, Soma, pose2);
         var report = ValidationMetrics.Compare(Soma, pose0, pose2, positionJoints).WithContact(contact);
 
         Assert.True(rotationReport.MaxRotationErrorDegrees <= bars.RotationDegrees, "round trip rotations: " + rotationReport.Describe());
-        Assert.True(report.MaxRotationErrorDegrees <= bars.RotationDegrees, "round trip: " + report.Describe());
         Assert.True(report.MaxPositionErrorMetres <= bars.PositionMetres, "round trip: " + report.Describe());
         Assert.True(report.MaxBoneLengthDeviation <= bars.BoneLengthRatio, "round trip: " + report.Describe());
         Assert.Equal(4, contact.Count);
@@ -68,42 +64,37 @@ public class PublicRoundTripTests
         // The root round trip is the product of the two root scales: back to the original position.
         AssertMath.VectorNear(pose0.RootTranslation, pose2.RootTranslation, 1e-4f, "root translation after the round trip");
 
-        // The documented loss, measured: the SOMA Chest rotation the sparse rig cannot carry moves
-        // Neck1 (and its subtree) by |(W_new - W_orig) t(Neck1)|. With the 4 degree chest bend of the
-        // test pose that is more than the 1 cm bar, which is why Neck1's position is not compared.
-        var upperIndex = Soma.IndexOf(HumanoidJoint.UpperChest);
-        var neck1Index = Soma.IndexOf(HumanoidJoint.Neck1);
+        // The documented loss, measured: the SOMA Spine2 rotation is the joint the sparse rig
+        // cannot carry (its chest carries SOMA Chest instead, section 10.2). After the round trip
+        // Spine2's world orientation equals SOMA Chest's, an error equal to the chest bend
+        // N_s(Chest); its own position is exact and SOMA Chest (0.07594 m above Spine2) shifts by
+        // 2 L sin(alpha / 2), inside the 1 cm bar with the 4 degree bend of the test pose.
+        var spine2Index = Soma.IndexOf(HumanoidJoint.Chest);
+        var chestIndex = Soma.IndexOf(HumanoidJoint.UpperChest);
         var world0 = Soma.WorldRotations(pose0);
         var world2 = Soma.WorldRotations(pose2);
-        var lever = Soma.RestLocalPosition(neck1Index);
-        var predictedNeck1Shift = Vector3.Distance(
-            QuaternionMath.Rotate(lever, world0[upperIndex]),
-            QuaternionMath.Rotate(lever, world2[upperIndex]));
-        var measuredNeck1Shift = Vector3.Distance(Soma.JointPositions(pose0)[neck1Index], Soma.JointPositions(pose2)[neck1Index]);
-        AssertMath.ValueNear(predictedNeck1Shift, measuredNeck1Shift, 1e-4, "Neck1 shift from the folded SOMA Chest rotation");
-        Assert.True(predictedNeck1Shift > bars.PositionMetres, $"a 4 degree SOMA Chest bend shifts Neck1 by {predictedNeck1Shift:0.######} m, above the 1 cm bar");
+        var delta0 = Soma.WorldDeltas(pose0);
+        var foldAngle = QuaternionMath.AngleBetweenDegrees(
+            QuaternionMath.Multiply(QuaternionMath.Conjugate(delta0[spine2Index]), delta0[chestIndex]),
+            Quaternion.Identity);
+        var spine2Error = QuaternionMath.AngleBetweenDegrees(world0[spine2Index], world2[spine2Index]);
+        AssertMath.ValueNear(foldAngle, spine2Error, 1e-3, "SOMA Spine2 round-trip rotation error equals N_s(Chest)");
+        var lever = Soma.RestLocalPosition(chestIndex);
+        var predictedChestShift = 2.0 * lever.Length() * Math.Sin(foldAngle * Math.PI / 180.0 / 2.0);
+        var measuredChestShift = Vector3.Distance(Soma.JointPositions(pose0)[chestIndex], Soma.JointPositions(pose2)[chestIndex]);
+        AssertMath.ValueNear(predictedChestShift, measuredChestShift, 1e-4, "SOMA Chest shift from the folded Spine2 rotation");
+        Assert.True(measuredChestShift < bars.PositionMetres, $"a 4 degree Spine2 fold shifts SOMA Chest by {measuredChestShift:0.######} m, inside the 1 cm bar");
 
-        // The diagnostics name every joint Seed-san cannot represent.
-        Assert.Contains(toB.Diagnostics, d => d.Code == DiagnosticCodes.FoldedJoint && d.Joint == HumanoidJoint.UpperChest);
+        // The diagnostics name every joint Seed-san cannot represent: SOMA Spine2 is the folded
+        // joint and SOMA Chest is carried by the VRM chest.
+        Assert.Contains(toB.Diagnostics, d => d.Code == DiagnosticCodes.FoldedJoint && d.Joint == HumanoidJoint.Chest);
+        Assert.DoesNotContain(toB.Diagnostics, d => d.Code == DiagnosticCodes.FoldedJoint && d.Joint == HumanoidJoint.UpperChest);
         Assert.Contains(toB.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.Jaw);
         Assert.Contains(toB.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.LeftEye);
         Assert.Contains(toB.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.RightEye);
         Assert.DoesNotContain(toB.Diagnostics, d => d.Code == DiagnosticCodes.DroppedJoint && d.Joint == HumanoidJoint.RightHandThumbEnd);
         Assert.Contains(toA.Diagnostics, d => d.Code == DiagnosticCodes.InterpolatedJoint && d.Joint == HumanoidJoint.Neck2);
         Assert.Contains(fromA.Diagnostics, d => d.Code == DiagnosticCodes.InterpolatedJoint && d.Joint == HumanoidJoint.Neck2);
-    }
-
-    private static bool IsBelowAny(Skeleton skeleton, HumanoidJoint joint, HashSet<HumanoidJoint> semantics)
-    {
-        for (var ancestor = skeleton.ParentOf(skeleton.IndexOf(joint)); ancestor >= 0; ancestor = skeleton.ParentOf(ancestor))
-        {
-            if (semantics.Contains(skeleton.SemanticOf(ancestor)))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     [Fact]
@@ -155,7 +146,11 @@ public class PublicRoundTripTests
                 continue;
             }
 
-            var sourceIndex = Soma.IndexOf(somaSemantic);
+            // A target with no upperChest carries SOMA Chest on its chest bone; SOMA Spine2 is
+            // the folded joint (MATH section 6.3 step 3).
+            var sourceIndex = vrmSemantic == HumanoidJoint.Chest && !target.Has(HumanoidJoint.UpperChest)
+                ? Soma.IndexOf(HumanoidJoint.UpperChest)
+                : Soma.IndexOf(somaSemantic);
             maxDelta = Math.Max(maxDelta, QuaternionMath.AngleBetweenDegrees(sourceDeltas[sourceIndex], targetDeltas[targetIndex]));
         }
 
