@@ -1,0 +1,17 @@
+{
+  "clip": "parkour",
+  "description": "Primitive props for the parkour demo clip: an overhead duck bar on two posts, a vault box and a seat. Placed against the generated root and joint track of the three characters (the ducked head reaches 1.18-1.28 m, the vault hips pass z 0.55, the seated hips land at z 1.02) rather than the rounded numbers in docs/validation/motionbricks-demos.md, which collide with the clip's own poses. Visual props only: no contact simulation and no claim of real furniture.",
+  "units": "metres, clip model space (glTF right-handed: +Y up, +Z forward); the renderer scales the boxes by each character root scale around the character rest hips and mirrors x into Unity",
+  "props": [
+    {"name": "duck_bar", "size": [1.2, 0.15, 0.1], "position": [0.0, 1.725, 0.3], "rotation": [0, 0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.72, 0.62, 0.42]},
+    {"name": "duck_post_l", "size": [0.06, 1.65, 0.06], "position": [-0.57, 0.825, 0.3], "rotation": [0, 0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.36, 0.35, 0.34]},
+    {"name": "duck_post_r", "size": [0.06, 1.65, 0.06], "position": [0.57, 0.825, 0.3], "rotation": [0, 0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.36, 0.35, 0.34]},
+    {"name": "vault_box", "size": [0.6, 0.95, 0.3], "position": [0.0, 0.475, 0.55], "rotation": [0, 0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.54, 0.5, 0.45]},
+    {"name": "parkour_seat_seat", "size": [0.42, 0.05, 0.42], "position": [0.0, 0.425, 1.02], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.53, 0.57, 0.63]},
+    {"name": "parkour_seat_back", "size": [0.42, 0.45, 0.05], "position": [0.0, 0.675, 0.835], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.53, 0.57, 0.63]},
+    {"name": "parkour_seat_leg_1", "size": [0.04, 0.4, 0.04], "position": [0.17, 0.2, 1.19], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.3, 0.32, 0.36]},
+    {"name": "parkour_seat_leg_2", "size": [0.04, 0.4, 0.04], "position": [0.17, 0.2, 0.85], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.3, 0.32, 0.36]},
+    {"name": "parkour_seat_leg_3", "size": [0.04, 0.4, 0.04], "position": [-0.17, 0.2, 1.19], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.3, 0.32, 0.36]},
+    {"name": "parkour_seat_leg_4", "size": [0.04, 0.4, 0.04], "position": [-0.17, 0.2, 0.85], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 143, "color": [0.3, 0.32, 0.36]}
+  ]
+}

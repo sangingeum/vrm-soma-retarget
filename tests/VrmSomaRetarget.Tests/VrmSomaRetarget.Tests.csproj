@@ -26,6 +26,8 @@
     <None Include="../../tools/unity-visual-check/Assets/VisualCheckData/*.vrma" Link="visual-check/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../tools/unity-visual-check/Assets/VisualCheckDataDemo/*.expected.json" Link="demo-clip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../tools/unity-visual-check/Assets/VisualCheckDataDemo/*.vrma" Link="demo-clip/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tools/visual-clip-generator/demo-clips/*.props.json" Link="demo-clips/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tools/visual-clip-generator/demo-clips/*.json" Exclude="../../tools/visual-clip-generator/demo-clips/*.props.json" Link="demo-clips/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
