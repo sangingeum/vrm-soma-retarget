@@ -246,10 +246,14 @@ skeletons disagree in structure, the mapping choice and the interpolation rule a
 
 - **Fingers.** SOMA's 30-joint layout has no finger chains: `LeftHandThumbEnd` and
   `LeftHandMiddleEnd` are end markers, not articulated joints. They map to the VRM distal
-  bones (`leftThumbDistal`, `leftMiddleDistal`) so the hand's overall orientation is carried;
-  the intermediate finger bones (metacarpal, proximal, intermediate) keep their rest rotation
-  and are not animated by a SOMA pose. A VRM with no finger bones simply drops these two
-  joints per hand.
+  bones (`leftThumbDistal`, `leftMiddleDistal`) so the hand's overall orientation is carried.
+  The end-marker rotation is the finger's whole curl relative to the hand: on a VRM target the
+  transfer spreads it evenly over the finger chain — the thumb end marker over
+  `thumbMetacarpal`, `thumbProximal` and `thumbDistal`; the middle end marker over the three
+  joints of each of the four chains (index, middle, ring and little), because the 30-joint
+  layout carries one finger curl per hand. The distal bone keeps the end-marker world delta
+  exactly and the proximal and intermediate bones bend by an equal share. A VRM with no finger
+  bones simply drops these two joints per hand.
 - **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM
   has `spine`, `chest`, `upperChest` (the last two optional). The mapping is positional: first →
   first, second → second, third → third. If the VRM has no `upperChest`, its `chest` is the
@@ -271,8 +275,11 @@ skeletons disagree in structure, the mapping choice and the interpolation rule a
 - **Toes.** `LeftToeBase`/`RightToeBase` ↔ `leftToes`/`rightToes`; optional on VRM, required
   for SOMA's foot-contact features. A VRM without toes reports the contact joints as absent.
 - **VRM-only bones** (the 26 finger bones that have no SOMA counterpart — everything except
-  the four distal bones mapped to the end markers — and any non-humanoid bones) are carried
-  unchanged: the retarget core writes rest rotations for them and never touches them.
+  the four distal bones mapped to the end markers — and any non-humanoid bones) have no joint
+  of their own in SOMA. On a SOMA → VRM transfer the 26 finger bones of the chains (every finger
+  bone except the four mapped distals) take the curl distributed from the end markers (above);
+  with a VRM source, or with no end marker to read, they keep their rest rotation. Non-humanoid
+  bones are never touched.
 
 ## 4. The components
 
@@ -388,6 +395,14 @@ documented:
 - **Out**: the same two arrays, written from a canonical `Pose` on the SOMA skeleton: world
   rotations (or world deltas for `TposeRelative`) to 6D columns, joint positions from forward
   kinematics.
+- **Feature frame and alignment.** `SomaAdapter.EncodeFrame` writes one frame of the SOMA
+  motion feature tensor (MATH E26–E30): 29 positions relative to the root ground position, the
+  30 6D rotations, the global root feature `[x, y, z, cos θ, sin θ]` and the local root feature
+  `[θ̇, ẋ, ż, y]`. MotionBricks expects its input with the last context pose at the origin and
+  facing +X: `SomaAlignment.FromPose(lastContextPose)` computes that placement (ground position
+  removed, rotation about +Y by `desired heading − heading`, root height kept; MATH E33),
+  `SomaAdapter.EncodeFrame(pose, alignment, nextPose)` encodes a sequence in the aligned frame,
+  and `SomaAlignment.Undo` restores the placement of a frame the model returns.
 - The foot-contact joints are `LeftFoot`, `LeftToeBase`, `RightFoot`, `RightToeBase`; the
   adapter exposes them by name for the validation layer.
 - The SOMA skeleton's rest pose is a selectable reference (default: the producer standard
@@ -468,12 +483,16 @@ position) and an error diagnostic; the reported root scale is then 0, never Infi
 skeleton to produce joint positions, and (for validation) can reconstruct the source pose from
 the transferred pose to measure the round-trip error.
 
-**Missing-joint rules.** A joint present on the source but absent on the target is dropped and
-a diagnostic names it. A joint present on the target but absent on the source keeps its rest
-rotation (VRM-only fingers, non-humanoid bones). The chain joints the target cannot represent
-follow §3.3: `Neck2` is interpolated, and when `upperChest` is absent the target `chest` carries
-the SOMA `Chest` delta while SOMA `Spine2` is folded into the `chest` local rotation. No joint
-is invented beyond those rules in v0.1.
+**Missing-joint rules.** A joint present on the source but absent on the target is absorbed by
+the next mapped descendant when the source joint has one — the world-delta copy hands every
+descendant the posed world orientation that already contains the joint's rotation, so a
+missing shoulder is reproduced exactly by the upper arm — and only a leaf joint (a jaw, a toe,
+a finger end marker on a target without fingers) is dropped; a diagnostic names either case. A
+joint present on the target but absent on the source keeps its rest rotation, except the VRM
+finger chains, which take the curl distributed from the SOMA end markers (§3.3). The chain
+joints the target cannot represent follow §3.3: `Neck2` is interpolated, and when `upperChest`
+is absent the target `chest` carries the SOMA `Chest` delta while SOMA `Spine2` is folded into
+the `chest` local rotation. No joint is invented beyond those rules in v0.1.
 
 ### 4.5 `Validation` — metrics, units and pass bars
 

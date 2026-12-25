@@ -459,7 +459,7 @@ internal static class VrmHumanoidSkeletonBuilder
 
     private static readonly HumanoidJoint[] OptionalBodyBones =
     {
-        HumanoidJoint.UpperChest, HumanoidJoint.Neck, HumanoidJoint.Jaw,
+        HumanoidJoint.Chest, HumanoidJoint.UpperChest, HumanoidJoint.Neck, HumanoidJoint.Jaw,
         HumanoidJoint.LeftEye, HumanoidJoint.RightEye,
         HumanoidJoint.LeftShoulder, HumanoidJoint.RightShoulder,
         HumanoidJoint.LeftToes, HumanoidJoint.RightToes,

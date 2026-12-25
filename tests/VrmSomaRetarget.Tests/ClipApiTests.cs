@@ -7,9 +7,10 @@ namespace VrmSomaRetarget.Tests;
 /// captures), <see cref="TransferClip"/> (per-frame target poses, diagnostics aggregated once
 /// per clip) and the sign-continuity guarantee on the clip result and on the exported
 /// <c>.vrma</c> values. The four clips are the committed keyframe clips; the frames are passed
-/// through the 6D rotation representation so the sign flips the guarantee removes are present
-/// (a 6D quaternion is reconstructed with <c>w &gt;= 0</c>, which flips the sign of a joint whose
-/// rotation crosses the 180 degree boundary).
+/// through the 6D rotation representation, where a quaternion is reconstructed with
+/// <c>w &gt;= 0</c> and so flips its sign when a joint's rotation crosses the 180 degree boundary.
+/// A clip whose raw per-frame path is already sign-consistent has alternate frames negated by
+/// hand, so the repair path is exercised on every clip.
 /// </summary>
 public class ClipApiTests
 {
@@ -34,13 +35,10 @@ public class ClipApiTests
     public void ClipResult_And_ExportedVrma_AreSignContinuous_OnAllFixtures(string clipFile)
     {
         var clip = LoadSomaClip(clipFile, canonicalize6D: true);
-        var totalRawFlips = 0;
         foreach (var fixtureFile in TestRigs.AllFixtureFiles)
         {
             var target = TestRigs.SkeletonFor(fixtureFile);
             var raw = RawTransferFrames(clip, target);
-            var rawFlips = QuaternionSignContinuity.CountSignFlips(raw);
-            totalRawFlips += rawFlips;
 
             var result = TransferClip.Transfer(clip, target);
             Assert.Equal(clip.FrameCount, result.FrameCount);
@@ -100,16 +98,42 @@ public class ClipApiTests
                 }
             }
 
-            // The exporter also repairs a pose list that still has sign flips.
-            var rawBytes = VrmaExporter.Export(target, raw, clip.Fps);
+            // The exporter also repairs a pose list that still has sign flips. A clip whose raw
+            // per-frame path is already sign-consistent is flipped by hand, so the repair path is
+            // exercised on every clip and fixture.
+            var rawFlips = QuaternionSignContinuity.CountSignFlips(raw);
+            var flipped = rawFlips > 0 ? raw : NegateAlternateFrames(raw);
+            Assert.True(QuaternionSignContinuity.CountSignFlips(flipped) > 0, $"{clipFile} / {fixtureFile}: the flipped list must carry sign flips");
+            var rawBytes = VrmaExporter.Export(target, flipped, clip.Fps);
             var rawRead = VrmaReader.Read(rawBytes);
             Assert.True(rawRead.IsValid, string.Join(Environment.NewLine, rawRead.Diagnostics));
             Assert.Equal(0, QuaternionSignContinuity.CountSignFlips(rawRead.Samples));
         }
+    }
 
-        Assert.True(
-            totalRawFlips > 0,
-            $"{clipFile}: the raw per-frame path produced no sign flips on any fixture; the clip does not exercise the sign-continuity fix.");
+    /// <summary>Negates every rotation on the odd frames of a pose list: a deliberately sign-flipped copy.</summary>
+    private static List<Pose> NegateAlternateFrames(List<Pose> poses)
+    {
+        var flipped = new List<Pose>(poses.Count);
+        for (var i = 0; i < poses.Count; i++)
+        {
+            var pose = poses[i];
+            if (i % 2 == 0)
+            {
+                flipped.Add(pose);
+                continue;
+            }
+
+            var rotations = new Quaternion[pose.LocalRotations.Length];
+            for (var j = 0; j < rotations.Length; j++)
+            {
+                rotations[j] = Quaternion.Negate(pose.LocalRotations[j]);
+            }
+
+            flipped.Add(new Pose(rotations, pose.RootTranslation, pose.JointPositions));
+        }
+
+        return flipped;
     }
 
     [Fact]

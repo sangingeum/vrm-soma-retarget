@@ -474,6 +474,8 @@ public static class SomaAdapter
     /// position, the 30 6D rotations, the global root feature and the local root feature.
     /// When <paramref name="nextPose"/> is given its root displacement and heading change give
     /// the local root velocities; otherwise the velocities are zero (the last-frame rule).
+    /// This is the model-space encoding; use <see cref="EncodeFrame(Pose, SomaAlignment, Pose?)"/>
+    /// to encode a sequence in the aligned frame the MotionBricks model expects.
     /// </summary>
     public static SomaFeatureFrame EncodeFrame(Pose somaPose, Pose? nextPose = null)
     {
@@ -511,6 +513,20 @@ public static class SomaAdapter
 
         var localRoot = new[] { headingRate, velocityX, velocityZ, p[0].Y };
         return new SomaFeatureFrame(local, global, localRoot);
+    }
+
+    /// <summary>
+    /// Encodes one SOMA feature frame after applying <paramref name="alignment"/> to both poses:
+    /// the aligned frame has the reference pose's ground position removed and its heading turned
+    /// to +X (MATH sections 3.3 and 9.2). This is the frame the MotionBricks model expects —
+    /// the last context pose at the origin, facing +X — and its predicted frames are mapped back
+    /// with <see cref="SomaAlignment.Undo"/>.
+    /// </summary>
+    public static SomaFeatureFrame EncodeFrame(Pose somaPose, SomaAlignment alignment, Pose? nextPose = null)
+    {
+        Guard.NotNull(somaPose);
+        Guard.NotNull(alignment);
+        return EncodeFrame(alignment.Apply(somaPose), nextPose is null ? null : alignment.Apply(nextPose));
     }
 
     /// <summary>
