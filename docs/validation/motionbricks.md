@@ -309,8 +309,11 @@ context pose and the first target pose.
 4. The stored heading feature differs from the heading of the decoded leg positions by mean
    1.53°, max 4.51°.
 5. The model's bundled novaskel30 rest skeleton has a 4.72° ankle rest-offset difference from
-   our SOMA-X v0.2.0 rest offsets (43.7 mm at the ankles/toes; bone lengths agree within
-   0.17 mm).
+   the SOMA-X v0.2.0 rest offsets (43.7 mm at the ankles/toes; bone lengths agree within
+   0.17 mm). That rest skeleton is the Kimodo standard T-pose, which is the library's default
+   SOMA rest reference (`SomaRestReference.ProducerTpose`, MATH §3.4); all numbers in this
+   file were measured with the selectable `SomaXv020` reference and have not been re-measured
+   under the new default.
 6. One request, FP32, CPU, one synthetic pose set on one fixture. No claim is made about the
    mixed FP16 model, other inputs, endpoint correction, contact calibration, or the quality of
    generated motion (the three levels of MATH §11.0).

@@ -8,17 +8,17 @@ namespace VrmSomaRetarget.Tests;
 public class ValidationTests
 {
     [Theory]
-    [InlineData(0.06000f, -0.01347f, 0.005f, ContactState.Planted)]
-    [InlineData(0.03000f, -0.04347f, 0.000f, ContactState.Penetrated)]
-    [InlineData(0.05500f, -0.01847f, 0.010f, ContactState.Planted)]
-    [InlineData(0.11000f, 0.03653f, 0.000f, ContactState.Elevated)]
-    [InlineData(0.06000f, -0.01347f, 0.400f, ContactState.Moving)]
-    [InlineData(0.09348f, 0.02001f, 0.010f, ContactState.Elevated)]
-    [InlineData(0.04346f, -0.03001f, 0.010f, ContactState.Penetrated)]
+    [InlineData(0.06000f, -0.00189f, 0.005f, ContactState.Planted)]
+    [InlineData(0.03000f, -0.03189f, 0.000f, ContactState.Penetrated)]
+    [InlineData(0.05500f, -0.00689f, 0.010f, ContactState.Planted)]
+    [InlineData(0.11000f, 0.04811f, 0.000f, ContactState.Elevated)]
+    [InlineData(0.06000f, -0.00189f, 0.400f, ContactState.Moving)]
+    [InlineData(0.08190f, 0.02001f, 0.010f, ContactState.Elevated)]
+    [InlineData(0.03188f, -0.03001f, 0.010f, ContactState.Penetrated)]
     public void ContactClassification_Matches_E31(float y, float expectedGap, float speed, ContactState expected)
     {
-        // SOMA LeftFoot contact reference h_c = 0.07347 m.
-        var gap = Contact.Gap(y, 0.07347f);
+        // SOMA LeftFoot contact reference h_c = 0.06189 m (producer T-pose default).
+        var gap = Contact.Gap(y, 0.06189f);
         AssertMath.ValueNear(expectedGap, gap, 1e-5, "gap = y - h_c");
         Assert.Equal(expected, Contact.Classify(gap, speed));
     }

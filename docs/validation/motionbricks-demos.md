@@ -52,7 +52,9 @@ frame.
 
 The poses are authored as rest-normalised rotations (MATH E8: axis-angle degrees in the SOMA
 rest-world frame, exactly what the keyframe JSON stores) and a root offset from the hips rest
-position `(-0.00005, 1.01282, 0)`. Grounded poses (`ground`) solve the root height from the
+position `(-0.00005, 1.01282, 0)` (the SOMA-X v0.2.0 reference used by this offline generator;
+the library default is now the producer T-pose with hips at `(0, 1.00000, 0)`, MATH §3.4).
+Grounded poses (`ground`) solve the root height from the
 skeleton's own forward kinematics so that the lowest of the four foot joints sits at its rest
 height (the lowest sole proxy on the floor); the two air poses (`vault`, `lying`) give the root
 offset explicitly. Joint angles (degrees; the axis convention: hip flexion = about -X, knee

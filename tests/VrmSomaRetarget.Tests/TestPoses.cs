@@ -32,9 +32,10 @@ internal static class TestPoses
     /// non-symmetric Neck2 split, jaw and eye rotations, lowered arms with elbow and wrist bends,
     /// finger end markers, a walking leg stance and a root displacement.
     /// </summary>
-    public static Pose ModerateSomaPose()
+    public static Pose ModerateSomaPose() => ModerateSomaPose(SomaAdapter.Skeleton);
+
+    public static Pose ModerateSomaPose(Skeleton skeleton)
     {
-        var skeleton = SomaAdapter.Skeleton;
         var rotations = new Dictionary<HumanoidJoint, Quaternion>
         {
             [HumanoidJoint.Hips] = Mul(Y(10f), X(-3f)),
