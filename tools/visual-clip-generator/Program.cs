@@ -23,6 +23,12 @@ public static class Program
     public static int Main(string[] args)
     {
         var repoRoot = FindRepositoryRoot();
+        if (Option(args, "--author-demo") is string demoClipPath)
+        {
+            DemoClip.Write(demoClipPath);
+            return 0;
+        }
+
         var clipPath = Option(args, "--clip") ?? Path.Combine(repoRoot, "tools", "visual-clip-generator", "source-clip.json");
         var fixturesDir = Option(args, "--fixtures") ?? Path.Combine(repoRoot, "fixtures");
         var outDir = Option(args, "--out") ?? Path.Combine(repoRoot, "tools", "unity-visual-check", "Assets", "VisualCheckData");
