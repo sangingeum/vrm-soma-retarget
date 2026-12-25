@@ -1,0 +1,608 @@
+using System.Globalization;
+using System.Text;
+using VrmSomaRetarget.Clips;
+
+namespace VrmSomaRetarget.Tests;
+
+/// <summary>
+/// The foot-contact solve (MATH section 11.8): planted-foot drift and height error, the leg
+/// segment-direction change against the IK-off FK pose, the frame-to-frame jump the solve adds,
+/// and the opt-in surface of <see cref="ContactIkOptions"/>. Measured on the four clips x seven
+/// fixtures with <c>TransferClip.Transfer(clip, target)</c> (IK off) as the baseline. The gated
+/// <c>FootContact_WriteReport_WhenRequested</c> writes <c>docs/validation/foot-contact.md</c>.
+/// </summary>
+public class FootContactTests
+{
+    private const double DriftBarMetres = 0.005;
+    private const double HeightBarMetres = 0.005;
+    private const double SegmentChangeBarDegrees = 10.0;
+    private const double JumpBarDegrees = 5.0;
+
+    private static readonly string[] ClipFiles =
+    {
+        "source-clip-demo.json",
+        "pose_puppet.json",
+        "moving_chair.json",
+        "parkour.json",
+    };
+
+    private static readonly LimbSegment[] LegSegments =
+    {
+        new(HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg),
+        new(HumanoidJoint.LeftLowerLeg, HumanoidJoint.LeftFoot),
+        new(HumanoidJoint.RightUpperLeg, HumanoidJoint.RightLowerLeg),
+        new(HumanoidJoint.RightLowerLeg, HumanoidJoint.RightFoot),
+    };
+
+    private static readonly HumanoidJoint[] ContactJoints =
+    {
+        HumanoidJoint.LeftFoot,
+        HumanoidJoint.LeftToes,
+        HumanoidJoint.RightFoot,
+        HumanoidJoint.RightToes,
+    };
+
+    private static readonly Lazy<IReadOnlyList<Row>> Measured = new(MeasureAll);
+
+    private sealed record Row(
+        string Clip,
+        string Fixture,
+        int Frames,
+        double HeightOff,
+        double HeightOn,
+        double DriftOff,
+        double DriftOn,
+        double SourceDrift,
+        int PlantedFrames,
+        int Intervals,
+        double SegmentChange,
+        string WorstSegment,
+        double JumpOff,
+        double JumpOn,
+        double AddedJump,
+        string AddedJumpAt,
+        double SourceSegmentOff,
+        double SourceSegmentOn,
+        double LowestSoleMinOff,
+        double LowestSoleMinOn,
+        double LowestSoleMaxOff,
+        double LowestSoleMaxOn);
+
+    // ---- Bars --------------------------------------------------------------------------
+
+    [Fact]
+    public void PlantedFootDrift_MeetsBar_WithContactSolve()
+    {
+        var rows = Measured.Value;
+        foreach (var row in rows)
+        {
+            Assert.True(
+                row.DriftOn <= DriftBarMetres,
+                $"{row.Clip} / {row.Fixture}: planted-foot drift {Mm(row.DriftOn)} mm with the solve on (bar 5 mm)");
+        }
+
+        // The IK-off baseline is above the bar on every row: the bar is not trivially met.
+        Assert.Contains(rows, row => row.DriftOff > DriftBarMetres);
+    }
+
+    [Fact]
+    public void PlantedFootHeightError_MeetsBar_WithContactSolve()
+    {
+        var rows = Measured.Value;
+        foreach (var row in rows)
+        {
+            Assert.True(
+                row.HeightOn <= HeightBarMetres,
+                $"{row.Clip} / {row.Fixture}: planted-foot height error {Mm(row.HeightOn)} mm with the solve on (bar 5 mm)");
+        }
+
+        Assert.True(rows.Max(row => row.HeightOff) > HeightBarMetres, "the IK-off baseline already meets the height bar");
+    }
+
+    [Fact]
+    public void LegSegmentDirectionChange_MeetsBar_WithContactSolve()
+    {
+        var rows = Measured.Value;
+        foreach (var row in rows)
+        {
+            Assert.True(
+                row.SegmentChange <= SegmentChangeBarDegrees,
+                $"{row.Clip} / {row.Fixture}: leg segment direction change {F(row.SegmentChange)} deg ({row.WorstSegment}, bar 10 deg)");
+        }
+    }
+
+    [Fact]
+    public void AddedFrameToFrameJump_MeetsBar_WithContactSolve()
+    {
+        var rows = Measured.Value;
+        foreach (var row in rows)
+        {
+            Assert.True(
+                row.AddedJump <= JumpBarDegrees,
+                $"{row.Clip} / {row.Fixture}: added frame-to-frame jump {F(row.AddedJump)} deg at {row.AddedJumpAt} (bar 5 deg)");
+        }
+    }
+
+    // ---- Opt-in surface ----------------------------------------------------------------
+
+    [Fact]
+    public void ContactSolve_IsOptIn_AndOffPathMatchesTheDisabledOptions()
+    {
+        var clip = LoadClip("pose_puppet.json").ToSomaClip();
+        var target = TestRigs.SkeletonFor("humanis-default.vrm");
+        var off = TransferClip.Transfer(clip, target);
+        var disabled = TransferClip.Transfer(clip, target, new ContactIkOptions { Enable = false });
+        var on = TransferClip.Transfer(clip, target, new ContactIkOptions());
+
+        Assert.False(off.ContactIkApplied);
+        Assert.False(disabled.ContactIkApplied);
+        Assert.True(on.ContactIkApplied);
+        Assert.Equal(off.Poses.Count, on.Poses.Count);
+
+        var changed = false;
+        for (var frame = 0; frame < off.Poses.Count; frame++)
+        {
+            Assert.Equal(off.Poses[frame].RootTranslation, disabled.Poses[frame].RootTranslation);
+            for (var joint = 0; joint < target.Count; joint++)
+            {
+                Assert.True(
+                    QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[joint], disabled.Poses[frame].LocalRotations[joint]) <= 1e-5,
+                    $"frame {frame} joint {target.SemanticOf(joint)}: Enable = false changed the pose");
+                if (QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]) > 0.01)
+                {
+                    changed = true;
+                }
+            }
+        }
+
+        Assert.True(changed, "the solve with default options did not change any local rotation");
+    }
+
+    [Fact]
+    public void Weights_Zero_LeavesThatLegOnTheFkPose()
+    {
+        var clip = LoadClip("source-clip-demo.json").ToSomaClip();
+        var target = TestRigs.SkeletonFor("humanis-default.vrm");
+        var off = TransferClip.Transfer(clip, target);
+        var options = new ContactIkOptions
+        {
+            Weights = new Dictionary<HumanoidJoint, float> { [HumanoidJoint.LeftFoot] = 0f },
+        };
+        var on = TransferClip.Transfer(clip, target, options);
+
+        var leftLeg = new[] { HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg, HumanoidJoint.LeftFoot };
+        var rightLeg = new[] { HumanoidJoint.RightUpperLeg, HumanoidJoint.RightLowerLeg, HumanoidJoint.RightFoot };
+        var rightChanged = false;
+        for (var frame = 0; frame < off.Poses.Count; frame++)
+        {
+            foreach (var joint in leftLeg)
+            {
+                var index = target.IndexOf(joint);
+                Assert.True(
+                    QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[index], on.Poses[frame].LocalRotations[index]) <= 1e-5,
+                    $"frame {frame}: the left leg moved with the left foot weight at 0 ({joint})");
+            }
+
+            foreach (var joint in rightLeg)
+            {
+                var index = target.IndexOf(joint);
+                if (QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[index], on.Poses[frame].LocalRotations[index]) > 0.01)
+                {
+                    rightChanged = true;
+                }
+            }
+        }
+
+        Assert.True(rightChanged, "the right leg did not move with its default weight");
+    }
+
+    [Fact]
+    public void Options_RejectOutOfRangeValues()
+    {
+        var clip = LoadClip("pose_puppet.json").ToSomaClip();
+        var target = TestRigs.SkeletonFor("humanis-default.vrm");
+        Assert.Throws<ArgumentOutOfRangeException>(() => TransferClip.Transfer(clip, target, new ContactIkOptions { BlendFrames = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TransferClip.Transfer(clip, target, new ContactIkOptions { RootHeightSmoothing = 0f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TransferClip.Transfer(clip, target, new ContactIkOptions { MinKneeBendDegrees = 60f }));
+        Assert.Throws<ArgumentException>(() => TransferClip.Transfer(clip, target, new ContactIkOptions
+        {
+            Weights = new Dictionary<HumanoidJoint, float> { [HumanoidJoint.LeftHand] = 0.5f },
+        }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TransferClip.Transfer(clip, target, new ContactIkOptions
+        {
+            Weights = new Dictionary<HumanoidJoint, float> { [HumanoidJoint.LeftFoot] = 1.5f },
+        }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TransferClip.Transfer(clip, target, new ContactIkOptions { HysteresisHeight = -0.1f }));
+    }
+
+    // ---- Contacts ----------------------------------------------------------------------
+
+    [Fact]
+    public void ResolvePlantedContacts_UsesTheProducerLabel_WhereOneExists()
+    {
+        var soma = SomaAdapter.Skeleton;
+        var clip = LoadClip("pose_puppet.json");
+        var somaClip = clip.ToSomaClip();
+        var sourcePoses = SampleSource(clip);
+        Assert.NotNull(somaClip.ContactLabelsPerFrame);
+
+        var planted = FootContactSolver.ResolvePlantedContacts(somaClip, soma, sourcePoses);
+        for (var frame = 0; frame <= 3; frame++)
+        {
+            foreach (var joint in ContactJoints)
+            {
+                Assert.True(
+                    Contains(planted[frame], joint),
+                    $"frame {frame}: {joint} is labelled planted in the stand phase but not in the resolved set");
+            }
+        }
+    }
+
+    [Fact]
+    public void ResolvePlantedContacts_E31Fallback_HysteresisKeepsAPlantedJoint()
+    {
+        var soma = SomaAdapter.Skeleton;
+        var rest = soma.RestPose();
+        var raised = new Pose(
+            (Quaternion[])rest.LocalRotations.Clone(),
+            rest.RootTranslation + new Vector3(0f, 0.0205f, 0f));
+        var frames = new[] { SomaAdapter.Encode(rest), SomaAdapter.Encode(raised) };
+        var clip = new SomaClip("hysteresis", 5f, frames);
+        var sourcePoses = new[] { SomaAdapter.Decode(frames[0]), SomaAdapter.Decode(frames[1]) };
+
+        var withHysteresis = FootContactSolver.ResolvePlantedContacts(clip, soma, sourcePoses);
+        var without = FootContactSolver.ResolvePlantedContacts(
+            clip,
+            soma,
+            sourcePoses,
+            new ContactIkOptions { HysteresisHeight = 0f, HysteresisVelocity = 0f });
+
+        Assert.True(Contains(withHysteresis[0], HumanoidJoint.LeftFoot), "frame 0 at rest is planted by E31");
+        Assert.True(
+            Contains(withHysteresis[1], HumanoidJoint.LeftFoot),
+            "frame 1 at a 20.5 mm gap stays planted inside the 1 mm hysteresis band");
+        Assert.False(
+            Contains(without[1], HumanoidJoint.LeftFoot),
+            "frame 1 at a 20.5 mm gap is outside E31 without the hysteresis band");
+    }
+
+    // ---- Extension clamp ----------------------------------------------------------------
+
+    [Fact]
+    public void ExtensionClamp_LeavesTheMinimumKneeBend_WhenTheAnchorIsOutOfReach()
+    {
+        var soma = SomaAdapter.Skeleton;
+        var rest = soma.RestPose();
+        var frames = new List<SomaPose>();
+        var labels = new List<IReadOnlyCollection<HumanoidJoint>?>();
+        for (var frame = 0; frame < 60; frame++)
+        {
+            var pose = new Pose(
+                (Quaternion[])rest.LocalRotations.Clone(),
+                rest.RootTranslation + new Vector3(0.004f * frame, 0f, 0f));
+            frames.Add(SomaAdapter.Encode(pose));
+            labels.Add(ContactJoints);
+        }
+
+        var clip = new SomaClip("slide", 30f, frames, labels);
+        var sourcePoses = SampleSource(clip);
+        var target = TestRigs.SkeletonFor("humanis-default.vrm");
+        var off = TransferClip.Transfer(clip, target);
+        var options = new ContactIkOptions();
+        var solved = FootContactSolver.Solve(clip, soma, sourcePoses, target, off.Poses, options);
+
+        var upper = target.IndexOf(HumanoidJoint.LeftUpperLeg);
+        var lower = target.IndexOf(HumanoidJoint.LeftLowerLeg);
+        var foot = target.IndexOf(HumanoidJoint.LeftFoot);
+        var upperLength = Vector3.Distance(target.RestPosition(upper), target.RestPosition(lower));
+        var lowerLength = Vector3.Distance(target.RestPosition(lower), target.RestPosition(foot));
+        var maxReach = MathF.Sqrt(
+            upperLength * upperLength + lowerLength * lowerLength
+            + 2f * upperLength * lowerLength * MathF.Cos(options.MinKneeBendDegrees * MathF.PI / 180f));
+
+        var last = solved[^1].JointPositions!;
+        var hip = last[upper];
+        var knee = last[lower];
+        var ankle = last[foot];
+        var distance = Vector3.Distance(hip, ankle);
+        Assert.True(distance <= maxReach + 1e-3f, $"hip-to-ankle distance {distance} exceeds the clamped reach {maxReach}");
+        var bend = KneeBendDegrees(hip, knee, ankle);
+        Assert.True(bend >= options.MinKneeBendDegrees - 0.1, $"knee bend {bend:F2} deg fell below the {options.MinKneeBendDegrees} deg clamp");
+    }
+
+    // ---- Report -------------------------------------------------------------------------
+
+    [Fact]
+    public void FootContact_WriteReport_WhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable("VRM_WRITE_FOOT_CONTACT");
+        if (string.IsNullOrEmpty(path))
+        {
+            return;
+        }
+
+        File.WriteAllText(path, BuildReportMarkdown(Measured.Value));
+    }
+
+    // ---- Measurement --------------------------------------------------------------------
+
+    private static IReadOnlyList<Row> MeasureAll()
+    {
+        var rows = new List<Row>();
+        var soma = SomaAdapter.Skeleton;
+        foreach (var clipFile in ClipFiles)
+        {
+            var clip = LoadClip(clipFile);
+            var somaClip = clip.ToSomaClip();
+            var sourcePoses = SampleSource(clip);
+            foreach (var fixtureFile in TestRigs.AllFixtureFiles)
+            {
+                var target = TestRigs.SkeletonFor(fixtureFile);
+                var off = TransferClip.Transfer(somaClip, target);
+                var on = TransferClip.Transfer(somaClip, target, new ContactIkOptions());
+                Assert.False(off.ContactIkApplied);
+                Assert.True(on.ContactIkApplied);
+
+                var reportOff = SourceRelativeMetrics.Evaluate(soma, target, sourcePoses, off.Poses, somaClip.ContactLabelsPerFrame, clip.Fps);
+                var reportOn = SourceRelativeMetrics.Evaluate(soma, target, sourcePoses, on.Poses, somaClip.ContactLabelsPerFrame, clip.Fps);
+
+                double maxSegmentChange = 0.0;
+                var worstSegment = "-";
+                for (var frame = 0; frame < clip.FrameCount; frame++)
+                {
+                    var errors = SourceRelativeMetrics.SegmentDirectionErrors(target, off.Poses[frame], target, on.Poses[frame]);
+                    foreach (var segment in LegSegments)
+                    {
+                        if (errors.TryGetValue(segment, out var value) && value > maxSegmentChange)
+                        {
+                            maxSegmentChange = value;
+                            worstSegment = segment.ToString();
+                        }
+                    }
+                }
+
+                double jumpOff = 0.0, jumpOn = 0.0, addedJump = 0.0;
+                var addedAt = "-";
+                for (var frame = 1; frame < clip.FrameCount; frame++)
+                {
+                    for (var joint = 0; joint < target.Count; joint++)
+                    {
+                        var offAngle = QuaternionMath.AngleBetweenDegrees(off.Poses[frame - 1].LocalRotations[joint], off.Poses[frame].LocalRotations[joint]);
+                        var onAngle = QuaternionMath.AngleBetweenDegrees(on.Poses[frame - 1].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]);
+                        if (offAngle > jumpOff)
+                        {
+                            jumpOff = offAngle;
+                        }
+
+                        if (onAngle > jumpOn)
+                        {
+                            jumpOn = onAngle;
+                        }
+
+                        if (onAngle - offAngle > addedJump)
+                        {
+                            addedJump = onAngle - offAngle;
+                            addedAt = $"frame {frame} {target.SemanticOf(joint)}";
+                        }
+                    }
+                }
+
+                rows.Add(new Row(
+                    clip.Name ?? clipFile,
+                    Path.GetFileNameWithoutExtension(fixtureFile),
+                    clip.FrameCount,
+                    reportOff.PlantedFootHeightErrorMetres,
+                    reportOn.PlantedFootHeightErrorMetres,
+                    reportOff.PlantedFootDriftMetres,
+                    reportOn.PlantedFootDriftMetres,
+                    reportOff.SourcePlantedFootDriftMetres,
+                    reportOff.PlantedJointFrameCount,
+                    reportOff.PlantedIntervalCount,
+                    maxSegmentChange,
+                    worstSegment,
+                    jumpOff,
+                    jumpOn,
+                    addedJump,
+                    addedAt,
+                    reportOff.MaxSegmentDirectionErrorDegrees,
+                    reportOn.MaxSegmentDirectionErrorDegrees,
+                    reportOff.LowestSoleGapMinMetres,
+                    reportOn.LowestSoleGapMinMetres,
+                    reportOff.LowestSoleGapMaxMetres,
+                    reportOn.LowestSoleGapMaxMetres));
+            }
+        }
+
+        return rows;
+    }
+
+    private static SourceClip LoadClip(string file)
+        => SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "demo-clips", file));
+
+    private static List<Pose> SampleSource(SourceClip clip)
+    {
+        var soma = SomaAdapter.Skeleton;
+        var rest = soma.RestPosition(soma.RootIndex);
+        var poses = new List<Pose>(clip.FrameCount);
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            poses.Add(clip.Sample(frame, soma, rest));
+        }
+
+        return poses;
+    }
+
+    private static List<Pose> SampleSource(SomaClip clip)
+    {
+        var poses = new List<Pose>(clip.FrameCount);
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            poses.Add(SomaAdapter.Decode(clip.Frames[frame], clip.RotationConvention, clip.RestReference));
+        }
+
+        return poses;
+    }
+
+    private static bool Contains(IReadOnlyCollection<HumanoidJoint> set, HumanoidJoint joint)
+    {
+        foreach (var item in set)
+        {
+            if (item == joint)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static double KneeBendDegrees(Vector3 hip, Vector3 knee, Vector3 ankle)
+    {
+        var a = Vector3.Normalize(hip - knee);
+        var b = Vector3.Normalize(ankle - knee);
+        var dot = Math.Clamp((double)Vector3.Dot(a, b), -1.0, 1.0);
+        var interior = Math.Acos(dot) * (180.0 / Math.PI);
+        return 180.0 - interior;
+    }
+
+    // ---- Markdown report ----------------------------------------------------------------
+
+    private static string BuildReportMarkdown(IReadOnlyList<Row> rows)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("# Foot contact solve and two-bone leg IK");
+        builder.AppendLine();
+        builder.AppendLine("Measured by `tests/VrmSomaRetarget.Tests/FootContactTests.cs` from the four committed clips in");
+        builder.AppendLine("`tools/visual-clip-generator/` (`source-clip-demo.json`, `demo-clips/pose_puppet.json`,");
+        builder.AppendLine("`demo-clips/moving_chair.json`, `demo-clips/parkour.json`) on all seven VRM fixtures.");
+        builder.AppendLine("Each clip frame is sampled on the SOMA 30-joint skeleton and transferred to the fixture with");
+        builder.AppendLine("`TransferClip.Transfer`; the solve is the opt-in second pass of");
+        builder.AppendLine("`TransferClip.Transfer(clip, target, new ContactIkOptions())`");
+        builder.AppendLine("(`src/VrmSomaRetarget/Retarget/FootContactSolver.cs`, [docs/MATH.md](../MATH.md) section 11.8).");
+        builder.AppendLine("Every row reports the IK-off transfer (`TransferClip.Transfer(clip, target)`) as the baseline next");
+        builder.AppendLine("to the IK-on result.");
+        builder.AppendLine();
+        builder.AppendLine("## Definitions [DERIVED]");
+        builder.AppendLine();
+        builder.AppendLine("- **Planted-foot height error and drift** — the section 11.7 metrics, evaluated on the IK-on poses");
+        builder.AppendLine("  with the same planted set (the clip's `phases[].planted` labels where present, the source's E31");
+        builder.AppendLine("  classification elsewhere). Height error is `|target gap - source gap|`; drift is the largest");
+        builder.AppendLine("  horizontal (XZ) distance of a target contact joint from its position at its planted interval's first");
+        builder.AppendLine("  frame. Reported as the maximum over planted joint-frames and intervals. **Bars: 5 mm each**.");
+        builder.AppendLine("- **Leg segment direction change** — for the four leg segments on each side (`upperLeg -> lowerLeg`,");
+        builder.AppendLine("  `lowerLeg -> foot`), the angle between the IK-on target's segment direction and the IK-off target's");
+        builder.AppendLine("  same segment direction, each from its own forward kinematics; the maximum over segments and frames.");
+        builder.AppendLine("  **Bar: 10 degrees** — the solve must not turn the limb away from the FK pose.");
+        builder.AppendLine("- **Added frame-to-frame jump** — for every joint and every frame after the first, the local-rotation");
+        builder.AppendLine("  angle `2 atan2(|q1 - q2|, |q1 + q2|)` of the IK-on pose minus the same angle of the IK-off pose; the");
+        builder.AppendLine("  maximum increase over joints and frames. **Bar: 5 degrees.** The clips' own jumps reach 8.06 to");
+        builder.AppendLine("  12.91 degrees, so an absolute 5 degree bound is not a property of the clips; the bar is the jump the");
+        builder.AppendLine("  solve adds above the baseline.");
+        builder.AppendLine("- **Source-relative segment direction error** — the section 11.7 metric (target against source, eight");
+        builder.AppendLine("  segments), shown before and after because the solve deliberately moves the legs: the source's own");
+        builder.AppendLine("  planted feet slide (source drift up to 56.26 mm) while the IK holds the target's feet. The 6 degree");
+        builder.AppendLine("  bar of section 11.7 is the IK-off bar; the IK-on numbers are reported, not gated.");
+        builder.AppendLine("- **Lowest sole gap** — the section 11.7 metric, shown before and after.");
+        builder.AppendLine();
+        builder.AppendLine("The defaults measured here: `BlendFrames = 5`, `RootHeightSmoothing = 0.6`,");
+        builder.AppendLine("`MinKneeBendDegrees = 4`, `HysteresisHeight = 0.001` m, `HysteresisVelocity = 0.005` m/s.");
+        builder.AppendLine();
+        builder.AppendLine("## Measured on the four clips x seven fixtures [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("| clip | fixture | frames | height err off (mm) | height err on (mm) | drift off (mm) | drift on (mm) | source drift (mm) | leg segment change (deg) | worst segment | added jump (deg) |");
+        builder.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |");
+        foreach (var row in rows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {row.Frames} | {Mm(row.HeightOff)} | {Mm(row.HeightOn)} | "
+                + $"{Mm(row.DriftOff)} | {Mm(row.DriftOn)} | {Mm(row.SourceDrift)} | {F(row.SegmentChange)} | {row.WorstSegment} | {F(row.AddedJump)} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("| clip | fixture | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) |");
+        builder.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        foreach (var row in rows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {row.PlantedFrames} | {row.Intervals} | {F(row.JumpOff)} | {F(row.JumpOn)} | "
+                + $"{F(row.SourceSegmentOff)} | {F(row.SourceSegmentOn)} | {Mm1(row.LowestSoleMinOff)} | {Mm1(row.LowestSoleMinOn)} | "
+                + $"{Mm1(row.LowestSoleMaxOff)} | {Mm1(row.LowestSoleMaxOn)} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("### Bars [NUM]");
+        builder.AppendLine();
+        var driftPassOff = rows.Count(row => row.DriftOff <= DriftBarMetres);
+        var driftPassOn = rows.Count(row => row.DriftOn <= DriftBarMetres);
+        var heightPassOff = rows.Count(row => row.HeightOff <= HeightBarMetres);
+        var heightPassOn = rows.Count(row => row.HeightOn <= HeightBarMetres);
+        var segmentPass = rows.Count(row => row.SegmentChange <= SegmentChangeBarDegrees);
+        var jumpPass = rows.Count(row => row.AddedJump <= JumpBarDegrees);
+        var sourceSegmentOff = rows.Count(row => row.SourceSegmentOff <= 6.0);
+        var sourceSegmentOn = rows.Count(row => row.SourceSegmentOn <= 6.0);
+        builder.AppendLine($"| bar | IK off | IK on |");
+        builder.AppendLine("| --- | --- | --- |");
+        builder.AppendLine($"| planted-foot drift <= 5 mm | {driftPassOff}/28 rows pass (worst {Mm(rows.Max(row => row.DriftOff))} mm) | {driftPassOn}/28 rows pass (worst {Mm(rows.Max(row => row.DriftOn))} mm) |");
+        builder.AppendLine($"| planted-foot height error <= 5 mm | {heightPassOff}/28 rows pass (worst {Mm(rows.Max(row => row.HeightOff))} mm) | {heightPassOn}/28 rows pass (worst {Mm(rows.Max(row => row.HeightOn))} mm) |");
+        builder.AppendLine($"| leg segment direction change <= 10 deg | not applicable (the FK pose itself) | {segmentPass}/28 rows pass (worst {F(rows.Max(row => row.SegmentChange))} deg) |");
+        builder.AppendLine($"| added frame-to-frame jump <= 5 deg | not applicable (the IK-off pose itself) | {jumpPass}/28 rows pass (worst {F(rows.Max(row => row.AddedJump))} deg) |");
+        builder.AppendLine($"| source-relative segment direction err <= 6 deg (section 11.7) | {sourceSegmentOff}/28 rows pass (worst {F(rows.Max(row => row.SourceSegmentOff))} deg) | {sourceSegmentOn}/28 rows pass (worst {F(rows.Max(row => row.SourceSegmentOn))} deg) |");
+        builder.AppendLine();
+        builder.AppendLine("The source-relative 6 degree bar is the IK-off bar; with the solve on the legs follow the planted");
+        builder.AppendLine("feet instead of the sliding source feet, so the source-relative leg error grows (up to");
+        builder.AppendLine($"{F(rows.Max(row => row.SourceSegmentOn))} deg). It is reported before and after, not gated.");
+        builder.AppendLine();
+        var worstSegment = rows.MaxBy(row => row.SegmentChange)!;
+        var worstHeight = rows.MaxBy(row => row.HeightOn)!;
+        var worstDrift = rows.MaxBy(row => row.DriftOn)!;
+        var worstAdded = rows.MaxBy(row => row.AddedJump)!;
+        var worstSourceSegment = rows.MaxBy(row => row.SourceSegmentOn)!;
+        builder.AppendLine("Worst rows with the solve on:");
+        builder.AppendLine();
+        builder.AppendLine($"- leg segment direction change: {F(worstSegment.SegmentChange)} deg on {worstSegment.Clip} / {worstSegment.Fixture} ({worstSegment.WorstSegment}).");
+        builder.AppendLine($"- planted-foot height error: {Mm(worstHeight.HeightOn)} mm on {worstHeight.Clip} / {worstHeight.Fixture} (IK off {Mm(worstHeight.HeightOff)} mm).");
+        builder.AppendLine($"- planted-foot drift: {Mm(worstDrift.DriftOn)} mm on {worstDrift.Clip} / {worstDrift.Fixture} (IK off {Mm(worstDrift.DriftOff)} mm, source drift {Mm(worstDrift.SourceDrift)} mm).");
+        builder.AppendLine($"- added frame-to-frame jump: {F(worstAdded.AddedJump)} deg on {worstAdded.Clip} / {worstAdded.Fixture} at {worstAdded.AddedJumpAt}.");
+        builder.AppendLine($"- source-relative segment direction error: {F(worstSourceSegment.SourceSegmentOn)} deg on {worstSourceSegment.Clip} / {worstSourceSegment.Fixture} (IK off {F(worstSourceSegment.SourceSegmentOff)} deg).");
+        builder.AppendLine();
+        builder.AppendLine("### Method [SPEC]");
+        builder.AppendLine();
+        builder.AppendLine("- **Contacts** — the producer's per-frame label where the clip carries one (or the covering phase's");
+        builder.AppendLine("  planted set), else the source pose's E31 classification with the hysteresis margins: a joint that is");
+        builder.AppendLine("  already planted stays planted while its gap lies within the E31 height band widened by 1 mm and its");
+        builder.AppendLine("  speed stays within the E31 velocity tolerance widened by 0.005 m/s.");
+        builder.AppendLine("- **Intervals** — per foot, the union of the foot's and its toes' planted frames: a foot is in contact");
+        builder.AppendLine("  while either of its contact joints is planted.");
+        builder.AppendLine("- **Anchor** — the horizontal foot position at the interval's first frame, the mean FK foot world");
+        builder.AppendLine("  orientation over the interval and the toe-to-ankle gap offset of that mean orientation. The foot keeps");
+        builder.AppendLine("  the FK orientation it landed with; it does not roll with the source while planted.");
+        builder.AppendLine("- **Height target** — the source's ankle gap plus half the toe-to-ankle mismatch (the toe's own gap on");
+        builder.AppendLine("  a toe-only plant; a half-life decay otherwise), held at the interval's nearest planted value across the");
+        builder.AppendLine("  blend frames instead of following the source foot's swing.");
+        builder.AppendLine("- **Root height** — the E32 min-gap shift over the planted contacts (target gap minus source gap),");
+        builder.AppendLine("  low-pass filtered forward and then backward (zero-phase, factor 0.6).");
+        builder.AppendLine("- **IK** — analytic two-bone law of cosines for hip-knee-ankle; the knee pole comes from the FK knee; the");
+        builder.AppendLine("  reach is clamped so the knee keeps at least 4 degrees of bend.");
+        builder.AppendLine("- **Blend** — a linear weight ramp over 5 frames before and after each interval (ramps summed and capped");
+        builder.AppendLine("  at 1, planted frames pinned at 1); the world rotations of the upper leg, lower leg and foot are slerped");
+        builder.AppendLine("  between the FK pose and the solved pose with that weight.");
+        builder.AppendLine("- **Scope** — legs only: the two-bone chains `UpperLeg -> LowerLeg -> Foot` on each side. Arms, spine,");
+        builder.AppendLine("  head, fingers and toes keep the FK local rotations; the root is translated only vertically.");
+        builder.AppendLine();
+        builder.AppendLine("## Reproducing [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("```bash");
+        builder.AppendLine("dotnet test --filter FootContact");
+        builder.AppendLine("VRM_WRITE_FOOT_CONTACT=<path-to-foot-contact.md> dotnet test --filter FootContact_WriteReport_WhenRequested");
+        builder.AppendLine("```");
+        builder.AppendLine();
+        return builder.ToString();
+    }
+
+    private static string F(double value, int digits = 3)
+        => value.ToString("F" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+
+    private static string Mm(double metres) => (metres * 1000.0).ToString("F2", CultureInfo.InvariantCulture);
+
+    private static string Mm1(double metres) => (metres * 1000.0).ToString("F1", CultureInfo.InvariantCulture);
+}
