@@ -165,7 +165,7 @@ public class ClipApiTests
     }
 
     [Theory]
-    [InlineData("pose_puppet.json", "pose_puppet", 99)]
+    [InlineData("pose_puppet.json", "pose_puppet", 229)]
     [InlineData("source-clip-demo.json", "soma_walk_demo", 91)]
     public void SomaClip_Loader_ReadsNameFpsFramesPhasesContactsAndCaptures(string clipFile, string expectedName, int expectedFrames)
     {
@@ -206,11 +206,11 @@ public class ClipApiTests
 
         Assert.Null(posePuppet.ContactLabelsPerFrame[4]);
         Assert.Null(posePuppet.ContactLabelsPerFrame[^1]);
-        Assert.Equal(4, posePuppet.Captures.Count);
+        Assert.Equal(6, posePuppet.Captures.Count);
         Assert.Equal("start", posePuppet.Captures[0].Name);
         Assert.Equal(0, posePuppet.Captures[0].Frame);
         Assert.Equal("one_leg", posePuppet.Captures[^1].Name);
-        Assert.Equal(98, posePuppet.Captures[^1].Frame);
+        Assert.Equal(228, posePuppet.Captures[^1].Frame);
 
         var walk = SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "demo-clips", "source-clip-demo.json")).ToSomaClip();
         Assert.Null(walk.ContactLabelsPerFrame);

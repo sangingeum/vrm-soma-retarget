@@ -257,10 +257,9 @@ class MovingChairPlanTests(GeneratorTestCase):
 
     def test_lean_and_stand_are_the_anchors_of_the_sit_and_stand_windows(self):
         np.testing.assert_allclose(self.poses["to_sit_a_0"].positions, self.poses["lean"].positions, atol=1e-9)
-        np.testing.assert_allclose(self.poses["to_stand_a_0"].positions, self.poses["lean"].positions, atol=1e-9)
+        np.testing.assert_allclose(self.poses["to_stand_a_0"].positions, self.poses["stand_at_a"].positions, atol=1e-9)
         np.testing.assert_allclose(self.poses["to_sit_b_0"].positions, self.poses["lean_b"].positions, atol=1e-9)
         np.testing.assert_allclose(self.poses["stand_at_b_0"].positions, self.poses["stand_at_b"].positions, atol=1e-9)
-        np.testing.assert_allclose(self.poses["to_stand_a_3"].positions, self.poses["stand_at_a"].positions, atol=1e-9)
 
     def test_target_root_offsets_and_headings(self):
         r = self.root_offset(self.poses["to_sit_a_0"])
@@ -270,9 +269,9 @@ class MovingChairPlanTests(GeneratorTestCase):
         r = self.root_offset(self.poses["sit"])
         np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, -0.28), atol=1e-3)
         r = self.root_offset(self.poses["to_stand_a_0"])
-        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, -0.0707), atol=2e-3)
-        r = self.root_offset(self.poses["to_stand_a_3"])
         np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, 0.152), atol=1e-3)
+        r = self.root_offset(self.poses["to_stand_a_3"])
+        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.1125, 0.1515), atol=3e-3)
         r = self.root_offset(self.poses["side_step_0"])
         np.testing.assert_allclose((float(r[0]), float(r[2])), (0.45, 0.15), atol=1e-3)
         self.assertAlmostEqual(math.degrees(g.heading_rad(self.poses["side_step_0"].positions)), 12.0, delta=0.2)

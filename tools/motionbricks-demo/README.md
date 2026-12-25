@@ -46,9 +46,10 @@ The script does three things:
    P(Hips) - P_rest(Hips)`. Readback is measured against the decoded frames (`measure_conversion`).
 
 Clips (`--out` directory): `pose_puppet.json` (stand -> sit on the floor -> lying -> sit on the
-floor -> one-leg stand), `moving_chair.json` (stand -> lean over chair A -> sit -> lean over
-the feet -> side-step -> stand at chair B -> lean over its seat -> sit; the chair moves 0.85 m
-sideways and yaws 25 deg), `parkour.json` (stand -> duck -> vault -> sit). Results, generation
+floor -> one-leg stand), `moving_chair.json` (stand -> lean over chair A -> sit -> stand at A ->
+side-step -> stand at chair B -> lean over its seat -> sit; the chair moves 0.85 m
+sideways and yaws 25 deg), `parkour.json` (the long course: walk in, duck under the bar at z 2.0, run up, vault the box
+at z 5.5 with a hand on its top, land and stop near z 7; no seat). Results, generation
 parameters and licence notes: `docs/validation/motionbricks-demos.md`.
 
 The unit tests need numpy only, not the model:

@@ -110,7 +110,12 @@ DEFAULT_TOKEN_COUNTS = tuple(range(TOKEN_COUNTS_LOW, TOKEN_COUNTS_HIGH + 1))
 SIT_DOWN_FRAMES = 12  # a sit-down key-pose sequence: stand -> lean -> sit, 12 frames per key
 SIDE_STEP_FRAME = 48  # source-clip-demo.json frame where the left foot lands, weight between the feet
 SIDE_STEP_HEADING = 12.0  # degrees (MATH E3)
+PARKOUR_WALKS = (("walk_in_a", 0.70), ("walk_in_b", 1.40), ("run_a", 3.35), ("run_b", 4.15), ("run_c", 4.80))
 SIDE_STEP_ROOT = (0.45, 0.15)  # root offset (x, z) in metres
+PARKOUR_BAR_Z = 2.0  # duck bar under which the character ducks
+PARKOUR_BOX_Z = 5.5  # centre of the vault box the character vaults over
+PARKOUR_LAND_Z = 6.5  # landing after the vault
+PARKOUR_END_Z = 7.0  # where the landing walk stops
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SOURCE_CLIP = os.path.join(REPO_ROOT, "tools", "visual-clip-generator", "source-clip-demo.json")
 
@@ -703,6 +708,26 @@ def pose_table():
             "LeftForeArm": forearm_l(8), "RightForeArm": forearm_r(8),
         },
     }
+    table["vault_apex"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": 0.307,
+        "labels": "vault apex: hips over the box at 1.32 m, knees tucked, arms trailing",
+        "spec": {
+            **spine(lean=38, neck=-18, head=-14),
+            **leg("L", hip=100, knee=130, ankle=10), **leg("R", hip=100, knee=130, ankle=10),
+            "LeftArm": arm_l(down=60, forward=20), "RightArm": arm_r(down=60, forward=20),
+            "LeftForeArm": forearm_l(10), "RightForeArm": forearm_r(10),
+        },
+    }
+    table["vault_plant"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": 0.01,
+        "labels": "vault plant: hands on the box top 0.80 m, hips behind, knees tucked",
+        "spec": {
+            **spine(lean=50, neck=-26, head=-20),
+            **leg("L", hip=100, knee=150, ankle=0), **leg("R", hip=100, knee=150, ankle=0),
+            "LeftArm": arm_l(down=22, forward=96), "RightArm": arm_r(down=22, forward=96),
+            "LeftForeArm": forearm_l(8), "RightForeArm": forearm_r(8),
+        },
+    }
     table["lying"] = {
         "xz": (0.0, 0.0), "ground": False, "y": -0.872,
         "labels": "supine on the floor: hips rotated -90 deg about X, arms slightly out, legs straight",
@@ -805,8 +830,16 @@ def build_poses(rest):
     poses["stand_at_a"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.152))
     # The same standing pose moved with chair B.
     poses["stand_at_b"] = transform_pose(poses["stand_at_a"], 25.0, (0.85, 0.0, 0.0))
-    # The parkour seat 1.30 m ahead of the start line.
-    poses["sit_ahead"] = transform_pose(poses["sit"], 0.0, (0.0, 0.0, 1.30))
+    # Parkour: the duck at the bar, the vault plant on the box, the landing and the end stand.
+    duck = poses["duck"]
+    poses["duck_bar"] = translate(duck, (0.0, 0.0, PARKOUR_BAR_Z - float(duck.positions[0][2])))
+    vp = poses["vault_plant"]
+    hand_z = 0.5 * (float(vp.positions[JOINT["LeftHand"]][2]) + float(vp.positions[JOINT["RightHand"]][2]))
+    poses["vault_box"] = translate(vp, (0.0, 0.0, PARKOUR_BOX_Z - hand_z))
+    va = poses["vault_apex"]
+    poses["vault_apex"] = translate(va, (0.0, 0.0, PARKOUR_BOX_Z + 0.05 - float(va.positions[0][2])))
+    poses["stand_land"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, PARKOUR_LAND_Z))
+    poses["stand_end"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, PARKOUR_END_Z))
     poses.update(build_targets(rest, poses))
     return poses
 
@@ -878,10 +911,6 @@ def build_targets(rest, poses):
                   (2 * SIT_DOWN_FRAMES, poses["sit"])]
     for i, pose in enumerate(sample_key_poses(rest, sit_down_a, SIT_DOWN_FRAMES)):
         out[f"to_sit_a_{i}"] = pose
-    # Standing up at chair A: the lean pose (the anchor), then stand_at_a three frames later.
-    stand_up_a = [(0, poses["lean"]), (WINDOW - 1, poses["stand_at_a"])]
-    for i, pose in enumerate(sample_key_poses(rest, stand_up_a, 0)):
-        out[f"to_stand_a_{i}"] = pose
     # The side step to chair B: our own walk cycle at the frame the left foot lands with the
     # weight between the feet, four frames from there, facing SIDE_STEP_HEADING.
     clip = source_clip_poses(rest)
@@ -889,14 +918,28 @@ def build_targets(rest, poses):
                              SIDE_STEP_HEADING, SIDE_STEP_ROOT)
     for i, pose in enumerate(side_step):
         out[f"side_step_{i}"] = pose
+    # Standing up at chair A: the anchor is stand_at_a; the next three poses start the side step.
+    stand_up_a = [(0, poses["stand_at_a"]), (SIT_DOWN_FRAMES, side_step[0])]
+    for i, pose in enumerate(sample_key_poses(rest, stand_up_a, 0)):
+        out[f"to_stand_a_{i}"] = pose
     # At chair B: stand_at_b -> lean_b -> sit_moved, SIT_DOWN_FRAMES per key.  The stand window
     # is the sequence at frame 0, the sit window the same sequence at frame SIT_DOWN_FRAMES.
     sit_down_b = [(0, poses["stand_at_b"]), (SIT_DOWN_FRAMES, poses["lean_b"]),
                   (2 * SIT_DOWN_FRAMES, poses["sit_moved"])]
-    for i, pose in enumerate(sample_key_poses(rest, sit_down_b, 0)):
+    stand_b_keys = [(0, poses["stand_at_b"]), (6, poses["lean_b"]), (12, poses["sit_moved"])]
+    for i, pose in enumerate(sample_key_poses(rest, stand_b_keys, 0)):
         out[f"stand_at_b_{i}"] = pose
     for i, pose in enumerate(sample_key_poses(rest, sit_down_b, SIT_DOWN_FRAMES)):
         out[f"to_sit_b_{i}"] = pose
+    # Parkour: four-frame walk windows along +Z, and the duck entry / duck under windows
+    # (the duck pose advanced 0.03 m per pose, 0.9 m/s).
+    walk = source_clip_poses(rest)[SIDE_STEP_FRAME:SIDE_STEP_FRAME + WINDOW]
+    for name, z in PARKOUR_WALKS:
+        for i, pose in enumerate(place_window(rest, walk, 0.0, (0.0, z))):
+            out[f"{name}_{i}"] = pose
+    for name, z in (("duck_entry", 1.45), ("duck_under", 2.55)):
+        for i in range(WINDOW):
+            out[f"{name}_{i}"] = translate(poses["duck_bar"], (0.0, 0.0, z - PARKOUR_BAR_Z + i * 0.03))
     return out
 
 
@@ -932,16 +975,23 @@ def build_clips(poses):
                 {"name": "side_step", "context": None, "targets": window("side_step"), "early": 6},
                 {"name": "stand_at_b", "context": None, "targets": window("stand_at_b"), "early": 6},
                 {"name": "to_sit_b", "context": None, "targets": window("to_sit_b"), "early": 10},
-                {"name": "sit_moved", "context": None, "targets": ["sit_moved"], "early": 0},
+                {"name": "sit_moved", "context": None, "targets": ["sit_moved"], "early": 0, "tokens": (8, 9)},
             ],
             "phases": [],
         },
         "parkour": {
-            "description": "Parkour: duck under an obstacle, vault over a box 0.75 m ahead, then sit on a seat 1.30 m ahead; one generation per transition, chained.",
+            "description": "Parkour: walk in, duck under the bar at z 2.0, run up past the vault box at z 5.5 with a hand on its top, land and stop near z 7 (no seat).",
             "steps": [
-                {"name": "stand_to_duck", "context": stand, "targets": ["duck"]},
-                {"name": "duck_to_vault", "context": None, "targets": ["vault"]},
-                {"name": "vault_to_sit", "context": None, "targets": ["sit_ahead"]},
+                {"name": "walk_in_a", "context": stand, "targets": window("walk_in_a")},
+                {"name": "walk_in_b", "context": None, "targets": window("walk_in_b")},
+                {"name": "to_duck", "context": None, "targets": window("duck_entry")},
+                {"name": "duck_under", "context": None, "targets": window("duck_under")},
+                {"name": "run_a", "context": None, "targets": window("run_a")},
+                {"name": "run_b", "context": None, "targets": window("run_b")},
+                {"name": "run_c", "context": None, "targets": window("run_c")},
+                {"name": "vault", "context": None, "targets": ["vault_box"]},
+                {"name": "land", "context": None, "targets": ["stand_land"]},
+                {"name": "stand", "context": None, "targets": ["stand_end"]},
             ],
             "phases": [],
         },
