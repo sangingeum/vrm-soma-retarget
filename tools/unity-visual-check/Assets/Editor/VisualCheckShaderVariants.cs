@@ -65,7 +65,7 @@ namespace UnityVisualCheck.Editor
             switch (variant)
             {
                 case MToon:
-                    return "the VRM's own MToon10 materials on a world-space snapshot mesh of the baked skinned meshes under the second-round MToon look (lavender shade tint, matcap and rim off, thin dark tinted ink outlines); Standard shader for the studio floor";
+                    return "the VRM's own MToon10 materials on a world-space snapshot mesh of the baked skinned meshes under the tuned MToon look (per-class shade colours, shading toony 0.9 with a per-class shift, matcap off, a dim cool rim on hair and clothes only, thin darkened-colour ink outlines in world coordinates); Standard shader for the studio floor";
                 case Unlit:
                     return "UniGLTF/UniUnlit (main texture x base colour, no lighting) converted from each VRM material on the snapshot mesh; main texture, base colour, alpha mode/cutoff and double-sidedness carried; Standard shader for the studio floor";
                 case Standard:
@@ -75,7 +75,7 @@ namespace UnityVisualCheck.Editor
                 case LegacyDiffuse:
                     return "Unity built-in Legacy Shaders/Diffuse (Lambert) converted from each VRM material on the snapshot mesh: main texture, base colour, alpha mode/cutoff and double-sidedness carried (opaque Diffuse, Transparent/Cutout/Diffuse for cutout, Transparent/Diffuse for transparent; the legacy shaders have no double-sided variant); Standard shader for the studio floor";
                 case LilToon:
-                    return "lilToon 2.4.1 built-in pipeline shaders (lilToon / Hidden/lilToonCutout / Hidden/lilToonTransparent, or the *Outline shader of the same render mode for a solid that gets an outline) converted from each VRM material on the snapshot mesh: main texture, base colour, alpha mode/cutoff, normal map, emission and double-sidedness carried; lilToon's own shadow on with its default lavender shadow colour (0.82, 0.76, 0.85), border 0.5 and blur 0.1; lilToon's outline on with the same per-class ink and width as the MToon look (face/skin 0.5 mm, hair 0.75 mm, clothes 1.0 mm), fixed colour (outline lighting off); Standard shader for the studio floor";
+                    return "lilToon 2.4.1 built-in pipeline shaders (lilToon / Hidden/lilToonCutout / Hidden/lilToonTransparent, or the *Outline shader of the same render mode for a solid that gets an outline) converted from each VRM material on the snapshot mesh: main texture, base colour, alpha mode/cutoff, normal map, emission and double-sidedness carried; lilToon's own shadow on with its default lavender shadow colour (0.82, 0.76, 0.85), border 0.5 and blur 0.1; lilToon's outline on with the same per-class ink and width as the MToon look, fixed colour (outline lighting off); Standard shader for the studio floor";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(variant), variant, "unknown shader variant");
             }
@@ -147,9 +147,9 @@ namespace UnityVisualCheck.Editor
                         CultureInfo.InvariantCulture,
                         ", outline {0:0.00} mm ink ({1:0.00}, {2:0.00}, {3:0.00})",
                         MToonLook.OutlineWidth(outlineClass) * 1000f,
-                        MToonLook.OutlineInk(outlineClass).r,
-                        MToonLook.OutlineInk(outlineClass).g,
-                        MToonLook.OutlineInk(outlineClass).b);
+                        MToonLook.OutlineInk(source).r,
+                        MToonLook.OutlineInk(source).g,
+                        MToonLook.OutlineInk(source).b);
             }
 
             return note;
@@ -354,7 +354,7 @@ namespace UnityVisualCheck.Editor
                 // metres is divided by 0.01. Outline lighting off keeps the ink fixed.
                 material.SetInt("_UseOutline", 1);
                 material.SetFloat("_OutlineWidth", MToonLook.OutlineWidth(outlineClass) / 0.01f);
-                material.SetColor("_OutlineColor", MToonLook.OutlineInk(outlineClass));
+                material.SetColor("_OutlineColor", MToonLook.OutlineInk(source));
                 material.SetInt("_OutlineCull", 1);
                 material.SetInt("_OutlineEnableLighting", 0);
             }

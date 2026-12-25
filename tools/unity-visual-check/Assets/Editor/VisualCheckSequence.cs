@@ -37,10 +37,14 @@ namespace UnityVisualCheck.Editor
         public const float BorderMargin = 0.02f;
         public const float StripePitchTarget = 0.35f;
 
-        // Studio light intensities (the second-round look: the key light is lower so white cloth
-        // keeps its folds instead of clipping to white; the fill is unchanged).
-        public const float KeyLightIntensity = 0.8f;
+        // Studio light intensities (the tuned look: the key light sits in the 0.9-1.0 band the
+        // look list asks for, near-white and only slightly warm, so white cloth keeps its folds;
+        // the fill is unchanged).
+        public const float KeyLightIntensity = 0.95f;
         public const float FillLightIntensity = 0.35f;
+
+        /// <summary>Key light colour: near-white, slightly warm.</summary>
+        public static readonly Color KeyLightColor = new Color(1.0f, 0.97f, 0.92f, 1f);
 
         /// <summary>Direction from the camera target towards the camera (front-right three-quarter view).</summary>
         public static readonly Vector3 CameraDirection = new Vector3(0.80f, 0.10f, 0.60f).normalized;
@@ -91,7 +95,10 @@ namespace UnityVisualCheck.Editor
             }
 
             Directory.CreateDirectory(outputDirectory);
-            Console.WriteLine("shader variant: " + shaderVariant);
+            var outlines = !options.TryGetValue("-vcOutlines", out var outlinesOption)
+                || !string.Equals(outlinesOption, "off", StringComparison.OrdinalIgnoreCase);
+            MToonLook.OutlinesEnabled = outlines;
+            Console.WriteLine("shader variant: " + shaderVariant + (outlines ? string.Empty : " (outlines off)"));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -112,6 +119,13 @@ namespace UnityVisualCheck.Editor
             if (linear)
             {
                 PlayerSettings.colorSpace = ColorSpace.Linear;
+            }
+
+            Console.WriteLine("colour space: " + PlayerSettings.colorSpace);
+            if (PlayerSettings.colorSpace != ColorSpace.Linear)
+            {
+                Console.WriteLine("colour space is " + PlayerSettings.colorSpace + "; the demo look is tuned in linear colour space and requires ColorSpace.Linear");
+                return 2;
             }
 
             ConfigureQuality(shadows);
@@ -158,7 +172,7 @@ namespace UnityVisualCheck.Editor
                 colorSpace = PlayerSettings.colorSpace.ToString(),
                 imageWidth = width,
                 imageHeight = height,
-                antiAliasing = 4,
+                antiAliasing = QualitySettings.antiAliasing,
                 fps = first.fps,
                 frameCount = first.frameCount,
                 every = every,
@@ -172,8 +186,8 @@ namespace UnityVisualCheck.Editor
                     CameraDirection.z,
                     CameraDistance),
                 lighting = shadows
-                    ? string.Format(CultureInfo.InvariantCulture, "key directional light with soft shadows (strength 0.55, intensity {0:0.00}) and a cool fill directional light without shadows (intensity {1:0.00}); trilight ambient", KeyLightIntensity, FillLightIntensity)
-                    : string.Format(CultureInfo.InvariantCulture, "key and fill directional lights without shadows (intensities {0:0.00} and {1:0.00}); trilight ambient", KeyLightIntensity, FillLightIntensity),
+                    ? string.Format(CultureInfo.InvariantCulture, "key directional light with soft shadows (strength 0.55, colour ({0:0.00}, {1:0.00}, {2:0.00}), intensity {3:0.00}) and a cool fill directional light without shadows (intensity {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity)
+                    : string.Format(CultureInfo.InvariantCulture, "key and fill directional lights without shadows (key colour ({0:0.00}, {1:0.00}, {2:0.00}), intensities {3:0.00} and {4:0.00}); trilight ambient", KeyLightColor.r, KeyLightColor.g, KeyLightColor.b, KeyLightIntensity, FillLightIntensity),
                 shaderVariant = shaderVariant,
                 materials = ShaderVariants.Describe(shaderVariant),
                 mtoonLook = shaderVariant == ShaderVariants.MToon ? MToonLook.DescribePolicy() : string.Empty,
@@ -181,6 +195,7 @@ namespace UnityVisualCheck.Editor
                     ? "flat floor with darker stripe bands whose pitch divides the clip's travel (the stripe pattern repeats at the loop point)"
                     : "plain flat floor",
                 shadowQuality = shadows ? "soft directional shadows" : "off",
+                outlines = outlines,
                 characters = characters.ToArray(),
                 failures = failures.ToArray(),
             };
@@ -209,7 +224,9 @@ namespace UnityVisualCheck.Editor
             QualitySettings.shadowDistance = 12f;
             QualitySettings.shadowCascades = 1;
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
-            QualitySettings.antiAliasing = 0;
+            // Project Settings > Quality > Anti Aliasing: 4x, so the quality level agrees with the
+            // render target's own MSAA sample count (the camera allows MSAA).
+            QualitySettings.antiAliasing = 4;
         }
 
         private static void ConfigureLook(VisualCheckStage stage, bool shadows)
@@ -228,7 +245,7 @@ namespace UnityVisualCheck.Editor
             if (key != null)
             {
                 var light = key.GetComponent<Light>();
-                light.color = new Color(1.0f, 0.96f, 0.89f);
+                light.color = KeyLightColor;
                 light.intensity = KeyLightIntensity;
                 light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
                 light.shadowStrength = 0.55f;
@@ -505,6 +522,11 @@ namespace UnityVisualCheck.Editor
                             snapshots.Add(snapshot);
                         }
 
+                        if (frame == 0 && shaderVariant == ShaderVariants.MToon)
+                        {
+                            MeasureFaceShading(report, renderers, worldMeshes);
+                        }
+
                         if (frameMargin < report.minViewportMargin)
                         {
                             report.minViewportMargin = frameMargin;
@@ -616,7 +638,7 @@ namespace UnityVisualCheck.Editor
 
                 Console.WriteLine(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0}: {1} frames, travel {2:0.000} m, {3}, mesh min y {4:0.00000} m @ frame {5}, viewport margin min {6:0.000} @ frame {7} (x {8:0.000}..{9:0.000}, y {10:0.000}..{11:0.000}), frame 0 character pixels {12}, magenta {13}, mean frame delta {14:0.000}",
+                    "{0}: {1} frames, travel {2:0.000} m, {3}, mesh min y {4:0.00000} m @ frame {5}, viewport margin min {6:0.000} @ frame {7} (x {8:0.000}..{9:0.000}, y {10:0.000}..{11:0.000}), frame 0 character pixels {12}, magenta {13}, mean frame delta {14:0.000}, face/skin corners {15}, in shade {16:0.0}% (previous shading {17:0.0}%), mean shade {18:0.000} (previous {19:0.000})",
                     characterName,
                     renderedFrames,
                     travel,
@@ -631,7 +653,12 @@ namespace UnityVisualCheck.Editor
                     report.viewportMaxY,
                     report.characterPixelsFrame0,
                     report.magentaPixels,
-                    report.meanFrameDelta));
+                    report.meanFrameDelta,
+                    report.faceSkinCorners,
+                    report.faceSkinShadedShareTuned * 100f,
+                    report.faceSkinShadedSharePrevious * 100f,
+                    report.faceSkinMeanShadeTuned,
+                    report.faceSkinMeanShadePrevious));
             }
             finally
             {
@@ -649,6 +676,91 @@ namespace UnityVisualCheck.Editor
             }
 
             return report;
+        }
+
+        /// <summary>
+        /// Measures how much of the face / skin surface sits on the shade side of the MToon terminator
+        /// under the tuned shading and under each material's own toony / shift (the previous round's
+        /// shading). Every triangle corner of a face / skin sub-mesh in the face band (the top 0.22 m of
+        /// the figure) is evaluated with the forward-base
+        /// shade term mtoon_linearstep(-1 + toony, 1 - toony, dotNL + shift) against the key light; the
+        /// corner counts as in shade when the term is below 0.5. The shading shift texture and the
+        /// cast shadow are not part of this measure.
+        /// </summary>
+        private static void MeasureFaceShading(SequenceCharacterReport report, SkinnedMeshRenderer[] renderers, List<Mesh> worldMeshes)
+        {
+            var key = GameObject.Find("KeyLight");
+            if (key == null)
+            {
+                return;
+            }
+
+            var toLight = -key.transform.forward;
+            var top = float.NegativeInfinity;
+            foreach (var worldMesh in worldMeshes)
+            {
+                foreach (var vertex in worldMesh.vertices)
+                {
+                    top = Mathf.Max(top, vertex.y);
+                }
+            }
+
+            // The face band: the top 0.22 m of the figure (about one head).
+            var faceFloor = top - 0.22f;
+            var tunedInShade = 0;
+            var previousInShade = 0;
+            var corners = 0;
+            var tunedSum = 0.0;
+            var previousSum = 0.0;
+            for (var r = 0; r < renderers.Length && r < worldMeshes.Count; r++)
+            {
+                var mesh = worldMeshes[r];
+                var normals = mesh.normals;
+                var vertices = mesh.vertices;
+                var materials = renderers[r].sharedMaterials;
+                var subMeshCount = Mathf.Min(mesh.subMeshCount, materials.Length);
+                for (var sub = 0; sub < subMeshCount; sub++)
+                {
+                    var source = materials[sub];
+                    if (source == null || MToonLook.Classify(source) != MToonLook.OutlineClass.FaceSkin)
+                    {
+                        continue;
+                    }
+
+                    var tunedShift = MToonLook.ShadingShift(MToonLook.ClassifyShade(source));
+                    var sourceToony = source.HasProperty("_ShadingToonyFactor") ? source.GetFloat("_ShadingToonyFactor") : MToonLook.ShadingToony;
+                    var sourceShift = source.HasProperty("_ShadingShiftFactor") ? source.GetFloat("_ShadingShiftFactor") : 0f;
+                    foreach (var index in mesh.GetTriangles(sub))
+                    {
+                        if (index < 0 || index >= normals.Length || index >= vertices.Length || vertices[index].y < faceFloor)
+                        {
+                            continue;
+                        }
+
+                        var dotNL = Vector3.Dot(normals[index], toLight);
+                        var tuned = MToonLook.ShadeFactor(dotNL, MToonLook.ShadingToony, tunedShift);
+                        var previous = MToonLook.ShadeFactor(dotNL, sourceToony, sourceShift);
+                        corners++;
+                        tunedSum += tuned;
+                        previousSum += previous;
+                        if (tuned < 0.5f)
+                        {
+                            tunedInShade++;
+                        }
+
+                        if (previous < 0.5f)
+                        {
+                            previousInShade++;
+                        }
+                    }
+                }
+            }
+
+            report.faceSkinCorners = corners;
+            report.faceSkinShadedShareTuned = corners > 0 ? (float)tunedInShade / corners : 0f;
+            report.faceSkinShadedSharePrevious = corners > 0 ? (float)previousInShade / corners : 0f;
+            report.faceSkinMeanShadeTuned = corners > 0 ? (float)(tunedSum / corners) : 0f;
+            report.faceSkinMeanShadePrevious = corners > 0 ? (float)(previousSum / corners) : 0f;
         }
 
         private static int ParseInt(Dictionary<string, string> options, string name, int fallback)
@@ -696,6 +808,11 @@ namespace UnityVisualCheck.Editor
         public int meshMinYFrame;
         public long magentaPixels;
         public float meanFrameDelta;
+        public int faceSkinCorners;
+        public float faceSkinShadedShareTuned;
+        public float faceSkinShadedSharePrevious;
+        public float faceSkinMeanShadeTuned;
+        public float faceSkinMeanShadePrevious;
     }
 
     [Serializable]
@@ -720,6 +837,7 @@ namespace UnityVisualCheck.Editor
         public string mtoonLook;
         public string floor;
         public string shadowQuality;
+        public bool outlines;
         public SequenceCharacterReport[] characters;
         public string[] failures;
     }
