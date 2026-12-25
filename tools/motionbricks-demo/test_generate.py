@@ -195,12 +195,13 @@ class LeanPoseTests(GeneratorTestCase):
 
     def test_lean_pose_hips_flat_feet_and_planted_ankles(self):
         lean = self.poses["lean"]
-        self.assertAlmostEqual(float(lean.positions[g.JOINT["Hips"]][1]), 0.58, delta=0.005)
+        self.assertAlmostEqual(float(lean.positions[g.JOINT["Hips"]][1]), 0.662, delta=0.005)
         for side in ("Left", "Right"):
             foot = g.JOINT[side + "Foot"]
             self.assertLess(g.rotation_angle_deg(lean.rotations[foot], self.rest.O[foot]), 0.05)
         for j in g.FOOT_JOINTS:
-            self.assertAlmostEqual(float(lean.positions[j][1]), float(self.rest.P[j][1]), delta=0.002)
+            # The lean pose sits on a 1 cm lift so the shorter ankles do not dip below their rest height.
+            self.assertAlmostEqual(float(lean.positions[j][1]), float(self.rest.P[j][1]) + 0.01, delta=0.002)
         for side in ("Left", "Right"):
             ankle = g.JOINT[side + "Foot"]
             self.assertAlmostEqual(float(lean.positions[ankle][2]),
@@ -219,8 +220,8 @@ class LeanPoseTests(GeneratorTestCase):
         sit = self.poses["sit"]
         left = sit.positions[g.JOINT["LeftHand"]]
         right = sit.positions[g.JOINT["RightHand"]]
-        np.testing.assert_allclose(left, (0.18, 0.61, 0.01), atol=0.02)
-        np.testing.assert_allclose(right, (-0.18, 0.61, 0.01), atol=0.02)
+        np.testing.assert_allclose(left, (0.18, 0.749, 0.01), atol=0.02)
+        np.testing.assert_allclose(right, (-0.18, 0.749, 0.01), atol=0.02)
         hip = sit.positions[g.JOINT["LeftLeg"]]
         knee = sit.positions[g.JOINT["LeftShin"]]
         along = (left[2] - hip[2]) / (knee[2] - hip[2])
@@ -265,7 +266,7 @@ class MovingChairPlanTests(GeneratorTestCase):
         r = self.root_offset(self.poses["to_sit_a_0"])
         self.assertAlmostEqual(float(r[0]), 0.0, delta=0.01)
         self.assertAlmostEqual(float(r[2]), -0.07, delta=0.01)
-        self.assertAlmostEqual(float(r[1]), -0.435, delta=0.01)
+        self.assertAlmostEqual(float(r[1]), -0.351, delta=0.01)
         r = self.root_offset(self.poses["sit"])
         np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, -0.28), atol=1e-3)
         r = self.root_offset(self.poses["to_stand_a_0"])

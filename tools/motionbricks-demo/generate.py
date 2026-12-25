@@ -669,31 +669,29 @@ def pose_table():
         },
     }
     table["sit"] = {
-        "xz": (0.0, -0.28), "ground": True,
-        "labels": "chair sit: hips lowered and back, thighs horizontal, shins vertical, hands on thighs",
+        "xz": (0.0, -0.28), "ground": True, "lift": 0.03,
+        "labels": "chair sit: hips lowered and back, thighs sloping 15 deg down, shins vertical, feet flat, hands on thighs",
         "spec": {
             **spine(lean=7, neck=-3, head=-2),
-            **leg("L", hip=90, knee=90, ankle=2), **leg("R", hip=90, knee=90, ankle=2),
+            **leg("L", hip=75, knee=75, ankle=2), **leg("R", hip=75, knee=75, ankle=2),
             **arms_on_thighs(),
         },
     }
     table["lean"] = {
-        "xz": (0.0, 0.0), "ground": True,
-        "labels": "lean: Hips +24 deg about X, spine lean 36, hip 110, knee 110, ankle 24; feet flat, "
-                  "hips at 0.58 m, centre of mass about 5 cm behind the heels (placed by build_poses)",
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.01,
         "spec": {
             "Hips": rot_axis((1, 0, 0), 24),
             **spine(lean=36),
-            **leg("L", hip=110, knee=110, ankle=24), **leg("R", hip=110, knee=110, ankle=24),
+            **leg("L", hip=100, knee=100, ankle=24), **leg("R", hip=100, knee=100, ankle=24),
             **arms_on_thighs(),
         },
     }
     table["duck"] = {
-        "xz": (0.0, 0.0), "ground": True,
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.02,
         "labels": "deep crouch: knees ~125 deg, torso leaned forward, arms forward",
         "spec": {
             **spine(lean=42, neck=-18, head=-14),
-            **leg("L", hip=92, knee=125, ankle=36), **leg("R", hip=92, knee=125, ankle=36),
+            **leg("L", hip=77, knee=110, ankle=36), **leg("R", hip=77, knee=110, ankle=36),
             "LeftArm": arm_l(down=62, forward=42), "RightArm": arm_r(down=62, forward=42),
             "LeftForeArm": forearm_l(40), "RightForeArm": forearm_r(40),
         },
@@ -813,7 +811,7 @@ def build_poses(rest):
         xz = entry["xz"]
         if entry.get("ground", False):
             pose = pose_from_normalized(rest, entry["spec"], (xz[0], 0.0, xz[1]))
-            pose = translate(pose, (0.0, ground_shift(rest, pose), 0.0))
+            pose = translate(pose, (0.0, ground_shift(rest, pose) + entry.get("lift", 0.0), 0.0))
         else:
             pose = pose_from_normalized(rest, entry["spec"], (xz[0], entry.get("y", 0.0), xz[1]))
         poses[name] = pose

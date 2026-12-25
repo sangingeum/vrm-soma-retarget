@@ -3,9 +3,105 @@
   "description": "Primitive props for the parkour course: a duck bar on two posts at z 2.0, a vault box at z 5.5 (0.3 m deep, 0.8 m high, 1.2 m wide). The bar lower edge is set from the ducked head height of every character (the tallest head relative to hip height sets it); no seat. Visual props only: no contact simulation and no claim of real furniture.",
   "units": "metres, clip model space (glTF right-handed: +Y up, +Z forward); the renderer scales the boxes by each character root scale around the character rest hips and mirrors x into Unity",
   "props": [
-    {"name": "duck_bar", "size": [1.2, 0.15, 0.1], "position": [0.0, 1.555, 2.0], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 418, "color": [0.72, 0.62, 0.42]},
-    {"name": "duck_post_l", "size": [0.06, 1.48, 0.06], "position": [-0.57, 0.74, 2.0], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 418, "color": [0.36, 0.35, 0.34]},
-    {"name": "duck_post_r", "size": [0.06, 1.48, 0.06], "position": [0.57, 0.74, 2.0], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 418, "color": [0.36, 0.35, 0.34]},
-    {"name": "vault_box", "size": [1.2, 0.8, 0.3], "position": [0.0, 0.4, 5.5], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 418, "color": [0.54, 0.50, 0.45]}
+    {
+      "name": "duck_bar",
+      "size": [
+        1.2,
+        0.15,
+        0.1
+      ],
+      "position": [
+        0.0,
+        1.665,
+        2.0
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 410,
+      "color": [
+        0.72,
+        0.62,
+        0.42
+      ]
+    },
+    {
+      "name": "duck_post_l",
+      "size": [
+        0.06,
+        1.59,
+        0.06
+      ],
+      "position": [
+        -0.57,
+        0.795,
+        2.0
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 410,
+      "color": [
+        0.36,
+        0.35,
+        0.34
+      ]
+    },
+    {
+      "name": "duck_post_r",
+      "size": [
+        0.06,
+        1.59,
+        0.06
+      ],
+      "position": [
+        0.57,
+        0.795,
+        2.0
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 410,
+      "color": [
+        0.36,
+        0.35,
+        0.34
+      ]
+    },
+    {
+      "name": "vault_box",
+      "size": [
+        1.2,
+        0.8,
+        0.3
+      ],
+      "position": [
+        0.0,
+        0.4,
+        5.5
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 410,
+      "color": [
+        0.54,
+        0.5,
+        0.45
+      ]
+    }
   ]
 }

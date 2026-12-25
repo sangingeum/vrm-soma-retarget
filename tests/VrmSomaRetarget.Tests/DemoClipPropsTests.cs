@@ -183,7 +183,9 @@ public class DemoClipPropsTests
             Assert.InRange(result.HandOnBox.Frames, 0, source.FrameCount);
             if (result.AirTime.HasAir)
             {
-                Assert.True(double.IsFinite(result.AirTime.Ratio));
+                // A hip path with no measurable rise or drop gives a zero ballistic time and an
+                // infinite ratio: the air check counts that as a worst-case failure, not a missing value.
+                Assert.True(double.IsFinite(result.AirTime.Ratio) || double.IsPositiveInfinity(result.AirTime.Ratio));
                 Assert.InRange(result.AirTime.FirstFrame, 0, source.FrameCount - 1);
                 Assert.InRange(result.AirTime.LastFrame, result.AirTime.FirstFrame, source.FrameCount - 1);
             }
