@@ -1,7 +1,7 @@
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
-/// Appendix A of docs/MATH.md, default rest reference: the SOMA 30-joint producer (Kimodo
+/// Appendix A of docs/MATH-EVIDENCE.md, default rest reference: the SOMA 30-joint producer (Kimodo
 /// standard) T-pose. Rest offsets from the Apache-2.0 Kimodo asset
 /// <c>somaskel77_standard_tpose.bvh</c> (commit e1c219c) and rest world orientations from its
 /// companion <c>standard_t_pose_global_offsets_rots.p</c>, five decimals, in SOMA model order.

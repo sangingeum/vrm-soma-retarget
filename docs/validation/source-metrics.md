@@ -94,7 +94,7 @@ The within-rig round trip of the A-pose result still passes the old bars (rotati
 is the gap the source-relative metric closes. This case is measured on the raw A-pose skeleton, bypassing
 the adapter: the adapter re-poses a limb segment that rests more than 10 degrees from the T-pose before
 any transfer (MATH section 5.4), and the same synthetic rig read through VrmAdapter reaches 0.101 deg
-(arm) after normalisation (MATH section 12.5 T5(d)).
+(arm) after normalisation (MATH-EVIDENCE section 12.5 T5(d)).
 
 ## Reproducing [NUM]
 

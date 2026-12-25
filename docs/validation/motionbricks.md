@@ -157,7 +157,7 @@ adapter's own input features to 4.3e-7 maximum component.
 The 87-value position block holds the 29 non-root joint positions relative to the root ground.
 
 **Bone lengths are not constant in the model's position block.** Against the SOMA rest lengths
-of Appendix A, over 29 bones × 56 frames: max |relative deviation| 2.565e-1 (frame 55,
+of MATH-EVIDENCE Appendix A, over 29 bones × 56 frames: max |relative deviation| 2.565e-1 (frame 55,
 LeftHandMiddleEnd), mean 3.564e-2, p95 1.400e-1; all 29 bones exceed the 1e-4 bone-length bar;
 the largest spread of one bone across frames is 4.133e-2 m (RightHandMiddleEnd).
 

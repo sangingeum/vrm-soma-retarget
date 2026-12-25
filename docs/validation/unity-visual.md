@@ -194,7 +194,7 @@ the rest pose.)
 0.131.4, the clip this library retargets lands the humanoid bones within 4.9e-7 … 2.6e-6 m of the
 library's own forward kinematics on every frame, and the applied pose delta equals the exported one
 to the report's 1e-4° printing resolution. The loaded rigs' rest poses match the canonical rest
-to ≤ 3.8e-7 m; the skinned-mesh rest minimum matches MATH §11.1's accessor numbers to 0.1 mm. The
+to ≤ 3.8e-7 m; the skinned-mesh rest minimum matches MATH-EVIDENCE §11.1's accessor numbers to 0.1 mm. The
 planted feet hold their rest height to the printed 1e-5 m, the mesh dips below zero only in the
 frames the clip's root dip asks for, and all 15 captures carry the character (29 281 … 45 456
 character pixels) with no border clipping and no missing-material pixels.

@@ -145,7 +145,7 @@ Root path: x -0.026..0.011, y -0.527..0.165, z -0.017..1.026.
 and 30 global rotations in model space as 6D pairs (first two columns of `R(j)`). The keyframe
 format stores the rest-normalised rotation `N(j)` in the SOMA rest-world frame (MATH E6/E8) and a
 root offset from the hips rest position. With `O(j)` the SOMA rest-pose world orientation
-(Appendix A, the same data `SomaAdapter` carries):
+(MATH-EVIDENCE Appendix A, the same data `SomaAdapter` carries):
 
 ```
 Delta(j) = R(j) O(j)^T                 (world orientation delta, I at rest)

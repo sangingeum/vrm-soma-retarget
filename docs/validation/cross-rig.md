@@ -9,7 +9,7 @@ positions and 30 global rotations) → `SomaAdapter.ToRotation6D` / `FromRotatio
 VRM skeleton.
 
 The pose set of every source is three rest-normalized poses authored in VRM semantics:
-the worked arm pose (`TestPoses.WorkedVrmPose`, Appendix C), the moderate full-body
+the worked arm pose (`TestPoses.WorkedVrmPose`, MATH-EVIDENCE Appendix C), the moderate full-body
 pose (`TestPoses.ModerateVrmPose`, root displacement (0.06, −0.03, 0.10) m) and a
 seeded random pose applied to every mapped joint the source has (`RandomRotations`, seed
 20261225, root displacement (0.12, −0.02, 0.08) m); joints a sparse fixture lacks stay at

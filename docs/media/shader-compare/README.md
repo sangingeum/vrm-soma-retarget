@@ -34,7 +34,7 @@ pixels below the head band) the range is 5.9 (second round: 5.1) and the clipped
 
 | Variant | Shader | What was mapped | Files | Trade-off |
 | --- | --- | --- | --- | --- |
-| `mtoon` (baseline) | `VRM10/MToon10` - the VRM's own materials with the tuned MToon look | no conversion; the look sets the shade colour per material class, shading toony 0.90 with a per-class shift, matcap off, a cool rim on hair and clothes, and thin world-coordinate ink outlines derived from each material's shade colour (see "The MToon look" below) | `still-mtoon.png`, `demo-walk-mtoon.gif` | the avatars' designed look with a crisp anime terminator, a class-tinted shadow side (peach-pink skin, lavender-blue white cloth, darker hair), a cool silhouette rim and thin darkened-colour ink outlines |
+| `mtoon` (baseline) | `VRM10/MToon10` - the VRM's own materials with the tuned MToon look | no conversion; the look sets the shade colour per material class, shading toony 0.90 with a per-class shift, matcap off, a cool rim on hair and clothes, and thin world-coordinate ink outlines derived from each material's shade colour (see "The MToon look" below) | `still-mtoon.png`; the walk loop is [`docs/media/demo-walk.gif`](../demo-walk.gif) (the README demo GIF is this variant) | the avatars' designed look with a crisp anime terminator, a class-tinted shadow side (peach-pink skin, lavender-blue white cloth, darker hair), a cool silhouette rim and thin darkened-colour ink outlines |
 | `liltoon` | lilToon 2.4.1 built-in pipeline shaders: `lilToon`, `Hidden/lilToonCutout`, `Hidden/lilToonTransparent`, and the `*Outline` shader of the same render mode for a solid | `_MainTex`, `_Color`, `_Cutoff`, `_Cull`, `_UseBumpMap` / `_BumpMap` / `_BumpScale`, emission if non-black; lilToon's own shadow on with its default lavender shadow colour (0.82, 0.76, 0.85), border 0.5, blur 0.1, and its outline at the same per-class ink and width as the MToon look | `still-liltoon.png`, `demo-walk-liltoon.gif` | a toon shader designed for the same job: soft lavender shadow, a clean highlight and thin outlines; its shadow multiplies the albedo instead of replacing it, so shadows read lighter than the MToon ones (same mean frame luminance) |
 | `unlit` | `UniGLTF/UniUnlit` (from the UniVRM package) | `_MainTex`, `_Color`, `_Cutoff`, alpha mode (opaque / cutout / transparent), double-sidedness | `still-unlit.png`, `demo-walk-unlit.gif` | raw albedo with no shading or self-shadow at all: the brightest and most saturated read, but the character looks pasted on the floor |
 | `standard` | Unity built-in Standard (PBR), smoothness 0.25 | `_MainTex`, `_Color`, real `_BumpMap` / `_BumpScale` if present, metallic 0, smoothness 0.25, emission if non-black, alpha mode (opaque / cutout / transparent, `_ALPHATEST_ON` or Fade `_ALPHABLEND_ON`), `_Cutoff`, double-sidedness (`_Cull`), render queue; reflections off (the studio has no probe) | `still-standard.png`, `demo-walk-standard.gif` | realistic lit shading with a proper contact shadow, but the textures were painted for toon: shaded surfaces (thighs, under the hair, the far side) drop much darker and the face loses its clean flat read |
@@ -157,7 +157,8 @@ and not treated as a normal map.
 at frame 22 of the clip - a mid-stride contact pose - cropped to the same 720 x 1080 window per
 character that the README poster uses and scaled to 1920 x 960. `demo-walk-<variant>.gif` is the
 full 3.0 s three-up loop at 960 x 480, 30 fps, 90 frames, encoded from the same frames with the
-same ffmpeg command as `docs/media/demo-walk.gif`.
+same ffmpeg command as `docs/media/demo-walk.gif`; the `mtoon` loop is not duplicated here — it is
+that README GIF ([`docs/media/demo-walk.gif`](../demo-walk.gif)), byte for byte.
 
 ## What was skipped
 

@@ -105,7 +105,7 @@ optional identity backends (SMPL, MANO) are not redistributed by SOMA-X and are 
 **What the Kimodo licence allows.** Kimodo is Apache-2.0. We carry the 30-joint subset of its
 standard T-pose skeleton asset (rest offsets and world orientations) as the default SOMA rest
 reference in `SomaAdapter`, restated as data with the source commit and SHA-256 recorded in
-MATH §1 and Appendix A; no Kimodo code and none of its demo motions are vendored here.
+MATH-EVIDENCE §1 and Appendix A; no Kimodo code and none of its demo motions are vendored here.
 
 **What another VRM of a different shape could be.** The fixture set spans 1.42 m to 1.92 m across
 both VRM versions: the home-made pair covers a synthetic sparse rig and a deliberately
@@ -390,7 +390,7 @@ documented:
   The hierarchy is `Hips → Spine1 → Spine2 → Chest → Neck1 → Neck2 →
   Head`, `Chest → LeftShoulder → LeftArm → LeftForeArm → LeftHand`, `Hips → LeftLeg → LeftShin
   → LeftFoot → LeftToeBase`, mirrored right; `Jaw`, `LeftEye`, `RightEye` are children of
-  `Head`. Both rest references are restated as data in our own adapter (MATH Appendix A.1 and
+  `Head`. Both rest references are restated as data in our own adapter (MATH-EVIDENCE Appendix A.1 and
   A.2); their bone lengths agree to 0.0084 mm except the middle-finger end markers (0.17 mm).
 - **Out**: the same two arrays, written from a canonical `Pose` on the SOMA skeleton: world
   rotations (or world deltas for `TposeRelative`) to 6D columns, joint positions from forward
@@ -439,7 +439,7 @@ The local-frame form `A_t = L_t L_s⁻¹ A_s` (the delta expressed in the bone's
 equal to this only when the two rigs' rest frames commute (`K δ = δ K`) and is off by tens of
 degrees between VRM and SOMA (MATH §5.3); it is not used. **The order of multiplication is the
 whole content of the formula.** The test suite pins the convention with a known-answer test
-(MATH §12.5 T5(b)): a single root bone with source rest identity and source local rotation
+(MATH-EVIDENCE §12.5 T5(b)): a single root bone with source rest identity and source local rotation
 `A_s = Rx(90°)` on a target whose rest is `Rz(90°)` gives `A_t = Rx(90°)·Rz(90°)` — world delta
 `Rx(90°)` — not `Rz(90°)·Rx(90°)`. Quaternions are normalized; the single-pose core leaves each
 quaternion's sign free. Sign continuity between consecutive clip frames is implemented by the
@@ -503,7 +503,7 @@ asserts a bar rather than an identity.
 re-encoding on the same rig. They are **invertibility and consistency regression tests, not
 evidence of retarget quality**: a SOMA pose transferred onto a rig whose rest arms hang 45°
 down is off by 45° in every pose and still passes all of them with a round-trip error below
-0.00001° (MATH §11.7).
+0.00001° (MATH-EVIDENCE §11.7).
 
 | Metric | Definition | Unit | v0.1 pass bar |
 | --- | --- | --- | --- |
@@ -515,7 +515,7 @@ down is off by 45° in every pose and still passes all of them with a round-trip
 | Rest-pose identity | Retargeting a rest pose to another rig and back returns the rest pose | degrees | ≤ 1e-3° |
 
 **Source-relative metrics.** The second group compares the target pose with the **source** pose
-across rigs (MATH §11.7, measured report in
+across rigs (MATH-EVIDENCE §11.7, measured report in
 [`docs/validation/source-metrics.md`](validation/source-metrics.md)). They are the metrics that
 can see a uniformly wrong retarget.
 
@@ -650,11 +650,11 @@ samples are redistributed under the VRM Public License 1.0 with their required c
 versions. A public character of a genuinely different shape is still owed as a contribution. The cross-rig
 transfer matrix over every ordered pair of the seven fixtures, with the measured fixture
 differences and rest-orientation variety, is in
-[`docs/validation/cross-rig.md`](validation/cross-rig.md) (mathematics document §11.6). The SOMA
+[`docs/validation/cross-rig.md`](validation/cross-rig.md) (MATH-EVIDENCE §11.6). The SOMA
 feature tensor conventions were checked against one real inference request of the public
 MotionBricks SOMA ONNX model — layout, joint order, root/heading/6D conventions, positions and
 contacts, with the measured differences — in
-[`docs/validation/motionbricks.md`](validation/motionbricks.md) (mathematics document §11.0);
+[`docs/validation/motionbricks.md`](validation/motionbricks.md) (MATH-EVIDENCE §11.0);
 the check needs onnxruntime and the model download and is not part of CI. The Unity engine
 visual check — one synthetic SOMA clip retargeted onto `Seed-san`, `humanis-default` and
 `Sakurada_Fumiriya`, applied and rendered in Unity 6000.7.0f1 with UniVRM 0.131.4, with the joint

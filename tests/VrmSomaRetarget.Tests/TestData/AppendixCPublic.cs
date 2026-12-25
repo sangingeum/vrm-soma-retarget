@@ -1,7 +1,7 @@
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
-/// Appendix C of docs/MATH.md: the worked pose numbers (T4) on the public VRM 1.0
+/// Appendix C of docs/MATH-EVIDENCE.md: the worked pose numbers (T4) on the public VRM 1.0
 /// fixture VRM1_Constraint_Twist_Sample.vrm (the humanis-default numbers are in AppendixC): N(leftUpperArm) = Rz(-45 deg),
 /// N(leftLowerArm) = Ry(-90 deg), identity elsewhere, root at rest.
 /// </summary>
