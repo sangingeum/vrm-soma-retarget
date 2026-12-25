@@ -3,6 +3,7 @@
   "rootNamespace": "UnityVisualCheck.Editor",
   "references": [
     "VRM10",
+    "VRM10.MToon10",
     "UniGLTF",
     "UniGLTF.Utils",
     "UniHumanoid"

@@ -8,13 +8,14 @@ namespace UnityVisualCheck.Editor
 {
     /// <summary>
     /// Material conversions for the demo sequence renderer's <c>-vcShader</c> switch. The same
-    /// snapshot mesh and the same lighting are rendered with the VRM's own MToon materials (the
-    /// baseline) or with a converted material set: UniGLTF/UniUnlit, Unity built-in Standard (PBR)
-    /// at two smoothness grades, or Legacy Shaders/Diffuse. Every conversion carries the source
-    /// material's main texture, base colour, normal map, alpha mode (opaque / cutout / transparent),
-    /// alpha cutoff, double-sidedness and render queue, so hair and lashes keep their cutout and
-    /// transparency. Sub-mesh order and count are unchanged: one converted material per source
-    /// material, in the same array order.
+    /// snapshot mesh and the same lighting are rendered with the VRM's own MToon10 materials under
+    /// the second-round MToon look (the baseline, see <see cref="MToonLook"/>) or with a converted
+    /// material set: UniGLTF/UniUnlit, Unity built-in Standard (PBR) at two smoothness grades,
+    /// Legacy Shaders/Diffuse, or lilToon (the lilToon package's built-in pipeline shaders). Every
+    /// conversion carries the source material's main texture, base colour, normal map, alpha mode
+    /// (opaque / cutout / transparent), alpha cutoff, double-sidedness and render queue, so hair
+    /// and lashes keep their cutout and transparency. Sub-mesh order and count are unchanged: one
+    /// converted material per source material, in the same array order.
     /// </summary>
     internal static class ShaderVariants
     {
@@ -23,11 +24,28 @@ namespace UnityVisualCheck.Editor
         public const string Standard = "standard";
         public const string StandardGloss = "standard-gloss";
         public const string LegacyDiffuse = "legacy-diffuse";
+        public const string LilToon = "liltoon";
 
         public const float StandardSmoothness = 0.25f;
         public const float StandardGlossSmoothness = 0.55f;
 
-        public static readonly string[] All = { MToon, Unlit, Standard, StandardGloss, LegacyDiffuse };
+        // lilToon ships one built-in pipeline shader per render mode, and the outline passes live in
+        // the *Outline shaders: the shader named "lilToon" is opaque without an outline.
+        public const string LilToonOpaqueShader = "lilToon";
+        public const string LilToonCutoutShader = "Hidden/lilToonCutout";
+        public const string LilToonTransparentShader = "Hidden/lilToonTransparent";
+        public const string LilToonOpaqueOutlineShader = "Hidden/lilToonOutline";
+        public const string LilToonCutoutOutlineShader = "Hidden/lilToonCutoutOutline";
+
+        // lilToon's own demo defaults: its shadow on with the default lavender shadow colour, border
+        // and blur, and its outline on at the same per-class ink and width as the MToon look
+        // (lilToon scales _OutlineWidth by 0.01 m, so a width in metres is divided by 0.01).
+        public const float LilToonShadowStrength = 1f;
+        public const float LilToonShadowBorder = 0.5f;
+        public const float LilToonShadowBlur = 0.1f;
+        public static readonly Color LilToonShadowColor = new Color(0.82f, 0.76f, 0.85f, 1f);
+
+        public static readonly string[] All = { MToon, Unlit, Standard, StandardGloss, LegacyDiffuse, LilToon };
 
         private enum AlphaMode
         {
@@ -47,7 +65,7 @@ namespace UnityVisualCheck.Editor
             switch (variant)
             {
                 case MToon:
-                    return "the VRM's own materials (MToon10 / MToon) on a world-space snapshot mesh of the baked skinned meshes; Standard shader for the studio floor";
+                    return "the VRM's own MToon10 materials on a world-space snapshot mesh of the baked skinned meshes under the second-round MToon look (lavender shade tint, matcap and rim off, thin dark tinted ink outlines); Standard shader for the studio floor";
                 case Unlit:
                     return "UniGLTF/UniUnlit (main texture x base colour, no lighting) converted from each VRM material on the snapshot mesh; main texture, base colour, alpha mode/cutoff and double-sidedness carried; Standard shader for the studio floor";
                 case Standard:
@@ -56,6 +74,8 @@ namespace UnityVisualCheck.Editor
                     return "Unity built-in Standard (PBR) converted from each VRM material on the snapshot mesh: main texture, base colour, normal map, metallic 0, smoothness 0.55, alpha mode/cutoff and double-sidedness carried; Standard shader for the studio floor";
                 case LegacyDiffuse:
                     return "Unity built-in Legacy Shaders/Diffuse (Lambert) converted from each VRM material on the snapshot mesh: main texture, base colour, alpha mode/cutoff and double-sidedness carried (opaque Diffuse, Transparent/Cutout/Diffuse for cutout, Transparent/Diffuse for transparent; the legacy shaders have no double-sided variant); Standard shader for the studio floor";
+                case LilToon:
+                    return "lilToon 2.4.1 built-in pipeline shaders (lilToon / Hidden/lilToonCutout / Hidden/lilToonTransparent, or the *Outline shader of the same render mode for a solid that gets an outline) converted from each VRM material on the snapshot mesh: main texture, base colour, alpha mode/cutoff, normal map, emission and double-sidedness carried; lilToon's own shadow on with its default lavender shadow colour (0.82, 0.76, 0.85), border 0.5 and blur 0.1; lilToon's outline on with the same per-class ink and width as the MToon look (face/skin 0.5 mm, hair 0.75 mm, clothes 1.0 mm), fixed colour (outline lighting off); Standard shader for the studio floor";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(variant), variant, "unknown shader variant");
             }
@@ -63,9 +83,10 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>
         /// Returns the material array for <paramref name="sources"/> under <paramref name="variant"/>,
-        /// caching one converted material per source material in <paramref name="cache"/> and recording
-        /// every created material in <paramref name="created"/> so the caller can destroy them. For the
-        /// baseline variant the source array is returned as-is (no conversion).
+        /// caching one material per source material in <paramref name="cache"/> and recording every
+        /// created material in <paramref name="created"/> so the caller can destroy them. The
+        /// baseline also gets a material per source: a copy carrying the MToon look, so the loaded
+        /// VRM asset's own materials are never modified.
         /// </summary>
         public static Material[] Convert(
             Material[] sources,
@@ -73,11 +94,6 @@ namespace UnityVisualCheck.Editor
             Dictionary<Material, Material> cache,
             List<Material> created)
         {
-            if (variant == MToon)
-            {
-                return sources;
-            }
-
             var converted = new Material[sources.Length];
             for (var i = 0; i < sources.Length; i++)
             {
@@ -105,7 +121,7 @@ namespace UnityVisualCheck.Editor
         public static string DescribeMaterial(Material source, string variant)
         {
             var info = ReadSource(source);
-            return string.Format(
+            var note = string.Format(
                 CultureInfo.InvariantCulture,
                 "{0}: {1} -> {2}; alpha {3}, cutoff {4:0.00}, {5}, main tex {6}, normal map {7}, emission {8}",
                 source.name,
@@ -117,6 +133,26 @@ namespace UnityVisualCheck.Editor
                 info.MainTex != null ? info.MainTex.name : "none",
                 info.NormalMap != null ? info.NormalMap.name : "none",
                 info.EmissionColor.maxColorComponent > 0.001f ? "on" : "off");
+            if (variant == MToon)
+            {
+                note += "; look: " + MToonLook.Describe(source);
+            }
+            else if (variant == LilToon)
+            {
+                var outlineClass = MToonLook.Classify(source);
+                note += "; lilToon shader " + LilToonShader(info.Alpha, outlineClass != MToonLook.OutlineClass.None);
+                note += outlineClass == MToonLook.OutlineClass.None
+                    ? ", no outline"
+                    : string.Format(
+                        CultureInfo.InvariantCulture,
+                        ", outline {0:0.00} mm ink ({1:0.00}, {2:0.00}, {3:0.00})",
+                        MToonLook.OutlineWidth(outlineClass) * 1000f,
+                        MToonLook.OutlineInk(outlineClass).r,
+                        MToonLook.OutlineInk(outlineClass).g,
+                        MToonLook.OutlineInk(outlineClass).b);
+            }
+
+            return note;
         }
 
         private static Material ConvertOne(Material source, string variant)
@@ -124,6 +160,8 @@ namespace UnityVisualCheck.Editor
             var info = ReadSource(source);
             switch (variant)
             {
+                case MToon:
+                    return MToonLook.Apply(source);
                 case Unlit:
                     return ConvertUnlit(source, info);
                 case Standard:
@@ -132,6 +170,8 @@ namespace UnityVisualCheck.Editor
                     return ConvertStandard(source, info, StandardGlossSmoothness, variant);
                 case LegacyDiffuse:
                     return ConvertLegacyDiffuse(source, info);
+                case LilToon:
+                    return ConvertLilToon(source, info);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(variant), variant, "unknown shader variant");
             }
@@ -281,6 +321,65 @@ namespace UnityVisualCheck.Editor
                 ? (int)RenderQueue.Geometry
                 : info.Alpha == AlphaMode.Cutout ? (int)RenderQueue.AlphaTest : (int)RenderQueue.Transparent;
             return material;
+        }
+
+        private static Material ConvertLilToon(Material source, SourceInfo info)
+        {
+            var outlineClass = MToonLook.Classify(source);
+            var withOutline = outlineClass != MToonLook.OutlineClass.None;
+            var shaderName = LilToonShader(info.Alpha, withOutline);
+            var material = new Material(RequireShader(shaderName)) { name = source.name + " (liltoon)" };
+            material.SetTexture("_MainTex", info.MainTex);
+            material.SetColor("_Color", info.Color);
+            material.SetFloat("_Cutoff", info.Cutoff);
+            material.SetInt("_Cull", info.DoubleSided ? 0 : 2);
+            if (info.NormalMap != null)
+            {
+                material.SetInt("_UseBumpMap", 1);
+                material.SetTexture("_BumpMap", info.NormalMap);
+                material.SetFloat("_BumpScale", info.NormalScale);
+            }
+
+            // lilToon's own shading: its shadow on with its default lavender shadow colour, border and
+            // blur, so the comparison shows lilToon's shading rather than MToon's shade tint.
+            material.SetInt("_UseShadow", 1);
+            material.SetColor("_ShadowColor", LilToonShadowColor);
+            material.SetFloat("_ShadowStrength", LilToonShadowStrength);
+            material.SetFloat("_ShadowBorder", LilToonShadowBorder);
+            material.SetFloat("_ShadowBlur", LilToonShadowBlur);
+
+            if (withOutline)
+            {
+                // lilToon scales _OutlineWidth by 0.01 m (lilGetOutlineWidth), so a width in
+                // metres is divided by 0.01. Outline lighting off keeps the ink fixed.
+                material.SetInt("_UseOutline", 1);
+                material.SetFloat("_OutlineWidth", MToonLook.OutlineWidth(outlineClass) / 0.01f);
+                material.SetColor("_OutlineColor", MToonLook.OutlineInk(outlineClass));
+                material.SetInt("_OutlineCull", 1);
+                material.SetInt("_OutlineEnableLighting", 0);
+            }
+
+            if (info.EmissionColor.maxColorComponent > 0.001f)
+            {
+                material.SetInt("_UseEmission", 1);
+                material.SetColor("_EmissionColor", info.EmissionColor);
+                material.SetTexture("_EmissionMap", info.EmissionMap);
+            }
+
+            return material;
+        }
+
+        private static string LilToonShader(AlphaMode alpha, bool withOutline)
+        {
+            switch (alpha)
+            {
+                case AlphaMode.Cutout:
+                    return withOutline ? LilToonCutoutOutlineShader : LilToonCutoutShader;
+                case AlphaMode.Transparent:
+                    return LilToonTransparentShader;
+                default:
+                    return withOutline ? LilToonOpaqueOutlineShader : LilToonOpaqueShader;
+            }
         }
 
         private struct SourceInfo
