@@ -4,7 +4,7 @@ using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Mapping;
 using VrmSomaRetarget.Soma;
 
-namespace VisualClipGenerator;
+namespace VrmSomaRetarget.Clips;
 
 /// <summary>One keyframe of the source clip: a full rest-normalised rotation set plus a root offset.</summary>
 public sealed record ClipKeyframe(int Frame, IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations, Vector3 RootOffset);

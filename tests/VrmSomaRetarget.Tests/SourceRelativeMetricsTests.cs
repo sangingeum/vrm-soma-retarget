@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using VisualClipGenerator;
+using VrmSomaRetarget.Clips;
 
 namespace VrmSomaRetarget.Tests;
 
