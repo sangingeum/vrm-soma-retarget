@@ -29,8 +29,8 @@ public sealed class SkeletonDefinition
 {
     public SkeletonDefinition(string name, IReadOnlyList<JointDefinition> joints, int rootIndex, float height)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(joints);
+        Guard.NotNull(name);
+        Guard.NotNull(joints);
         if (joints.Count == 0)
         {
             throw new ArgumentException("A skeleton needs at least one joint.", nameof(joints));

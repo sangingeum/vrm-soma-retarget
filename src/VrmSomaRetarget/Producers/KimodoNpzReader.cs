@@ -126,14 +126,14 @@ public static class KimodoNpzReader
     /// <summary>Reads a Kimodo NPZ file from disk; the clip name is the file name without extension.</summary>
     public static KimodoNpzResult ReadFile(string path, float fps = DefaultFrameRate)
     {
-        ArgumentNullException.ThrowIfNull(path);
+        Guard.NotNull(path);
         return Read(File.ReadAllBytes(path), Path.GetFileNameWithoutExtension(path), fps);
     }
 
     /// <summary>Reads a Kimodo NPZ from its bytes. Never throws on file content.</summary>
     public static KimodoNpzResult Read(byte[] npzBytes, string? name = null, float fps = DefaultFrameRate)
     {
-        ArgumentNullException.ThrowIfNull(npzBytes);
+        Guard.NotNull(npzBytes);
         if (!(fps > 0f) || !float.IsFinite(fps))
         {
             throw new ArgumentOutOfRangeException(nameof(fps), fps, "The frame rate must be a positive finite number.");

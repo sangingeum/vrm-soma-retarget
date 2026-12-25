@@ -137,7 +137,7 @@ internal static class GltfAccessors
                     return null;
                 }
 
-                result[i * components + k] = BinaryPrimitives.ReadSingleLittleEndian(bin.AsSpan((int)offset));
+                result[i * components + k] = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(bin.AsSpan((int)offset)));
             }
         }
 

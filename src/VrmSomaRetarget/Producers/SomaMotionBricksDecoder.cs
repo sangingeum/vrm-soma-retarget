@@ -300,7 +300,7 @@ public static class SomaMotionBricksDecoder
     /// </summary>
     public static SomaMotionBricksDecodeResult Decode(SomaMotionBricksTensor tensor, SomaMotionBricksDecodeOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(tensor);
+        Guard.NotNull(tensor);
         options ??= new SomaMotionBricksDecodeOptions();
         if (options.BoundaryFrames < 0)
         {

@@ -18,7 +18,7 @@ public static class QuaternionSignContinuity
     /// </summary>
     public static IReadOnlyList<Pose> Apply(IReadOnlyList<Pose> poses)
     {
-        ArgumentNullException.ThrowIfNull(poses);
+        Guard.NotNull(poses);
         var result = new List<Pose>(poses.Count);
         for (var frame = 0; frame < poses.Count; frame++)
         {
@@ -55,7 +55,7 @@ public static class QuaternionSignContinuity
     /// <summary>Counts adjacent frame pairs whose quaternion dot product is negative, over all joints.</summary>
     public static int CountSignFlips(IReadOnlyList<Pose> poses)
     {
-        ArgumentNullException.ThrowIfNull(poses);
+        Guard.NotNull(poses);
         var count = 0;
         for (var frame = 1; frame < poses.Count; frame++)
         {

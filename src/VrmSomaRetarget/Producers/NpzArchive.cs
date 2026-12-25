@@ -89,8 +89,8 @@ public sealed class NpyArray
         var span = _data.AsSpan(index * _elementSize, _elementSize);
         return Dtype switch
         {
-            "<f4" or "f4" => BinaryPrimitives.ReadSingleLittleEndian(span),
-            "<f8" or "f8" => (float)BinaryPrimitives.ReadDoubleLittleEndian(span),
+            "<f4" or "f4" => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(span)),
+            "<f8" or "f8" => (float)BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(span)),
             "<i4" or "i4" => BinaryPrimitives.ReadInt32LittleEndian(span),
             "<i8" or "i8" => BinaryPrimitives.ReadInt64LittleEndian(span),
             "|b1" or "b1" => _data[index] != 0 ? 1f : 0f,
@@ -106,8 +106,8 @@ public sealed class NpyArray
         {
             "<i4" or "i4" => BinaryPrimitives.ReadInt32LittleEndian(span),
             "<i8" or "i8" => (int)BinaryPrimitives.ReadInt64LittleEndian(span),
-            "<f4" or "f4" => (int)BinaryPrimitives.ReadSingleLittleEndian(span),
-            "<f8" or "f8" => (int)BinaryPrimitives.ReadDoubleLittleEndian(span),
+            "<f4" or "f4" => (int)BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(span)),
+            "<f8" or "f8" => (int)BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(span)),
             "|b1" or "b1" => _data[index] != 0 ? 1 : 0,
             "|u1" or "u1" => _data[index],
             _ => throw new InvalidOperationException($"The array {Name} has dtype {Dtype}, which has no integer conversion."),
@@ -150,14 +150,14 @@ public sealed class NpzArchive
     /// <summary>Reads the archive from a file on disk.</summary>
     public static NpzArchive ReadFile(string path)
     {
-        ArgumentNullException.ThrowIfNull(path);
+        Guard.NotNull(path);
         return Read(File.ReadAllBytes(path), Path.GetFileName(path));
     }
 
     /// <summary>Reads the archive from its bytes. A malformed archive yields an invalid result with an error diagnostic.</summary>
     public static NpzArchive Read(byte[] npzBytes, string? name = null)
     {
-        ArgumentNullException.ThrowIfNull(npzBytes);
+        Guard.NotNull(npzBytes);
         var arrays = new Dictionary<string, NpyArray>(StringComparer.Ordinal);
         var diagnostics = new List<Diagnostic>();
         var archive = new NpzArchive(arrays, diagnostics, name);
@@ -226,7 +226,7 @@ public sealed class NpzArchive
     /// <summary>Looks up one array by name (without the <c>.npy</c> suffix).</summary>
     public bool TryGet(string name, out NpyArray array)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        Guard.NotNull(name);
         if (_arrays.TryGetValue(name, out var found))
         {
             array = found;
@@ -412,9 +412,19 @@ public sealed class NpzArchive
             return true;
         }
 
-        var parts = inner.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        var dimensions = new int[parts.Length];
-        for (var i = 0; i < parts.Length; i++)
+        var rawParts = inner.Split(new[] { ',' });
+        var parts = new List<string>(rawParts.Length);
+        foreach (var rawPart in rawParts)
+        {
+            var trimmedPart = rawPart.Trim();
+            if (trimmedPart.Length > 0)
+            {
+                parts.Add(trimmedPart);
+            }
+        }
+
+        var dimensions = new int[parts.Count];
+        for (var i = 0; i < parts.Count; i++)
         {
             if (!int.TryParse(parts[i], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out dimensions[i]) || dimensions[i] < 0)
             {

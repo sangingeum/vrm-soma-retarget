@@ -32,7 +32,7 @@ public sealed class SomaClip
         SomaRotationConvention rotationConvention = SomaAdapter.DefaultRotationConvention,
         SomaRestReference restReference = SomaAdapter.DefaultRestReference)
     {
-        ArgumentNullException.ThrowIfNull(frames);
+        Guard.NotNull(frames);
         if (frames.Count == 0)
         {
             throw new ArgumentException("A clip needs at least one frame.", nameof(frames));

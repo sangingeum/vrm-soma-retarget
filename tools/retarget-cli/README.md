@@ -18,7 +18,7 @@ dotnet run --project tools/retarget-cli -c Release -- fixtures/producers/kimodo-
   --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
 ```
 
-The built binary is `tools/retarget-cli/bin/Release/net8.0/retarget` (`AssemblyName` is
+The built binary is `tools/retarget-cli/bin/Release/net10.0/retarget` (`AssemblyName` is
 `retarget`).
 
 ## Motion formats

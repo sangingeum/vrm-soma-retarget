@@ -40,7 +40,7 @@ public static class VrmaExporter
     /// <summary>Exports a single static pose as a one-sample clip.</summary>
     public static byte[] Export(Skeleton vrmSkeleton, Pose pose)
     {
-        ArgumentNullException.ThrowIfNull(pose);
+        Guard.NotNull(pose);
         return Export(vrmSkeleton, new[] { pose }, DefaultSampleRateHz);
     }
 
@@ -51,15 +51,15 @@ public static class VrmaExporter
     /// </summary>
     public static byte[] Export(Skeleton vrmSkeleton, TransferClipResult clip)
     {
-        ArgumentNullException.ThrowIfNull(clip);
+        Guard.NotNull(clip);
         return Export(vrmSkeleton, clip.Poses, clip.Fps);
     }
 
     /// <summary>Exports a clip of poses sampled at <paramref name="sampleRateHz"/>.</summary>
     public static byte[] Export(Skeleton vrmSkeleton, IReadOnlyList<Pose> samples, float sampleRateHz = DefaultSampleRateHz)
     {
-        ArgumentNullException.ThrowIfNull(vrmSkeleton);
-        ArgumentNullException.ThrowIfNull(samples);
+        Guard.NotNull(vrmSkeleton);
+        Guard.NotNull(samples);
         if (samples.Count == 0)
         {
             throw new ArgumentException("A clip needs at least one sample.", nameof(samples));
@@ -326,15 +326,15 @@ public static class VrmaExporter
     /// <summary>Exports a single pose and writes it to <paramref name="path"/>.</summary>
     public static void WriteFile(string path, Skeleton vrmSkeleton, Pose pose)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        Guard.NotNullOrEmpty(path);
         File.WriteAllBytes(path, Export(vrmSkeleton, pose));
     }
 
     /// <summary>Exports a transferred clip and writes it to <paramref name="path"/>.</summary>
     public static void WriteFile(string path, Skeleton vrmSkeleton, TransferClipResult clip)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
-        ArgumentNullException.ThrowIfNull(clip);
+        Guard.NotNullOrEmpty(path);
+        Guard.NotNull(clip);
         File.WriteAllBytes(path, Export(vrmSkeleton, clip));
     }
 
@@ -373,7 +373,7 @@ public static class VrmaExporter
             var bytes = new byte[length];
             for (var i = 0; i < values.Length; i++)
             {
-                BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * 4), values[i]);
+                BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(i * 4), BitConverter.SingleToInt32Bits(values[i]));
             }
 
             _bin.Write(bytes, 0, bytes.Length);
