@@ -62,6 +62,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - A **canonical humanoid representation**: joint semantics, hierarchy, rest pose, local/global transform conventions (not one fixed skeleton).
 - **VRM adapter (1.0 and 0.x)** — humanoid bone mapping, metadata and rest pose read straight from the glTF JSON (no Unity dependency in the core); VRM 0.x bone names, the thumb-chain rename and the 180-degree Y frame conversion are handled.
 - **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
+- **Motion producer readers** — a MotionBricks `pred_global_motions` decoder (366-value frames, the engine's boundary trim, clamped contacts, optional endpoint correction) and a Kimodo NPZ reader (`somaskel77` → SOMA-30 subset by joint name, the T-pose-relative convention). Each turns one producer output into a `SomaClip` and a valid `.vrma` ([docs/validation/producers.md](docs/validation/producers.md)).
 - **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
 - **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
@@ -82,6 +83,7 @@ src/VrmSomaRetarget/         the library (.NET 8, System.Numerics, no Unity depe
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
   Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
   Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip
+  Producers/                 SomaMotionBricksDecoder (the 366-value pred_global_motions frame), KimodoNpzReader (somaskel77 -> SOMA-30), KimodoSkeleton, NpzArchive
   Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip
   Validation/                metrics, pass bars, contact rules, ground alignment
   Vrma/                      VrmaExporter (a .vrma written)
@@ -151,6 +153,35 @@ against the pass bars of [docs/DESIGN.md](docs/DESIGN.md) section 4.5, never ass
 direction error, planted-foot height and drift, lowest sole gap, body-relative hand position) —
 the metrics that can see a uniformly wrong retarget; the measured report is
 [docs/validation/source-metrics.md](docs/validation/source-metrics.md).
+
+### From a MotionBricks tensor or a Kimodo NPZ file
+
+Both motion producers become the same `SomaClip`, so the transfer and export path is identical:
+
+```csharp
+using VrmSomaRetarget.Producers;
+
+// MotionBricks: pred_global_motions rows (4 * pred_num_tokens rows of 366 values) + pred_num_tokens.
+var tensor = new SomaMotionBricksTensor(predGlobalMotions, rowCount, predNumTokens);
+SomaMotionBricksDecodeResult decoded = SomaMotionBricksDecoder.Decode(tensor);
+// 3 boundary rows are dropped at each end (14 tokens: 56 -> 50 frames), contacts are clamped
+// to [0, 1] and thresholded into ContactLabelsPerFrame; decoded.ContactConfidences keeps them.
+SomaClip clip = decoded.Clip!;
+
+// Kimodo NPZ: global_rot_mats, posed_joints and foot_contacts; the 30 SOMA joints are taken
+// by name from the 77-joint somaskel77 layout and decoded T-pose-relative.
+KimodoNpzResult kimodo = KimodoNpzReader.ReadFile("motion.npz");
+SomaClip kimodoClip = kimodo.Clip!;
+
+// Either clip goes straight onto the avatar and into a .vrma.
+var transfer = TransferClip.Transfer(kimodoClip, vrm);
+byte[] vrmaBytes = VrmaExporter.Export(vrm, transfer);
+```
+
+An NPZ file is any NumPy archive of `.npy` arrays; `NpzArchive.ReadFile(path)` reads the arrays
+(`pred_global_motions`, `pred_num_tokens`, ...) when you load a tensor from disk. Measured
+results and the producer sources and licences are in
+[docs/validation/producers.md](docs/validation/producers.md).
 
 ## License
 

@@ -56,6 +56,19 @@ public static class DiagnosticCodes
     public const string SomaNonFinitePose = "SOMA_NON_FINITE_POSE";
     public const string TposeConventionSuspected = "SOMA_TPOSE_CONVENTION_SUSPECTED";
 
+    // NumPy archives and SOMA motion producers (MotionBricks tensor, Kimodo NPZ).
+    public const string NpzInvalidArchive = "NPZ_INVALID_ARCHIVE";
+    public const string NpzUnreadableArray = "NPZ_UNREADABLE_ARRAY";
+    public const string SomaMotionNonFinite = "SOMA_MOTION_NON_FINITE";
+    public const string SomaMotionTrimEmpty = "SOMA_MOTION_TRIM_EMPTY";
+    public const string SomaContactClamped = "SOMA_CONTACT_CLAMPED";
+    public const string KimodoMissingArray = "KIMODO_MISSING_ARRAY";
+    public const string KimodoArrayShape = "KIMODO_ARRAY_SHAPE";
+    public const string KimodoJointLayout = "KIMODO_JOINT_LAYOUT";
+    public const string KimodoContactsUnsupported = "KIMODO_CONTACTS_UNSUPPORTED";
+    public const string KimodoNonFinite = "KIMODO_NON_FINITE";
+    public const string KimodoRotationNotOrthonormal = "KIMODO_ROTATION_NOT_ORTHONORMAL";
+
     // Retarget core.
     public const string DroppedJoint = "RETARGET_DROPPED_JOINT";
     public const string FoldedJoint = "RETARGET_FOLDED_JOINT";

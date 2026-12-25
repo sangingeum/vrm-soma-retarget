@@ -66,6 +66,9 @@ Superscripts `s`, `t` mark source and target rigs. Angles in radians internally,
 | Kimodo `kimodo/assets/skeletons/somaskel77/somaskel77_standard_tpose.bvh` (Apache-2.0, commit `e1c219c`) | 77-joint SOMA skeleton in the standard T-pose: offsets, 1 frame, cm units; the 30-joint subset gives the default rest reference (hips 1.00000 m, shin tilt −4.72°, thigh −1.065°) | `3e8cdaf72d2b12a25450ff1af7da261175a830e186c1e07ff094f99ef604d85b` |
 | Kimodo `kimodo/assets/skeletons/somaskel77/standard_t_pose_global_offsets_rots.p` (Apache-2.0, commit `e1c219c`) | 77 world-orientation offsets of the standard T-pose; the 30-joint subset gives the default rest world orientations | `464a8a95159d5e26ad24a702107aec86698935deeb034e02c9fe51e55472d75b` |
 | Kimodo `kimodo/assets/demo/examples/kimodo-soma-rp/01_single_text_prompt/motion.npz` (Apache-2.0, branch `main` commit `e1c219c`) | 150 frames of 30 joints: `posed_joints` (150,30,3), `global_rot_mats` (150,30,3,3), `foot_contacts` (150,4); confirms T-pose-relative rotations | `37b6f13ed9c9f55696a9f9c896e8770fbdbd622864b08cd075e4eaf3a6a21f95` |
+| ProtoMotions `data/soma-kimodo-generated/output.npz` (Apache-2.0 repository, commit `546d5cd`; Git LFS object) | a Kimodo SOMA export on the 77-joint layout: 150 frames, `posed_joints` (150,77,3), `global_rot_mats` (150,77,3,3), `local_rot_mats` (150,77,3,3), `foot_contacts` (150,4); confirms T-pose-relative rotations and `local = parent^T global` on the 77-joint tree | `6624bec7c961dde541fb6dacec48f8a6672f393f4baa09bda788237efd55b792` |
+| `fixtures/producers/kimodo-somaskel77.npz` (derived test slice, frames 30..61 of the sample above) | the same four arrays for 32 frames | `a88a04b78f56973923dfd633186855a4758f6b56ffea861acc1ee9f73a9d8acd` |
+| `fixtures/producers/motionbricks-pred-global-motions.npz` (derived test slice, NVIDIA Open Model Agreement) | the used rows of one real MotionBricks SOMA ONNX inference (model `mmm_v6_soma_fp32.onnx`, SHA-256 `856419dc72aeb14e591eebf4dd0ea05734a2506ddb00bcd39dd6dac2ad60f4fb`, on the request of `docs/validation/motionbricks_input.json`): `pred_global_motions` (56,366) float32, `pred_num_tokens` 14 | `a3cfe54cf63b22dc4e38c73d77c7611bea9b6cb533ffd702747a927e178097f0` |
 
 ### What is definition and what is missing
 
@@ -91,9 +94,10 @@ Superscripts `s`, `t` mark source and target rigs. Angles in radians internally,
   convention explicitly (`SomaRotationConvention.Absolute` for SOMA-X / MotionBricks absolute
   joint-frame rotations, `TposeRelative` for Kimodo Δ) and reports a non-finite input as an error
   diagnostic; see §3.4.
-- **No predicted SOMA feature sample** (a `pred_global_motions`/`local_poses` frame) was available.
-  The tensor layouts and formulas are from the vendor code; worked numbers in §9 and §12 come from
-  applying those formulas to the measured skeleton and poses, not from a model output.
+- **Predicted SOMA feature samples** were measured in `docs/validation/motionbricks.md` (one real
+  `pred_global_motions` tensor) and `docs/validation/producers.md` (the 366-value decode, the
+  Kimodo 77-joint subset, both becoming `.vrma`): the decode rules are §9.6 and the tensor
+  layout is §12.2.
 - `SOMA_template_rig.usda` and the MotionBricks `soma_base_skel_minimal_no_root.usd` were not
   parsed (the USD is a binary crate); rest positions come from the BVH cross-check above.
 
@@ -1294,6 +1298,57 @@ how to handle it.
 
 </br>
 
+### 9.6 Motion producers: the `pred_global_motions` decode and the Kimodo NPZ subset
+
+Measured in [`docs/validation/producers.md`](validation/producers.md).
+
+**MotionBricks `pred_global_motions`.** One row of 366 values: root 0..4, 29 positions 5..91, 30
+global 6D rotations 92..271, 30 velocities 272..361, four foot-contact confidences 362..365
+(§12.2). The model emits `4 × pred_num_tokens` generated rows in a padded 64-row buffer. The
+decode follows the engine's decode kernel:
+
+```
+raw = 4 * pred_num_tokens            valid = max(0, raw - 2 * 3)        // 3 boundary rows per end
+for frame in 0..valid-1:
+    row = raw row (3 + frame)
+    root = row[0..3];  W_m(j) = Rotation6D(row[92 + 6j .. 92 + 6j + 6])  j = 0..29   // absolute
+    P = FK(W_m, rest offsets of the chosen rest reference) rooted at root
+    contact(c) = clamp(row[362 + c], 0, 1)      c = 0..3  (LeftFoot, LeftToeBase, RightFoot, RightToeBase)
+    planted label c  <=>  contact(c) >= 0.5
+```
+
+The 87 positions and the 90 velocities are predicted features the engine ignores; so does the
+decoder. Optional endpoint correction (the engine's `apply_endpoint_deltas`): with the last
+context pose `s` and the first target pose `e` (aligned model space, absolute rotations), the
+first frame moves onto `s` and the last onto `e`; frame `k` of `n` has `end_weight = k/(n-1)`,
+`start_weight = 1 - end_weight`, root position `P + ΔP_s·w_s + ΔP_e·w_e` and root rotation
+`q · slerp(I, Δq_s, w_s) · slerp(I, Δq_e, w_e)`, and every non-root local rotation `A` becomes
+`A · slerp(I, δ_s, w_s) · slerp(I, δ_e, w_e)` with `δ = A_first⁻¹ · A_guide` (resp. `A_last⁻¹
+· A_guide`).
+
+**Kimodo NPZ, the `somaskel77` → SOMA-30 subset.** Kimodo's 77-joint export is built from the
+30-joint motion by assigning each of the 30 local rotations to the same-named 77-joint slot and
+running FK on the 77-joint tree (`output_to_SOMASkeleton77`); the inverse (`from_SOMASkeleton77`)
+takes the named joints' **local** rotations and runs FK on the 30-joint tree. The reader does
+the same, because the two trees differ: the four hand end markers are children of the hand in
+the 30-joint tree and of finger chains (`LeftHandThumb3`, `LeftHandMiddle4`, …) in the 77-joint
+tree.
+
+```
+local(j) = Δ_77(parent77(src(j)))⁻¹ · Δ_77(src(j))          (root: local = Δ_77(root))
+Δ_30(j)  = Δ_30(parent30(j)) · local(j)                    (on the SOMA-30 tree)
+```
+
+For the 26 joints whose parent is the same in both trees `Δ_30(j) = Δ_77(src(j))`; the four
+end markers get the hand rotation times their 77-joint local rotation (in the measured fixture
+the named 77-joint globals differ from this by up to 60.5° — the relaxed finger chain). The
+clip uses `TposeRelative` and the producer T-pose rest reference, so all-identity rotations
+(`Δ = I`) decode to the rest T-pose (`W_m = O`). Positions are FK of the 30-joint tree from the
+root (`posed_joints[t, 0]`, or `root_positions[t]`); the 77-joint `posed_joints` of the end
+markers differ by the curled finger chain (§10.3: 3.0–6.0 cm in the fixture). Foot contacts
+label the four SOMA contact joints: columns 0..3 of `[T, 4]`, or columns 0, 1, 3, 4 of the 6-column
+77-joint export order `[L heel, L toe, L toe end, R heel, R toe, R toe end]`.
+
 ## 10. What cannot be exact: mapping consequences
 
 ### 10.1 Neck chain and the interpolated `Neck2`
@@ -1898,6 +1953,9 @@ SOMA contact joints: LeftFoot, LeftToeBase, RightFoot, RightToeBase  (output col
 SOMA sample rate 30 Hz; poses per token 4; context 4; target capacity 4; tokens 6..16; boundary frames 3
 local_poses size 267:  positions 0..86 (joint j=1..29 at 3*(j-1)), rot6d 87..266 (joint j at 87+6*j)
 pred_global_motions size 366: root 0..4, positions 5..91, rot6d 92..271, velocities 272..361, contacts 362..365
+pred_global_motions decode: valid frames = 4 * pred_num_tokens - 2 * 3 (boundary trim 3 per end, §9.6);
+  contacts clamped to [0, 1], label threshold 0.5; root xyz + 30 absolute W_m, positions by FK; endpoint correction optional
+Kimodo NPZ subset (§9.6): model joint j taken by name; Delta(j) = Delta(parent30(j)) * (Delta_77(parent77)⁻¹ Delta_77(j)); TposeRelative, producer rest reference, 30 Hz
 heading alignment default (1, 0) in (x, z) = +X
 contact tolerances (proposed, E31a–d): h_tol = 0.02 m, p_tol = 0.03 m, v_tol = 0.15 m/s
 ground alignment policy (default, E32): Δ = −min_{j∈C} gap_j over C = {PLANTED joints}; C empty → no shift

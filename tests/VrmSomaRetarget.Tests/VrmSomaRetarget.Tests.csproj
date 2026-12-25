@@ -29,6 +29,8 @@
     <None Include="../../tools/visual-clip-generator/demo-clips/*.props.json" Link="demo-clips/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../tools/visual-clip-generator/demo-clips/*.json" Exclude="../../tools/visual-clip-generator/demo-clips/*.props.json" Link="demo-clips/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../tools/visual-clip-generator/source-clip-demo.json" Link="demo-clips/source-clip-demo.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/producers/*.npz" Link="fixtures/producers/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/producers/*.bvh" Link="fixtures/producers/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
