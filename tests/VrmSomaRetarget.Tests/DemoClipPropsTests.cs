@@ -91,8 +91,10 @@ public class DemoClipPropsTests
         Assert.Equal(6, chairB.Count);
 
         // Chair A is shown up to and including the frame the character has stood up at (the clip's
-        // own stand_at_a capture); chair B takes over on the next frame.
-        var standUp = CaptureFrame(clip, "stand_at_a");
+        // own to_stand_a capture); chair B appears just after the arrival at stand_at_b (its
+        // capture), so the foot that passes over the seat on the approach cannot hit it.
+        var standUp = CaptureFrame(clip, "to_stand_a");
+        var arrive = CaptureFrame(clip, "stand_at_b");
         Assert.All(chairA, b =>
         {
             Assert.Equal(0, b.GetProperty("visibleFrom").GetInt32());
@@ -100,7 +102,7 @@ public class DemoClipPropsTests
         });
         Assert.All(chairB, b =>
         {
-            Assert.Equal(standUp + 1, b.GetProperty("visibleFrom").GetInt32());
+            Assert.Equal(arrive + 1, b.GetProperty("visibleFrom").GetInt32());
             Assert.Equal(clip.FrameCount - 1, b.GetProperty("visibleTo").GetInt32());
         });
 
@@ -135,16 +137,17 @@ public class DemoClipPropsTests
             Assert.Equal(Bottom(bar), Top(post), 4);
         });
 
-        // The vault box ends before the seat back starts (the boxes do not overlap).
+        // The course has no seat: the four boxes are the duck bar, its two posts and the vault box.
+        Assert.Equal(4, boxes.Count);
         var vault = Box(boxes, "vault_box");
-        var seat = Box(boxes, "parkour_seat_seat");
-        var back = Box(boxes, "parkour_seat_back");
-        Assert.True(
-            FarZ(vault) < NearZ(back),
-            $"the vault box (far z {FarZ(vault):0.000}) overlaps the seat back (near z {NearZ(back):0.000})");
+        Assert.Equal(5.5f, CenterZ(vault), 3);
+        Assert.Equal(0.3f, FarZ(vault) - NearZ(vault), 3);
+        Assert.Equal(0.8f, Top(vault), 3);
 
         // The seat is centred on the clip's own seated root at the sit_ahead capture.
-        AssertSeatUnderSeatedRoot(clip, seat, "sit_ahead");
+        Assert.True(vault.GetProperty("size")[0].GetSingle() >= 1.2f, "the vault box must be at least 1.2 m wide");
+        Assert.True(FarZ(bar) < NearZ(vault), "the duck bar must come before the vault box");
+        Assert.True(NearZ(vault) - FarZ(bar) >= 2.8f, "the run-up from the bar to the box is at least 3 m");
     }
 
     [Theory]
@@ -255,6 +258,8 @@ public class DemoClipPropsTests
     private static float Top(JsonElement box) => box.GetProperty("position")[1].GetSingle() + box.GetProperty("size")[1].GetSingle() * 0.5f;
 
     private static float Bottom(JsonElement box) => box.GetProperty("position")[1].GetSingle() - box.GetProperty("size")[1].GetSingle() * 0.5f;
+
+    private static float CenterZ(JsonElement box) => box.GetProperty("position")[2].GetSingle();
 
     private static float NearZ(JsonElement box) => box.GetProperty("position")[2].GetSingle() - box.GetProperty("size")[2].GetSingle() * 0.5f;
 

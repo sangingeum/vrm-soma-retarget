@@ -3,17 +3,17 @@
   "description": "Two simple primitive chairs (a seat, a back and four legs) for the moving_chair demo clip. Chair A is behind the character from frame 0 to the stand-up at frame 98; from frame 99 it is hidden and chair B stands at the moved, yawed seat. Visual props only: no contact simulation and no claim of real furniture.",
   "units": "metres, clip model space (glTF right-handed: +Y up, +Z forward); the renderer scales the boxes by each character root scale around the character rest hips and mirrors x into Unity",
   "props": [
-    {"name": "chair_a_seat", "size": [0.42, 0.05, 0.42], "position": [0.0, 0.425, -0.28], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 98, "color": [0.53, 0.57, 0.63]},
-    {"name": "chair_a_back", "size": [0.42, 0.45, 0.05], "position": [0.0, 0.675, -0.465], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 98, "color": [0.53, 0.57, 0.63]},
-    {"name": "chair_a_leg_1", "size": [0.04, 0.4, 0.04], "position": [0.17, 0.2, -0.11], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 98, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_a_leg_2", "size": [0.04, 0.4, 0.04], "position": [0.17, 0.2, -0.45], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 98, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_a_leg_3", "size": [0.04, 0.4, 0.04], "position": [-0.17, 0.2, -0.11], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 98, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_a_leg_4", "size": [0.04, 0.4, 0.04], "position": [-0.17, 0.2, -0.45], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 98, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_b_seat", "size": [0.42, 0.05, 0.42], "position": [0.732, 0.425, -0.254], "rotation": [0, 25.0, 0], "visibleFrom": 99, "visibleTo": 147, "color": [0.53, 0.57, 0.63]},
-    {"name": "chair_b_back", "size": [0.42, 0.45, 0.05], "position": [0.6538, 0.675, -0.4217], "rotation": [0, 25.0, 0], "visibleFrom": 99, "visibleTo": 147, "color": [0.53, 0.57, 0.63]},
-    {"name": "chair_b_leg_1", "size": [0.04, 0.4, 0.04], "position": [0.9579, 0.2, -0.1718], "rotation": [0, 25.0, 0], "visibleFrom": 99, "visibleTo": 147, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_b_leg_2", "size": [0.04, 0.4, 0.04], "position": [0.8142, 0.2, -0.4799], "rotation": [0, 25.0, 0], "visibleFrom": 99, "visibleTo": 147, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_b_leg_3", "size": [0.04, 0.4, 0.04], "position": [0.6498, 0.2, -0.0281], "rotation": [0, 25.0, 0], "visibleFrom": 99, "visibleTo": 147, "color": [0.3, 0.32, 0.36]},
-    {"name": "chair_b_leg_4", "size": [0.04, 0.4, 0.04], "position": [0.5061, 0.2, -0.3362], "rotation": [0, 25.0, 0], "visibleFrom": 99, "visibleTo": 147, "color": [0.3, 0.32, 0.36]}
+    {"name": "chair_a_seat", "size": [0.42, 0.05, 0.42], "position": [0.0, 0.425, -0.28], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 149, "color": [0.53, 0.57, 0.63]},
+    {"name": "chair_a_back", "size": [0.42, 0.45, 0.05], "position": [0.0, 0.675, -0.465], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 149, "color": [0.53, 0.57, 0.63]},
+    {"name": "chair_a_leg_1", "size": [0.04, 0.4, 0.04], "position": [0.17, 0.2, -0.11], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 149, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_a_leg_2", "size": [0.04, 0.4, 0.04], "position": [0.17, 0.2, -0.45], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 149, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_a_leg_3", "size": [0.04, 0.4, 0.04], "position": [-0.17, 0.2, -0.11], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 149, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_a_leg_4", "size": [0.04, 0.4, 0.04], "position": [-0.17, 0.2, -0.45], "rotation": [0, 0.0, 0], "visibleFrom": 0, "visibleTo": 149, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_b_seat", "size": [0.42, 0.05, 0.42], "position": [0.732, 0.425, -0.254], "rotation": [0, 25.0, 0], "visibleFrom": 224, "visibleTo": 267, "color": [0.53, 0.57, 0.63]},
+    {"name": "chair_b_back", "size": [0.42, 0.45, 0.05], "position": [0.6538, 0.675, -0.4217], "rotation": [0, 25.0, 0], "visibleFrom": 224, "visibleTo": 267, "color": [0.53, 0.57, 0.63]},
+    {"name": "chair_b_leg_1", "size": [0.04, 0.4, 0.04], "position": [0.9579, 0.2, -0.1718], "rotation": [0, 25.0, 0], "visibleFrom": 224, "visibleTo": 267, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_b_leg_2", "size": [0.04, 0.4, 0.04], "position": [0.8142, 0.2, -0.4799], "rotation": [0, 25.0, 0], "visibleFrom": 224, "visibleTo": 267, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_b_leg_3", "size": [0.04, 0.4, 0.04], "position": [0.6498, 0.2, -0.0281], "rotation": [0, 25.0, 0], "visibleFrom": 224, "visibleTo": 267, "color": [0.3, 0.32, 0.36]},
+    {"name": "chair_b_leg_4", "size": [0.04, 0.4, 0.04], "position": [0.5061, 0.2, -0.3362], "rotation": [0, 25.0, 0], "visibleFrom": 224, "visibleTo": 267, "color": [0.3, 0.32, 0.36]}
   ]
 }
