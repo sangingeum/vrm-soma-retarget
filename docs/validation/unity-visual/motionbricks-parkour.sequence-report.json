@@ -11,9 +11,9 @@
     "fps": 30.0,
     "frameCount": 411,
     "every": 1,
-    "camera": "perspective, 30 deg vertical FOV, follows the root along +Z at height 0.98 m, offset direction (1.00, 0.10, 0.00) x 16.00 m",
+    "camera": "perspective, 30 deg vertical FOV, follows the root along +Z at height 0.98 m, offset direction (1.00, 0.10, 0.00) x 5.10 m",
     "cameraFollow": "z",
-    "cameraDistance": 16.0,
+    "cameraDistance": 5.099999904632568,
     "propsSpec": "parkour",
     "lighting": "key directional light with soft shadows (strength 0.55, colour (1.00, 0.97, 0.92), intensity 0.95) and a cool fill directional light without shadows (intensity 0.35); trilight ambient",
     "shaderVariant": "mtoon",
@@ -141,19 +141,19 @@
             "firstFrame": 0,
             "lastFrame": 410,
             "framesRendered": 411,
-            "characterPixelsFrame0": 5783,
-            "minViewportMargin": 0.38515910506248474,
+            "characterPixelsFrame0": 64211,
+            "minViewportMargin": 0.13882623612880707,
             "minViewportMarginFrame": 118,
-            "viewportMinX": 0.4626387655735016,
-            "viewportMaxX": 0.560528576374054,
-            "viewportMinY": 0.38515910506248474,
-            "viewportMaxY": 0.6103087067604065,
+            "viewportMinX": 0.3835384249687195,
+            "viewportMaxX": 0.6906960010528564,
+            "viewportMinY": 0.13882623612880707,
+            "viewportMaxY": 0.8497730493545532,
             "meshMinY": -0.028065580874681473,
             "meshMinYFrame": 327,
             "meshMaxY": 1.924045443534851,
             "meshMaxYFrame": 256,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.12439554184675217,
+            "meanFrameDelta": 1.0675276517868042,
             "faceSkinCorners": 3300,
             "faceSkinShadedShareTuned": 0.3648484945297241,
             "faceSkinShadedSharePrevious": 0.4887878894805908,
@@ -165,7 +165,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.10033386945724487,
+                    "minViewportMargin": -0.909638524055481,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -173,7 +173,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.102364182472229,
+                    "minViewportMargin": -0.8985050320625305,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -181,7 +181,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.13366076350212097,
+                    "minViewportMargin": -0.5753897428512573,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -189,7 +189,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.0559728741645813,
+                    "minViewportMargin": -1.0388689041137695,
                     "minViewportMarginFrame": 1
                 }
             ],
@@ -198,73 +198,121 @@
                     "name": "start",
                     "frame": 0,
                     "meshTopY": 1.9209802150726318,
-                    "meshBottomY": 0.0008928456227295101
+                    "meshBottomY": 0.0008928456227295101,
+                    "silhouetteMinX": 0.4625611901283264,
+                    "silhouetteMaxX": 0.5383056998252869,
+                    "silhouetteMinY": 0.14503565430641174,
+                    "silhouetteMaxY": 0.8494163751602173
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 29,
                     "meshTopY": 1.8978245258331299,
-                    "meshBottomY": -0.007418712601065636
+                    "meshBottomY": -0.007418712601065636,
+                    "silhouetteMinX": 0.4526634216308594,
+                    "silhouetteMaxX": 0.5754619240760803,
+                    "silhouetteMinY": 0.14471882581710815,
+                    "silhouetteMaxY": 0.839560866355896
                 },
                 {
                     "name": "walk_in_a",
                     "frame": 57,
                     "meshTopY": 1.8926866054534912,
-                    "meshBottomY": 0.0010851719416677952
+                    "meshBottomY": 0.0010851719416677952,
+                    "silhouetteMinX": 0.38873720169067383,
+                    "silhouetteMaxX": 0.5860215425491333,
+                    "silhouetteMinY": 0.15426614880561829,
+                    "silhouetteMaxY": 0.8391361236572266
                 },
                 {
                     "name": "walk_in_b",
                     "frame": 86,
                     "meshTopY": 1.8926866054534912,
-                    "meshBottomY": 0.0010851719416677952
+                    "meshBottomY": 0.0010851719416677952,
+                    "silhouetteMinX": 0.38873720169067383,
+                    "silhouetteMaxX": 0.5860214829444885,
+                    "silhouetteMinY": 0.15426614880561829,
+                    "silhouetteMaxY": 0.8391361832618713
                 },
                 {
                     "name": "to_duck",
                     "frame": 143,
                     "meshTopY": 1.4197354316711426,
-                    "meshBottomY": 0.04425019025802612
+                    "meshBottomY": 0.04425019025802612,
+                    "silhouetteMinX": 0.4767180383205414,
+                    "silhouetteMaxX": 0.6103328466415405,
+                    "silhouetteMinY": 0.1616135984659195,
+                    "silhouetteMaxY": 0.6611437201499939
                 },
                 {
                     "name": "duck_under",
                     "frame": 184,
                     "meshTopY": 1.4197354316711426,
-                    "meshBottomY": 0.04425019025802612
+                    "meshBottomY": 0.04425019025802612,
+                    "silhouetteMinX": 0.47671812772750854,
+                    "silhouetteMaxX": 0.6103329062461853,
+                    "silhouetteMinY": 0.1616135984659195,
+                    "silhouetteMaxY": 0.6611437201499939
                 },
                 {
                     "name": "run_a",
                     "frame": 209,
                     "meshTopY": 1.8926866054534912,
-                    "meshBottomY": 0.0010851719416677952
+                    "meshBottomY": 0.0010851719416677952,
+                    "silhouetteMinX": 0.3887372612953186,
+                    "silhouetteMaxX": 0.5860216021537781,
+                    "silhouetteMinY": 0.15426614880561829,
+                    "silhouetteMaxY": 0.8391361236572266
                 },
                 {
                     "name": "run_b",
                     "frame": 242,
                     "meshTopY": 1.8926866054534912,
-                    "meshBottomY": 0.0010851719416677952
+                    "meshBottomY": 0.0010851719416677952,
+                    "silhouetteMinX": 0.38873711228370667,
+                    "silhouetteMaxX": 0.5860216021537781,
+                    "silhouetteMinY": 0.15426614880561829,
+                    "silhouetteMaxY": 0.8391361236572266
                 },
                 {
                     "name": "run_c",
                     "frame": 271,
                     "meshTopY": 1.8926866054534912,
-                    "meshBottomY": 0.0010851719416677952
+                    "meshBottomY": 0.0010851719416677952,
+                    "silhouetteMinX": 0.38873720169067383,
+                    "silhouetteMaxX": 0.5860214829444885,
+                    "silhouetteMinY": 0.15426614880561829,
+                    "silhouetteMaxY": 0.8391361832618713
                 },
                 {
                     "name": "vault_box",
                     "frame": 296,
                     "meshTopY": 1.8506628274917603,
-                    "meshBottomY": 0.6818161010742188
+                    "meshBottomY": 0.6818161010742188,
+                    "silhouetteMinX": 0.47649726271629333,
+                    "silhouetteMaxX": 0.6111435890197754,
+                    "silhouetteMinY": 0.3923044204711914,
+                    "silhouetteMaxY": 0.8227391839027405
                 },
                 {
                     "name": "stand_land",
                     "frame": 353,
                     "meshTopY": 1.9209802150726318,
-                    "meshBottomY": 0.0008928456227295101
+                    "meshBottomY": 0.0008928456227295101,
+                    "silhouetteMinX": 0.4640461504459381,
+                    "silhouetteMaxX": 0.5383056998252869,
+                    "silhouetteMinY": 0.14503565430641174,
+                    "silhouetteMaxY": 0.8494163751602173
                 },
                 {
                     "name": "stand_end",
                     "frame": 410,
                     "meshTopY": 1.9209802150726318,
-                    "meshBottomY": 0.0008928456227295101
+                    "meshBottomY": 0.0008928456227295101,
+                    "silhouetteMinX": 0.4640462398529053,
+                    "silhouetteMaxX": 0.5383058786392212,
+                    "silhouetteMinY": 0.14503565430641174,
+                    "silhouetteMaxY": 0.8494163751602173
                 }
             ],
             "springBone": {
@@ -324,19 +372,19 @@
             "firstFrame": 0,
             "lastFrame": 410,
             "framesRendered": 411,
-            "characterPixelsFrame0": 6532,
-            "minViewportMargin": 0.3834114074707031,
+            "characterPixelsFrame0": 76998,
+            "minViewportMargin": 0.12997519969940186,
             "minViewportMarginFrame": 96,
-            "viewportMinX": 0.44544729590415955,
-            "viewportMaxX": 0.5483078360557556,
-            "viewportMinY": 0.3834114074707031,
-            "viewportMaxY": 0.5874824523925781,
+            "viewportMinX": 0.32558673620224,
+            "viewportMaxX": 0.6508427858352661,
+            "viewportMinY": 0.12997519969940186,
+            "viewportMaxY": 0.747656524181366,
             "meshMinY": -0.024914264678955078,
             "meshMinYFrame": 392,
             "meshMaxY": 1.674417495727539,
             "meshMaxYFrame": 111,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.0950499102473259,
+            "meanFrameDelta": 0.9781960248947144,
             "faceSkinCorners": 18924,
             "faceSkinShadedShareTuned": 0.26727965474128723,
             "faceSkinShadedSharePrevious": 0.4909638464450836,
@@ -348,7 +396,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.22765564918518066,
+                    "minViewportMargin": -0.4198229908943176,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -356,7 +404,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.2289421111345291,
+                    "minViewportMargin": -0.4138135015964508,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -364,7 +412,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.24385866522789001,
+                    "minViewportMargin": -0.2638477683067322,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -372,7 +420,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.19675016403198242,
+                    "minViewportMargin": -0.5126888751983643,
                     "minViewportMarginFrame": 1
                 }
             ],
@@ -381,73 +429,121 @@
                     "name": "start",
                     "frame": 0,
                     "meshTopY": 1.5795732736587524,
-                    "meshBottomY": 0.0006768940365873277
+                    "meshBottomY": 0.0006768940365873277,
+                    "silhouetteMinX": 0.41013389825820923,
+                    "silhouetteMaxX": 0.5459515452384949,
+                    "silhouetteMinY": 0.13749660551548004,
+                    "silhouetteMaxY": 0.7203531861305237
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 29,
                     "meshTopY": 1.5658926963806152,
-                    "meshBottomY": 0.0007748878560960293
+                    "meshBottomY": 0.0007748878560960293,
+                    "silhouetteMinX": 0.39928752183914185,
+                    "silhouetteMaxX": 0.5769380331039429,
+                    "silhouetteMinY": 0.14545026421546936,
+                    "silhouetteMaxY": 0.7149016857147217
                 },
                 {
                     "name": "walk_in_a",
                     "frame": 57,
                     "meshTopY": 1.575426459312439,
-                    "meshBottomY": 0.005673959851264954
+                    "meshBottomY": 0.005673959851264954,
+                    "silhouetteMinX": 0.37730979919433594,
+                    "silhouetteMaxX": 0.5829623341560364,
+                    "silhouetteMinY": 0.1420506089925766,
+                    "silhouetteMaxY": 0.7138664126396179
                 },
                 {
                     "name": "walk_in_b",
                     "frame": 86,
                     "meshTopY": 1.5754259824752808,
-                    "meshBottomY": 0.005673959851264954
+                    "meshBottomY": 0.005673959851264954,
+                    "silhouetteMinX": 0.37095844745635986,
+                    "silhouetteMaxX": 0.5829623341560364,
+                    "silhouetteMinY": 0.1420506089925766,
+                    "silhouetteMaxY": 0.7138663530349731
                 },
                 {
                     "name": "to_duck",
                     "frame": 143,
                     "meshTopY": 1.352174162864685,
-                    "meshBottomY": 0.037919782102108
+                    "meshBottomY": 0.037919782102108,
+                    "silhouetteMinX": 0.34808921813964844,
+                    "silhouetteMaxX": 0.5826900005340576,
+                    "silhouetteMinY": 0.15342268347740173,
+                    "silhouetteMaxY": 0.642389178276062
                 },
                 {
                     "name": "duck_under",
                     "frame": 184,
                     "meshTopY": 1.352174162864685,
-                    "meshBottomY": 0.037919782102108
+                    "meshBottomY": 0.037919782102108,
+                    "silhouetteMinX": 0.3453253507614136,
+                    "silhouetteMaxX": 0.5826900601387024,
+                    "silhouetteMinY": 0.15342268347740173,
+                    "silhouetteMaxY": 0.642389178276062
                 },
                 {
                     "name": "run_a",
                     "frame": 209,
                     "meshTopY": 1.5754255056381226,
-                    "meshBottomY": 0.005673959851264954
+                    "meshBottomY": 0.005673959851264954,
+                    "silhouetteMinX": 0.3670584559440613,
+                    "silhouetteMaxX": 0.5829623937606812,
+                    "silhouetteMinY": 0.1420505940914154,
+                    "silhouetteMaxY": 0.7138662338256836
                 },
                 {
                     "name": "run_b",
                     "frame": 242,
                     "meshTopY": 1.575425386428833,
-                    "meshBottomY": 0.005673959851264954
+                    "meshBottomY": 0.005673959851264954,
+                    "silhouetteMinX": 0.37314164638519287,
+                    "silhouetteMaxX": 0.5829623341560364,
+                    "silhouetteMinY": 0.1420506089925766,
+                    "silhouetteMaxY": 0.7138662338256836
                 },
                 {
                     "name": "run_c",
                     "frame": 271,
                     "meshTopY": 1.5754261016845703,
-                    "meshBottomY": 0.005673959851264954
+                    "meshBottomY": 0.005673959851264954,
+                    "silhouetteMinX": 0.37212783098220825,
+                    "silhouetteMaxX": 0.5829623341560364,
+                    "silhouetteMinY": 0.1420506089925766,
+                    "silhouetteMaxY": 0.7138663530349731
                 },
                 {
                     "name": "vault_box",
                     "frame": 296,
                     "meshTopY": 1.6605358123779297,
-                    "meshBottomY": 0.4468664824962616
+                    "meshBottomY": 0.4468664824962616,
+                    "silhouetteMinX": 0.3719240427017212,
+                    "silhouetteMaxX": 0.5851383805274963,
+                    "silhouetteMinY": 0.3024241030216217,
+                    "silhouetteMaxY": 0.7427495718002319
                 },
                 {
                     "name": "stand_land",
                     "frame": 353,
                     "meshTopY": 1.5795732736587524,
-                    "meshBottomY": 0.0006768940365873277
+                    "meshBottomY": 0.0006768940365873277,
+                    "silhouetteMinX": 0.41096749901771545,
+                    "silhouetteMaxX": 0.5459515452384949,
+                    "silhouetteMinY": 0.13749660551548004,
+                    "silhouetteMaxY": 0.7203531861305237
                 },
                 {
                     "name": "stand_end",
                     "frame": 410,
                     "meshTopY": 1.5795732736587524,
-                    "meshBottomY": 0.0006768940365873277
+                    "meshBottomY": 0.0006768940365873277,
+                    "silhouetteMinX": 0.41736555099487305,
+                    "silhouetteMaxX": 0.5459516644477844,
+                    "silhouetteMinY": 0.13749660551548004,
+                    "silhouetteMaxY": 0.7203531861305237
                 }
             ],
             "springBone": {
@@ -502,19 +598,19 @@
             "firstFrame": 0,
             "lastFrame": 410,
             "framesRendered": 411,
-            "characterPixelsFrame0": 5428,
-            "minViewportMargin": 0.38477182388305664,
-            "minViewportMarginFrame": 13,
-            "viewportMinX": 0.46828514337539673,
-            "viewportMaxX": 0.5442372560501099,
-            "viewportMinY": 0.38477182388305664,
-            "viewportMaxY": 0.58587646484375,
+            "characterPixelsFrame0": 63962,
+            "minViewportMargin": 0.13728666305541992,
+            "minViewportMarginFrame": 316,
+            "viewportMinX": 0.40097373723983765,
+            "viewportMaxX": 0.6386120319366455,
+            "viewportMinY": 0.13728666305541992,
+            "viewportMaxY": 0.7708541750907898,
             "meshMinY": -0.02898155339062214,
             "meshMinYFrame": 135,
             "meshMaxY": 1.7181086540222168,
             "meshMaxYFrame": 281,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.08038743585348129,
+            "meanFrameDelta": 0.7677176594734192,
             "faceSkinCorners": 2416,
             "faceSkinShadedShareTuned": 0.3675496578216553,
             "faceSkinShadedSharePrevious": 0.49751654267311096,
@@ -526,7 +622,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.17781192064285278,
+                    "minViewportMargin": -0.6065400838851929,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -534,7 +630,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.1793787181377411,
+                    "minViewportMargin": -0.5987344980239868,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -542,7 +638,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.20004114508628845,
+                    "minViewportMargin": -0.38890135288238525,
                     "minViewportMarginFrame": 409
                 },
                 {
@@ -550,7 +646,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 410,
                     "framesVisible": 411,
-                    "minViewportMargin": 0.1415640115737915,
+                    "minViewportMargin": -0.7143199443817139,
                     "minViewportMarginFrame": 1
                 }
             ],
@@ -559,73 +655,121 @@
                     "name": "start",
                     "frame": 0,
                     "meshTopY": 1.7009485960006714,
-                    "meshBottomY": 0.0003958255401812494
+                    "meshBottomY": 0.0003958255401812494,
+                    "silhouetteMinX": 0.44792231917381287,
+                    "silhouetteMaxX": 0.5445055365562439,
+                    "silhouetteMinY": 0.14165526628494263,
+                    "silhouetteMaxY": 0.7650963068008423
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 29,
                     "meshTopY": 1.7021453380584717,
-                    "meshBottomY": -0.005729420110583305
+                    "meshBottomY": -0.005729420110583305,
+                    "silhouetteMinX": 0.4543834626674652,
+                    "silhouetteMaxX": 0.5543717741966248,
+                    "silhouetteMinY": 0.14795079827308655,
+                    "silhouetteMaxY": 0.7652366161346436
                 },
                 {
                     "name": "walk_in_a",
                     "frame": 57,
                     "meshTopY": 1.6781225204467773,
-                    "meshBottomY": 0.0007760991575196385
+                    "meshBottomY": 0.0007760991575196385,
+                    "silhouetteMinX": 0.4109092354774475,
+                    "silhouetteMaxX": 0.5723226070404053,
+                    "silhouetteMinY": 0.15442553162574768,
+                    "silhouetteMaxY": 0.7566726207733154
                 },
                 {
                     "name": "walk_in_b",
                     "frame": 86,
                     "meshTopY": 1.6791967153549194,
-                    "meshBottomY": 0.0007761496817693114
+                    "meshBottomY": 0.0007761496817693114,
+                    "silhouetteMinX": 0.4109092354774475,
+                    "silhouetteMaxX": 0.5723226070404053,
+                    "silhouetteMinY": 0.15442556142807007,
+                    "silhouetteMaxY": 0.756672739982605
                 },
                 {
                     "name": "to_duck",
                     "frame": 143,
                     "meshTopY": 1.2937707901000977,
-                    "meshBottomY": -0.008762570098042488
+                    "meshBottomY": -0.008762570098042488,
+                    "silhouetteMinX": 0.4735717177391052,
+                    "silhouetteMaxX": 0.5879533886909485,
+                    "silhouetteMinY": 0.14859038591384888,
+                    "silhouetteMaxY": 0.6144149303436279
                 },
                 {
                     "name": "duck_under",
                     "frame": 184,
                     "meshTopY": 1.2937710285186768,
-                    "meshBottomY": -0.0087625402957201
+                    "meshBottomY": -0.0087625402957201,
+                    "silhouetteMinX": 0.473548024892807,
+                    "silhouetteMaxX": 0.5881437659263611,
+                    "silhouetteMinY": 0.14859041571617126,
+                    "silhouetteMaxY": 0.6144149303436279
                 },
                 {
                     "name": "run_a",
                     "frame": 209,
                     "meshTopY": 1.6803871393203735,
-                    "meshBottomY": 0.000776120345108211
+                    "meshBottomY": 0.000776120345108211,
+                    "silhouetteMinX": 0.4109092652797699,
+                    "silhouetteMaxX": 0.57232266664505,
+                    "silhouetteMinY": 0.15442553162574768,
+                    "silhouetteMaxY": 0.7568517327308655
                 },
                 {
                     "name": "run_b",
                     "frame": 242,
                     "meshTopY": 1.6790660619735718,
-                    "meshBottomY": 0.0007761543383821845
+                    "meshBottomY": 0.0007761543383821845,
+                    "silhouetteMinX": 0.4109092354774475,
+                    "silhouetteMaxX": 0.5723227262496948,
+                    "silhouetteMinY": 0.15442556142807007,
+                    "silhouetteMaxY": 0.7566726207733154
                 },
                 {
                     "name": "run_c",
                     "frame": 271,
                     "meshTopY": 1.678718090057373,
-                    "meshBottomY": 0.000776162720285356
+                    "meshBottomY": 0.000776162720285356,
+                    "silhouetteMinX": 0.41090911626815796,
+                    "silhouetteMaxX": 0.572322428226471,
+                    "silhouetteMinY": 0.15442556142807007,
+                    "silhouetteMaxY": 0.756672739982605
                 },
                 {
                     "name": "vault_box",
                     "frame": 296,
                     "meshTopY": 1.6468231678009033,
-                    "meshBottomY": 0.5325829982757568
+                    "meshBottomY": 0.5325829982757568,
+                    "silhouetteMinX": 0.4768403172492981,
+                    "silhouetteMaxX": 0.5935437083244324,
+                    "silhouetteMinY": 0.33629104495048523,
+                    "silhouetteMaxY": 0.7458698749542236
                 },
                 {
                     "name": "stand_land",
                     "frame": 353,
                     "meshTopY": 1.698376178741455,
-                    "meshBottomY": 0.0003958606976084411
+                    "meshBottomY": 0.0003958606976084411,
+                    "silhouetteMinX": 0.4539391100406647,
+                    "silhouetteMaxX": 0.5388321876525879,
+                    "silhouetteMinY": 0.14165520668029785,
+                    "silhouetteMaxY": 0.7639284133911133
                 },
                 {
                     "name": "stand_end",
                     "frame": 410,
                     "meshTopY": 1.6981658935546875,
-                    "meshBottomY": 0.0003958186716772616
+                    "meshBottomY": 0.0003958186716772616,
+                    "silhouetteMinX": 0.454746812582016,
+                    "silhouetteMaxX": 0.5401320457458496,
+                    "silhouetteMinY": 0.14165520668029785,
+                    "silhouetteMaxY": 0.7639284133911133
                 }
             ],
             "springBone": {
@@ -655,8 +799,20 @@
         }
     ],
     "failures": [
+        "Sakurada_Fumiriya: prop duck_bar leaves the frame margin (viewport margin -0.910 @ frame 409)",
+        "Sakurada_Fumiriya: prop duck_post_l leaves the frame margin (viewport margin -0.899 @ frame 409)",
+        "Sakurada_Fumiriya: prop duck_post_r leaves the frame margin (viewport margin -0.575 @ frame 409)",
+        "Sakurada_Fumiriya: prop vault_box leaves the frame margin (viewport margin -1.039 @ frame 1)",
         "Sakurada_Fumiriya: the skinned mesh dips -0.028 m below the floor at frame 327 (limit 0.020 m)",
+        "Seed-san: prop duck_bar leaves the frame margin (viewport margin -0.420 @ frame 409)",
+        "Seed-san: prop duck_post_l leaves the frame margin (viewport margin -0.414 @ frame 409)",
+        "Seed-san: prop duck_post_r leaves the frame margin (viewport margin -0.264 @ frame 409)",
+        "Seed-san: prop vault_box leaves the frame margin (viewport margin -0.513 @ frame 1)",
         "Seed-san: the skinned mesh dips -0.025 m below the floor at frame 392 (limit 0.020 m)",
+        "humanis-default: prop duck_bar leaves the frame margin (viewport margin -0.607 @ frame 409)",
+        "humanis-default: prop duck_post_l leaves the frame margin (viewport margin -0.599 @ frame 409)",
+        "humanis-default: prop duck_post_r leaves the frame margin (viewport margin -0.389 @ frame 409)",
+        "humanis-default: prop vault_box leaves the frame margin (viewport margin -0.714 @ frame 1)",
         "humanis-default: the skinned mesh dips -0.029 m below the floor at frame 135 (limit 0.020 m)"
     ]
 }

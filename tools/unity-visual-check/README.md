@@ -116,8 +116,11 @@ It reads `Assets/VisualCheckDataDemo/` by default (the walk demo clip written by
 `tools/visual-clip-generator --clip source-clip-demo.json --out .../VisualCheckDataDemo`) and
 writes `<out>/<character>/<character>_<frame:0000>.png` for every rendered frame of every
 character, plus `sequence-report.json` in `<out>`. It does not touch `Assets/VisualCheckData/`,
-the validation report or the 15 capture frames. The committed walk demo media was encoded
-before the spring-bone stepping landed; pass `-vcSpringBones off` to reproduce a rigid render.
+the validation report or the 15 capture frames. The committed walk demo media is rendered with
+the spring-bone simulation on at the default 0.3 gravity (`-vcSpringBones on`, see "Spring-bone
+simulation" and "Spring gravity" below) and with `-vcDirection 0.80,0.10,0.60 -vcDistance 4.2
+-vcStripes off` (the default direction and plain floor, the closer distance); `-vcSpringBones off`
+renders it rigid, as the earlier media did.
 
 Options: `-vcData <dir>` (default `Assets/VisualCheckDataDemo`; pass an absolute path or a path
 relative to the Unity project directory), `-vcOut <dir>` (default a temp directory), `-vcEvery <n>`
@@ -162,19 +165,26 @@ The demo look (kept separate from the validation render, whose options are uncha
   darker stripe bands whose pitch divides the clip's travel so the pattern repeats at the loop
   point; the committed GIF, MP4 and poster and the shader-comparison media were encoded from the
   plain floor (`-vcStripes off`) because the moving stripes made the GIF about five times larger.
-- **Camera**: one perspective camera, 30° vertical FOV, 4.4 m from a target 0.98 m above the
-  ground, offset direction (0.80, 0.10, 0.60) from the target (a front-right three-quarter view).
-  The target follows the root along +Z every frame, so the character stays centred while it
-  advances; `-vcFollow xz` follows the root in X and Z, `-vcFollow fixed` holds the target on the
-  middle of the clip's root path (X and Z), and `-vcDirection x,y,z` sets another offset
-  direction. The camera aspect is set from the stage size, so the viewport margins are measured
-  in the render target's own aspect and not the batch-mode screen's. The same camera settings are
-  used for all three characters, so their heights compare directly.
+- **Camera**: one perspective camera, 30° vertical FOV, offset direction (0.80, 0.10, 0.60) from a
+  look target 0.98 m above the ground (a front-right three-quarter view). The tool defaults are
+  4.4 m from the target (5.1 m with `-vcFollow xz` or `fixed`); the walk demo media is rendered at
+  **4.2 m**, the closest distance the 2 % viewport margin allows for the 1.92 m character
+  (`Sakurada_Fumiriya` reaches the margin at 4.1 m). The camera aspect is set from the stage size,
+  so the viewport margins are measured in the render target's own aspect and not the batch-mode
+  screen's. The target follows the root along +Z every frame, so the character stays centred while
+  it advances; `-vcFollow xz` follows the root in X and Z, `-vcFollow fixed` holds the target on
+  the middle of the clip's root path (X and Z), and `-vcDirection x,y,z` sets another offset
+  direction. The same camera settings are used for all three characters, so their heights compare
+  directly. At 4.2 m the frame-0 silhouette is 75.4 % (humanis-default), 86.0 % (Sakurada_Fumiriya)
+  and 69.6 % (Seed-san) of the 1080-px pane height (was 71.9 / 81.9 / 66.3 % at 4.4 m); the
+  720 x 1080 pane crop sits at x = 639.
 
 The committed `docs/media/demo-walk.gif`, `demo-walk-single.gif`, `demo-walk.mp4` and
-`demo-walk-poster.png` are encoded from the tuned `mtoon` look (key light 0.95 and the tuned
-MToon look) with the same framing, filenames and encoding commands as before. The comparison
-media under `docs/media/shader-compare/` hold all six variants re-rendered under the same light.
+`demo-walk-poster.png` are rendered at 4.2 m (crop x = 639) with the tuned `mtoon` look (key light
+0.95), the spring-bone simulation on, gravity 0.3 and the plain floor, and encoded with the same
+filenames and encoding commands as before. The comparison media under `docs/media/shader-compare/`
+hold all six shader variants re-rendered under the same light at the earlier 4.4 m framing (crop
+x = 660, rigid spring bones): they are a separate comparison and were not re-encoded in this pass.
 
 The run exits 0 only when every frame keeps the projected vertex silhouette (vertices at or above
 the drawn floor: the opaque studio floor hides anything below the ground plane) inside a 2 %
@@ -183,7 +193,10 @@ pixel-counted character silhouette (against a character-free reference of the sa
 not touch the border; with `-vcProps` every visible prop box must also stay inside the 2 % margin
 and be visible on at least one frame. The report records the travel, the minimum mesh vertex height,
 the maximum mesh vertex height, the viewport bounds and margins, per-box prop margins, per-capture
-mesh top and bottom, the frame 0 character pixels and the mean frame-to-frame delta. On `llvmpipe` a
+mesh top and bottom and per-capture silhouette bounds (`silhouetteMinX` / `MaxX` / `MinY` / `MaxY`
+in viewport fractions: the projected mesh vertices at or above the drawn floor at that capture
+frame, the same vertices the margin check uses), the frame 0 character pixels and the mean
+frame-to-frame delta. On `llvmpipe` a
 full run (3 characters x 91 frames at 1920 x 1080) takes about a minute.
 
 ### Spring-bone simulation (`-vcSpringBones`)
@@ -331,7 +344,9 @@ done
 ```
 
 Encode each variant's frames into `docs/media/shader-compare/` with the same filters as the README
-media, per variant (`$V`, frames in `/tmp/vrm-soma-retarget-demo-$V`):
+media, per variant (`$V`, frames in `/tmp/vrm-soma-retarget-demo-$V`; these committed comparison
+media keep the earlier 4.4 m framing and crop x = 660, a separate shader comparison not
+re-encoded in the camera pass):
 
 ```sh
 # three-up GIF, 960 x 480, 30 fps, 90 frames
@@ -352,45 +367,67 @@ ffmpeg -y -i /tmp/vrm-soma-retarget-demo-$V/Seed-san/Seed-san_0022.png \
 ### Encode the GIF and MP4
 
 From the frame directory (90 frames = the 3.0 s loop; frame 90 repeats frame 0, so the commands
-stop at frame 89):
+stop at frame 89; the frames were rendered at 4.2 m, crop x = 639):
 
 ```sh
-# three-up GIF: Seed-san | humanis-default | Sakurada_Fumiriya, 960 x 480, 30 fps, 90 frames (4.5 MB)
+# three-up GIF: Seed-san | humanis-default | Sakurada_Fumiriya, 960 x 480, 30 fps, 90 frames (4.8 MB)
 ffmpeg -y -framerate 30 -start_number 0 -i Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
-  -filter_complex "[0:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -filter_complex "[0:v]trim=end_frame=90,crop=720:1080:639:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=90,crop=720:1080:639:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=90,crop=720:1080:639:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
   -loop 0 docs/media/demo-walk.gif
 
-# single-character GIF (humanis-default), 960 x 540, 30 fps, 90 frames (1.7 MB)
+# single-character GIF (humanis-default), 960 x 540, 30 fps, 90 frames (1.8 MB)
 ffmpeg -y -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
   -filter_complex "[0:v]trim=end_frame=90,scale=960:540:flags=lanczos,setpts=PTS-STARTPTS,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
   -loop 0 docs/media/demo-walk-single.gif
 
-# 1080p MP4 (humanis-default), H.264, 30 fps, 90 frames (0.75 MB)
+# 1080p MP4 (humanis-default), H.264, 30 fps, 90 frames (0.66 MB)
 ffmpeg -y -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
   -frames:v 90 -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
   docs/media/demo-walk.mp4
 
-# three-up poster PNG, 1440 x 720 (frame 0)
+# three-up poster PNG, 1440 x 720 (frame 0) (0.39 MB)
 ffmpeg -y -framerate 30 -start_number 0 -i Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
-  -filter_complex "[0:v]crop=720:1080:660:0[a];[1:v]crop=720:1080:660:0[b];[2:v]crop=720:1080:660:0[c];[a][b][c]hstack=inputs=3,scale=1440:720:flags=lanczos" \
+  -filter_complex "[0:v]crop=720:1080:639:0[a];[1:v]crop=720:1080:639:0[b];[2:v]crop=720:1080:639:0[c];[a][b][c]hstack=inputs=3,scale=1440:720:flags=lanczos" \
   -frames:v 1 docs/media/demo-walk-poster.png
 ```
 
-The 720-pixel-wide crop at x = 660 covers the whole silhouette of all three characters on every
-frame (their projected viewport x ranges are 0.356–0.709, 0.394–0.620 and 0.368–0.640).
+The 720-pixel-wide crop at x = 639 covers the whole silhouette of all three characters on every
+frame (their projected viewport x ranges at 4.2 m are 0.365–0.675, 0.417–0.594 and 0.397–0.610;
+the union is 595 px wide, leaving 62 px on each side of the pane).
 
 ### MotionBricks demo clips (pose_puppet, moving_chair, parkour)
 
 The three MotionBricks-generated clips in `tools/visual-clip-generator/demo-clips/` are rendered the
-same way, with the clip's prop spec and a per-clip camera so the character and the props stay
-inside the 720 x 1080 pane crop: `moving_chair` uses a fixed camera along the offset direction
-(-0.48, 0.10, 0.87) so the move to chair B runs across the screen, with the floor stripes on;
-`parkour` uses a side view that follows the root along +Z only (direction (1, 0.10, 0));
-`pose_puppet` keeps the root follow in X and Z with the default direction.
+same way, with the clip's prop spec and a per-clip camera so the character (and, where they apply,
+the props) stay inside the 720 x 1080 pane crop:
+
+- `moving_chair` — a **fixed** camera (`-vcFollow fixed`: the target held on the middle of the
+  root path) at offset direction (0.90, 0.10, 0.44), 5.1 m: a three-quarter **front-right profile**
+  view (64 deg from the front), so the character's right side reads as a profile while the front
+  stays visible; the floor stripes are on. The front-left angle (-0.70, 0.10, 0.70) was tried and
+  rejected: at 4.6 m the frame-0 silhouette of `Seed-san` (whose model carries a 1.57 m robot arm
+  on its left side) spans 801 px and the clip-wide union 1300 px, and even the mirror
+  (0.80, 0.10, 0.60) needs 5.4 m to fit the 720-px pane; from the right side the arm is
+  foreshortened and the union is 703 px at 5.1 m.
+- `parkour` — a **side view** that follows the root along **+Z only** (direction (1, 0.10, 0)) at
+  5.1 m. The closer follow-Z camera lets the far prop leave the frame at the ends of the clip (the
+  vault box before the run-up, the duck bar after the duck); the sequence report records those 4
+  prop-margin failures per character, while the prop that matters is inside the 2 % margin when it
+  is used (duck bar 0.092–0.348 at frames 143 and 184, vault box 0.068–0.096 at frame 296).
+- `pose_puppet` — the root follow in X and Z with the default direction (0.80, 0.10, 0.60) at
+  5.6 m (a 45 deg front-right three-quarter view).
+
+The distances are the closest the 720-px pane crop allows (the crop must hold the whole projected
+silhouette on every frame): at them the frame-0 silhouette is 62.1–75.9 % of the 1080-px pane
+height on `moving_chair`, 58.3–70.4 % on `parkour` and 53.9–64.4 % on `pose_puppet` (before the
+pass, at 8.2 / 16.0 / 7.5 m: 35.9–43.0 %, 18.7–22.3 % and 40.0–48.0 %). The tallest character's
+lying pose or a side-view stride is wider than a 75 %-height figure in a 2:3 pane, so the short
+and middle characters sit below the 75–85 % target; `Sakurada_Fumiriya` (1.92 m) reaches 76 % /
+70 % / 64 % at frame 0 (78.5 / 71.1 / 70.5 % over the clip).
 
 ```sh
 # retarget each clip onto the three fixtures (scratch output; not committed)
@@ -406,9 +443,9 @@ run() {  # clip distance direction follow stripes [props]
     ${6:+-vcProps "$PWD/tools/visual-clip-generator/demo-clips/$1.props.json"} \
     -vcOut "$BASE/frames/$1"
 }
-run moving_chair 8.2 -0.48,0.10,0.87 fixed on props
-run parkour 16.0 1,0.10,0 z off props
-run pose_puppet 7.5 0.80,0.10,0.60 xz off
+run moving_chair 5.1 0.90,0.10,0.44 fixed on props
+run parkour 5.1 1,0.10,0 z off props
+run pose_puppet 5.6 0.80,0.10,0.60 xz off
 ```
 
 (Paths passed to the editor must be absolute or relative to the Unity project directory: the editor
@@ -424,7 +461,12 @@ shown only on frames `visibleFrom..visibleTo`. The report records each box's min
 and the run fails if a visible box leaves the 2 % margin or is never visible. The boxes are visual
 props: nothing simulates or asserts contact with the character. `moving_chair.props.json` keeps
 both chairs visible from frame 0 to the last frame (12 boxes, 0..279): the clip is a static room
-with two chairs, and the character uses chair A and then chair B.
+with two chairs, and the character uses chair A and then chair B; at 5.1 m the worst chair margin
+is 0.093 (Sakurada_Fumiriya, `chair_a_leg_3` at frame 0). `parkour.props.json` keeps the duck bar,
+its two posts and the vault box visible 0..410: at the closer camera the vault box is out of the
+frame before the run-up and the duck bar after the duck (the report's 4 prop-margin failures per
+character, at frames 1 and 409), while at the frames they are used the duck bar is at 0.092–0.348
+margin (frames 143 and 184) and the vault box at 0.068–0.096 (frame 296).
 
 `-vcFollow z|xz|fixed` sets the camera target: `z` (the default) follows the root along +Z only,
 `xz` follows it in X and Z, and `fixed` holds the target on the middle of the clip's root path (the
@@ -435,16 +477,20 @@ The viewport margins are measured in the render target's own aspect: the stage s
 aspect from its width and height, because in batch mode the screen aspect defaults to 4:3 against
 these 16:9 frames and scaled every reported x offset.
 
-Encode the three-up GIF (960 x 480, 30 fps; Seed-san | humanis-default | Sakurada_Fumiriya) with
-the same filter as the walk demo and the per-clip crop offset (pose_puppet 652, moving_chair 617,
-parkour 610; 720 x 1080 panes); moving_chair uses `max_colors=128` to stay under 5 MB:
+Encode the three-up GIF (Seed-san | humanis-default | Sakurada_Fumiriya) with the same filter as
+the walk demo, the per-clip crop offset (pose_puppet 672, moving_chair 559, parkour 616; 720 x
+1080 panes) and the resolution, frame rate and colour count each clip needs to stay under 5 MB:
+`pose_puppet` 960 x 480 at 30 fps with 64 colours; `moving_chair` 960 x 480 at 20 fps with 48
+colours; `parkour` 720 x 360 at 20 fps with 40 colours (a larger character changes more pixels
+per frame than the earlier distant framing did):
 
 ```sh
-# $CLIP = pose_puppet | moving_chair | parkour; $N = 229 | 280 | 411; $X = 652 | 617 | 610
+# $CLIP = pose_puppet | moving_chair | parkour; $N = 229 | 280 | 411; $X = 672 | 559 | 616
+# $FPS / $W x $H / $COLORS = 30 / 960 x 480 / 64 | 20 / 960 x 480 / 48 | 20 / 720 x 360 / 40
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
-  -filter_complex "[0:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  -filter_complex "[0:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,fps=$FPS,scale=$W:$H:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=$COLORS:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
   -loop 0 docs/validation/unity-visual/motionbricks-$CLIP.gif
 
 # 1080p MP4 of humanis-default
@@ -453,15 +499,17 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   docs/media/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.17 MB, 229
-frames), `motionbricks-moving-chair.gif` (5.09 MB, 280 frames, 128 colours) and
-`motionbricks-parkour.gif` (3.39 MB, 411 frames); their measured report numbers are in
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.73 MB, 229
+frames, 960 x 480, 30 fps, 64 colours), `motionbricks-moving-chair.gif` (4.80 MB, 186 frames at
+20 fps, 960 x 480, 48 colours) and `motionbricks-parkour.gif` (4.84 MB, 273 frames at 20 fps,
+720 x 360, 40 colours); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
-They were re-rendered with the spring-bone simulation on (the default) and the spring gravity
-override at its default 0.3 (`-vcSpringGravity`, see "Spring gravity" above); `-vcSpringBones
-off` reproduces the earlier rigid-skirt frames and `-vcSpringGravity 0` the gravity-free spring
-numbers of the T-001264 render. The 1080p H.264 MP4s of humanis-default in `docs/media/` are
-0.75 MB (`pose-puppet`), 1.01 MB (`moving-chair`) and 0.62 MB (`parkour`).
+They were rendered with the spring-bone simulation on (the default) and the spring gravity
+override at its default 0.3 (`-vcSpringGravity`, see "Spring gravity" above), at the closer
+cameras above; `-vcSpringBones off` renders the spring-bone joints rigid and `-vcSpringGravity 0`
+reproduces the gravity-free spring numbers of the T-001264 render. The 1080p H.264 MP4s of
+humanis-default in `docs/media/` are 1.07 MB (`pose-puppet`), 1.60 MB (`moving-chair`) and
+2.43 MB (`parkour`).
 
 ## Layout
 

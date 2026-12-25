@@ -11,9 +11,9 @@
     "fps": 30.0,
     "frameCount": 280,
     "every": 1,
-    "camera": "perspective, 30 deg vertical FOV, fixed on the middle of the root path at height 0.98 m, offset direction (-0.48, 0.10, 0.87) x 8.20 m",
+    "camera": "perspective, 30 deg vertical FOV, fixed on the middle of the root path at height 0.98 m, offset direction (0.89, 0.10, 0.44) x 5.10 m",
     "cameraFollow": "fixed",
-    "cameraDistance": 8.199999809265137,
+    "cameraDistance": 5.099999904632568,
     "propsSpec": "moving_chair",
     "lighting": "key directional light with soft shadows (strength 0.55, colour (1.00, 0.97, 0.92), intensity 0.95) and a cool fill directional light without shadows (intensity 0.35); trilight ambient",
     "shaderVariant": "mtoon",
@@ -141,19 +141,19 @@
             "firstFrame": 0,
             "lastFrame": 279,
             "framesRendered": 280,
-            "characterPixelsFrame0": 33977,
-            "minViewportMargin": 0.25203937292099,
-            "minViewportMarginFrame": 201,
-            "viewportMinX": 0.3911626636981964,
-            "viewportMaxX": 0.625565767288208,
-            "viewportMinY": 0.25203937292099,
-            "viewportMaxY": 0.7316964268684387,
+            "characterPixelsFrame0": 87468,
+            "minViewportMargin": 0.07689058780670166,
+            "minViewportMarginFrame": 146,
+            "viewportMinX": 0.3596798777580261,
+            "viewportMaxX": 0.6614503264427185,
+            "viewportMinY": 0.07689058780670166,
+            "viewportMaxY": 0.8620507717132568,
             "meshMinY": -0.02114633470773697,
             "meshMinYFrame": 163,
             "meshMaxY": 1.9937846660614014,
             "meshMaxYFrame": 225,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.22250469028949738,
+            "meanFrameDelta": 0.6188327074050903,
             "faceSkinCorners": 3300,
             "faceSkinShadedShareTuned": 0.3648484945297241,
             "faceSkinShadedSharePrevious": 0.4887878894805908,
@@ -165,7 +165,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.41450756788253784,
+                    "minViewportMargin": 0.3149729371070862,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -173,7 +173,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.4380660355091095,
+                    "minViewportMargin": 0.31844261288642883,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -181,7 +181,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2909923791885376,
+                    "minViewportMargin": 0.13397830724716187,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -189,7 +189,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.30622169375419617,
+                    "minViewportMargin": 0.15201830863952637,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -197,7 +197,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2995418906211853,
+                    "minViewportMargin": 0.09300222992897034,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -205,7 +205,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3141341805458069,
+                    "minViewportMargin": 0.11376810073852539,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -213,7 +213,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3791790008544922,
+                    "minViewportMargin": 0.3597313165664673,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -221,7 +221,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.39912378787994385,
+                    "minViewportMargin": 0.3894362151622772,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -229,7 +229,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2723067104816437,
+                    "minViewportMargin": 0.21187570691108704,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -237,7 +237,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2911912202835083,
+                    "minViewportMargin": 0.2124483585357666,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -245,7 +245,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2736447751522064,
+                    "minViewportMargin": 0.17834284901618958,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -253,7 +253,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.29241064190864563,
+                    "minViewportMargin": 0.17899927496910095,
                     "minViewportMarginFrame": 0
                 }
             ],
@@ -262,55 +262,91 @@
                     "name": "start",
                     "frame": 0,
                     "meshTopY": 1.9209802150726318,
-                    "meshBottomY": 0.0008928456227295101
+                    "meshBottomY": 0.0008928456227295101,
+                    "silhouetteMinX": 0.4173576235771179,
+                    "silhouetteMaxX": 0.5100881457328796,
+                    "silhouetteMinY": 0.10285815596580505,
+                    "silhouetteMaxY": 0.8613805770874023
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 24,
                     "meshTopY": 1.9053611755371094,
-                    "meshBottomY": -0.0013856857549399137
+                    "meshBottomY": -0.0013856857549399137,
+                    "silhouetteMinX": 0.4170316159725189,
+                    "silhouetteMaxX": 0.5065234303474426,
+                    "silhouetteMinY": 0.10087612271308899,
+                    "silhouetteMaxY": 0.857024073600769
                 },
                 {
                     "name": "to_sit_a",
                     "frame": 47,
                     "meshTopY": 1.4991884231567383,
-                    "meshBottomY": 0.011392105370759964
+                    "meshBottomY": 0.011392105370759964,
+                    "silhouetteMinX": 0.42765289545059204,
+                    "silhouetteMaxX": 0.5881869792938232,
+                    "silhouetteMinY": 0.09881970286369324,
+                    "silhouetteMaxY": 0.691516637802124
                 },
                 {
                     "name": "sit",
                     "frame": 104,
                     "meshTopY": 1.5876984596252441,
-                    "meshBottomY": 0.03915274515748024
+                    "meshBottomY": 0.03915274515748024,
+                    "silhouetteMinX": 0.364321768283844,
+                    "silhouetteMaxX": 0.5297495722770691,
+                    "silhouetteMinY": 0.11033287644386292,
+                    "silhouetteMaxY": 0.7257187962532043
                 },
                 {
                     "name": "to_stand_a",
                     "frame": 157,
                     "meshTopY": 1.9069254398345947,
-                    "meshBottomY": -0.020776813849806786
+                    "meshBottomY": -0.020776813849806786,
+                    "silhouetteMinX": 0.4337286055088043,
+                    "silhouetteMaxX": 0.5312419533729553,
+                    "silhouetteMinY": 0.08306625485420227,
+                    "silhouetteMaxY": 0.8620507717132568
                 },
                 {
                     "name": "side_step",
                     "frame": 192,
                     "meshTopY": 1.8937361240386963,
-                    "meshBottomY": 0.016296587884426117
+                    "meshBottomY": 0.016296587884426117,
+                    "silhouetteMinX": 0.43399232625961304,
+                    "silhouetteMaxX": 0.6068995594978333,
+                    "silhouetteMinY": 0.15651117265224457,
+                    "silhouetteMaxY": 0.8391659259796143
                 },
                 {
                     "name": "stand_at_b",
                     "frame": 235,
                     "meshTopY": 1.9697108268737793,
-                    "meshBottomY": 0.03159269690513611
+                    "meshBottomY": 0.03159269690513611,
+                    "silhouetteMinX": 0.5454229116439819,
+                    "silhouetteMaxX": 0.6461126208305359,
+                    "silhouetteMinY": 0.20155653357505798,
+                    "silhouetteMaxY": 0.8465577363967896
                 },
                 {
                     "name": "to_sit_b",
                     "frame": 250,
                     "meshTopY": 1.6056573390960693,
-                    "meshBottomY": 0.026806417852640152
+                    "meshBottomY": 0.026806417852640152,
+                    "silhouetteMinX": 0.528845489025116,
+                    "silhouetteMaxX": 0.6522773504257202,
+                    "silhouetteMinY": 0.20562094449996948,
+                    "silhouetteMaxY": 0.7260131239891052
                 },
                 {
                     "name": "sit_moved",
                     "frame": 279,
                     "meshTopY": 1.5876984596252441,
-                    "meshBottomY": 0.03915274143218994
+                    "meshBottomY": 0.03915274143218994,
+                    "silhouetteMinX": 0.4553990364074707,
+                    "silhouetteMaxX": 0.6065493822097778,
+                    "silhouetteMinY": 0.20839554071426392,
+                    "silhouetteMaxY": 0.7203932404518127
                 }
             ],
             "springBone": {
@@ -370,19 +406,19 @@
             "firstFrame": 0,
             "lastFrame": 279,
             "framesRendered": 280,
-            "characterPixelsFrame0": 44564,
-            "minViewportMargin": 0.23493796586990356,
-            "minViewportMarginFrame": 254,
-            "viewportMinX": 0.4107332229614258,
-            "viewportMaxX": 0.7650620341300964,
-            "viewportMinY": 0.25280362367630005,
-            "viewportMaxY": 0.6498661041259766,
+            "characterPixelsFrame0": 95605,
+            "minViewportMargin": 0.085969477891922,
+            "minViewportMarginFrame": 146,
+            "viewportMinX": 0.29545125365257263,
+            "viewportMaxX": 0.6608172655105591,
+            "viewportMinY": 0.085969477891922,
+            "viewportMaxY": 0.7385073900222778,
             "meshMinY": -0.019781991839408875,
             "meshMinYFrame": 55,
             "meshMaxY": 1.644273281097412,
             "meshMaxYFrame": 34,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.3974236249923706,
+            "meanFrameDelta": 0.9454106092453003,
             "faceSkinCorners": 18924,
             "faceSkinShadedShareTuned": 0.26727965474128723,
             "faceSkinShadedSharePrevious": 0.4909638464450836,
@@ -394,7 +430,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.37394481897354126,
+                    "minViewportMargin": 0.2600982189178467,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -402,7 +438,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.39175426959991455,
+                    "minViewportMargin": 0.28608423471450806,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -410,7 +446,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.28790390491485596,
+                    "minViewportMargin": 0.13895198702812195,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -418,7 +454,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.29875728487968445,
+                    "minViewportMargin": 0.1513667106628418,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -426,7 +462,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.29396572709083557,
+                    "minViewportMargin": 0.1116737425327301,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -434,7 +470,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3044968843460083,
+                    "minViewportMargin": 0.12534138560295105,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -442,7 +478,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3593662977218628,
+                    "minViewportMargin": 0.2958267331123352,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -450,7 +486,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.37975698709487915,
+                    "minViewportMargin": 0.3180238604545593,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -458,7 +494,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.274925172328949,
+                    "minViewportMargin": 0.1944597363471985,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -466,7 +502,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2880440056324005,
+                    "minViewportMargin": 0.19488681852817535,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -474,7 +510,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2758425176143646,
+                    "minViewportMargin": 0.169949471950531,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -482,7 +518,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.288904070854187,
+                    "minViewportMargin": 0.1704201102256775,
                     "minViewportMarginFrame": 0
                 }
             ],
@@ -491,55 +527,91 @@
                     "name": "start",
                     "frame": 0,
                     "meshTopY": 1.5795732736587524,
-                    "meshBottomY": 0.0006768940365873277
+                    "meshBottomY": 0.0006768940365873277,
+                    "silhouetteMinX": 0.3774412274360657,
+                    "silhouetteMaxX": 0.5613427758216858,
+                    "silhouetteMinY": 0.10140565037727356,
+                    "silhouetteMaxY": 0.7221699953079224
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 24,
                     "meshTopY": 1.611187219619751,
-                    "meshBottomY": -0.004899370949715376
+                    "meshBottomY": -0.004899370949715376,
+                    "silhouetteMinX": 0.37890666723251343,
+                    "silhouetteMaxX": 0.571689248085022,
+                    "silhouetteMinY": 0.09850413352251053,
+                    "silhouetteMaxY": 0.7270509600639343
                 },
                 {
                     "name": "to_sit_a",
                     "frame": 47,
                     "meshTopY": 1.4360750913619995,
-                    "meshBottomY": -0.01501478161662817
+                    "meshBottomY": -0.01501478161662817,
+                    "silhouetteMinX": 0.34678182005882263,
+                    "silhouetteMaxX": 0.658920168876648,
+                    "silhouetteMinY": 0.0985497236251831,
+                    "silhouetteMaxY": 0.6678751111030579
                 },
                 {
                     "name": "sit",
                     "frame": 104,
                     "meshTopY": 1.348350167274475,
-                    "meshBottomY": 0.028107918798923492
+                    "meshBottomY": 0.028107918798923492,
+                    "silhouetteMinX": 0.32799357175827026,
+                    "silhouetteMaxX": 0.5405200719833374,
+                    "silhouetteMinY": 0.10824158787727356,
+                    "silhouetteMaxY": 0.6410471796989441
                 },
                 {
                     "name": "to_stand_a",
                     "frame": 157,
                     "meshTopY": 1.5691157579421997,
-                    "meshBottomY": -0.01655745692551136
+                    "meshBottomY": -0.01655745692551136,
+                    "silhouetteMinX": 0.3598226010799408,
+                    "silhouetteMaxX": 0.5690240859985352,
+                    "silhouetteMinY": 0.08892185240983963,
+                    "silhouetteMaxY": 0.7188425064086914
                 },
                 {
                     "name": "side_step",
                     "frame": 192,
                     "meshTopY": 1.592189908027649,
-                    "meshBottomY": 0.012574484571814537
+                    "meshBottomY": 0.012574484571814537,
+                    "silhouetteMinX": 0.40049275755882263,
+                    "silhouetteMaxX": 0.6003040075302124,
+                    "silhouetteMinY": 0.15210509300231934,
+                    "silhouetteMaxY": 0.7183287143707275
                 },
                 {
                     "name": "stand_at_b",
                     "frame": 235,
                     "meshTopY": 1.60806143283844,
-                    "meshBottomY": 0.020772002637386322
+                    "meshBottomY": 0.020772002637386322,
+                    "silhouetteMinX": 0.46666544675827026,
+                    "silhouetteMaxX": 0.6124907732009888,
+                    "silhouetteMinY": 0.17709755897521973,
+                    "silhouetteMaxY": 0.7284821271896362
                 },
                 {
                     "name": "to_sit_b",
                     "frame": 250,
                     "meshTopY": 1.4953289031982422,
-                    "meshBottomY": 0.0073272110894322395
+                    "meshBottomY": 0.0073272110894322395,
+                    "silhouetteMinX": 0.44401174783706665,
+                    "silhouetteMaxX": 0.645587682723999,
+                    "silhouetteMinY": 0.17769145965576172,
+                    "silhouetteMaxY": 0.6863332390785217
                 },
                 {
                     "name": "sit_moved",
                     "frame": 279,
                     "meshTopY": 1.3483500480651855,
-                    "meshBottomY": 0.028107717633247375
+                    "meshBottomY": 0.028107717633247375,
+                    "silhouetteMinX": 0.3628718852996826,
+                    "silhouetteMaxX": 0.5919767618179321,
+                    "silhouetteMinY": 0.18437324464321136,
+                    "silhouetteMaxY": 0.6446375250816345
                 }
             ],
             "springBone": {
@@ -594,19 +666,19 @@
             "firstFrame": 0,
             "lastFrame": 279,
             "framesRendered": 280,
-            "characterPixelsFrame0": 32075,
-            "minViewportMargin": 0.2605186104774475,
-            "minViewportMarginFrame": 267,
-            "viewportMinX": 0.405198872089386,
-            "viewportMaxX": 0.6035957336425781,
-            "viewportMinY": 0.2605186104774475,
-            "viewportMaxY": 0.6759153604507446,
+            "characterPixelsFrame0": 82574,
+            "minViewportMargin": 0.08767476677894592,
+            "minViewportMarginFrame": 147,
+            "viewportMinX": 0.37833234667778015,
+            "viewportMaxX": 0.6540175676345825,
+            "viewportMinY": 0.08767476677894592,
+            "viewportMaxY": 0.7790274024009705,
             "meshMinY": -0.036448657512664795,
             "meshMinYFrame": 118,
             "meshMaxY": 1.7563353776931763,
             "meshMaxYFrame": 225,
             "magentaPixels": 0,
-            "meanFrameDelta": 0.22281447052955627,
+            "meanFrameDelta": 0.5007830858230591,
             "faceSkinCorners": 2416,
             "faceSkinShadedShareTuned": 0.3675496578216553,
             "faceSkinShadedSharePrevious": 0.49751654267311096,
@@ -618,7 +690,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3900401294231415,
+                    "minViewportMargin": 0.2813132405281067,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -626,7 +698,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.4102711081504822,
+                    "minViewportMargin": 0.3115121126174927,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -634,7 +706,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.289131760597229,
+                    "minViewportMargin": 0.13699465990066528,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -642,7 +714,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3017456829547882,
+                    "minViewportMargin": 0.15162473917007446,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -650,7 +722,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2961912751197815,
+                    "minViewportMargin": 0.10442769527435303,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -658,7 +730,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3083692193031311,
+                    "minViewportMargin": 0.12081822752952576,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -666,7 +738,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3736899197101593,
+                    "minViewportMargin": 0.32115527987480164,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -674,7 +746,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.3970591425895691,
+                    "minViewportMargin": 0.34648528695106506,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -682,7 +754,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.27389299869537354,
+                    "minViewportMargin": 0.2015019953250885,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -690,7 +762,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.28929534554481506,
+                    "minViewportMargin": 0.20198938250541687,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -698,7 +770,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.2749757170677185,
+                    "minViewportMargin": 0.17330369353294373,
                     "minViewportMarginFrame": 0
                 },
                 {
@@ -706,7 +778,7 @@
                     "visibleFrom": 0,
                     "visibleTo": 279,
                     "framesVisible": 280,
-                    "minViewportMargin": 0.29029905796051025,
+                    "minViewportMargin": 0.17384937405586243,
                     "minViewportMarginFrame": 0
                 }
             ],
@@ -715,55 +787,91 @@
                     "name": "start",
                     "frame": 0,
                     "meshTopY": 1.7009485960006714,
-                    "meshBottomY": 0.0003958255401812494
+                    "meshBottomY": 0.0003958255401812494,
+                    "silhouetteMinX": 0.40939274430274963,
+                    "silhouetteMaxX": 0.5124111175537109,
+                    "silhouetteMinY": 0.10799860954284668,
+                    "silhouetteMaxY": 0.7703331112861633
                 },
                 {
                     "name": "first_transition_mid",
                     "frame": 24,
                     "meshTopY": 1.6893044710159302,
-                    "meshBottomY": 0.000017347774701192975
+                    "meshBottomY": 0.000017347774701192975,
+                    "silhouetteMinX": 0.4207826256752014,
+                    "silhouetteMaxX": 0.5119710564613342,
+                    "silhouetteMinY": 0.10709840804338455,
+                    "silhouetteMaxY": 0.7670599222183228
                 },
                 {
                     "name": "to_sit_a",
                     "frame": 47,
                     "meshTopY": 1.3024026155471802,
-                    "meshBottomY": 0.002855587750673294
+                    "meshBottomY": 0.002855587750673294,
+                    "silhouetteMinX": 0.41263347864151,
+                    "silhouetteMaxX": 0.6013938188552856,
+                    "silhouetteMinY": 0.10580316185951233,
+                    "silhouetteMaxY": 0.6097919940948486
                 },
                 {
                     "name": "sit",
                     "frame": 104,
                     "meshTopY": 1.428071141242981,
-                    "meshBottomY": -0.012558122165501118
+                    "meshBottomY": -0.012558122165501118,
+                    "silhouetteMinX": 0.3817930221557617,
+                    "silhouetteMaxX": 0.5074636936187744,
+                    "silhouetteMinY": 0.10602211952209473,
+                    "silhouetteMaxY": 0.6632329225540161
                 },
                 {
                     "name": "to_stand_a",
                     "frame": 157,
                     "meshTopY": 1.68558931350708,
-                    "meshBottomY": -0.011872803792357445
+                    "meshBottomY": -0.011872803792357445,
+                    "silhouetteMinX": 0.4292747974395752,
+                    "silhouetteMaxX": 0.5259009599685669,
+                    "silhouetteMinY": 0.09246199578046799,
+                    "silhouetteMaxY": 0.7661125659942627
                 },
                 {
                     "name": "side_step",
                     "frame": 192,
                     "meshTopY": 1.6815848350524902,
-                    "meshBottomY": 0.012805468402802944
+                    "meshBottomY": 0.012805468402802944,
+                    "silhouetteMinX": 0.4471646249294281,
+                    "silhouetteMaxX": 0.5790622234344482,
+                    "silhouetteMinY": 0.15802010893821716,
+                    "silhouetteMaxY": 0.7573955059051514
                 },
                 {
                     "name": "stand_at_b",
                     "frame": 235,
                     "meshTopY": 1.746472954750061,
-                    "meshBottomY": 0.03554016351699829
+                    "meshBottomY": 0.03554016351699829,
+                    "silhouetteMinX": 0.5228798985481262,
+                    "silhouetteMaxX": 0.6245577335357666,
+                    "silhouetteMinY": 0.1905444711446762,
+                    "silhouetteMaxY": 0.7745535969734192
                 },
                 {
                     "name": "to_sit_b",
                     "frame": 250,
                     "meshTopY": 1.4307054281234741,
-                    "meshBottomY": 0.014296635054051876
+                    "meshBottomY": 0.014296635054051876,
+                    "silhouetteMinX": 0.5122548341751099,
+                    "silhouetteMaxX": 0.6472694873809814,
+                    "silhouetteMinY": 0.18768686056137085,
+                    "silhouetteMaxY": 0.6669625043869019
                 },
                 {
                     "name": "sit_moved",
                     "frame": 279,
                     "meshTopY": 1.428071141242981,
-                    "meshBottomY": -0.012558024376630783
+                    "meshBottomY": -0.012558024376630783,
+                    "silhouetteMinX": 0.4551311433315277,
+                    "silhouetteMaxX": 0.5706591606140137,
+                    "silhouetteMinY": 0.18795034289360046,
+                    "silhouetteMaxY": 0.6657456159591675
                 }
             ],
             "springBone": {

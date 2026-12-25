@@ -246,8 +246,9 @@ frame plus `sequence-report.json`, and leaves the validation data and `report.js
 15 capture stills above were later replaced by the MotionBricks demo GIFs — see the next section).
 The README media (`docs/media/demo-walk.gif`, `demo-walk-single.gif`,
 `demo-walk.mp4`, `demo-walk-poster.png`) is encoded from those frames with the ffmpeg commands in
-the tool README. The walk demo media predates the spring-bone stepping (it is a rigid render;
-`-vcSpringBones off` reproduces it).
+the tool README, at the closer camera of the camera pass below (4.2 m, crop x = 639) with the
+spring-bone simulation on (`-vcSpringBones on`, gravity 0.3); the earlier media was a 4.4 m rigid
+render (`-vcSpringBones off` renders the spring-bone joints rigid).
 
 ```sh
 # author and retarget the demo clip onto the three fixtures (writes Assets/VisualCheckDataDemo)
@@ -255,17 +256,22 @@ dotnet run --project tools/visual-clip-generator -c Release -- \
   --clip tools/visual-clip-generator/source-clip-demo.json \
   --out tools/unity-visual-check/Assets/VisualCheckDataDemo
 
-# render 1920 x 1080 PNG frames for all three characters (about a minute on llvmpipe)
+# render 1920 x 1080 PNG frames for all three characters (about a minute on llvmpipe; the
+# committed walk media use -vcDirection 0.80,0.10,0.60 -vcDistance 4.2 -vcStripes off)
 xvfb-run -a -s "-screen 0 1280x720x24" \
   Unity -batchmode -projectPath tools/unity-visual-check \
-  -executeMethod UnityVisualCheck.Editor.Sequence.Run -vcOut /tmp/vrm-soma-retarget-demo-frames
+  -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+  -vcDirection 0.80,0.10,0.60 -vcDistance 4.2 -vcStripes off \
+  -vcOut /tmp/vrm-soma-retarget-demo-frames
 ```
 
-Run of 2026-12-25: exit 0, `SEQUENCE OK: 3 characters`, 91 frames each; mesh minimum y
-−0.00025 m (Seed-san), −0.00482 m (humanis-default) and −0.00721 m (Sakurada_Fumiriya), no magenta
-pixels, minimum viewport margin 0.054 / 0.067 / 0.061, frame 0 character pixels 130 493 / 109 235 /
-120 006. The demo render is not part of the measurements in this note: it is a presentation render
-of an authored clip, not a quality benchmark.
+Run of 2026-12-25 (camera pass): exit 0, `SEQUENCE OK: 3 characters`, 91 frames each; mesh
+minimum y −0.00046 m (Seed-san), −0.00509 m (humanis-default) and −0.00755 m (Sakurada_Fumiriya),
+no magenta pixels, minimum viewport margin 0.031 / 0.045 / 0.039, frame 0 character pixels
+141 429 / 119 858 / 133 860, frame-0 silhouette 69.6 / 75.4 / 86.0 % of the 1080-px pane height
+(716 / 776 / 884 px, 66.3 / 71.9 / 81.9 %, at the earlier 4.4 m camera). The demo render is not
+part of the measurements in this note: it is a presentation render of an authored clip, not a
+quality benchmark.
 
 ## MotionBricks demo GIFs
 
@@ -274,29 +280,40 @@ The three MotionBricks-generated clips in
 229 frames, moving_chair 280 frames, parkour 411 frames at 30 fps; generation and verdicts in
 [motionbricks-demos.md](motionbricks-demos.md)) were retargeted onto the same three characters and
 rendered with the demo sequence renderer at 1920 × 1080, 4× MSAA, linear colour space and the
-tuned MToon look described in the tool README, then encoded to a **960 × 480 three-up, 30 fps GIF**
-(Seed-san | humanis-default | Sakurada_Fumiriya). This re-render keeps the D-4 clips, cameras and
-props of review section 9.2 D5 and turns the VRM spring-bone simulation on for every clip
+tuned MToon look described in the tool README, at the closer cameras of the camera pass below
+(5.1 m for moving_chair and parkour, 5.6 m for pose_puppet), then encoded to a three-up GIF
+(Seed-san | humanis-default | Sakurada_Fumiriya: 960 × 480 at 30 fps and 64 colours for
+pose_puppet, 960 × 480 at 20 fps and 48 colours for moving_chair, 720 × 360 at 20 fps and 40
+colours for parkour, each under 5 MB). The VRM spring-bone simulation is on for every clip
 (`-vcSpringBones on`, the sequence renderer's default) with the spring-gravity override described
 below (`-vcSpringGravity`, default 0.3): the table is the spring-on render:
 
 | Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.17 MB | 229 | 0.219 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
-| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 5.09 MB | 280 | 0.235 (Seed-san @ 254) | 0.272 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
-| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 3.39 MB | 411 | 0.383 (Seed-san @ 96) | 0.056 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
+| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.73 MB | 229 | 0.112 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
+| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 4.80 MB | 280 | 0.077 (Sakurada @ 146) | 0.093 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
+| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 4.84 MB | 411 | 0.130 (Seed-san @ 96) | −1.039 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
+
+The parkour prop margin is negative because the vault box is out of the frame at frame 1 (the far
+prop leaves the frame at the ends of the closer follow-Z clip; the duck bar is out at frame 409).
+The prop in use stays inside the 2 % margin: duck bar 0.092–0.348 at frames 143 and 184, vault box
+0.068–0.096 at frame 296. The three-up GIFs hold 229 / 186 / 273 frames (pose_puppet at 30 fps;
+moving_chair and parkour at 20 fps).
 
 All three runs rendered every frame of every character at 1920 × 1080, 4× MSAA, `Linear`, shader
-`mtoon` with outlines on, 0 magenta pixels, and a mean frame-to-frame delta of 0.22–0.40
-(moving_chair), 0.08–0.12 (parkour) and 0.22–0.41 (pose_puppet) (per-character values in each
+`mtoon` with outlines on, 0 magenta pixels, and a mean frame-to-frame delta of 0.50–0.95
+(moving_chair), 0.77–1.07 (parkour) and 0.41–0.73 (pose_puppet) (per-character values in each
 run's `sequence-report.json`). Frame-0 character pixels (against a character-free reference with
-the floor and props in both images) were 44 564 / 32 075 / 33 977 (moving_chair), 6 532 / 5 428 /
-5 783 (parkour) and 44 695 / 35 351 / 37 217 (pose_puppet), for Seed-san / humanis-default /
+the floor and props in both images) were 95 605 / 82 574 / 87 468 (moving_chair), 76 998 / 63 962 /
+64 211 (parkour) and 79 560 / 63 824 / 67 030 (pose_puppet), for Seed-san / humanis-default /
 Sakurada_Fumiriya. **`failures` is not empty** — every run fails the mesh floor limit below (two
-characters on moving_chair, three on parkour, three on pose_puppet) and exits 1; every other check
-passes, including the spring-bone checks (0 failures). The 1080p MP4s of the same renders
-(humanis-default) are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4` (0.75 MB),
-`motionbricks-moving-chair.mp4` (1.01 MB), `motionbricks-parkour.mp4` (0.62 MB).
+characters on moving_chair, three on parkour, three on pose_puppet), and the parkour run also
+records the four prop-margin failures per character (the far prop leaves the frame at the ends of
+the clip: the vault box at frame 1 and the duck bar at frame 409; the prop in use stays inside the
+2 % margin — duck bar 0.092–0.348 at frames 143/184, vault box 0.068–0.096 at frame 296); all three
+exit 1. Every other check passes, including the spring-bone checks (0 failures). The 1080p MP4s of
+the same renders (humanis-default) are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4`
+(1.07 MB), `motionbricks-moving-chair.mp4` (1.60 MB), `motionbricks-parkour.mp4` (2.43 MB).
 
 **Spring-bone simulation (T-001264).** These renders step the VRM 1.0 spring-bone runtime
 (`-vcSpringBones on`, the sequence renderer's default; the tool README's "Spring-bone simulation"
@@ -363,9 +380,10 @@ other two characters hair joints; only humanis-default has skirt springs. With `
 off` the same measurement reports 0 for every character and the frames are the earlier rigid-skirt
 renders. The spring simulation changes one measured number of the demo renders: `pose_puppet`'s
 Seed-san mesh minimum dips to −0.6279 m @ 98 (the moving hair tails; it was −0.6012 m @ 93
-without spring bones, −0.6209 m with gravity off); the other mesh minima, margins and prop
-margins are unchanged. **An Obi cloth setup is still pending the owner's package** — this is VRM
-spring bones on the existing model, not cloth.
+without spring bones, −0.6209 m with gravity off); the other mesh minima are unchanged (the
+margins and prop margins move with the camera, see "Camera (camera pass)" above). **An Obi cloth
+setup is still pending the owner's package** — this is VRM spring bones on the existing model,
+not cloth.
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
 checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
@@ -377,30 +395,44 @@ inside the limit); parkour −0.025 to −0.029 m (Seed-san @ 392, humanis-defau
 327); pose_puppet −0.41 to −0.63 m during the fall and get-up. The frames are written and the GIFs
 encoded from these clips anyway; the limit is a report failure, not a re-render trigger.
 
-**Camera (D-4).** Same 30° vertical FOV, 0.98 m look height and 1920 × 1080 frames, but the three
-clips no longer share one camera (review section 9.2 D5):
+**Camera (camera pass).** Same 30° vertical FOV, 0.98 m look height and 1920 × 1080 frames, with
+the three clips' cameras brought closer so the character fills the pane as far as the 720 × 1080
+pane crop and the 2 % viewport margin allow (the crop has to hold the whole projected silhouette
+on every frame; the frame-0 percentages below are the projected mesh-vertex silhouette against the
+1080-px pane height):
 
 - **moving_chair** — a **fixed** camera (`-vcFollow fixed`: the target held on the middle of the
-  clip's root path) at offset direction (−0.48, 0.10, 0.87), 8.2 m away, so the move to chair B is
-  across the screen (0.84 m, 0.00 m of it in depth). The floor stripes are **on**: a fixed camera
-  keeps them still, so they cost almost nothing in the GIF (5.09 MB for 280 frames at 128
-  colours).
+  clip's root path) at offset direction **(0.90, 0.10, 0.44)**, **5.1 m** away: a three-quarter
+  front-right profile view (64° from the front) so the side reads as a profile and the front stays
+  visible. The floor stripes stay **on**. The clip-wide silhouette union is 567–1270 px, 703 px
+  wide, so the pane crop sits at x = 559. Frame-0 silhouette 62.1 / 66.2 / 75.9 % (Seed-san /
+  humanis-default / Sakurada_Fumiriya; over the clip 65.3 / 69.1 / 78.5 %), from 35.9 / 37.9 /
+  43.0 % at 8.2 m. The front-left angle (−0.70, 0.10, 0.70) was rejected because `Seed-san`'s
+  1.57 m robot arm on its left side makes the clip-wide union 1300 px at 4.6 m; from the right
+  side it is foreshortened. Worst chair prop margin 0.093 (`chair_a_leg_3`, frame 0).
 - **parkour** — a **side view** (offset direction (1, 0.10, 0)) that follows the root along **+Z
-  only** (`-vcFollow z`) at 16 m. 16 m is the smallest distance that keeps the whole course (the
-  vault box at z 5.5, scaled by each character's root scale) inside the 2 % prop margin on every
-  frame with the props visible 0..410; the character is then about 200–240 px tall in the 1080p
-  frame.
-- **pose_puppet** — unchanged: the (0.80, 0.10, 0.60) three-quarter view following the root in X
-  and Z at 7.5 m.
+  only** (`-vcFollow z`) at **5.1 m** (was 16 m). The clip-wide union is 625–1326 px, 701 px wide,
+  so the pane crop sits at x = 616. Frame-0 silhouette 58.3 / 62.3 / 70.4 % (Seed-san /
+  humanis-default / Sakurada_Fumiriya; over the clip 61.8 / 63.4 / 71.1 %), from 18.7 / 19.7 /
+  22.3 % at 16 m. The 411-frame side-view stride fills the 720-px pane horizontally, so this is
+  the closest distance that holds the silhouette; the far prop leaves the frame at the ends
+  (vault box out at frame 1, duck bar out at frame 409) and the duck bar / vault box stay inside
+  the 2 % margin when they matter (duck bar 0.092–0.348 at frames 143/184; vault box 0.068–0.096
+  at frame 296).
+- **pose_puppet** — the (0.80, 0.10, 0.60) three-quarter view following the root in X and Z at
+  **5.6 m** (was 7.5 m). The clip-wide union is 687–1377 px, 690 px wide (the lying pose is the
+  widest frame), so the pane crop sits at x = 672. Frame-0 silhouette 53.9 / 56.9 / 64.4 %
+  (Seed-san / humanis-default / Sakurada_Fumiriya; over the clip 57.2 / 61.5 / 70.5 %), from
+  40.0 / 42.3 / 48.0 % at 7.5 m.
 
-Two measurement fixes came with this render. The stage now sets the camera aspect from its own
-width and height: before, `WorldToViewportPoint` read the batch-mode screen aspect (4:3) against
-these 16:9 frames and inflated every reported x offset by 4/3, so the earlier margin numbers were
-optimistic in x; the margins in the table are the drawn frame's. And the frame-0 border check
-diffs against a character-free reference that includes the character's shadow: Seed-san's static
-`robo_arm` accessory (a non-humanoid mesh on its backpack, at rest about 1.5 m to the side, in the
-old renders too) sets the moving_chair distance — at 7.0 m its shadow touches the image border, at
-8.2 m it does not.
+Two measurement notes from the earlier render still hold: the stage sets the camera aspect from
+its own width and height (before the D-4 fix, `WorldToViewportPoint` read the batch-mode screen
+aspect (4:3) against these 16:9 frames and inflated every reported x offset by 4/3, so the earlier
+margin numbers were optimistic in x; the margins in the table are the drawn frame's), and the
+frame-0 border check diffs against a character-free reference that includes the character's
+shadow. Seed-san's static `robo_arm` accessory (a non-humanoid mesh on its backpack, 1.57 m to its
+left at rest) set the moving_chair distance in D-4; from the new front-right profile view it is
+foreshortened and no character leaves the 2 % margin (worst character margin 0.077 on moving_chair).
 
 **Props.** The props are simple primitive boxes (Standard shader, neutral colours) from a spec next
 to each clip, `tools/visual-clip-generator/demo-clips/<clip>.props.json`: size, position, rotation
@@ -416,7 +448,12 @@ way) and mirrored into Unity with the character:
   chair A's front leg (frames 169–170; [motionbricks-demos.md](motionbricks-demos.md)).
 - **parkour** — the duck bar on two posts at z 2.0 (lower edge 1.59 m nominal) and the vault box at
   z 5.5 (0.3 m deep, 0.8 m high, 1.2 m wide), all four boxes visible 0..410; no seat (dropped in
-  the D-3 course).
+  the D-3 course). At the 5.1 m camera the vault box is out of frame before the run-up (margin
+  −0.513 / −0.714 / −1.039 at frame 1 for Seed-san / humanis-default / Sakurada_Fumiriya) and the
+  duck bar after the duck (margin −0.420 / −0.607 / −0.910 at frame 409), which the report records
+  as prop-margin failures; the props stay inside the 2 % margin at the frames they are used
+  (duck bar 0.348 / 0.255 / 0.092 at frames 143 and 184, vault box 0.096 / 0.085 / 0.068 at frame
+  296).
 - **pose_puppet** — no props: the clip is shown on the bare studio floor.
 
 **What these GIFs are and are not.** The clips are **model-generated** with the public
