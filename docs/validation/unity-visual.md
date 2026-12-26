@@ -408,31 +408,67 @@ setup is a local, non-distributed option** — the committed media of this round
 on the existing model, not cloth (the tool README's "Obi cloth (local, not distributed)" section
 has the rig).
 
-**Obi skirt cloth (T-001268, local only).** The committed walk media and the three MotionBricks
-GIFs/MP4s of this round are rendered with `-vcSkirtCloth obi`: humanis-default's 138-vertex /
-220-triangle skirt submesh (the skirt lookup of `SkirtLookup` in `VisualCheckSkirt.cs`) is an Obi
-7.2 skinned cloth — 132 particles, 32 of them pinned at the waistband on the Hips bone with inverse
-mass 0, 5 capsule `ObiCollider`s reconstructed from the humanoid bones every frame (hips 0.12 m;
-thigh 0.06 m from 12 % below the hip joint to the knee; shin 0.05 m), gravity −9.81 m/s², 4
-substeps per 1/30 s clip frame, 60 warm-up frames before frame 0. When the cloth drives the skirt
-the skirt's 18 VRM spring joints are held at rest local rotation for the run so the two do not
-fight, and the sleeve, bust and hair springs stay on with `-vcSpringGravity 0.3`. The rig,
-material values and report fields are in the tool README's "Obi cloth (local, not distributed)"
-section. **Obi is a paid package and is not part of this repository**: the local `Assets/Obi` copy
-is git-ignored and `OBI_PRESENT` comes from the git-ignored `Assets/csc.rsp`; a clean checkout
-builds and renders the VRM spring-bone skirt (`-vcSkirtCloth off` is the default, and `obi` exits 2
-with a message without the package), and the previous round's spring-bone media stay in git
-history for that path.
+**Obi skirt cloth (T-001268, arm colliders and gravity check T-001269, local only).** The
+committed walk media and the three MotionBricks GIFs/MP4s of this round are rendered with
+`-vcSkirtCloth obi`: humanis-default's 138-vertex / 220-triangle skirt submesh (the skirt lookup
+of `SkirtLookup` in `VisualCheckSkirt.cs`) is an Obi 7.2 skinned cloth — 132 particles, 32 of them
+pinned at the waistband on the Hips bone with inverse mass 0, 11 capsule `ObiCollider`s
+reconstructed from the humanoid bones every frame (hips 0.12 m; thigh 0.06 m from 12 % below the
+hip joint to the knee; shin 0.05 m; upper arm 0.045 m; forearm 0.032 m; hand 0.042 m from the wrist
+to the middle-finger proximal bone, 0.065 m on humanis-default, else a fixed 0.09 m along the
+forearm direction), gravity −9.81 m/s², 4 substeps per 1/30 s clip frame, 60 warm-up frames before
+frame 0. When the cloth drives the skirt the skirt's 18 VRM spring joints are held at rest local
+rotation for the run so the two do not fight, and the sleeve, bust and hair springs stay on with
+`-vcSpringGravity 0.3`. The rig, material values and report fields are in the tool README's "Obi
+cloth (local, not distributed)" section. **Obi is a paid package and is not part of this
+repository**: the local `Assets/Obi` copy is git-ignored and `OBI_PRESENT` comes from the
+git-ignored `Assets/csc.rsp`; a clean checkout builds and renders the VRM spring-bone skirt
+(`-vcSkirtCloth off` is the default, and `obi` exits 2 with a message without the package), and
+the previous round's spring-bone media stay in git history for that path.
+
+**Gravity is applied and acts (T-001269).** The solver sets `gravity = (0, −9.81, 0)`
+(`ObiSkirtClothRig.GravityY = -9.81f`; the solver transform is identity so it is world down, and
+no override touches it), and every clip's `sequence-report.json` records
+`skirtCloth.gravityY = -9.8100004196167` for humanis-default (the two skirt-less characters report
+0 with `enabled: false`). The rig also proves the gravity acts: `ToReport` runs a free-fall probe
+on a temporary solver with the same gravity — a 4-particle quad cloth with every constraint and
+aerodynamics off and damping 0, stepped 30 × 1/30 s with 4 substeps of 1/120 s — giving
+`gravityProbeMps2` 9.8099 m/s² (end velocity over elapsed time) and `gravityProbeDropM` 4.94584 m
+against the semi-implicit Euler expectation `gravityProbeExpectedDropM` 4.94588 m.
+
+**Collision had never acted before T-001269.** In the batch-mode edit-mode session Unity does not
+tick physics, so the `CapsuleCollider.bounds` the Obi shape tracker reads stayed frozen at the
+colliders' creation pose (centred on the origin), the broadphase generated no contacts and the
+collision constraint moved nothing (`colliderContacts` 0 on every T-001268 run). The rig now calls
+`Physics.SyncTransforms()` before the collider-world update and reports `colliderContacts` (80 /
+149 / 79 / 59 on walk / moving_chair / parkour / pose_puppet). The eleven colliders are hips, both
+thighs, both shins, both upper arms, both forearms and both hands; the forearm (0.032 m) and hand
+(0.042 m) radii come from the humanoid mesh at rest (dominant-weight vertices: forearm radial
+extent median 0.029 m, hand maximum 0.039 m).
+
+Hand-through-skirt: a cloth particle whose centre lies within the 0.042 m hand capsule radius
+(pinned waistband / simulated cloth), samples over the clip, frames, worst depth:
+
+| Clip | Before (2b152cb: 5 capsules, no active collision) | After (11 capsules, collision active) | Simulated worst depth before → after |
+| --- | --- | --- | --- |
+| walk (91 f) | 254 (159 / 95), 91 f, 0.036 m | 165 (159 / 6), 91 f (6), 0.036 m | 0.030 → 0.003 m |
+| moving_chair (280 f) | 894 (298 / 596), 224 f, 0.041 m | 302 (298 / 4), 154 f (4), 0.034 m | 0.041 → 0.003 m |
+| parkour (411 f) | 1692 (1050 / 642), 367 f, 0.041 m | 1060 (1050 / 10), 351 f (9), 0.041 m | 0.038 → 0.016 m |
+| pose_puppet (229 f) | 547 (406 / 141), 100 f, 0.041 m | 406 (406 / 0), 100 f (0), 0.041 m | 0.032 → 0 m |
+
+The worst depths left after the fix are the pinned waistband particles (inverse mass 0), which a
+collision cannot move; the simulated cloth's worst hand penetration (`worstFreeHandOverlapDepthM`)
+and its hand-overlap frames (`handOverlapFreeFrames`) are the fix measure.
 
 The same clips, humanis-default skirt, spring bones (table above) against the Obi cloth (each
 run's `sequence-report.json` carries the per-character `skirtCloth` object):
 
-| Clip | Spring bones: max skirt joint angle / max skirt tail displacement | Obi cloth: max particle displacement | p99 / mean | Min capsule clearance | Overlap samples (pinned / simulated) | Solver steps |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| walk (91 f) | 45.36° @ 7 / 0.171 m @ 5 | 0.136 m @ 30 | 0.128 / 0.035 m | +0.037 m @ 3 | 0 (0 / 0) | 604 |
-| moving_chair | 46.61° @ 119 / 0.181 m @ 119 | 0.259 m @ 260 | 0.191 / 0.052 m | −0.075 m @ 121 | 1363 (1256 / 107) | 1360 |
-| parkour | 79.74° @ 309 / 0.248 m @ 180 | 0.294 m @ 300 | 0.158 / 0.044 m | −0.081 m @ 167 | 1315 (877 / 438) | 1884 |
-| pose_puppet | 80.56° @ 67 / 0.287 m @ 198 | 0.285 m @ 191 | 0.193 / 0.058 m | −0.075 m @ 181 | 1569 (1135 / 434) | 1156 |
+| Clip | Spring bones: max skirt joint angle / max skirt tail displacement | Obi cloth: max particle displacement | p99 / mean | Min capsule clearance | Overlap samples (pinned / simulated) | Solver steps | Collider contacts |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| walk (91 f) | 45.36° @ 7 / 0.171 m @ 5 | 0.143 m @ 60 | 0.128 / 0.035 m | −0.059 m @ 78 | 569 (552 / 17) | 604 | 80 |
+| moving_chair | 46.61° @ 119 / 0.181 m @ 119 | 0.259 m @ 260 | 0.191 / 0.055 m | −0.075 m @ 121 | 2600 (2279 / 321) | 1360 | 149 |
+| parkour | 79.74° @ 309 / 0.248 m @ 180 | 0.294 m @ 300 | 0.164 / 0.045 m | −0.081 m @ 167 | 4092 (3805 / 287) | 1884 | 79 |
+| pose_puppet | 80.56° @ 67 / 0.287 m @ 198 | 0.285 m @ 191 | 0.193 / 0.059 m | −0.075 m @ 181 | 2399 (2282 / 117) | 1156 | 59 |
 
 The two are different simulations and their numbers only compare in scale: the spring bones are
 six VRM bone chains (18 joints) with `gravityPower 0.3` and the model's own colliders, the cloth
@@ -445,19 +481,24 @@ by a comparable amount in both (0.26–0.29 m against 0.18–0.29 m), the cloth 
 solve (gravity, stretch/bend, 4 substeps) and the springs remain the repository default.
 
 Caveats, measured: (1) the 32 pinned waistband particles keep inverse mass 0 (a static
-attachment), so a collision cannot push them: where a seated thigh folds against the waistband ring
-they stay inside the upper-leg capsule — most overlap samples are these pinned particles (1256 of
-1363 on moving_chair, 877 of 1315 on parkour, 1135 of 1569 on pose_puppet; deepest −0.075 /
-−0.081 / −0.075 m). The simulated cloth's own worst overlap is −0.041 m (moving_chair @ 260),
-−0.073 m (parkour @ 300) and −0.061 m (pose_puppet @ 195): a few frames of the tucked poses graze
-up to ~7 cm into the leg capsule. The walk clip has no overlap samples at all (minimum clearance
-+0.037 m). (2) The colliders are five capsules from the humanoid bones, not the model's 28 VRM
-spring colliders (those are spheres authored for the springs). (3) Only humanis-default has a
-skirt: Seed-san and Sakurada_Fumiriya have no skirt-weighted triangles and the rig is not created
-for them (their `skirtCloth` report stays empty, the run does not fail). (4) The run is
-reproducible: the walk clip rendered twice with the same rig gave the same 0.136 m / 0.128 m /
-+0.037 m numbers. (5) The warm-up and the fixed 1/30 s step are what make frame 0 deterministic;
-the cloth's frame 0 is a settled pose, not the bind pose.
+attachment), so a collision cannot push them: where a seated thigh or a hand meets the waistband
+ring they stay inside the capsule — most overlap samples are these pinned particles (2279 of 2600
+on moving_chair, 3805 of 4092 on parkour, 2282 of 2399 on pose_puppet, 552 of 569 on walk; deepest
+−0.075 / −0.081 / −0.075 m). The simulated cloth's own worst overlap is −0.026 / −0.026 / −0.039 /
+−0.019 m at frames 8 / 191 / 205 / 70 (walk / moving_chair / parkour / pose_puppet); before the arm
+colliders and the `Physics.SyncTransforms` fix the same clips had 0 / 107 / 438 / 433 free overlap
+samples and a free worst of — / −0.041 / −0.073 / −0.061 m. (2) The colliders are eleven capsules
+from the humanoid bones, not the model's 28 VRM spring colliders (those are spheres authored for
+the springs). (3) Only humanis-default has a skirt: Seed-san and Sakurada_Fumiriya have no
+skirt-weighted triangles and the rig is not created for them (their `skirtCloth` report stays
+empty, the run does not fail). (4) The run is reproducible: the step is fixed at 1/30 s with 4
+substeps and the walk clip (no active contacts at rest) reproduces its numbers exactly; with
+collisions active a few contact samples vary between identical runs (pose_puppet 1565–1569
+overlap samples across three runs before the fix, hand samples ±2) while max displacement and p99
+stay stable. (5) The warm-up and the fixed 1/30 s step are what make frame 0 deterministic; the
+cloth's frame 0 is a settled pose, not the bind pose. (6) The hand-overlap totals include the
+pinned waistband ring; the simulated cloth's numbers are the `handOverlapFreeSamples` /
+`handOverlapFreeFrames` / `worstFreeHandOverlapDepthM` fields.
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
 checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence

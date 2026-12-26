@@ -56,10 +56,11 @@ namespace UnityVisualCheck.Editor
 
     /// <summary>
     /// The skirt cloth numbers of one character in the sequence report: the rig (counts, colliders,
-    /// material, solver), and what the simulation did (displacement of the cloth particles from the
+    /// material, solver), what the simulation did (displacement of the cloth particles from the
     /// rigid skinned skirt, max and p99, and the smallest clearance between a particle and a body
-    /// collider). Written by the local Obi rig; a character without a skirt (or a run with
-    /// -vcSkirtCloth off) reports enabled false and a note.
+    /// collider), the hand-capsule overlap measurement (particle centre within a hand capsule
+    /// radius) and the gravity free-fall probe. Written by the local Obi rig; a character without a
+    /// skirt (or a run with -vcSkirtCloth off) reports enabled false and a note.
     /// </summary>
     [Serializable]
     public class SequenceSkirtClothReport
@@ -123,5 +124,28 @@ namespace UnityVisualCheck.Editor
         public int worstPinnedOverlapFrame;
         public string overlapsByCollider;
         public float rigidReferenceErrorM;
+        public float gravityProbeMps2;
+        public float gravityProbeDropM;
+        public float gravityProbeExpectedDropM;
+        public int gravityProbeSteps;
+        public string gravityProbe;
+        public long handOverlapSamples;
+        public int handOverlapFrames;
+        public int handOverlapFirstFrame;
+        public int handOverlapLastFrame;
+        public long handOverlapLeftSamples;
+        public long handOverlapRightSamples;
+        public long handOverlapPinnedSamples;
+        public long handOverlapFreeSamples;
+        public int handOverlapFreeFrames;
+        public float worstHandOverlapDepthM;
+        public int worstHandOverlapFrame;
+        public int worstHandOverlapParticle;
+        public string worstHandOverlapHand;
+        public float worstFreeHandOverlapDepthM;
+        public int worstFreeHandOverlapFrame;
+        public int worstFreeHandOverlapParticle;
+        public string worstFreeHandOverlapHand;
+        public int colliderContacts;
     }
 }

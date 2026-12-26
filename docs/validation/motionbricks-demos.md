@@ -251,6 +251,8 @@ section). Measured details and the per-character spring table are in
 
 ## Skirt cloth round (T-001268, local Obi 7.2, not distributed)
 
+*(The numbers in this section are the T-001268 round; the committed media and reports are from the T-001269 round below, which fixed the collision broadphase and added the arm/hand colliders.)*
+
 The four clips were rendered again with the local (git-ignored) Obi 7.2 package: humanis-default's
 skirt submesh becomes an Obi skinned cloth (132 particles, 32 pinned at the waistband on the Hips
 bone, 5 capsule colliders on the hips and legs, gravity −9.81 m/s², 4 substeps × 1/30 s, 60
@@ -272,6 +274,46 @@ the walk clip has no overlap samples (max displacement 0.136 m, minimum clearanc
 The sequence reports carry `skirtCloth` per character; the rig, the material values and the full
 table are in [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's
 "Obi cloth (local, not distributed)" section.
+
+## Skirt cloth hand colliders and gravity check (T-001269, local Obi 7.2, not distributed)
+
+The owner asked whether gravity is applied and why humanis-default's hands pass through the skirt.
+Gravity **is** applied — `_solver.gravity = (0, −9.81, 0)` (`GravityY = -9.81f`, identity solver
+transform) and every clip's `sequence-report.json` records `skirtCloth.gravityY =
+-9.8100004196167` for humanis-default (the two skirt-less characters report 0 with `enabled:
+false`) — and the rig now also proves it acts with a free-fall probe on a temporary solver (a
+4-particle quad cloth with all constraints and aerodynamics off, damping 0, stepped 1 s in 4
+substeps of 1/120 s): end velocity / elapsed time = `gravityProbeMps2` 9.8099 m/s², drop
+`gravityProbeDropM` 4.94584 m against the semi-implicit Euler expectation 4.94588 m.
+
+Hands: six capsules were added along the humanoid arm bones — upper arm 0.045 m, forearm 0.032 m
+and hand 0.042 m (wrist to the middle-finger proximal bone, 0.065 m on humanis-default, else a
+fixed 0.09 m along the forearm direction), mirrored left and right; the forearm/hand radii come
+from the humanoid mesh at rest (forearm radial extent median 0.029 m, hand maximum 0.039 m). The
+rig also found why no collider had ever acted: in the batch-mode edit-mode session the
+`CapsuleCollider.bounds` read by Obi's shape tracker stayed frozen at the colliders' creation
+pose (centred at the origin), so the broadphase produced no contacts (`colliderContacts` 0 on the
+T-001268 runs). `Physics.SyncTransforms()` before the collider-world update fixes it
+(`colliderContacts` 80 / 149 / 79 / 59 on walk / moving_chair / parkour / pose_puppet). The
+simulated cloth's hand-capsule overlaps (particle centre within the 0.042 m hand radius) fall
+from 95 / 141 / 596 / 642 samples in 71 / 43 / 188 / 317 frames (walk / pose_puppet / moving_chair
+/ parkour) to 6 / 0 / 4 / 10 samples in 6 / 0 / 4 / 9 frames, and its worst hand penetration from
+0.030 / 0.032 / 0.041 / 0.038 m to 0.003 / 0 / 0.003 / 0.016 m; the remaining hand overlaps are
+the pinned waistband ring (inverse mass 0). Overlap totals against the 2b152cb baseline (walk 0;
+moving_chair 1363; parkour 1315; pose_puppet 1569) rise with active collision — 569 / 2600 /
+4092 / 2399 (pinned / simulated: 552/17, 2279/321, 3805/287, 2282/117) — because the colliders
+now count and push the cloth, and the simulated cloth's worst overlap falls from 0 / −0.041 /
+−0.073 / −0.061 m to −0.026 / −0.026 / −0.039 / −0.019 m (walk / moving_chair / parkour /
+pose_puppet). Max particle displacement is 0.143 / 0.259 / 0.294 / 0.285 m; the clip failures are
+unchanged (walk exit 0; moving_chair 2 mesh-floor; parkour 15 = 3 mesh-floor + 12 prop margins;
+pose_puppet 3 mesh-floor). Committed media: `motionbricks-pose-puppet.gif` 4.70 MB (229 frames,
+960 × 480, 30 fps, 64 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps,
+960 × 480, 48 colours), `motionbricks-parkour.gif` 4.82 MB (273 frames at 20 fps, 720 × 360,
+40 colours), `docs/media/motionbricks-*.mp4` 1.09 / 1.59 / 2.39 MB, `demo-walk.gif` 4.80 MB
+(960 × 480, 90 frames), `demo-walk-single.gif` 1.77 MB, `demo-walk.mp4` 0.66 MB,
+`demo-walk-poster.png` 0.39 MB. Report fields and the full tables are in
+[unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
+not distributed)" section.
 
 ## Camera pass (T-001266)
 
