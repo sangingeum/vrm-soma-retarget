@@ -222,7 +222,8 @@ numbers.
 Skirt physics is simulated via the model's **VRM spring bones** — not cloth: the sequence
 renderer steps the VRM 1.0 spring-bone runtime (`Vrm10FastSpringboneRuntimeStandalone` in the
 batch-mode edit-mode session) at a fixed 1/30 s per clip frame, resetting to the rest rotation at
-frame 0 (`-vcSpringBones on`, the renderer's default). **Obi cloth awaits the owner's package.**
+frame 0 (`-vcSpringBones on`, the renderer's default). **Obi cloth: see the next section (local
+only, T-001268).**
 humanis-default's six skirt chains (18 spring joints in 6 springs, 3 spring joints each: back /
 front / side, left and right; the rigid root bone hangs from the upper leg) swing with the walk
 and the sit.
@@ -241,11 +242,36 @@ joint deviation from the rigid pose is 80.56° @ 67 (`pose_puppet`), 46.61° @ 1
 cloth solver and no collision beyond the model's own colliders (28 colliders in 12 groups on
 humanis-default; the skirt chains collide only with the two upper-leg collider groups).
 Seed-san's mesh floor dip in `pose_puppet` grows to −0.6279 m @ 98 (moving hair tails); the
-remaining numbers and the D-4 props are unchanged. After the camera pass below the GIFs are
-`motionbricks-pose-puppet.gif` 4.73 MB (229 frames), `motionbricks-moving-chair.gif` 4.80 MB (186
-frames at 20 fps) and `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360); the
-1080p MP4s are 1.07 / 1.60 / 2.43 MB. Measured details and the per-character spring table are in
+remaining numbers and the D-4 props are unchanged. After the camera pass below the T-001264 GIFs
+were `motionbricks-pose-puppet.gif` 4.73 MB (229 frames), `motionbricks-moving-chair.gif` 4.80 MB
+(186 frames at 20 fps) and `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360);
+the 1080p MP4s were 1.07 / 1.60 / 2.43 MB (the committed media are the T-001268 cloth renders, next
+section). Measured details and the per-character spring table are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
+
+## Skirt cloth round (T-001268, local Obi 7.2, not distributed)
+
+The four clips were rendered again with the local (git-ignored) Obi 7.2 package: humanis-default's
+skirt submesh becomes an Obi skinned cloth (132 particles, 32 pinned at the waistband on the Hips
+bone, 5 capsule colliders on the hips and legs, gravity −9.81 m/s², 4 substeps × 1/30 s, 60
+warm-up frames), `-vcSkirtCloth obi`; the skirt's 18 VRM spring joints are held at rest local
+rotation and the sleeve, bust and hair springs stay on with `-vcSpringGravity 0.3`. Seed-san and
+Sakurada_Fumiriya have no skirt (no skirt-weighted triangles) — their renders are the spring-bone
+renders. **Obi is a paid package and stays out of this repository**: a clean checkout renders the
+VRM spring-bone skirt (`-vcSkirtCloth off`, the default) and `obi` exits 2 without the package.
+Committed media: `motionbricks-pose-puppet.gif` 4.74 MB (229 frames),
+`motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps), `motionbricks-parkour.gif` 4.82 MB
+(273 frames at 20 fps, 720 × 360), `docs/media/motionbricks-*.mp4` 1.07 / 1.56 / 2.35 MB and the
+walk media (`docs/media/demo-walk.gif` 4.78 MB, 960 × 480, 90 frames; `demo-walk-single.gif`
+1.78 MB; `demo-walk.mp4` 0.64 MB). humanis-default's cloth per clip: max particle displacement
+0.285 / 0.259 / 0.294 m (pose_puppet / moving_chair / parkour) against a spring-bone skirt tail
+of 0.287 / 0.181 / 0.248 m; minimum capsule clearance −0.075 / −0.075 / −0.081 m; overlap samples
+1569 / 1363 / 1315, mostly the pinned waistband particles where the seated thigh folds against
+them (1135 / 1256 / 877) with the simulated cloth's own worst overlap −0.061 / −0.041 / −0.073 m;
+the walk clip has no overlap samples (max displacement 0.136 m, minimum clearance +0.037 m).
+The sequence reports carry `skirtCloth` per character; the rig, the material values and the full
+table are in [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's
+"Obi cloth (local, not distributed)" section.
 
 ## Camera pass (T-001266)
 

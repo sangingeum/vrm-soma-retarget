@@ -132,7 +132,9 @@ relative to the Unity project directory), `-vcOut <dir>` (default a temp directo
 outlines off: the speckle diagnostic), `-vcSpringBones on|off` (default on: step the VRM 1.0
 spring-bone runtime; see "Spring-bone simulation" below), `-vcSpringGravity <power>` (default
 0.3: the `gravityPower` override on every spring joint; 0 reproduces the gravity-free run),
-`-vcFollow z|xz|fixed` (camera target
+`-vcSkirtCloth obi|off` (default `off`: with `obi` the local Obi 7.2 skinned cloth rig drives the
+skirt, holding the skirt spring joints at rest; see "Obi cloth (local, not distributed)" below —
+in a build without Obi the option exits 2 with a message), `-vcFollow z|xz|fixed` (camera target
 follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
@@ -328,6 +330,139 @@ sub-mesh 1, material `F00_002_01_Tops_01_CLOTH` (1251 vertices and 2122 triangle
 weights sit on the twelve chains' level-1 and level-2 joints (about 37 to 49 skirt vertices each)
 and on `J_Bip_C_Hips` at the waistband (33 vertices). The smoke's blueprint welds the 138 vertices
 into 132 particles.
+
+### The skirt cloth rig (`-vcSkirtCloth obi`)
+
+`-vcSkirtCloth obi` hands humanis-default's skirt to the local Obi rig
+(`Assets/ObiSmoke/Editor/ObiSkirtClothRig.cs`, `#if OBI_PRESENT`); the default is `off` — the
+committed renderer and the repository default keep the VRM spring-bone skirt — and in a build
+without Obi `-vcSkirtCloth obi` exits 2 with a message naming this section. The rig registers
+itself into the editor assembly's factory seam (`SkirtCloth.Factory` in
+`Assets/Editor/VisualCheckSkirtCloth.cs`, an `[InitializeOnLoad]` class) when the editor loads,
+so the committed editor assembly holds no Obi type and no Obi reference.
+
+The rig of one character:
+
+- **Cloth** — an `ObiSkinnedClothBlueprint` from the skirt sub-mesh `SkirtLookup` cuts out
+  (`Body.baked` sub-mesh 1, 138 vertices, 220 triangles; welded to 132 particles), an
+  `ObiSkinnedCloth` + `ObiSkinnedClothRenderer` on a cloth object at the solver's origin, an
+  `ObiSolver` with the Burst backend. Only humanis-default has skirt-weighted triangles: the other
+  two characters report `skirtCloth.enabled false` with the note `no skirt-weighted triangles on
+  this character`.
+- **Pins** — the waistband: the particles of the 33 skirt vertices that carry skin weight on
+  `J_Bip_C_Hips` (about 0.3 of their weight each, the rest on the skirt chains), 32 particles.
+  They are held on the Hips bone: inverse mass 0 and their position set from the Hips transform
+  before every step — the operation an Obi static particle attachment performs at simulation
+  start, written directly because the attachment's edit-mode lifecycle is not driven in a
+  batch-mode session. Everything below the waistband simulates.
+- **Collision** — five capsule `ObiCollider`s (a `CapsuleCollider` + `ObiCollider` on a child object
+  of the solver, repositioned from the humanoid bones every frame before the collider world is
+  updated): Hips (hips → spine, radius 0.12 m), UpperLeg L/R (radius 0.06 m, starting 12 % of the
+  thigh below the hip joint — the seated thigh must not swallow the waistband ring pinned on the
+  Hips bone) and LowerLeg L/R (knee → ankle, radius 0.05 m). The VRM's own spring colliders are
+  not reused. The pinned waistband particles keep inverse mass 0, so a collision cannot push
+  them: where the seated thigh folds against the waistband ring they stay inside the upper-leg
+  capsule; the report separates them (`colliderOverlapPinnedSamples`,
+  `worstPinnedOverlapClearanceM`) from the simulated cloth (`colliderOverlapFreeSamples`,
+  `worstFreeOverlapClearanceM`).
+- **Material** — stretch compliance 0 (`stretchingScale` 1), bending compliance 0.01 with max
+  bending 0.025, air drag and lift 0.05, no self collisions, tethers off (at the default 1.02
+  tether scale a hem particle could not move more than 2 % past its rest distance from the
+  waistband), skin constraint radius 0.30 m (the blueprint's default is 0.05 m: the particle may
+  hang and swing up to 30 cm away from the rigid skinned skirt), backstop radius 0.10 m (the
+  blueprint's value), skin compliance 0.
+- **Solver** — gravity (0, −9.81, 0), velocity damping 0.05, 4 substeps per 1/30 s step (1/120 s
+  substeps), 4 / 2 / 2 / 2 iterations for the distance / bending / skin / collision constraints.
+- **Stepping** — a fixed 1/30 s per clip frame, deterministic, after the frame's pose and the
+  spring-bone step: collider capsules to the bones, collider world update, pins, then
+  `StartSimulation(1/30 s, 1)` + `CompleteSimulation()`. On the clip's first frame the cloth is
+  first settled by 60 warm-up steps (2 s) at the same fixed step and its velocities are zeroed:
+  this model's skirt front and back chains hang from the upper-leg bones (`J_Sec_*_SkirtFront0` /
+  `SkirtBack0` are children of `J_Bip_*_UpperLeg`; the side chains hang from the Hips), so the
+  rigid skinned frame-0 skirt is not a valid rest state for a cloth pinned at the waist — without
+  the warm-up the first step resolved that mismatch in one frame (up to 0.21 m on the walk hem).
+  `solverSteps` in the report counts the warm-up and the clip frames.
+- **Spring bones** — while the cloth drives the skirt the 18 skirt spring joints are held at
+  their rest local rotation after every spring step (`SpringBoneSimulation.Create(...,
+  skipSkirtJoints: true)`): the skinned-cloth skin constraint targets read the animated skeleton,
+  so the skirt chains must not move the skirt bones. The sleeve, bust and hair springs keep
+  running (31 springs / 77 joints on humanis-default, 59 of them non-skirt joints); the report's
+  `springBone` object records `skirtJointsHeld`, `skirtJointsHeldCount` and a note.
+- **Rendering** — the sequence renderer draws world-space snapshot meshes; the rig moves the 138
+  skirt vertices of that world mesh to the cloth deformation, the skin map's particle-to-vertex
+  blend (`Translate(particle) x particleBindPose`, the formula Obi's `UpdateClothMeshJob`
+  evaluates; cloth particle orientations are identity, so the rest normals are kept). The frame's
+  silhouette, floor and pixel measurements see the cloth-deformed skirt.
+
+The per-character report object `skirtCloth`: `particles`, `pinnedParticles`, `pin`, `colliders`,
+`colliderBones`, `colliderRadiiM`, `substeps`, `stepSeconds`, `solverSteps`, `warmupFrames`,
+`gravityY`, `damping`, `skinRadiusM`, `skinBackstopRadiusM`, `stretchCompliance`,
+`bendingCompliance`, `maxBending`, `drag`, `lift`, `tethers`, `selfCollisions`,
+`distanceIterations`, `bendingIterations`, `skinIterations`, `collisionIterations`, and the
+measurements: `maxDisplacementM` (with its frame and particle), `p99DisplacementM`,
+`meanDisplacementM`, `displacementSamples`, `minColliderClearanceM` (with its frame),
+`colliderOverlapSamples`, `colliderOverlapPinnedSamples`, `colliderOverlapFreeSamples`,
+`overlapFrames` (with `firstOverlapFrame` / `lastOverlapFrame`), the depth histogram
+`overlapSamplesDeeperThan1cm` / `2cm` / `5cm` / `8cm`, `worstOverlapClearanceM` (with frame,
+particle and collider), `worstFreeOverlapClearanceM` (with frame), `worstPinnedOverlapClearanceM`
+(with frame), `overlapsByCollider` and `rigidReferenceErrorM`. A displacement is the distance of a
+cloth particle from its rigid skinned position — the same rigid reference the spring-bone report
+measures the skirt tail against (the anchor bone's transform applied to the rest offset). A
+collider clearance is the distance from a particle centre to the capsule axis minus (capsule
+radius + particle radius), so a negative clearance is a particle inside a capsule; overlaps are
+counted per particle, per collider, per frame. The top-level report records `skirtCloth` (`obi` or
+`off`) and `skirtClothRig`.
+
+Run the walk demo clip with the cloth:
+
+```sh
+xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
+  -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+  -vcDirection 0.80,0.10,0.60 -vcDistance 4.2 -vcStripes off \
+  -vcSkirtCloth obi \
+  -vcOut /tmp/vrm-soma-retarget-demo-frames-obi
+```
+
+Measured (2026-12-26, Unity 6000.7.0f1, xvfb, 1920 × 1080, humanis-default, the four committed
+demo clips with `-vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3`; the run logs are
+`artifacts/unity-visual-demo/logs/obi-*.log`, the frames in `artifacts/unity-visual-demo/frames-obi/`):
+
+| Clip | Camera (D-4) | Frames | Exit | `failures` | Cloth particles / pinned | Solver steps | Max displacement | p99 / mean | Min capsule clearance | Overlap samples (pinned / simulated) | Overlap frames |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| walk | 4.2 m, (0.80, 0.10, 0.60), follow z, plain floor | 91 | 0 | 0 | 132 / 32 | 604 | 0.136 m @ 30 | 0.128 / 0.035 m | +0.037 m @ 3 | 0 (0 / 0) | 0 |
+| moving_chair | 5.1 m, (0.90, 0.10, 0.44), fixed, stripes on | 280 | 1 | 2 (mesh floor) | 132 / 32 | 1360 | 0.259 m @ 260 | 0.191 / 0.052 m | −0.075 m @ 121 | 1363 (1256 / 107) | 132 (37..279) |
+| parkour | 5.1 m, (1, 0.10, 0), follow z, plain floor | 411 | 1 | 15 (3 mesh floor + 12 prop margin) | 132 / 32 | 1884 | 0.294 m @ 300 | 0.158 / 0.044 m | −0.081 m @ 167 | 1315 (877 / 438) | 118 (119..319) |
+| pose_puppet | 5.6 m, (0.80, 0.10, 0.60), follow xz, plain floor | 229 | 1 | 3 (mesh floor) | 132 / 32 | 1156 | 0.285 m @ 191 | 0.193 / 0.058 m | −0.075 m @ 181 | 1569 (1135 / 434) | 150 (20..228) |
+
+- The `failures` are the same ones the spring-bone runs of the same clips record (the skinned mesh
+dipping below the 0.02 m floor limit, and the far parkour prop leaving the frame margin) — the
+cloth adds none; the walk clip is `SEQUENCE OK: 3 characters`.
+- Where the overlaps are: the pinned waistband particles (inverse mass 0, so a collision cannot
+push them) where the seated thigh folds against the waistband ring — deepest −0.075 / −0.081 /
+−0.075 m on moving_chair / parkour / pose_puppet. The simulated cloth's own worst overlap
+(`worstFreeOverlapClearanceM`) is −0.041 / −0.073 / −0.061 m at frames 260 / 300 / 195; the walk
+clip has none (minimum clearance +0.037 m). By collider (moving_chair): hips 100, leftUpperLeg
+624, rightUpperLeg 639, lower legs 0.
+- Warm-up: 60 steps before frame 0, counted in `solverSteps` (604 = (60 + 91) × 4, 1360 = (60 +
+280) × 4, 1884 = (60 + 411) × 4, 1156 = (60 + 229) × 4).
+- Determinism: the walk clip rendered twice with the same rig gave the same 0.136 m / 0.128 m /
++0.037 m numbers; the step is fixed at 1/30 s with 4 substeps.
+- Seed-san and Sakurada_Fumiriya have no skirt-weighted triangles: their `skirtCloth` object is
+absent (`skirtClothRig` still describes the rig) and their renders are the spring-bone renders;
+`-vcSkirtCloth off` (the default) is the spring-bone render for all three characters.
+- The spring-bone numbers of the same clips for comparison (skirt tail displacement 0.287 / 0.181 /
+0.248 m on pose_puppet / moving_chair / parkour, walk 0.171 m) are in
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
+- The committed media of this round: `docs/media/demo-walk.gif` 4.78 MB (960 × 480, 90 frames),
+`demo-walk-single.gif` 1.78 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.64 MB,
+`demo-walk-poster.png` 0.39 MB; `docs/validation/unity-visual/motionbricks-pose-puppet.gif`
+4.74 MB (229 frames), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps),
+`motionbricks-parkour.gif` 4.82 MB (273 frames at 20 fps, 720 × 360); `docs/media/motionbricks-*.mp4`
+1.07 / 1.56 / 2.35 MB; the three `motionbricks-*.sequence-report.json` in
+`docs/validation/unity-visual/`.
+- Caveat: Obi is not distributed with this repository (the package is git-ignored, `OBI_PRESENT`
+comes from the git-ignored `Assets/csc.rsp`); the repository default and the clean-checkout path
+stay the VRM spring-bone skirt.
 
 ### Shader variants (`-vcShader`)
 
@@ -589,7 +724,9 @@ Assets/Editor/VisualCheckData.cs     expected-data and .vrma readers, VRM bone-n
 Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render and silhouette check
 Assets/Editor/VisualCheckReport.cs   the report shape
 Assets/Editor/VisualCheckSkirt.cs    skirt lookup: weight-based skirt triangles, counts, bone influences, cloth mesh cut-out
+Assets/Editor/VisualCheckSkirtCloth.cs  the Obi-free seam for -vcSkirtCloth: ISkirtClothRig, SkirtCloth.Factory, the report shape
 Assets/ObiSmoke/Editor/ObiSkirtSmoke.cs local-only Obi cloth smoke (`#if OBI_PRESENT`: compiles to nothing without Obi)
+Assets/ObiSmoke/Editor/ObiSkirtClothRig.cs local-only Obi skirt cloth rig for -vcSkirtCloth obi (`#if OBI_PRESENT`: compiles to nothing without Obi)
 Assets/VisualCheckData/           generated: <character>.vrma and <character>.expected.json (check clip)
 Assets/VisualCheckDataDemo/       generated: the walk demo clip's .vrma and .expected.json
 ```
