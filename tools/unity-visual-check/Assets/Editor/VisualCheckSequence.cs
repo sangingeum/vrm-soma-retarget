@@ -33,7 +33,13 @@ namespace UnityVisualCheck.Editor
     /// per clip frame through SpringBoneSimulation; -vcSpringBones off keeps the rigid
     /// spring-bone joints of the earlier renders. -vcSpringGravity &lt;power&gt; overrides every
     /// spring joint's gravityPower before the spring buffers are built (default
-    /// DefaultSpringGravityPower; 0 reproduces the gravity-free run).
+    /// DefaultSpringGravityPower; 0 reproduces the gravity-free run). -vcSkirtCloth obi|off
+    /// (default off) hands the skirt to the local Obi 7.2 skinned cloth rig that registers itself
+    /// into SkirtCloth.Factory when OBI_PRESENT is defined (Assets/ObiSmoke/Editor/ObiSkirtClothRig.cs;
+    /// no Obi in a clean checkout, where obi exits 2 with a message): the skirt spring joints are
+    /// held at rest local rotation, the cloth is stepped at 1/30 s per clip frame with 4
+    /// substeps, and the skirt vertices of the snapshot mesh are the cloth deformation instead of
+    /// the skinned skirt. The sequence report carries the per-character skirtCloth numbers.
     /// </summary>
     public static class Sequence
     {
@@ -130,6 +136,26 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
+            var skirtCloth = SkirtCloth.Off;
+            if (options.TryGetValue("-vcSkirtCloth", out var skirtClothOption))
+            {
+                skirtCloth = skirtClothOption.Trim().ToLowerInvariant();
+            }
+
+            if (skirtCloth != SkirtCloth.Off && skirtCloth != SkirtCloth.Obi)
+            {
+                Console.WriteLine("unknown -vcSkirtCloth '" + skirtClothOption + "'; expected obi or off");
+                return 2;
+            }
+
+            if (skirtCloth == SkirtCloth.Obi && SkirtCloth.Factory == null)
+            {
+                Console.WriteLine("-vcSkirtCloth obi is not available in this build: Obi is a local, non-distributed option (a licensed Obi 7.2 install under Assets/Obi and OBI_PRESENT defined in Assets/csc.rsp, see the README, \"Obi cloth (local, not distributed)\"). The committed code carries no Obi; use -vcSkirtCloth off.");
+                return 2;
+            }
+
+            var skirtClothOn = skirtCloth == SkirtCloth.Obi;
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
@@ -200,6 +226,7 @@ namespace UnityVisualCheck.Editor
             Console.WriteLine("spring gravity: " + (springBones
                 ? SpringBoneSimulation.GravityDescription(springGravity)
                 : SpringBoneSimulation.GravityOffDescription));
+            Console.WriteLine("skirt cloth: " + (skirtClothOn ? SkirtCloth.ObiDescription : SkirtCloth.OffDescription));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -251,6 +278,7 @@ namespace UnityVisualCheck.Editor
                         every,
                         springBones,
                         springGravity,
+                        skirtClothOn,
                         stripes,
                         shaderVariant,
                         propSpec,
@@ -312,6 +340,8 @@ namespace UnityVisualCheck.Editor
                 springBoneStepSeconds = springBones ? SpringBoneSimulation.StepSeconds : 0f,
                 springBoneGravityPower = springBones ? springGravity : 0f,
                 springBoneGravity = springBones ? SpringBoneSimulation.GravityDescription(springGravity) : SpringBoneSimulation.GravityOffDescription,
+                skirtCloth = skirtCloth,
+                skirtClothRig = skirtClothOn ? SkirtCloth.ObiDescription : SkirtCloth.OffDescription,
                 characters = characters.ToArray(),
                 failures = failures.ToArray(),
             };
@@ -442,6 +472,7 @@ namespace UnityVisualCheck.Editor
             int every,
             bool springBones,
             float springGravity,
+            bool skirtClothOn,
             bool withStripes,
             string shaderVariant,
             PropSpec propSpec,
@@ -526,6 +557,7 @@ namespace UnityVisualCheck.Editor
             var createdMaterials = new List<Material>();
             var materialNotes = new List<string>();
             var captureReports = new List<SequenceCaptureReport>();
+            ISkirtClothRig skirtRig = null;
             try
             {
                 var humanoid = instance.Humanoid ?? throw new InvalidOperationException("the loaded instance has no humanoid component");
@@ -566,12 +598,25 @@ namespace UnityVisualCheck.Editor
                     }
                 }
 
-                var simulation = SpringBoneSimulation.Create(instance, springBones, springGravity);
+                var simulation = SpringBoneSimulation.Create(instance, springBones, springGravity, skirtClothOn);
                 var hips = expected.IndexOfJoint("hips");
                 var renderers = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if (renderers.Length == 0)
                 {
                     failures.Add(characterName + ": the loaded model has no SkinnedMeshRenderer");
+                }
+
+                // The local Obi skirt cloth rig (only when -vcSkirtCloth obi is available and
+                // requested): created at the model's rest pose, before any clip frame is applied,
+                // because the blueprint's particles and skin map are in the skirt mesh's rest
+                // space. Null when the character has no skirt-weighted triangles.
+                if (skirtClothOn && SkirtCloth.Factory != null)
+                {
+                    skirtRig = SkirtCloth.Factory(instance, renderers, characterName);
+                    if (skirtRig == null)
+                    {
+                        Console.WriteLine(characterName + ": no skirt-weighted triangles; the Obi skirt cloth rig is not created for this character");
+                    }
                 }
 
                 if (propSpec != null)
@@ -618,6 +663,11 @@ namespace UnityVisualCheck.Editor
                         }
 
                         simulation.Step(frame);
+                        if (skirtRig != null)
+                        {
+                            skirtRig.Step(frame);
+                        }
+
                         if (frame % every != 0)
                         {
                             continue;
@@ -696,6 +746,13 @@ namespace UnityVisualCheck.Editor
 
                             renderer.BakeMesh(meshBuffers[r], false);
                             var worldMesh = Harness.BuildWorldMesh(renderer, meshBuffers[r]);
+                            if (skirtRig != null)
+                            {
+                                // Replace the skirt vertices with the cloth deformation before the
+                                // frame's measurements and the snapshot read them.
+                                skirtRig.WriteSkirtVertices(renderer, worldMesh);
+                            }
+
                             worldMeshes.Add(worldMesh);
                             var vertices = worldMesh.vertices;
                             for (var v = 0; v < vertices.Length; v++)
@@ -891,6 +948,18 @@ namespace UnityVisualCheck.Editor
                 report.meanFrameDelta = motionCount > 0 ? (float)(motionSum / motionCount) : 0f;
                 report.springBone = simulation.ToReport();
                 simulation.Validate(characterName, failures);
+                if (skirtRig != null)
+                {
+                    report.skirtCloth = skirtRig.ToReport();
+                }
+                else
+                {
+                    report.skirtCloth = new SequenceSkirtClothReport
+                    {
+                        enabled = false,
+                        note = skirtClothOn ? "no skirt-weighted triangles on this character" : "off (-vcSkirtCloth off)",
+                    };
+                }
 
                 if (float.IsNaN(report.meshMinY) || float.IsInfinity(report.meshMinY))
                 {
@@ -968,6 +1037,36 @@ namespace UnityVisualCheck.Editor
                     report.springBone.gravityPower,
                     report.springBone.gravityOverrideJoints,
                     report.springBone.gravityDir));
+                if (report.skirtCloth != null && report.skirtCloth.enabled)
+                {
+                    Console.WriteLine(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: Obi skirt cloth {1} particles ({2} pinned, {18} warm-up frames), {3} colliders ({4}), {5} substeps x {6:0.0000} s = {7} solver steps; max particle displacement {8:0.000} m @ frame {9} (particle {10}), p99 {11:0.000} m, mean {12:0.000} m, skin radius {13:0.00} m, min collider clearance {14:0.000} m @ frame {15} ({16} overlap samples), rigid reference error {17:0.000000} m",
+                        characterName,
+                        report.skirtCloth.particles,
+                        report.skirtCloth.pinnedParticles,
+                        report.skirtCloth.colliders,
+                        report.skirtCloth.colliderBones,
+                        report.skirtCloth.substeps,
+                        report.skirtCloth.stepSeconds,
+                        report.skirtCloth.solverSteps,
+                        report.skirtCloth.maxDisplacementM,
+                        report.skirtCloth.maxDisplacementFrame,
+                        report.skirtCloth.maxDisplacementParticle,
+                        report.skirtCloth.p99DisplacementM,
+                        report.skirtCloth.meanDisplacementM,
+                        report.skirtCloth.skinRadiusM,
+                        report.skirtCloth.minColliderClearanceM,
+                        report.skirtCloth.minColliderClearanceFrame,
+                        report.skirtCloth.colliderOverlapSamples,
+                        report.skirtCloth.rigidReferenceErrorM,
+                        report.skirtCloth.warmupFrames));
+                }
+                else
+                {
+                    Console.WriteLine(characterName + ": skirt cloth " + (report.skirtCloth != null ? report.skirtCloth.note : "off"));
+                }
+
                 if (propInstances.Count > 0)
                 {
                     var worstProp = propInstances.OrderBy(p => p.MinViewportMargin).First();
@@ -1001,6 +1100,11 @@ namespace UnityVisualCheck.Editor
                 foreach (var material in createdMaterials)
                 {
                     UnityEngine.Object.DestroyImmediate(material);
+                }
+
+                if (skirtRig != null)
+                {
+                    skirtRig.Dispose();
                 }
 
                 UnityEngine.Object.DestroyImmediate(instance.gameObject);
@@ -1166,6 +1270,7 @@ namespace UnityVisualCheck.Editor
         public SequencePropReport[] props;
         public SequenceCaptureReport[] captures;
         public SequenceSpringBoneReport springBone;
+        public SequenceSkirtClothReport skirtCloth;
     }
 
     [Serializable]
@@ -1217,6 +1322,9 @@ namespace UnityVisualCheck.Editor
         public float maxSkirtTailDisplacementM;
         public string maxSkirtTailDisplacementJoint;
         public int maxSkirtTailDisplacementFrame;
+        public bool skirtJointsHeld;
+        public int skirtJointsHeldCount;
+        public string skirtJointsHeldNote;
     }
 
     [Serializable]
@@ -1250,6 +1358,8 @@ namespace UnityVisualCheck.Editor
         public float springBoneStepSeconds;
         public float springBoneGravityPower;
         public string springBoneGravity;
+        public string skirtCloth;
+        public string skirtClothRig;
         public SequenceCharacterReport[] characters;
         public string[] failures;
     }
