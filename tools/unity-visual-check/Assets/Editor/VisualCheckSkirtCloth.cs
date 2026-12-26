@@ -62,6 +62,45 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>The per-character skirt cloth numbers for the sequence report.</summary>
         SequenceSkirtClothReport ToReport();
+
+        /// <summary>
+        /// Called after <see cref="Step"/> for every frame that is about to be rendered when the
+        /// cloth debug visualisation is on (<c>-vcDebugCloth on</c>). Compares the frame's
+        /// mesh-surface penetration - the deepest skirt-surface sample inside a body capsule,
+        /// then the smallest clearance - against the frames offered so far and returns true when
+        /// this frame is the worst so far; the caller then reads <see cref="DebugFrame"/> and
+        /// draws the overlay, so the last image written is the clip's worst frame (for a clip
+        /// with no penetration, the frame whose cloth comes closest to a capsule).
+        /// </summary>
+        bool OfferDebugFrame(int frame);
+
+        /// <summary>The debug geometry of the frame <see cref="OfferDebugFrame"/> just accepted, in world space.</summary>
+        SkirtClothDebugFrame DebugFrame { get; }
+    }
+
+    /// <summary>
+    /// One frame's cloth debug geometry in world space, for the overlay drawn by
+    /// <see cref="ClothDebugOverlay"/>: the eleven body capsules, every cloth particle (pinned or
+    /// free), and one marker per skirt-surface sample that is inside at least one capsule (its
+    /// position and its deepest depth). Written by the local Obi rig; the committed editor
+    /// assembly only holds the plain data and the drawing code.
+    /// </summary>
+    public sealed class SkirtClothDebugFrame
+    {
+        public int Frame;
+        public float MaxPenetrationM;
+        public float MinClearanceM;
+        public int SurfaceSamples;
+        public Vector3[] ParticlePositions;
+        public bool[] ParticlePinned;
+        public Vector3[] ColliderHeads;
+        public Vector3[] ColliderTails;
+        public float[] ColliderRadii;
+        public float[] ColliderThicknessM;
+        public string[] ColliderNames;
+        public Vector3[] MarkerPositions;
+        public float[] MarkerDepths;
+        public bool[] MarkerPinned;
     }
 
     /// <summary>Skirt cloth option values and the factory the local Obi rig registers.</summary>
@@ -94,6 +133,23 @@ namespace UnityVisualCheck.Editor
         /// the seated pose lands and with one pass is 3 cm deep in the floor for a frame.
         /// </summary>
         public static int ContactPasses = 1;
+
+        /// <summary>
+        /// Self-collision between the cloth's own particles, set from -vcClothSelfCollisions (off
+        /// by default). Obi's ObiActor.SetSelfCollisions only sets the solver phases when
+        /// Application.isPlaying, so in a batch-mode edit-mode session the local rig sets the
+        /// SelfCollide flag of its particles' solver phases itself; the report's
+        /// selfCollisionParticles counts the flagged particles.
+        /// </summary>
+        public static bool SelfCollisions = false;
+
+        /// <summary>
+        /// The cloth debug visualisation, set from -vcDebugCloth (off by default): the local rig
+        /// records the worst mesh-surface penetration frame of the clip (body capsules, cloth
+        /// particles, pin points and red penetration markers) and the sequence renderer draws
+        /// the overlay onto that rendered frame (debug-&lt;clip&gt;.png). Needs -vcSkirtCloth obi.
+        /// </summary>
+        public static bool DebugCloth = false;
     }
 
     /// <summary>
@@ -142,6 +198,11 @@ namespace UnityVisualCheck.Editor
         public float lift;
         public bool tethers;
         public bool selfCollisions;
+        public int selfCollisionParticles;
+        public int particleCollisionIterations;
+        public int particleContacts;
+        public int particleContactFrames;
+        public int particleContactsMax;
         public int distanceIterations;
         public int bendingIterations;
         public int skinIterations;

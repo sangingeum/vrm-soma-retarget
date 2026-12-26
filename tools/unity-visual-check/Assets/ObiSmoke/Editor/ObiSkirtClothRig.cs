@@ -199,7 +199,8 @@ namespace UnityVisualCheck.Editor
         public const float Drag = 0.05f;
         public const float Lift = 0.05f;
         public const bool TethersEnabled = false;
-        public const bool SelfCollisions = false;
+        /// <summary>Particle-collision constraint iterations of the solver (Obi's default 1); SkirtCloth.SelfCollisions turns the cloth's self collision on through the particles' SelfCollide phase flag.</summary>
+        public const int ParticleCollisionIterations = 1;
         public const int DistanceIterations = 12;
         public const int BendingIterations = 2;
         public const int SkinIterations = 2;
@@ -750,6 +751,21 @@ namespace UnityVisualCheck.Editor
         private float _rigidReferenceError = -1f;
         private bool _initialised;
         private bool _disposed;
+        private int _selfCollisionParticles;
+        private int _particleContacts;
+        private int _particleContactFrames;
+        private int _particleContactsMax;
+
+        // --- cloth debug visualisation (-vcDebugCloth on) ---
+        private bool _debugCloth;
+        private float _frameDebugMaxDepth;
+        private float _frameDebugMinClearance = float.PositiveInfinity;
+        private readonly List<Vector3> _frameMarkerPositions = new List<Vector3>();
+        private readonly List<float> _frameMarkerDepths = new List<float>();
+        private readonly List<bool> _frameMarkerPinned = new List<bool>();
+        private SkirtClothDebugFrame _debugFrame;
+        private float _debugBestMaxDepth = -1f;
+        private float _debugBestMinClearance = float.PositiveInfinity;
 
         private SkirtClothRig(Vrm10Instance instance, SkirtLookup.SkirtInfo skirt, IReadOnlyList<ClothObstacle> obstacles)
         {
@@ -912,7 +928,11 @@ namespace UnityVisualCheck.Editor
             _cloth.drag = Drag;
             _cloth.lift = Lift;
             _cloth.tetherConstraintsEnabled = TethersEnabled;
-            _cloth.selfCollisions = SelfCollisions;
+            // Obi's ObiActor.SetSelfCollisions only writes the solver phases when
+            // Application.isPlaying, so in this batch-mode edit-mode session the SelfCollide flag
+            // is set on the particles' phases by hand further down (after _solverIndex is built).
+            _cloth.selfCollisions = SkirtCloth.SelfCollisions;
+            _solver.particleCollisionConstraintParameters.iterations = ParticleCollisionIterations;
 
             var skinConstraints = _blueprint.GetConstraintsByType(Oni.ConstraintType.Skin) as ObiConstraints<ObiSkinConstraintsBatch>;
             if (skinConstraints == null || skinConstraints.batchCount == 0)
@@ -942,6 +962,24 @@ namespace UnityVisualCheck.Editor
                 _restPosition[i] = _blueprint.positions[i];
                 _particleRadius[i] = _blueprint.principalRadii[i].x;
             }
+
+            // Self collision (-vcClothSelfCollisions on): the particle grid of Obi's burst solver
+            // rejects every same-group pair unless both particles carry the SelfCollide phase
+            // flag; ObiActor.SetSelfCollisions is gated on Application.isPlaying, so the flag is
+            // written here directly. The count is reported (selfCollisionParticles) so an
+            // enabled-but-inert measurement is visible.
+            _selfCollisionParticles = 0;
+            if (SkirtCloth.SelfCollisions)
+            {
+                for (var i = 0; i < _particleCount; i++)
+                {
+                    var solverIndex = _solverIndex[i];
+                    _solver.phases[solverIndex] = _solver.phases[solverIndex] | (int)ObiUtils.ParticleFlags.SelfCollide;
+                    _selfCollisionParticles++;
+                }
+            }
+
+            _debugCloth = SkirtCloth.DebugCloth;
 
             var skinMap = _clothRenderer.skinMap;
             if (skinMap == null)
@@ -2278,6 +2316,18 @@ namespace UnityVisualCheck.Editor
 
             RecordSolveTime(frame, (Stopwatch.GetTimestamp() - solveStart) * 1000.0 / Stopwatch.Frequency);
             _solverSteps += Substeps;
+
+            // Particle-particle contacts of the step (self collision): the burst solver's
+            // particle grid only creates them for pairs whose phases both carry SelfCollide.
+            _particleContacts = _solver.particleContactCount;
+            if (_particleContacts > 0)
+            {
+                _particleContactFrames++;
+                if (_particleContacts > _particleContactsMax)
+                {
+                    _particleContactsMax = _particleContacts;
+                }
+            }
 
             Measure(frame);
         }
@@ -3721,6 +3771,15 @@ namespace UnityVisualCheck.Editor
             var frameSqueezed = 0;
             var frameSqueezedPinned = 0;
             var frameArmMinClearance = float.PositiveInfinity;
+            _frameDebugMaxDepth = 0f;
+            _frameDebugMinClearance = float.PositiveInfinity;
+            if (_debugCloth)
+            {
+                _frameMarkerPositions.Clear();
+                _frameMarkerDepths.Clear();
+                _frameMarkerPinned.Clear();
+            }
+
             for (var s = 0; s < _surfaceSampleCount; s++)
             {
                 var b = _surfaceBary[s];
@@ -3731,6 +3790,7 @@ namespace UnityVisualCheck.Editor
                 var insideCount = 0;
                 var armInside = false;
                 var bodyInside = false;
+                var markerDepth = 0f;
                 for (var c = 0; c < _colliders.Count; c++)
                 {
                     var collider = _colliders[c];
@@ -3741,6 +3801,25 @@ namespace UnityVisualCheck.Editor
 
                     var distance = DistanceToSegment(p, collider.HeadWorld, collider.TailWorld);
                     var clearance = distance - collider.Radius;
+                    if (clearance < _frameDebugMinClearance)
+                    {
+                        _frameDebugMinClearance = clearance;
+                    }
+
+                    if (clearance < 0f)
+                    {
+                        var frameDepth = -clearance;
+                        if (frameDepth > _frameDebugMaxDepth)
+                        {
+                            _frameDebugMaxDepth = frameDepth;
+                        }
+
+                        if (_debugCloth && frameDepth > markerDepth)
+                        {
+                            markerDepth = frameDepth;
+                        }
+                    }
+
                     var minLimb = _armLimbOfCollider[c];
                     if (minLimb >= 0 && minLimb < ArmEndColliderCount)
                     {
@@ -3860,6 +3939,13 @@ namespace UnityVisualCheck.Editor
                     }
 
                     frameOverlap = true;
+                }
+
+                if (_debugCloth && markerDepth > 0f)
+                {
+                    _frameMarkerPositions.Add(p);
+                    _frameMarkerDepths.Add(markerDepth);
+                    _frameMarkerPinned.Add(pinned);
                 }
 
                 if (insideCount >= 2)
@@ -4799,6 +4885,82 @@ namespace UnityVisualCheck.Editor
             worldMesh.RecalculateBounds();
         }
 
+        /// <summary>Debug frame selection and snapshot (see ISkirtClothRig.OfferDebugFrame).</summary>
+        public bool OfferDebugFrame(int frame)
+        {
+            if (!_debugCloth || _surfaceSampleCount == 0)
+            {
+                return false;
+            }
+
+            var better = _debugFrame == null
+                || _frameDebugMaxDepth > _debugBestMaxDepth + 1e-6f
+                || (Mathf.Abs(_frameDebugMaxDepth - _debugBestMaxDepth) <= 1e-6f && _frameDebugMinClearance < _debugBestMinClearance - 1e-6f);
+            if (!better)
+            {
+                return false;
+            }
+
+            _debugBestMaxDepth = _frameDebugMaxDepth;
+            _debugBestMinClearance = _frameDebugMinClearance;
+
+            var colliderCount = 0;
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                if (_colliders[c].Length >= 1e-5f)
+                {
+                    colliderCount++;
+                }
+            }
+
+            var debugFrame = new SkirtClothDebugFrame
+            {
+                Frame = frame,
+                MaxPenetrationM = _frameDebugMaxDepth,
+                MinClearanceM = float.IsInfinity(_frameDebugMinClearance) ? float.NaN : _frameDebugMinClearance,
+                SurfaceSamples = _surfaceSampleCount,
+                ParticlePositions = new Vector3[_particleCount],
+                ParticlePinned = new bool[_particleCount],
+                ColliderHeads = new Vector3[colliderCount],
+                ColliderTails = new Vector3[colliderCount],
+                ColliderRadii = new float[colliderCount],
+                ColliderThicknessM = new float[colliderCount],
+                ColliderNames = new string[colliderCount],
+                MarkerPositions = _frameMarkerPositions.ToArray(),
+                MarkerDepths = _frameMarkerDepths.ToArray(),
+                MarkerPinned = _frameMarkerPinned.ToArray(),
+            };
+            for (var i = 0; i < _particleCount; i++)
+            {
+                var p = _solver.positions[_solverIndex[i]];
+                debugFrame.ParticlePositions[i] = new Vector3(p.x, p.y, p.z);
+                debugFrame.ParticlePinned[i] = _isPinned[i];
+            }
+
+            var index = 0;
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                var collider = _colliders[c];
+                if (collider.Length < 1e-5f)
+                {
+                    continue;
+                }
+
+                debugFrame.ColliderHeads[index] = collider.HeadWorld;
+                debugFrame.ColliderTails[index] = collider.TailWorld;
+                debugFrame.ColliderRadii[index] = collider.Radius;
+                debugFrame.ColliderThicknessM[index] = collider.Thickness;
+                debugFrame.ColliderNames[index] = collider.Name;
+                index++;
+            }
+
+            _debugFrame = debugFrame;
+            return true;
+        }
+
+        /// <summary>The debug geometry of the frame OfferDebugFrame last accepted (see ISkirtClothRig.DebugFrame).</summary>
+        public SkirtClothDebugFrame DebugFrame => _debugFrame;
+
         public SequenceSkirtClothReport ToReport()
         {
             if (!_gravityProbe.ok && string.IsNullOrEmpty(_gravityProbe.note))
@@ -4896,7 +5058,12 @@ namespace UnityVisualCheck.Editor
                 drag = Drag,
                 lift = Lift,
                 tethers = TethersEnabled,
-                selfCollisions = SelfCollisions,
+                selfCollisions = SkirtCloth.SelfCollisions,
+                selfCollisionParticles = _selfCollisionParticles,
+                particleCollisionIterations = ParticleCollisionIterations,
+                particleContacts = _particleContacts,
+                particleContactFrames = _particleContactFrames,
+                particleContactsMax = _particleContactsMax,
                 distanceIterations = DistanceIterations,
                 bendingIterations = BendingIterations,
                 skinIterations = SkinIterations,

@@ -416,6 +416,11 @@ seated scenarios run each clip step as two half-steps, `-vcClothContactPasses 2`
 | sit_on_floor | 40.2 | 36.4 @ 9 | 48.4 @ 60 | 2 701 ms / 45.0 ms |
 | stand_up | 39.9 | 35.1 @ 52 | 48.8 @ 9 | 2 871 ms / 47.9 ms |
 
+(Those are the T-001274 run's timings. The T-001276 refresh of the committed scenario reports
+re-measures the same cloth at 34.0 / 33.8 / 40.2 / 40.2 ms/frame mean and 41.2 / 41.4 / 44.7 /
+47.0 ms per warm-up step for arms_crossing / hand_on_thigh / sit_on_floor / stand_up; both runs
+are the same order of magnitude and the cloth numbers are identical.)
+
 New report fields: `solveFrames`, `solveSubsteps`, `solveTotalMs`, `solveMeanMsPerFrame`,
 `solveMinMsPerFrame` / `solveMinMsFrame`, `solveMaxMsPerFrame` / `solveMaxMsFrame`, `solveWarmupMs`,
 `solveWarmupSteps`, `solveWarmupMeanMsPerStep`; log lines `SKIRT-CLOTH solve cost: …`,
@@ -495,10 +500,11 @@ samples / 106 deeper than 1 cm / longest run 29 f (296–324), 15 failures; `pos
 stretch 7.63× @ 85, drape 74 lying frames 80–153, lap contact 37.21 % (T-001272 37.19 %), floor
 contact 59.67 % (59.67 %), prop/floor 1 844 samples worst 0.0563 m @ 85 floor (T-001272 1 850),
 3 failures. Every T-001272 number reproduces exactly except `pose_puppet`'s prop/floor samples
-(1 850 → 1 844), collider contacts (844 → 843) and lap contact (37.19 → 37.21 %) — the
-floor-plane initial-position clamp lifts the few particles whose rigid frame-0 position sits
-below y = 0.006 m. The demo media and the committed `motionbricks-*.sequence-report.json` files
-are unchanged.
+(1 850 → 1 844), collider contacts (844 → 843) and lap contact (37.19 → 37.21 %). A T-001276
+rerun of the same commit reports `pose_puppet` at 1 850 / 844 / 37.19 % (twice, deterministic),
+so those three small differences did not reproduce; the other three clips reproduce exactly. The
+T-001276 refresh of `motionbricks-*.sequence-report.json` carries the rerun numbers (1 850 /
+844 / 37.19 %, floor 59.67 %) and the new report fields.
 
 ## MotionBricks demo GIFs
 
@@ -1096,3 +1102,116 @@ xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity
 The demo sequence renderer's spring-bone simulation is on by default (with the 0.3 `gravityPower`
 override: `-vcSpringGravity 0` keeps the spring bones but leaves gravity off, the T-001264
 numbers); pass `-vcSpringBones off` for the earlier rigid renders.
+
+## Cloth self-collision and cloth debug visualisation (T-001276)
+
+### Cloth self-collision: measured, left off
+
+`-vcClothSelfCollisions on|off` (default `off`, `SkirtCloth.SelfCollisions`) turns on the local
+Obi skirt rig's own particle-particle collision. Obi gates `ObiActor.SetSelfCollisions` on
+`Application.isPlaying`, so in a batch-mode edit-mode session setting `cloth.selfCollisions`
+never touched the particles' solver phases; the rig now sets the `SelfCollide` bit on every cloth
+particle's phase itself when the option is on (reported as `selfCollisionParticles`: 1848 when on,
+0 when off) and keeps Obi's default particle-collision iterations (1,
+`particleCollisionIterations`). `particleContacts` (last step), `particleContactsMax` and
+`particleContactFrames` count the particle-particle contacts of the step: when on, every frame of
+every clip has contacts and the busiest steps hold 16 131 (walk), 21 030 (moving_chair),
+38 996 (parkour), 17 959 (arms_crossing), 20 744 (sit_on_floor) and 25 482 (stand_up) contacts;
+when off all three fields are 0.
+
+Measurement pass: the four demo clips (humanis-default) and the four validation scenarios, both
+ways, with `-vcSkirtCloth obi -vcSpringGravity 0.3 -vcCharacter humanis-default -job-worker-count 1`
+and every frame rendered (reports and logs under `artifacts/unity-visual-r10/sc-off/` and
+`sc-on/`; `artifacts/unity-visual-r10/selfcollision-table.tsv`). Cost and mesh-surface result:
+
+| Clip | Solve ms/frame off → on | Warm-up ms/step off → on | Solve max ms off → on | Overlap samples off → on | > 1 cm off → on | > 2 cm off → on | Worst depth off → on | Min clearance off → on | Max stretch off → on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| walk (91 f) | 35.8 → 69.0 | 40.5 → 112.0 | 43.1 → 78.6 | 245 → 78 | 0 → 19 | 0 → 0 | 0.0100 @ 14 leftUpperLeg → 0.0187 @ 14 leftUpperLeg | −0.0100 → −0.0187 | 1.57× → 1.66× |
+| moving_chair (280 f) | 39.2 → 75.1 | 41.6 → 113.2 | 52.6 → 96.3 | 1 045 → 800 | 52 → 39 | 0 → 0 | 0.0145 @ 112 rightHand → 0.0121 @ 116 rightHand | −0.0145 → −0.0121 | 5.92× → 7.30× |
+| parkour (411 f) | 37.5 → 78.7 | 41.2 → 112.7 | 48.0 → 140.0 | 1 906 → 1 515 | 555 → 627 | 194 → 311 | 0.0370 @ 284 rightHand → 0.0455 @ 316 hips | −0.0370 → −0.0455 | 14.17× → 16.15× |
+| pose_puppet (229 f) | 45.6 → 107.8 | 40.7 → 113.7 | 55.4 → 150.8 | 0 → 0 | 0 → 0 | 0 → 0 | none (min clearance 0.0029 @ 80 → 0.0013 @ 140) | +0.0029 → +0.0013 | 7.63× → 4.00× |
+| arms_crossing (61 f) | 33.9 → 68.1 | 41.3 → 111.7 | 41.0 → 82.0 | 0 → 0 | 0 → 0 | 0 → 0 | none (0.0045 → 0.0047) | +0.0045 → +0.0047 | 1.52× → 1.52× |
+| hand_on_thigh (61 f) | 33.8 → 67.7 | 41.3 → 112.3 | 41.5 → 83.4 | 0 → 0 | 0 → 0 | 0 → 0 | none (0.0036 → 0.0048) | +0.0036 → +0.0048 | 1.51× → 1.52× |
+| sit_on_floor (61 f) | 40.0 → 83.0 | 44.8 → 129.0 | 45.9 → 109.5 | 0 → 0 | 0 → 0 | 0 → 0 | none (0.0043 → 0.0043) | +0.0043 → +0.0043 | 1.42× → 1.54× |
+| stand_up (61 f) | 39.7 → 87.7 | 47.3 → 148.8 | 48.0 → 116.6 | 0 → 0 | 0 → 0 | 0 → 0 | none (0.0045 → 0.0043) | +0.0045 → +0.0043 | 1.52× → 1.46× |
+
+Secondaries (off → on):
+
+| Clip | Arm-end frames / longest run / worst arm depth | Prop/floor samples / worst depth | Drape (lap / floor contact) | Failures |
+| --- | --- | --- | --- | ---: |
+| walk | 0 / 0 / — → 0 / 0 / — | 0 / — → 0 / — | — | 0 → 0 |
+| moving_chair | 26 / 19 / 0.0145 → 24 / 18 / 0.0121 | 119 / 0.0116 → 362 / 0.0170 | — | 1 → 1 |
+| parkour | 43 / 29 / 0.0370 → 44 / 41 / 0.0360 | 145 / 0.0275 → 54 / 0.0076 | — | 5 → 5 |
+| pose_puppet | 0 / 0 / — → 0 / 0 / — | 1 850 / 0.0563 → 2 392 / 0.0126 | lap 37.19 % → 39.09 %, floor 59.67 % → 53.49 % (74 lying frames; mean height 0.0534 → 0.0615 m, max 0.2636 → 0.2625 m, min −0.0523 → −0.0086 m) | 1 → 1 |
+| arms_crossing | 0 / 0 / — → 0 / 0 / — | 0 / — → 0 / — | — | 0 → 0 |
+| hand_on_thigh | 0 / 0 / — → 0 / 0 / — | 0 / — → 0 / — | — | 0 → 0 |
+| sit_on_floor | 0 / 0 / — → 0 / 0 / — | 5 / 0.0024 → 9 / 0.0045 | — (minimum particle height 0.0016 → −0.0005 m) | 0 → 0 |
+| stand_up | 0 / 0 / — → 0 / 0 / — | 0 / — → 0 / — | — | 0 → 0 |
+
+`nonFiniteParticleSamples` is 0 on every run; the failures are the same clip failures as before
+(the demo clips' own mesh-floor and parkour prop-margin failures; the four scenarios pass both
+ways).
+
+Decision: **leave self collision off** (the option stays available, default `off`). Enabling it
+does cut the total overlap-sample count (walk 245 → 78, moving_chair 1 045 → 800, parkour
+1 906 → 1 515), improves moving_chair's worst depth (1.45 → 1.21 cm), pose_puppet's stretch
+(7.63× → 4.00×) and its minimum particle height (−0.052 → −0.009 m), and lowers parkour's
+prop/floor overlaps (145 → 54); but it regresses the acceptance numbers on the clips that matter:
+walk goes from 0 to 19 surface samples deeper than 1 cm (worst 1.0 → 1.9 cm at the left thigh),
+parkour's deeper counts rise (555 → 627 over 1 cm, 194 → 311 over 2 cm, worst 3.7 → 4.55 cm on
+the hips) with its longest arm-end run 29 → 41 frames and stretch 14.2× → 16.2×, moving_chair's
+stretch rises 5.9× → 7.3× and its prop/floor overlaps 119 → 362 (worst 1.16 → 1.70 cm),
+pose_puppet's prop/floor overlaps 1 850 → 2 392 and floor drape contact drops 59.67 → 53.49 %,
+sit_on_floor's stretch rises 1.42× → 1.54× and prop/floor 5 → 9 samples; and the solve cost is
+1.9–2.4× (warm-up 2.4–3.1×) on every clip (34–46 → 68–108 ms/frame, warm-up 40–47 → 112–149
+ms/step). A measurement that trades a 1.9–2.4× cost increase for worse worst-depth and > 1 cm
+counts on walk and parkour is not kept on.
+
+### Cloth debug visualisation (`-vcDebugCloth on`)
+
+`-vcDebugCloth on` (default off, `SkirtCloth.DebugCloth`; requires `-vcSkirtCloth obi`, and exits
+2 with a message when off or Obi is absent) renders the clip normally and writes one annotated
+frame per clip: `<out>/debug-<clip>.png` (`clipName` from the clip data; `debug-soma_walk_demo.png`
+for the walk demo, `debug-pose_puppet.png`, ...). The frame is the clip's worst mesh-surface
+penetration frame: among the rendered frames, the one whose skirt surface has the deepest
+sample inside a body capsule; ties — including clips with no penetration — go to the frame with
+the smallest surface clearance. Every better frame redraws the file and replaces the report's
+`debugCloth` entry, so the final image is the worst frame of the clip. The overlay is projected
+with the frame's own camera and drawn on top of the rendered character (x-ray, no occlusion):
+
+- **cyan wireframes**: the eleven body capsule colliders (head and tail rings plus longitudinal
+  lines) at the capsule radius the metric measures against;
+- **light green dots**: the 1 848 free cloth particles;
+- **yellow dots**: the 212 pinned waistband particles;
+- **red discs**: one marker per skirt-surface sample inside at least one capsule (the depth is the
+  deepest capsule of that sample), 3 px radius, 4 px when deeper than 1 cm, drawn last on top.
+
+The character report's `debugCloth` object records `enabled`, `note`, `file`, `frame`,
+`worstPenetrationM`, `minClearanceM`, `surfaceSamples`, `colliders`, `particles`,
+`pinnedParticles`, `markers`, `markersInView`, `redPixels` and `bytes`; the top-level report
+records `clothSelfCollisions` and `debugCloth`. The committed scenario and MotionBricks reports
+were rendered with `-vcDebugCloth on` (the overlay only reads the solved cloth state; the
+rendered frames are byte-identical to a run without it, checked on walk, pose_puppet,
+moving_chair and parkour against the T-001275 frames). The committed images are under
+`docs/validation/unity-visual/`:
+
+| Clip | Frame | Worst depth | Min clearance | Markers (in view) | Red pixels | File |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| walk | 14 | 0.0100 m @ leftUpperLeg | −0.0100 m | 192 (192) | 986 | `debug-walk.png` |
+| pose_puppet | 80 | none | 0.0029 m | 0 (0) | 0 | `debug-pose_puppet.png` |
+| moving_chair | 112 | 0.0145 m @ rightHand | −0.0145 m | 46 (46) | 348 | `debug-moving_chair.png` |
+| parkour | 284 | 0.0370 m @ rightHand | −0.0370 m | 17 (17) | 436 | `debug-parkour.png` |
+| arms_crossing | 21 | none | 0.0045 m | 0 (0) | 0 | `debug-arms_crossing.png` |
+| hand_on_thigh | 18 | none | 0.0036 m | 0 (0) | 0 | `debug-hand_on_thigh.png` |
+| sit_on_floor | 0 | none | 0.0043 m | 0 (0) | 0 | `debug-sit_on_floor.png` |
+| stand_up | 40 | none | 0.0045 m | 0 (0) | 0 | `debug-stand_up.png` |
+
+The red-pixel column is the count of pixels of the overlay's exact red (255, 32, 32) in the saved
+PNG, i.e. the drawn marker area; a clip with 0 markers has 0 red pixels and its frame is the
+closest approach. The three clips with markers are the same ones whose reports count overlaps:
+walk frame 14 (192 markers, deepest 1.0 cm in the left thigh capsule), moving_chair frame 112
+(46 markers, deepest 1.45 cm in the right hand capsule where the hand rests on the lap) and
+parkour frame 284 (17 markers, deepest 3.7 cm in the right hand capsule during the clip's own
+forearm-through-thigh and vault-box squeeze). The debug option is opt-in: the default runs, the
+README demo media and the committed GIFs are unchanged, and a clean checkout without Obi prints
+the exit-2 message for `-vcSkirtCloth obi` / `-vcDebugCloth on`.

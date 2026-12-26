@@ -136,7 +136,12 @@ spring-bone runtime; see "Spring-bone simulation" below), `-vcSpringGravity <pow
 skirt, holding the skirt spring joints at rest; see "Obi cloth (local, not distributed)" below —
 in a build without Obi the option exits 2 with a message), `-vcClothContactPasses <1..4>` (default
 1: Obi collider-contact refreshes per clip step; 2 runs the step as two half-steps of
-`Substeps / 2` substeps, used by the two seated scenarios), `-vcFollow z|xz|fixed` (camera target
+`Substeps / 2` substeps, used by the two seated scenarios), `-vcClothSelfCollisions on|off`
+(default off: the cloth's own particle-particle self collision; measured and left off, see "Cloth
+self-collision" below), `-vcDebugCloth on|off` (default off: needs `-vcSkirtCloth obi`; annotates
+the clip's worst mesh-surface penetration frame with the body capsule wireframes, cloth
+particles, pin points and red penetration markers to `<out>/debug-<clip>.png`; see "Cloth debug
+visualisation" below), `-vcFollow z|xz|fixed` (camera target
 follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
@@ -433,7 +438,7 @@ The rig of one character:
   **1** (Obi's default 0 resists any shortening, so the closed hem ring of the flared skirt acts
   like an incompressible hoop and cannot collapse onto the lap), bending compliance **0.05** with
   max bending **0.08** (the defaults are 0.01 / 0.025), air drag and lift 0.05, no self
-  collisions, tethers off (at the default 1.02 tether scale a hem particle could not move more
+  collisions (the default; measured and left off, see "Cloth self-collision" below), tethers off (at the default 1.02 tether scale a hem particle could not move more
   than 2 % past its rest distance from the waistband), skin constraint radius **0.50 m** and
   compliance **0.05** (the blueprint's radius is 0.05 m with compliance 0, a hard limit), and the
   skin constraint's **backstop sphere off (radius 0)**. The backstop is what made the lying skirt
@@ -608,7 +613,11 @@ T-001271 numbers are superseded. T-001275 re-rendered the four demo clips with t
 (initial particle positions clamped to the floor plane, 1 contact pass): every T-001272 number
 above reproduces exactly except `pose_puppet`'s prop/floor overlap samples (1 850 → 1 844),
 collider contacts (844 → 843) and drape lap contact (37.19 → 37.21 %, floor 59.67 %); the two
-seated scenarios use `-vcClothContactPasses 2` (see "Validation scenarios" above).
+seated scenarios use `-vcClothContactPasses 2` (see "Validation scenarios" above). The T-001276
+refresh of the same rig re-reports `pose_puppet` at 1 850 prop/floor samples, 844 collider
+contacts and drape lap contact 37.19 % / floor 59.67 % (the T-001272 numbers, and twice
+reproducible); `walk`, `moving_chair` and `parkour` reproduce exactly. The refreshed
+`motionbricks-*.sequence-report.json` files carry those numbers and the new T-001276 fields.
 
 | Clip | Camera (D-4) | Frames | Exit | `failures` | Cloth particles / pinned | Solver steps | Max displacement | p99 / mean | Min body clearance | Body overlap samples (pinned / simulated) | Overlap frames | Collider contacts | Obstacles | Prop/floor overlap samples (pinned / simulated) |
 | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
@@ -921,15 +930,24 @@ New `skirtCloth` report fields:
   `armEndContactFrames` and the longest run `armEndContactLongestRunFrames` /
   `armEndContactLongestRunFirstFrame` / `armEndContactLongestRunLastFrame`.
 
+T-001276 fields: `skirtCloth` gains the self-collision report (`selfCollisionParticles` — the
+particles whose solver phase carries the `SelfCollide` flag, 1848 when `-vcClothSelfCollisions on`
+and 0 when off; `particleCollisionIterations` = 1; `particleContacts` — particle-particle contacts
+of the last step; `particleContactFrames`; `particleContactsMax`), and each character report gains
+the `debugCloth` object (`enabled`, `note`, `file`, `frame`, `worstPenetrationM`, `minClearanceM`,
+`surfaceSamples`, `colliders`, `particles`, `pinnedParticles`, `markers`, `markersInView`,
+`redPixels`, `bytes`). The top-level report records `clothSelfCollisions` and `debugCloth`
+(booleans).
+
 The measured numbers (humanis-default, reports in
 [docs/validation/unity-visual/](../../docs/validation/unity-visual/) as `scenario-*.sequence-report.json`):
 
 | Scenario | Surface > 1 cm / total / worst | Contact frames (run) | Max stretch | Arm-end substep (× radius, × min edge) | Crossings | Solve mean ms/frame | Failures |
 | --- | --- | --- | ---: | --- | ---: | ---: | --- |
-| arms_crossing | 0 / 0 / — | 26 (9) | 1.52 | 0.0030 m (0.75×, 0.28×) | 0 | 34.5 | 0 |
-| hand_on_thigh | 0 / 0 / — | 34 (9) | 1.51 | 0.0036 m (0.89×, 0.34×) | 0 | 33.7 | 0 |
+| arms_crossing | 0 / 0 / — | 26 (9) | 1.52 | 0.0030 m (0.75×, 0.28×) | 0 | 34.0 | 0 |
+| hand_on_thigh | 0 / 0 / — | 34 (9) | 1.51 | 0.0036 m (0.89×, 0.34×) | 0 | 33.8 | 0 |
 | sit_on_floor | 0 / 0 / — (min clearance 0.0043 m @ 0 rightHand) | 5 (5) | 1.42 | 0.0036 m (0.90×, 0.34×) | 0 | 40.2 | 0 |
-| stand_up | 0 / 0 / — (min clearance 0.0045 m @ 40 leftUpperLeg) | 5 (5) | 1.52 | 0.0036 m (0.90×, 0.34×) | 0 | 39.9 | 0 |
+| stand_up | 0 / 0 / — (min clearance 0.0045 m @ 40 leftUpperLeg) | 5 (5) | 1.52 | 0.0036 m (0.90×, 0.34×) | 0 | 40.2 | 0 |
 
 The full threshold table, tunnelling reading and solver-cost table are in
 [docs/validation/unity-visual.md](../../docs/validation/unity-visual.md). In short: all four
@@ -942,6 +960,113 @@ scenarios' drape metric reports 0 lying frames because the upright seated chest 
 0.330 m, above the 0.25 m lying threshold — floor contact is in the prop/floor overlap line
 (9 727 near-floor samples, 5 inside by ≤ 0.0024 m on `sit_on_floor`; 8 981 near, 0 inside on
 `stand_up`).
+
+### Cloth self-collision: measured, left off (T-001276)
+
+`-vcClothSelfCollisions on|off` (default `off`) turns on the cloth's own particle-particle
+collision. Obi's `ObiActor.SetSelfCollisions` only writes the particles' solver phases when
+`Application.isPlaying`, so in a batch-mode edit-mode session the flag did nothing; the rig now
+sets the `SelfCollide` bit on every cloth particle's solver phase itself (reported as
+`selfCollisionParticles`, 1848 when on and 0 when off) and keeps Obi's default particle-collision
+iterations (1). `particleContacts` / `particleContactsMax` / `particleContactFrames` report the
+particle-particle contacts of the last step — the proof that the collision ran: the busiest steps
+have 16 131 (walk), 21 030 (moving_chair), 38 996 (parkour), 17 959 (arms_crossing), 20 744
+(sit_on_floor) and 25 482 (stand_up) contacts, and every frame of every clip has contacts.
+
+The measurement pass ran the four demo clips and the four validation scenarios both ways
+(`-vcClothSelfCollisions off` and `on`, humanis-default, `-vcSkirtCloth obi -vcSpringGravity 0.3
+-job-worker-count 1`, every frame rendered; logs and reports under `artifacts/unity-visual-r10/`):
+
+| Clip | Solve ms/frame off → on | Warm-up ms/step off → on | Surface samples > 1 cm off → on | Worst depth off → on | Max stretch off → on | Failures |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| walk (91 f) | 35.8 → 69.0 | 40.5 → 112.0 | 0 → 19 | 0.0100 m @ 14 leftUpperLeg → 0.0187 m @ 14 leftUpperLeg | 1.57× → 1.66× | 0 → 0 |
+| moving_chair (280 f) | 39.2 → 75.1 | 41.6 → 113.2 | 52 → 39 | 0.0145 m @ 112 rightHand → 0.0121 m @ 116 rightHand | 5.92× → 7.30× | 1 → 1 |
+| parkour (411 f) | 37.5 → 78.7 | 41.2 → 112.7 | 555 → 627 | 0.0370 m @ 284 rightHand → 0.0455 m @ 316 hips | 14.17× → 16.15× | 5 → 5 |
+| pose_puppet (229 f) | 45.6 → 107.8 | 40.7 → 113.7 | 0 → 0 | none (min clearance 0.0029 m → 0.0013 m) | 7.63× → 4.00× | 1 → 1 |
+| arms_crossing | 33.9 → 68.1 | 41.3 → 111.7 | 0 → 0 | none (min clearance 0.0045 m → 0.0047 m) | 1.52× → 1.52× | 0 → 0 |
+| hand_on_thigh | 33.8 → 67.7 | 41.3 → 112.3 | 0 → 0 | none (min clearance 0.0036 m → 0.0048 m) | 1.51× → 1.52× | 0 → 0 |
+| sit_on_floor | 40.0 → 83.0 | 44.8 → 129.0 | 0 → 0 | none (min clearance 0.0043 m → 0.0043 m) | 1.42× → 1.54× | 0 → 0 |
+| stand_up | 39.7 → 87.7 | 47.3 → 148.8 | 0 → 0 | none (min clearance 0.0045 m → 0.0043 m) | 1.52× → 1.46× | 0 → 0 |
+
+Decision: **left off** (the default). Self collision does reduce the total overlap-sample count
+(walk 245 → 78, moving_chair 1 045 → 800, parkour 1 906 → 1 515) and improves moving_chair's worst
+depth (1.45 → 1.21 cm), pose_puppet's stretch (7.63× → 4.00×) and minimum particle height
+(−0.052 → −0.009 m), but it regresses the acceptance numbers: walk gains 19 samples deeper than
+1 cm (worst 1.0 → 1.9 cm), parkour's deeper counts rise (555 → 627 over 1 cm, 194 → 311 over
+2 cm, worst 3.7 → 4.55 cm on the hips, longest arm-end run 29 → 41 frames), moving_chair's
+stretch rises 5.9× → 7.3× and its prop/floor overlaps 119 → 362 (worst 1.16 → 1.70 cm),
+pose_puppet's prop/floor overlaps 1 850 → 2 392 and its floor drape contact drops 59.67 →
+53.49 %, sit_on_floor's stretch rises 1.42× → 1.54× (prop/floor 5 → 9 samples), and the solve
+cost is 1.9–2.4× (warm-up 2.4–3.1×) on every clip. The failures are unchanged on all eight
+clips. The option stays available for local experiments; the full table (drape, arm-end,
+prop/floor, per-frame numbers) is in
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md#cloth-self-collision-and-cloth-debug-visualisation-t-001276).
+
+### Cloth debug visualisation (`-vcDebugCloth on`)
+
+`-vcDebugCloth on` (default off; needs `-vcSkirtCloth obi` and exits 2 with a message otherwise)
+draws one annotated frame per clip into the output directory as `debug-<clip>.png` (the clip's
+`clipName`: `debug-soma_walk_demo.png` for the walk demo, `debug-pose_puppet.png`, ...), alongside
+the normal `sequence-report.json` and frames. It renders the clip as usual and chooses the frame
+to annotate with the same mesh-surface metric the validation uses: among the rendered frames, the
+one whose skirt surface has the deepest sample inside a body capsule; ties (including a clip with
+no penetration at all) go to the frame whose cloth comes closest to a capsule (smallest
+clearance). The overlay is projected with that frame's own camera and drawn on top of the rendered
+character (x-ray, no occlusion), so a penetration hidden inside the body is visible:
+
+- **cyan wireframes** — the eleven body capsule colliders (head and tail ring plus longitudinal
+  lines), at the capsule radius the metric measures against;
+- **light green dots** — the 1 848 free cloth particles (1 px radius);
+- **yellow dots** — the 212 pinned waistband particles (2 px radius);
+- **red discs** — one marker per skirt-surface sample (9 900 per frame) that is inside a body
+  capsule, 3 px radius (4 px when the sample is deeper than 1 cm), drawn last on top.
+
+The per-character report object `debugCloth` records `enabled`, `file`, `frame`,
+`worstPenetrationM`, `minClearanceM`, `surfaceSamples`, `colliders`, `particles`,
+`pinnedParticles`, `markers` (samples inside a capsule), `markersInView`, `redPixels` and
+`bytes`; the console prints the same line, e.g. `humanis-default: cloth debug frame 14 ->
+debug-soma_walk_demo.png (11 capsule wireframes, 1848 particles (212 pinned), 192 penetration
+markers (192 in view), red pixels 986, worst depth 0.0100 m, min clearance -0.0100 m)`. The
+committed scenario and MotionBricks reports were rendered with `-vcDebugCloth on`: the overlay
+only reads the solved cloth state, and the rendered frames reproduce byte for byte.
+
+Run one clip with the overlay (the README demo media and the default runs are unchanged — the
+flag is opt-in):
+
+```sh
+xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
+  -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+  -vcData artifacts/unity-visual-demo/parkour -vcCharacter humanis-default \
+  -vcFollow z -vcDirection 1,0.10,0 -vcDistance 5.1 -vcStripes off \
+  -vcProps tools/visual-clip-generator/demo-clips/parkour.props.json \
+  -vcSkirtCloth obi -vcSpringGravity 0.3 -vcDebugCloth on -job-worker-count 1 \
+  -vcOut ../artifacts/unity-visual-r10/debug-parkour
+```
+
+(The paths passed to the editor are absolute or relative to the Unity project directory.) The
+committed frames are `docs/validation/unity-visual/debug-<clip>.png`:
+
+| Clip | Frame | Worst depth | Min clearance | Markers (in view) | Red pixels | File |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| walk | 14 | 0.0100 m @ leftUpperLeg | −0.0100 m | 192 (192) | 986 | `debug-walk.png` |
+| pose_puppet | 80 | none | 0.0029 m | 0 (0) | 0 | `debug-pose_puppet.png` |
+| moving_chair | 112 | 0.0145 m @ rightHand | −0.0145 m | 46 (46) | 348 | `debug-moving_chair.png` |
+| parkour | 284 | 0.0370 m @ rightHand | −0.0370 m | 17 (17) | 436 | `debug-parkour.png` |
+| arms_crossing | 21 | none | 0.0045 m | 0 (0) | 0 | `debug-arms_crossing.png` |
+| hand_on_thigh | 18 | none | 0.0036 m | 0 (0) | 0 | `debug-hand_on_thigh.png` |
+| sit_on_floor | 0 | none | 0.0043 m | 0 (0) | 0 | `debug-sit_on_floor.png` |
+| stand_up | 40 | none | 0.0045 m | 0 (0) | 0 | `debug-stand_up.png` |
+
+Reading the images: a clip with no red discs (pose_puppet and the four validation scenarios) has
+no mesh-surface sample inside a capsule; its frame is the closest approach. pose_puppet is the
+draped/lying clip (the skirt lies on the lap and the floor with clearances of a few millimetres);
+arms_crossing, hand_on_thigh, sit_on_floor and stand_up are the clean scenarios. walk,
+moving_chair and parkour show red where the reports count overlaps: walk's frame 14 has 192
+markers with the deepest sample 1.0 cm inside the left thigh capsule, moving_chair's frame 112
+has 46 markers with the deepest 1.45 cm inside the right hand (the hand on the lap), and parkour's
+frame 284 has 17 markers with the deepest 3.7 cm inside the right hand (the clip's own
+forearm-through-thigh and vault-box squeeze). The overlay is opt-in and local (it needs the Obi
+rig); a clean checkout prints the exit-2 message.
 
 ### Shader variants (`-vcShader`)
 
@@ -1212,6 +1337,7 @@ Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render an
 Assets/Editor/VisualCheckReport.cs   the report shape
 Assets/Editor/VisualCheckSkirt.cs    skirt lookup: weight-based skirt triangles, counts, bone influences, cloth mesh cut-out
 Assets/Editor/VisualCheckSkirtCloth.cs  the Obi-free seam for -vcSkirtCloth: ISkirtClothRig, SkirtCloth.Factory, the report shape
+Assets/Editor/VisualCheckClothDebug.cs  the cloth debug overlay (-vcDebugCloth): capsule wireframes, particles, pins, red penetration markers
 Assets/ObiSmoke/Editor/ObiSkirtSmoke.cs local-only Obi cloth smoke (`#if OBI_PRESENT`: compiles to nothing without Obi)
 Assets/ObiSmoke/Editor/ObiSkirtClothRig.cs local-only Obi skirt cloth rig for -vcSkirtCloth obi (`#if OBI_PRESENT`: compiles to nothing without Obi)
 Assets/VisualCheckData/           generated: <character>.vrma and <character>.expected.json (check clip)

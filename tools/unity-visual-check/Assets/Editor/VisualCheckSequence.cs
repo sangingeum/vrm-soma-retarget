@@ -168,6 +168,44 @@ namespace UnityVisualCheck.Editor
 
             SkirtCloth.ContactPasses = contactPasses;
 
+            var selfCollisions = false;
+            if (options.TryGetValue("-vcClothSelfCollisions", out var selfCollisionOption))
+            {
+                if (string.Equals(selfCollisionOption, "on", StringComparison.OrdinalIgnoreCase))
+                {
+                    selfCollisions = true;
+                }
+                else if (!string.Equals(selfCollisionOption, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("unknown -vcClothSelfCollisions '" + selfCollisionOption + "'; expected on or off");
+                    return 2;
+                }
+            }
+
+            SkirtCloth.SelfCollisions = selfCollisions;
+
+            var debugCloth = false;
+            if (options.TryGetValue("-vcDebugCloth", out var debugClothOption))
+            {
+                if (string.Equals(debugClothOption, "on", StringComparison.OrdinalIgnoreCase))
+                {
+                    debugCloth = true;
+                }
+                else if (!string.Equals(debugClothOption, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("unknown -vcDebugCloth '" + debugClothOption + "'; expected on or off");
+                    return 2;
+                }
+            }
+
+            if (debugCloth && !skirtClothOn)
+            {
+                Console.WriteLine("-vcDebugCloth on needs -vcSkirtCloth obi: the cloth debug overlay draws the skirt cloth rig's colliders, particles and penetration markers (see the README, \"Cloth debug visualisation\")");
+                return 2;
+            }
+
+            SkirtCloth.DebugCloth = debugCloth;
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
@@ -239,6 +277,8 @@ namespace UnityVisualCheck.Editor
                 ? SpringBoneSimulation.GravityDescription(springGravity)
                 : SpringBoneSimulation.GravityOffDescription));
             Console.WriteLine("skirt cloth: " + (skirtClothOn ? SkirtCloth.ObiDescription : SkirtCloth.OffDescription));
+            Console.WriteLine("skirt cloth self collisions: " + (selfCollisions ? "on" : "off"));
+            Console.WriteLine("cloth debug visualisation: " + (debugCloth ? "on" : "off"));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -291,6 +331,7 @@ namespace UnityVisualCheck.Editor
                         springBones,
                         springGravity,
                         skirtClothOn,
+                        debugCloth,
                         stripes,
                         shaderVariant,
                         propSpec,
@@ -354,6 +395,8 @@ namespace UnityVisualCheck.Editor
                 springBoneGravity = springBones ? SpringBoneSimulation.GravityDescription(springGravity) : SpringBoneSimulation.GravityOffDescription,
                 skirtCloth = skirtCloth,
                 skirtClothRig = skirtClothOn ? SkirtCloth.ObiDescription : SkirtCloth.OffDescription,
+                clothSelfCollisions = selfCollisions,
+                debugCloth = debugCloth,
                 characters = characters.ToArray(),
                 failures = failures.ToArray(),
             };
@@ -485,6 +528,7 @@ namespace UnityVisualCheck.Editor
             bool springBones,
             float springGravity,
             bool skirtClothOn,
+            bool debugCloth,
             bool withStripes,
             string shaderVariant,
             PropSpec propSpec,
@@ -569,6 +613,7 @@ namespace UnityVisualCheck.Editor
             var createdMaterials = new List<Material>();
             var materialNotes = new List<string>();
             var captureReports = new List<SequenceCaptureReport>();
+            SequenceClothDebugReport debugReport = null;
             ISkirtClothRig skirtRig = null;
             try
             {
@@ -689,9 +734,14 @@ namespace UnityVisualCheck.Editor
                         }
 
                         simulation.Step(frame);
+                        var debugThisFrame = false;
                         if (skirtRig != null)
                         {
                             skirtRig.Step(frame);
+                            if (debugCloth && frame % every == 0)
+                            {
+                                debugThisFrame = skirtRig.OfferDebugFrame(frame);
+                            }
                         }
 
                         if (frame % every != 0)
@@ -868,6 +918,25 @@ namespace UnityVisualCheck.Editor
                             "frame",
                             frame,
                             out var pixels);
+                        if (debugThisFrame)
+                        {
+                            debugReport = ClothDebugOverlay.Draw(pixels, stage.Width, stage.Height, stage.Camera, skirtRig.DebugFrame, outputDirectory, expected.clipName);
+                            Console.WriteLine(string.Format(
+                                CultureInfo.InvariantCulture,
+                                "{0}: cloth debug frame {1} -> {2} ({3} capsule wireframes, {4} particles ({5} pinned), {6} penetration markers ({7} in view), red pixels {8}, worst depth {9:0.0000} m, min clearance {10:0.0000} m)",
+                                characterName,
+                                debugReport.frame,
+                                debugReport.file,
+                                debugReport.colliders,
+                                debugReport.particles,
+                                debugReport.pinnedParticles,
+                                debugReport.markers,
+                                debugReport.markersInView,
+                                debugReport.redPixels,
+                                debugReport.worstPenetrationM,
+                                debugReport.minClearanceM));
+                        }
+
                         if (frame == 0)
                         {
                             stage.ClearReference();
@@ -981,6 +1050,12 @@ namespace UnityVisualCheck.Editor
                         note = skirtClothOn ? "no skirt-weighted triangles on this character" : "off (-vcSkirtCloth off)",
                     };
                 }
+
+                report.debugCloth = debugReport ?? new SequenceClothDebugReport
+                {
+                    enabled = false,
+                    note = debugCloth ? "no cloth debug frame was drawn for this character (no skirt cloth rig)" : "off (-vcDebugCloth off)",
+                };
 
                 if (float.IsNaN(report.meshMinY) || float.IsInfinity(report.meshMinY))
                 {
@@ -1117,6 +1192,16 @@ namespace UnityVisualCheck.Editor
                         report.skirtCloth.waistbandMeanDisplacementM,
                         report.skirtCloth.thighMeshRadialMaxM,
                         report.skirtCloth.thighMeshRadialMaxCoveredM));
+                    Console.WriteLine(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: Obi skirt cloth self collisions {1}: {2} particles flagged SelfCollide, particle collision iterations {3}, particle-particle contacts last step {4} (max {5} in {6} frames with contacts)",
+                        characterName,
+                        report.skirtCloth.selfCollisions ? "on" : "off",
+                        report.skirtCloth.selfCollisionParticles,
+                        report.skirtCloth.particleCollisionIterations,
+                        report.skirtCloth.particleContacts,
+                        report.skirtCloth.particleContactsMax,
+                        report.skirtCloth.particleContactFrames));
                 }
                 else
                 {
@@ -1327,6 +1412,26 @@ namespace UnityVisualCheck.Editor
         public SequenceCaptureReport[] captures;
         public SequenceSpringBoneReport springBone;
         public SequenceSkirtClothReport skirtCloth;
+        public SequenceClothDebugReport debugCloth;
+    }
+
+    [Serializable]
+    public class SequenceClothDebugReport
+    {
+        public bool enabled;
+        public string note;
+        public string file;
+        public int frame;
+        public float worstPenetrationM;
+        public float minClearanceM;
+        public int surfaceSamples;
+        public int colliders;
+        public int particles;
+        public int pinnedParticles;
+        public int markers;
+        public int markersInView;
+        public int redPixels;
+        public int bytes;
     }
 
     [Serializable]
@@ -1416,6 +1521,8 @@ namespace UnityVisualCheck.Editor
         public string springBoneGravity;
         public string skirtCloth;
         public string skirtClothRig;
+        public bool clothSelfCollisions;
+        public bool debugCloth;
         public SequenceCharacterReport[] characters;
         public string[] failures;
     }
