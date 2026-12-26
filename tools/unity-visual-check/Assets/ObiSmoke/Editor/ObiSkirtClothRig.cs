@@ -7,6 +7,7 @@
 #if OBI_PRESENT
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using UnityEditor;
 using UnityEngine;
@@ -243,6 +244,16 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>The order of one clip frame's animation -> physics -> render chain, as reported.</summary>
         public const string SyncOrderText = "clip pose applied to the humanoid bones -> skeleton transforms final -> collider transforms set from the bones -> Physics.SyncTransforms -> collider world update -> cloth solve -> measurements -> bake and render";
+
+        // --- fast-hand tunnelling check (T-001274) ---
+        /// <summary>Proximity gate of the swept-segment/edge check: a frame counts as near the skirt when an arm-end capsule axis passes within this distance of a cloth vertex, metres.</summary>
+        public const float ArmSweepNearM = 0.06f;
+
+        /// <summary>The four T-001272 arm-end capsules tracked by the per-substep motion and swept-segment check (leftHand, rightHand, leftForearm, rightForearm).</summary>
+        public const int ArmEndColliderCount = 4;
+
+        /// <summary>Surface-sample clearance at or below which an arm-end capsule counts as touching the cloth (T-001274), metres: the 4 mm particle radius plus contact slack.</summary>
+        public const float ArmContactBandM = 0.008f;
 
         // --- body colliders (capsules along the humanoid bones) ---
         public const float HipsRadiusM = 0.095f;
@@ -667,6 +678,38 @@ namespace UnityVisualCheck.Editor
         private Vector3[] _syncPrevCentre;
         private bool _syncPrevValid;
 
+        // --- solver cost and fast-hand tunnelling check (T-001274) ---
+        private int _solveFrames;
+        private double _solveTotalMs;
+        private double _solveMinMs = double.PositiveInfinity;
+        private int _solveMinMsFrame = -1;
+        private double _solveMaxMs;
+        private int _solveMaxMsFrame = -1;
+        private double _solveWarmupMs;
+        private int _solveWarmupStepsMeasured;
+        private float _restEdgeMinM;
+        private float _restEdgeMedianM;
+        private float _armEndMaxFrameMoveM;
+        private int _armEndMaxFrameMoveFrame = -1;
+        private string _armEndMaxFrameMoveCollider = string.Empty;
+        private float _armEndMinClearance = float.PositiveInfinity;
+        private int _armEndMinClearanceFrame = -1;
+        private string _armEndMinClearanceCollider = string.Empty;
+        private int _armContactFrames;
+        private int _armContactCurrentRun;
+        private int _armContactCurrentFirst = -1;
+        private int _armContactLongestRun;
+        private int _armContactLongestFirst = -1;
+        private int _armContactLongestLast = -1;
+        private Vector3[] _sweepPrevHead = new Vector3[0];
+        private Vector3[] _sweepPrevTail = new Vector3[0];
+        private bool _sweepPrevSet;
+        private int _sweepNearFrames;
+        private long _sweepEdgeTests;
+        private int _sweepCrossings;
+        private int _sweepFirstCrossingFrame = -1;
+        private string _sweepFirstCrossingCollider = string.Empty;
+
         private readonly Matrix4x4[] _boneDeform;
         private readonly List<float> _displacements = new List<float>();
         private float _maxDisplacement;
@@ -1027,6 +1070,8 @@ namespace UnityVisualCheck.Editor
             _overlapsByCollider = new int[_colliders.Count];
             _armLimbOfCollider = new int[_colliders.Count];
             _syncPrevCentre = new Vector3[_colliders.Count];
+            _sweepPrevHead = new Vector3[_colliders.Count];
+            _sweepPrevTail = new Vector3[_colliders.Count];
             for (var c = 0; c < _colliders.Count; c++)
             {
                 _armLimbOfCollider[c] = Array.IndexOf(ArmLimbNames, _colliders[c].Name);
@@ -1914,6 +1959,18 @@ namespace UnityVisualCheck.Editor
 
                 c.Capsule.height = length + 2f * c.Radius;
                 c.Object.transform.SetPositionAndRotation(head + direction * 0.5f, Quaternion.FromToRotation(Vector3.up, direction / length));
+
+                var armLimb = _armLimbOfCollider[i];
+                if (armLimb >= 0 && armLimb < ArmEndColliderCount && _sweepPrevSet)
+                {
+                    var move = Mathf.Max(Vector3.Distance(c.HeadWorld, _sweepPrevHead[i]), Vector3.Distance(c.TailWorld, _sweepPrevTail[i]));
+                    if (move > _armEndMaxFrameMoveM)
+                    {
+                        _armEndMaxFrameMoveM = move;
+                        _armEndMaxFrameMoveFrame = frame;
+                        _armEndMaxFrameMoveCollider = c.Name;
+                    }
+                }
             }
 
             // Unity's physics engine does not tick in a batch-mode edit-mode session, so the
@@ -2109,12 +2166,16 @@ namespace UnityVisualCheck.Editor
         /// </summary>
         private void WarmUp()
         {
+            var warmupStart = Stopwatch.GetTimestamp();
             for (var i = 0; i < WarmupSteps; i++)
             {
                 _solver.StartSimulation(StepSeconds, 1);
                 _solver.CompleteSimulation();
                 _solverSteps += Substeps;
             }
+
+            _solveWarmupMs = (Stopwatch.GetTimestamp() - warmupStart) * 1000.0 / Stopwatch.Frequency;
+            _solveWarmupStepsMeasured = WarmupSteps;
 
             for (var i = 0; i < _particleCount; i++)
             {
@@ -2191,11 +2252,31 @@ namespace UnityVisualCheck.Editor
                 ReportClearance("settled");
             }
 
+            var solveStart = Stopwatch.GetTimestamp();
             _solver.StartSimulation(StepSeconds, 1);
             _solver.CompleteSimulation();
+            RecordSolveTime(frame, (Stopwatch.GetTimestamp() - solveStart) * 1000.0 / Stopwatch.Frequency);
             _solverSteps += Substeps;
 
             Measure(frame);
+        }
+
+        /// <summary>Records the wall time of one cloth solve (StartSimulation + CompleteSimulation) for the cost report.</summary>
+        private void RecordSolveTime(int frame, double milliseconds)
+        {
+            _solveFrames++;
+            _solveTotalMs += milliseconds;
+            if (milliseconds < _solveMinMs)
+            {
+                _solveMinMs = milliseconds;
+                _solveMinMsFrame = frame;
+            }
+
+            if (milliseconds > _solveMaxMs)
+            {
+                _solveMaxMs = milliseconds;
+                _solveMaxMsFrame = frame;
+            }
         }
 
         private void Measure(int frame)
@@ -2505,6 +2586,137 @@ namespace UnityVisualCheck.Editor
 
             MeasureMeshSurface(frame);
             MeasureAdjacentProxyGaps(frame);
+            MeasureArmSweep(frame);
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                _sweepPrevHead[i] = _colliders[i].HeadWorld;
+                _sweepPrevTail[i] = _colliders[i].TailWorld;
+            }
+
+            _sweepPrevSet = true;
+        }
+
+        /// <summary>
+        /// Fast-hand tunnelling check (T-001274): the swept-segment / edge test of the four arm-end
+        /// capsules (hands and forearms) between frames. On a frame where an arm-end capsule axis
+        /// passes within <see cref="ArmSweepNearM"/> of a cloth vertex, the capsule axis swept from
+        /// its previous frame's segment (H0-T0) to this frame's segment (H1-T1) forms a quad
+        /// (two triangles); every fine cloth triangle edge is tested for a segment-triangle
+        /// intersection with it. Since the rig moves a collider once per clip frame (before the 12
+        /// fixed substeps), the frame-to-frame sweep is the motion a substep could carry; a hit
+        /// means the capsule axis swept across a cloth edge between two frames.
+        /// </summary>
+        private void MeasureArmSweep(int frame)
+        {
+            if (!_sweepPrevSet || _fineTriangles == null || _skirtDeformed == null)
+            {
+                return;
+            }
+
+            var frameNear = false;
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                var armLimb = _armLimbOfCollider[i];
+                if (armLimb < 0 || armLimb >= ArmEndColliderCount)
+                {
+                    continue;
+                }
+
+                var c = _colliders[i];
+                if (c.Length < 1e-5f)
+                {
+                    continue;
+                }
+
+                var head0 = _sweepPrevHead[i];
+                var tail0 = _sweepPrevTail[i];
+                var head1 = c.HeadWorld;
+                var tail1 = c.TailWorld;
+                var isNear = false;
+                for (var v = 0; v < _skirtDeformed.Length; v++)
+                {
+                    if (DistanceToSegment(_skirtDeformed[v], head1, tail1) <= ArmSweepNearM)
+                    {
+                        isNear = true;
+                        break;
+                    }
+                }
+
+                if (!isNear)
+                {
+                    continue;
+                }
+
+                frameNear = true;
+                for (var t = 0; t + 2 < _fineTriangles.Length; t += 3)
+                {
+                    var a = _skirtDeformed[_fineTriangles[t]];
+                    var b = _skirtDeformed[_fineTriangles[t + 1]];
+                    var d = _skirtDeformed[_fineTriangles[t + 2]];
+                    var crossed = false;
+                    if (SegmentCrossesTriangle(a, b, head0, tail0, head1)
+                        || SegmentCrossesTriangle(b, d, head0, tail0, head1)
+                        || SegmentCrossesTriangle(d, a, head0, tail0, head1))
+                    {
+                        crossed = true;
+                    }
+
+                    if (SegmentCrossesTriangle(a, b, tail0, tail1, head1)
+                        || SegmentCrossesTriangle(b, d, tail0, tail1, head1)
+                        || SegmentCrossesTriangle(d, a, tail0, tail1, head1))
+                    {
+                        crossed = true;
+                    }
+
+                    _sweepEdgeTests += 6;
+                    if (crossed)
+                    {
+                        _sweepCrossings++;
+                        if (_sweepFirstCrossingFrame < 0)
+                        {
+                            _sweepFirstCrossingFrame = frame;
+                            _sweepFirstCrossingCollider = c.Name;
+                        }
+                    }
+                }
+            }
+
+            if (frameNear)
+            {
+                _sweepNearFrames++;
+            }
+        }
+
+        /// <summary>Moller-Trumbore segment (P0-P1) against triangle (V0,V1,V2): true when the segment crosses the triangle.</summary>
+        private static bool SegmentCrossesTriangle(Vector3 p0, Vector3 p1, Vector3 v0, Vector3 v1, Vector3 v2)
+        {
+            var dir = p1 - p0;
+            var e1 = v1 - v0;
+            var e2 = v2 - v0;
+            var pvec = Vector3.Cross(dir, e2);
+            var det = Vector3.Dot(e1, pvec);
+            if (Mathf.Abs(det) < 1e-9f)
+            {
+                return false;
+            }
+
+            var inv = 1f / det;
+            var tvec = p0 - v0;
+            var u = Vector3.Dot(tvec, pvec) * inv;
+            if (u < 0f || u > 1f)
+            {
+                return false;
+            }
+
+            var qvec = Vector3.Cross(tvec, e1);
+            var v = Vector3.Dot(dir, qvec) * inv;
+            if (v < 0f || u + v > 1f)
+            {
+                return false;
+            }
+
+            var t = Vector3.Dot(e2, qvec) * inv;
+            return t >= 0f && t <= 1f;
         }
 
         private void CreateWaistbandPin()
@@ -3307,6 +3519,8 @@ namespace UnityVisualCheck.Editor
             }
 
             edgeLengths.Sort();
+            _restEdgeMinM = edgeLengths[0];
+            _restEdgeMedianM = edgeLengths[edgeLengths.Count / 2];
             _restEdgeMaxM = edgeLengths[edgeLengths.Count - 1];
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
@@ -3485,6 +3699,7 @@ namespace UnityVisualCheck.Editor
             }
             var frameSqueezed = 0;
             var frameSqueezedPinned = 0;
+            var frameArmMinClearance = float.PositiveInfinity;
             for (var s = 0; s < _surfaceSampleCount; s++)
             {
                 var b = _surfaceBary[s];
@@ -3505,6 +3720,22 @@ namespace UnityVisualCheck.Editor
 
                     var distance = DistanceToSegment(p, collider.HeadWorld, collider.TailWorld);
                     var clearance = distance - collider.Radius;
+                    var minLimb = _armLimbOfCollider[c];
+                    if (minLimb >= 0 && minLimb < ArmEndColliderCount)
+                    {
+                        if (clearance < frameArmMinClearance)
+                        {
+                            frameArmMinClearance = clearance;
+                        }
+
+                        if (clearance < _armEndMinClearance)
+                        {
+                            _armEndMinClearance = clearance;
+                            _armEndMinClearanceFrame = frame;
+                            _armEndMinClearanceCollider = ArmLimbNames[minLimb];
+                        }
+                    }
+
                     _surfaceTests++;
                     if (clearance < _surfaceMinClearance)
                     {
@@ -3623,6 +3854,30 @@ namespace UnityVisualCheck.Editor
                         }
                     }
                 }
+            }
+
+            // Arm-end contact run (T-001274): a frame where any arm-end capsule comes within
+            // ArmContactBandM of a cloth surface sample counts as a hand/forearm contact frame.
+            if (frameArmMinClearance <= ArmContactBandM)
+            {
+                _armContactFrames++;
+                _armContactCurrentRun++;
+                if (_armContactCurrentFirst < 0)
+                {
+                    _armContactCurrentFirst = frame;
+                }
+
+                if (_armContactCurrentRun > _armContactLongestRun)
+                {
+                    _armContactLongestRun = _armContactCurrentRun;
+                    _armContactLongestFirst = _armContactCurrentFirst;
+                    _armContactLongestLast = frame;
+                }
+            }
+            else
+            {
+                _armContactCurrentRun = 0;
+                _armContactCurrentFirst = -1;
             }
 
             _surfaceSamples += _surfaceSampleCount;
@@ -4806,6 +5061,39 @@ namespace UnityVisualCheck.Editor
                 clothMeshMaxDeformedEdgeFrame = _maxDeformedEdgeFrame,
                 clothMeshStretchEdgesOver15x = _stretchCountOver15AtMax,
                 clothMeshStretchEdgesOver2x = _stretchCountOver2AtMax,
+                solveFrames = _solveFrames,
+                solveSubsteps = Substeps,
+                solveTotalMs = (float)_solveTotalMs,
+                solveMeanMsPerFrame = _solveFrames > 0 ? (float)(_solveTotalMs / _solveFrames) : 0f,
+                solveMinMsPerFrame = _solveFrames > 0 ? (float)_solveMinMs : 0f,
+                solveMinMsFrame = _solveMinMsFrame,
+                solveMaxMsPerFrame = _solveFrames > 0 ? (float)_solveMaxMs : 0f,
+                solveMaxMsFrame = _solveMaxMsFrame,
+                solveWarmupMs = (float)_solveWarmupMs,
+                solveWarmupSteps = _solveWarmupStepsMeasured,
+                solveWarmupMeanMsPerStep = _solveWarmupStepsMeasured > 0 ? (float)(_solveWarmupMs / _solveWarmupStepsMeasured) : 0f,
+                armEndMaxFrameMoveM = _armEndMaxFrameMoveM,
+                armEndMaxFrameMoveFrame = _armEndMaxFrameMoveFrame,
+                armEndMaxFrameMoveCollider = _armEndMaxFrameMoveCollider,
+                armEndWorstSubstepMoveM = _armEndMaxFrameMoveM / Substeps,
+                armEndSubstepOverParticleRadius = _armEndMaxFrameMoveM / Substeps / ParticleCollisionRadiusM,
+                restEdgeMinM = _restEdgeMinM,
+                restEdgeMedianM = _restEdgeMedianM,
+                armEndSubstepOverRestEdgeMin = _armEndMaxFrameMoveM / Substeps / _restEdgeMinM,
+                armEndSubstepOverRestEdgeMedian = _armEndMaxFrameMoveM / Substeps / _restEdgeMedianM,
+                armEndMinClearanceM = float.IsInfinity(_armEndMinClearance) ? float.NaN : _armEndMinClearance,
+                armEndMinClearanceFrame = _armEndMinClearanceFrame,
+                armEndMinClearanceCollider = _armEndMinClearanceCollider,
+                armEndContactBandM = ArmContactBandM,
+                armEndContactFrames = _armContactFrames,
+                armEndContactLongestRunFrames = _armContactLongestRun,
+                armEndContactLongestRunFirstFrame = _armContactLongestFirst,
+                armEndContactLongestRunLastFrame = _armContactLongestLast,
+                armSweepNearFrames = _sweepNearFrames,
+                armSweepEdgeTests = _sweepEdgeTests,
+                armSweepCrossings = _sweepCrossings,
+                armSweepFirstCrossingFrame = _sweepFirstCrossingFrame,
+                armSweepFirstCrossingCollider = _sweepFirstCrossingCollider,
             };
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
@@ -5074,6 +5362,51 @@ namespace UnityVisualCheck.Editor
                 report.limbMeshExtents,
                 _waistbandThighMin,
                 _waistbandThighMedian));
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH solve cost: {0} frames x {1} substeps, {2} solver steps (12 substeps per frame); solve wall time mean {3:0.00} ms/frame, min {4:0.00} ms @ frame {5}, max {6:0.00} ms @ frame {7}; warm-up {8} steps {9:0.0} ms ({10:0.00} ms/step); fine mesh {11} particles, {12} triangles",
+                _solveFrames,
+                Substeps,
+                _solverSteps,
+                report.solveMeanMsPerFrame,
+                report.solveMinMsPerFrame,
+                report.solveMinMsFrame,
+                report.solveMaxMsPerFrame,
+                report.solveMaxMsFrame,
+                _solveWarmupStepsMeasured,
+                report.solveWarmupMs,
+                report.solveWarmupMeanMsPerStep,
+                _particleCount,
+                _fineTriangles.Length / 3));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH fast-hand tunnelling check: worst arm-end capsule move {0:0.0000} m/frame @ frame {1} ({2}) = {3:0.0000} m/substep; particle radius {4:0.000} m (substep / radius {5:0.00}); rest edge min/median/max {6:0.000}/{7:0.000}/{8:0.000} m (substep / min edge {9:0.00}, / median {10:0.00}); closest arm-end surface sample clearance {14:0.000} m @ frame {15} ({16}); swept-segment/edge test on {11} near frames ({12} fine edges tested): {13} cloth edges crossed",
+                _armEndMaxFrameMoveM,
+                _armEndMaxFrameMoveFrame,
+                _armEndMaxFrameMoveCollider,
+                report.armEndWorstSubstepMoveM,
+                ParticleCollisionRadiusM,
+                report.armEndSubstepOverParticleRadius,
+                _restEdgeMinM,
+                _restEdgeMedianM,
+                _restEdgeMaxM,
+                report.armEndSubstepOverRestEdgeMin,
+                report.armEndSubstepOverRestEdgeMedian,
+                _sweepNearFrames,
+                _sweepEdgeTests,
+                _sweepCrossings,
+                float.IsInfinity(_armEndMinClearance) ? float.NaN : _armEndMinClearance,
+                _armEndMinClearanceFrame,
+                _armEndMinClearanceCollider));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH arm-end contact: {0} frames within {1:0.000} m of the cloth, longest run {2} frames ({3}..{4})",
+                _armContactFrames,
+                ArmContactBandM,
+                _armContactLongestRun,
+                _armContactLongestFirst,
+                _armContactLongestLast));
             return report;
         }
 

@@ -365,6 +365,41 @@ namespace UnityVisualCheck.Editor
         public float syncMaxMoveM;
         public int syncMaxMoveFrame;
 
+        // Solver cost and fast-hand tunnelling check (T-001274).
+        public int solveFrames;
+        public int solveSubsteps;
+        public float solveTotalMs;
+        public float solveMeanMsPerFrame;
+        public float solveMinMsPerFrame;
+        public int solveMinMsFrame;
+        public float solveMaxMsPerFrame;
+        public int solveMaxMsFrame;
+        public float solveWarmupMs;
+        public int solveWarmupSteps;
+        public float solveWarmupMeanMsPerStep;
+        public float armEndMaxFrameMoveM;
+        public int armEndMaxFrameMoveFrame;
+        public string armEndMaxFrameMoveCollider;
+        public float armEndWorstSubstepMoveM;
+        public float armEndSubstepOverParticleRadius;
+        public float restEdgeMinM;
+        public float restEdgeMedianM;
+        public float armEndSubstepOverRestEdgeMin;
+        public float armEndSubstepOverRestEdgeMedian;
+        public float armEndMinClearanceM;
+        public int armEndMinClearanceFrame;
+        public string armEndMinClearanceCollider;
+        public float armEndContactBandM;
+        public int armEndContactFrames;
+        public int armEndContactLongestRunFrames;
+        public int armEndContactLongestRunFirstFrame;
+        public int armEndContactLongestRunLastFrame;
+        public int armSweepNearFrames;
+        public long armSweepEdgeTests;
+        public int armSweepCrossings;
+        public int armSweepFirstCrossingFrame;
+        public string armSweepFirstCrossingCollider;
+
         [Serializable]
         public class MeshSurfaceArmFrame
         {

@@ -101,6 +101,39 @@ only (no contact simulation). `DemoClipPropsTests` checks the specs against the 
 [`tools/demo-clip-checks`](../demo-clip-checks/README.md) checks the clips against the boxes
 geometrically.
 
+## The validation scenario clips
+
+`scenario-clips/` holds four synthetic validation scenarios authored by `ScenarioClips.cs`
+(61 frames at 30 fps, one keyframe per frame in the same schema as `source-clip-demo.json`;
+poses are specified as world-space aims for the arms, Euler pitches for hips/spine/head and leg
+directions, solved through the SOMA rest-normalised rotations, with the root height grounded so
+the lowest sole, thigh, shin or pelvis proxy rests on the floor plane):
+
+- `arms_crossing.json` — the arms rise and both hands sweep across the front of the skirt
+  (crossing at the centre) and back;
+- `hand_on_thigh.json` — the right hand comes down onto the front of the right thigh, presses the
+  skirt against the thigh and holds, then lifts back to the side;
+- `sit_on_floor.json` — standing, crouch, sit on the floor with the legs forward and the torso
+  reclined, and hold (the skirt drapes over the legs and the floor);
+- `stand_up.json` — the same seated pose, fold the legs under and rise to standing.
+
+Author them deterministically with:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --author-scenarios tools/visual-clip-generator/scenario-clips
+```
+
+These clips are validation artifacts for the local Obi skirt cloth check (see
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md)), not README demo media.
+Retarget one like the demo clips:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/scenario-clips/<clip>.json \
+  --characters humanis-default --out artifacts/unity-visual-scenarios/<clip>
+```
+
 ## The clip has no foot IK
 
 The arm raise, head nod and knee lift keep the root still, so the feet stay at their rest

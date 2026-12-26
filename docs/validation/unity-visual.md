@@ -309,6 +309,98 @@ distance between a collider read-back — transform, `CapsuleCollider.bounds`, `
 `demo-walk.mp4` 0.71 MB, `demo-walk-poster.png` 0.38 MB; the three MotionBricks GIFs and MP4s are
 byte-identical to the T-001272 encode (4.76 / 4.84 / 4.34 MB and 1.69 / 2.60 / 1.05 MB).
 
+## Validation scenarios for the Obi skirt cloth (T-001274)
+
+Four synthetic validation scenarios (61 frames at 30 fps; authored from
+[`tools/visual-clip-generator/scenario-clips/`](../../tools/visual-clip-generator/scenario-clips/),
+described in the clip generator README) exercise the local Obi 7.2 skirt cloth rig on
+humanis-default:
+
+- `arms_crossing` — both hands sweep across the front of the skirt and cross at the centre;
+- `hand_on_thigh` — the right hand presses the skirt against the right thigh and holds;
+- `sit_on_floor` — standing → crouch → seated on the floor with legs forward and torso reclined
+  (skirt drapes over the legs and the floor);
+- `stand_up` — the reverse: seated → crouch → standing.
+
+Each clip was retargeted onto humanis-default and rendered with the demo sequence renderer at
+1920 × 1080, `-vcSkirtCloth obi -vcSpringGravity 0.3 -vcCharacter humanis-default -vcStripes off
+-job-worker-count 1`: the two standing clips at the default 4.4 m camera, `sit_on_floor` and
+`stand_up` at `-vcDistance 5.8` so the low seated silhouette keeps the 2 % viewport margin (the
+runs at 4.4 m left the margin at frames 31–60 / 0–16, viewport margin 0.010–0.019). The reports
+are [`unity-visual/scenario-*.sequence-report.json`](unity-visual/).
+
+**Acceptance thresholds** (stated before the runs, applied to all four): no non-finite particle
+samples; no mesh-surface sample deeper than 1 cm into a body capsule and worst depth ≤ 1 cm; no
+sequence failures; max cloth edge stretch ≤ 20× rest; arm-end capsule motion per substep ≤ 1×
+particle radius (4 mm) and ≤ 1× the minimum rest edge (10.6 mm); swept-segment/edge crossings 0;
+mean solve ≤ 50 ms/frame; for the two hand scenarios an arm-end contact run ≥ 5 frames. PASS when
+every threshold holds, FAIL otherwise.
+
+| Scenario | Surface samples > 1 cm / total / worst depth | Arm-end contact frames (longest run) | Drape frames / lap / floor | Max edge stretch | Arm-end per-substep move (× particle radius, × min rest edge) | Sweep crossings | Solve mean ms/frame | Failures | Verdict |
+| --- | --- | --- | --- | ---: | --- | ---: | ---: | --- | --- |
+| arms_crossing | 0 / 0 / — | 26 (9, frames 52–60) | — | 1.52 @ 27 | 0.0030 m (0.75×, 0.28×) | 0 (33 near frames, 1.39 M edge tests) | 33.9 | 0 | **PASS** |
+| hand_on_thigh | 0 / 0 / — | 33 (9, frames 12–20) | — | 1.52 @ 27 | 0.0036 m (0.89×, 0.34×) | 0 (51 near frames, 1.86 M edge tests) | 33.7 | 0 | **PASS** |
+| sit_on_floor | 2 804 / 4 278 / 0.084 m @ 33 hips | 8 (8, frames 0–7) | 24 / 57.1 % / 13.1 % | 17.70 @ 33 | 0.0122 m (3.06×, 1.15×) | 0 (10 near frames) | 39.5 | 1 (mesh floor −0.037 m @ 38) | **FAIL** |
+| stand_up | 604 / 2 583 / 0.048 m @ 21 rightLowerLeg | 0 | 10 / 47.4 % / 40.4 % | 19.71 @ 18 | 0.0108 m (2.70×, 1.02×) | 0 (0 near frames) | 44.3 | 1 (mesh floor −0.295 m @ 4) | **FAIL** |
+
+Reading the table:
+
+- **Arm-end overlap frames are 0 in every scenario** (the existing T-001272 arm-end overlap metric
+  counts surface samples inside a hand or forearm capsule): the cloth is pushed by the hand
+  without being penetrated. What the hand scenarios do show is **contact**: a frame counts as arm
+  contact when an arm-end capsule comes within 0.008 m of a cloth surface sample (particle radius
+  plus contact slack). `arms_crossing` touches the cloth on 26 frames (longest run 9, frames
+  52–60 as the hands return to the sides; mid-crossing the hands pass in front of the skirt at a
+  clearance of 6–15 cm and do not touch it), `hand_on_thigh` on 33 frames (longest run 9, frames
+  12–20; during the hold the clearance oscillates 0.005–0.026 m as the cloth slips around the
+  hand, so contact is intermittent rather than a steady press).
+- **The two hand scenarios pass**: no penetration, no failures, low stretch, per-substep motion
+  below both the particle radius and the minimum rest edge, no swept-segment crossings.
+- **The two floor scenarios fail**: the sit transition drives the skirt into the hips/legs
+  (4 278 samples inside a body capsule, 2 804 deeper than 1 cm, worst 0.084 m into hips at frame
+  33, max edge stretch 17.7× at frame 33) and its mesh dips 0.037 m below the floor while seated;
+  standing up from the seated pose starts with the skinned skirt 0.295 m below the floor at frame
+  4 (the seated pose puts the skirt's skinned hem below the 0.2 m thick floor collider, which
+  pushes particles out of its bottom rather than back up) and its cloth recovers to standing with
+  604 samples deeper than 1 cm and 19.7× stretch at frame 18. Both report non-finite particle
+  samples 0 (no explosion) and the drape metric fires: 24 / 10 lying frames, lap contact 57.1 % /
+  47.4 %, floor contact 13.1 % / 40.4 %.
+
+**Fast-hand tunnelling check.** The rig sets each collider once per clip frame, before the 12
+fixed solver substeps, so a collider is static during a frame's substeps; the reported per-substep
+displacement is the equivalent of the frame-to-frame arm-end capsule motion divided by the
+substeps. New fields: `armEndMaxFrameMoveM` (+ frame, collider), `armEndWorstSubstepMoveM`,
+`armEndSubstepOverParticleRadius`, `restEdgeMinM` / `restEdgeMedianM` (0.0106 / 0.0173 m) and
+`armEndSubstepOverRestEdgeMin/Median`, plus a direct **swept-segment / edge test**: on every frame
+where an arm-end capsule axis passes within 0.06 m of a cloth vertex (`armSweepNearFrames`), the
+capsule axis swept from the previous frame's segment to this frame's segment forms a quad; every
+fine cloth triangle edge is tested against it (Möller–Trumbore segment–triangle,
+`armSweepEdgeTests`), and a hit is counted in `armSweepCrossings` (with the first crossing's frame
+and collider). Result: **0 crossings in all four scenarios**. For `arms_crossing` and
+`hand_on_thigh` the per-substep arm-end motion is below the particle radius (0.75× / 0.89×) and
+below the minimum rest edge (0.28× / 0.34×), so a single substep cannot carry a hand capsule past
+a cloth particle or a cloth edge: **no tunnelling is possible in these two clips**. For the sit
+and stand transitions the per-substep motion is 3.06× / 2.70× the particle radius and 1.15× /
+1.02× the minimum rest edge (the seated pose moves the forearms quickly between frames 24–38 and
+7–24); the swept test found no crossings, but with per-substep motion above both the particle
+radius and the smallest rest edge **tunnelling cannot be ruled out for the sit/stand transitions
+on this check** — they would need more substeps or per-substep collider updates.
+
+**Solver cost.** Wall time of the cloth solve (`StartSimulation` + `CompleteSimulation`) per
+frame, 1848 particles, 3520 triangles, 12 substeps, 61 frames plus a 60-step warm-up:
+
+| Scenario | mean ms/frame | min @ frame | max @ frame | warm-up 60 steps total / per step |
+| --- | ---: | --- | --- | --- |
+| arms_crossing | 33.9 | 31.3 @ 33 | 38.4 @ 26 | 2 471 ms / 41.2 ms |
+| hand_on_thigh | 33.7 | 31.2 @ 39 | 41.1 @ 4 | 2 491 ms / 41.5 ms |
+| sit_on_floor | 39.5 | 31.8 @ 10 | 48.2 @ 58 | 2 472 ms / 41.2 ms |
+| stand_up | 44.3 | 33.7 @ 21 | 50.8 @ 44 | 2 906 ms / 48.4 ms |
+
+New report fields: `solveFrames`, `solveSubsteps`, `solveTotalMs`, `solveMeanMsPerFrame`,
+`solveMinMsPerFrame` / `solveMinMsFrame`, `solveMaxMsPerFrame` / `solveMaxMsFrame`, `solveWarmupMs`,
+`solveWarmupSteps`, `solveWarmupMeanMsPerStep`; log lines `SKIRT-CLOTH solve cost: …`,
+`SKIRT-CLOTH fast-hand tunnelling check: …` and `SKIRT-CLOTH arm-end contact: …`.
+
 ## MotionBricks demo GIFs
 
 The three MotionBricks-generated clips in

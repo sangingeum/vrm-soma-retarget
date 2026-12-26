@@ -851,6 +851,54 @@ frame's centre while the bone moved as a stale read. On the four clips: 1 001 / 
 `syncMovedChecks`, `syncStaleReads`, `syncMaxColliderToBoneM`, `syncMaxPhysicsBoundsToBoneM`,
 `syncMaxObiWorldToBoneM`, `syncMaxObiAabbToBoneM`, `syncMaxMoveM` (each with its frame).
 
+### Validation scenarios, fast-hand tunnelling check and solver cost (T-001274)
+
+T-001274 adds four synthetic validation scenarios (61 frames at 30 fps each, authored with
+`--author-scenarios` in the clip generator, see its README) rendered through the same sequence
+renderer on humanis-default (`-vcSkirtCloth obi -vcSpringGravity 0.3 -vcCharacter humanis-default
+-vcStripes off -job-worker-count 1`): `arms_crossing` (hands sweep across the front of the skirt),
+`hand_on_thigh` (hand presses the skirt against the right thigh and holds), `sit_on_floor`
+(standing → crouch → seated on the floor) and `stand_up` (seated → crouch → standing). Render the
+seated ones with `-vcDistance 5.8` so the low silhouette keeps the 2 % viewport margin.
+
+New `skirtCloth` report fields:
+
+- solver cost: `solveFrames`, `solveSubsteps`, `solveTotalMs`, `solveMeanMsPerFrame`,
+  `solveMinMsPerFrame` / `solveMinMsFrame`, `solveMaxMsPerFrame` / `solveMaxMsFrame`,
+  `solveWarmupMs`, `solveWarmupSteps`, `solveWarmupMeanMsPerStep` (Stopwatch around
+  `StartSimulation` + `CompleteSimulation` in `Step` and `WarmUp`; 1848 particles, 12 substeps);
+- fast-hand tunnelling: `armEndMaxFrameMoveM` / `armEndMaxFrameMoveFrame` /
+  `armEndMaxFrameMoveCollider` (the worst frame-to-frame motion of the four T-001272 arm-end
+  capsules, hands and forearms), `armEndWorstSubstepMoveM` (= frame move / substeps),
+  `armEndSubstepOverParticleRadius`, `restEdgeMinM`, `restEdgeMedianM`,
+  `armEndSubstepOverRestEdgeMin`, `armEndSubstepOverRestEdgeMedian`, and the swept-segment test
+  `armSweepNearFrames` (frames with an arm-end capsule axis within `ArmSweepNearM` = 0.06 m of a
+  cloth vertex), `armSweepEdgeTests` (fine cloth triangle edges tested against the frame sweep quad
+  of the capsule axis, Möller–Trumbore segment–triangle), `armSweepCrossings`,
+  `armSweepFirstCrossingFrame`, `armSweepFirstCrossingCollider`;
+- arm contact: `armEndMinClearanceM` / `armEndMinClearanceFrame` / `armEndMinClearanceCollider`
+  (closest mesh-surface sample to an arm-end capsule), `armEndContactBandM` (0.008 m),
+  `armEndContactFrames` and the longest run `armEndContactLongestRunFrames` /
+  `armEndContactLongestRunFirstFrame` / `armEndContactLongestRunLastFrame`.
+
+The measured numbers (humanis-default, reports in
+[docs/validation/unity-visual/](../../docs/validation/unity-visual/) as `scenario-*.sequence-report.json`):
+
+| Scenario | Surface > 1 cm / total / worst | Contact frames (run) | Max stretch | Arm-end substep (× radius, × min edge) | Crossings | Solve mean ms/frame | Failures |
+| --- | --- | --- | ---: | --- | ---: | ---: | --- |
+| arms_crossing | 0 / 0 / — | 26 (9) | 1.52 | 0.0030 m (0.75×, 0.28×) | 0 | 33.9 | 0 |
+| hand_on_thigh | 0 / 0 / — | 33 (9) | 1.52 | 0.0036 m (0.89×, 0.34×) | 0 | 33.7 | 0 |
+| sit_on_floor | 2 804 / 4 278 / 0.084 m | 8 (8) | 17.70 | 0.0122 m (3.06×, 1.15×) | 0 | 39.5 | 1 (mesh floor −0.037 m @ 38) |
+| stand_up | 604 / 2 583 / 0.048 m | 0 | 19.71 | 0.0108 m (2.70×, 1.02×) | 0 | 44.3 | 1 (mesh floor −0.295 m @ 4) |
+
+The full threshold table, tunnelling reading and solver-cost table are in
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md). In short: the two
+standing hand scenarios pass (no penetration, per-substep motion below the 4 mm particle radius
+and the 10.6 mm minimum rest edge, 0 swept crossings); the two seated scenarios fail the surface
+depth threshold and one mesh-floor failure each, and their per-substep arm-end motion exceeds the
+particle radius and the minimum rest edge, so tunnelling cannot be ruled out for those transitions
+by the swept test alone (it still reports 0 crossings).
+
 ### Shader variants (`-vcShader`)
 
 `-vcShader <variant>` selects the character materials. The default `mtoon` renders a copy of

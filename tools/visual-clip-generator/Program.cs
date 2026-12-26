@@ -30,6 +30,12 @@ public static class Program
             return 0;
         }
 
+        if (Option(args, "--author-scenarios") is string scenarioDirectory)
+        {
+            ScenarioClips.WriteAll(scenarioDirectory);
+            return 0;
+        }
+
         var clipPath = Option(args, "--clip") ?? Path.Combine(repoRoot, "tools", "visual-clip-generator", "source-clip.json");
         var fixturesDir = Option(args, "--fixtures") ?? Path.Combine(repoRoot, "fixtures");
         var outDir = Option(args, "--out") ?? Path.Combine(repoRoot, "tools", "unity-visual-check", "Assets", "VisualCheckData");
