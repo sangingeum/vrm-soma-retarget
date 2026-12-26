@@ -43,17 +43,41 @@ namespace UnityVisualCheck.Editor
     /// transform every frame, the same thing an Obi static particle attachment does at simulation
     /// start. Everything below the waistband simulates.
     ///
-    /// Collision: five capsule <c>ObiCollider</c>s (CapsuleCollider + ObiCollider on a plain child
-    /// object of the solver, repositioned from the humanoid bones every frame): Hips (hips to
-    /// spine, 0.12 m), UpperLeg L/R (0.06 m, starting 12 % of the thigh below the hip joint: the
-    /// seated thigh must not swallow the waistband ring pinned on the Hips bone) and LowerLeg L/R
-    /// (knee to ankle, 0.05 m). The VRM's own spring colliders are not reused: they are spheres
-    /// placed for the spring-bone chains (hair, sleeves, the two upper-leg groups), and the leg
-    /// capsules cover the same thigh volume the skirt has to slide over. The pinned waistband
-    /// particles keep an inverse mass of 0, so a collision cannot push them: where the seated
-    /// thigh folds against the waistband ring they stay inside the upper-leg capsule (reported:
+    /// Collision: thirteen capsule <c>ObiCollider</c>s (CapsuleCollider + ObiCollider on a plain
+    /// child object of the solver, repositioned from the humanoid bones every frame): Hips (hips
+    /// to spine, 0.12 m), UpperLeg L/R (0.06 m, starting 12 % of the thigh below the hip joint:
+    /// the seated thigh must not swallow the waistband ring pinned on the Hips bone), LowerLeg
+    /// L/R (knee to ankle, 0.05 m), UpperArm L/R (upper arm to elbow, 0.045 m), Forearm L/R
+    /// (elbow to wrist, 0.032 m) and Hand L/R (wrist to the middle-finger proximal bone: 0.065 m
+    /// on humanis-default, else a fixed 0.09 m along the forearm direction; 0.042 m). The arm
+    /// radii come from the humanoid mesh at the rest pose (dominant-weight vertices: forearm
+    /// radial extent median 0.029 m, hand maximum 0.039 m; the hand is wider than its bone). The
+    /// VRM's own spring colliders are not reused: they are spheres placed for the spring-bone
+    /// chains (hair, sleeves, the two upper-leg groups), and the leg capsules cover the same
+    /// thigh volume the skirt has to slide over. The pinned waistband particles keep an inverse
+    /// mass of 0, so a collision cannot push them: where the seated thigh folds against the
+    /// waistband ring they stay inside the upper-leg capsule (reported:
     /// colliderOverlapPinnedSamples / worstPinnedOverlapClearanceM); the simulated cloth is
     /// collision-resolved (reported: colliderOverlapFreeSamples / worstFreeOverlapClearanceM).
+    /// In a batch-mode edit-mode session Unity does not tick physics, so the shape tracker's
+    /// CapsuleCollider.bounds stayed frozen at the creation pose (centred on the origin) and the
+    /// broadphase produced no contacts at all: UpdateColliders calls Physics.SyncTransforms()
+    /// before the collider world update so the collider bounds follow the bones (reported:
+    /// colliderContacts, the collider contacts of the last solver step).
+    ///
+    /// Hand-overlap measurement: the two hand capsules are also tracked as probe segments every
+    /// frame whether or not their collider objects are counted, giving the number of particle
+    /// samples with the particle centre within the hand capsule radius (handOverlapSamples /
+    /// handOverlapFrames / worstHandOverlapDepthM), the same measure before and after the arm
+    /// colliders were added.
+    ///
+    /// Gravity probe: the solver's gravity is (0, -9.81, 0) m/s^2 (solver transform identity,
+    /// gravitySpace Self). To show it acts, <see cref="ToReport"/> runs a free-fall probe on a
+    /// temporary solver with the same gravity: a 4-particle quad cloth with every constraint and
+    /// aerodynamics off and damping 0, stepped 30 x 1/30 s (4 substeps each); the end velocity
+    /// over the elapsed time reads 9.81 m/s^2 and the drop matches the semi-implicit Euler
+    /// expectation to the millimetre (gravityProbeMps2 / gravityProbeDropM /
+    /// gravityProbeExpectedDropM).
     ///
     /// Material: Obi's cloth defaults (stretch compliance 0, bending compliance 0.01 with max
     /// bending 0.025, air drag and lift 0.05, no self collisions), tethers off (at the default
@@ -128,6 +152,12 @@ namespace UnityVisualCheck.Editor
         public const float HipsRadiusM = 0.12f;
         public const float UpperLegRadiusM = 0.06f;
         public const float LowerLegRadiusM = 0.05f;
+        public const float UpperArmRadiusM = 0.045f;
+        public const float ForearmRadiusM = 0.032f;
+        public const float HandRadiusM = 0.042f;
+
+        /// <summary>Length of the hand capsule when the humanoid has no middle-finger proximal bone (wrist to hand end, metres).</summary>
+        public const float HandFallbackLengthM = 0.09f;
 
         /// <summary>Fraction of the thigh the upper-leg capsule leaves uncovered at the hip joint (0.12 of 0.36 m = 4.3 cm): the seated thigh must not swallow the waistband ring that is pinned on the Hips bone.</summary>
         public const float UpperLegHeadFraction = 0.12f;
@@ -140,6 +170,8 @@ namespace UnityVisualCheck.Editor
             public string Name;
             public Transform Head;
             public Transform Tail;
+            public Transform TailDirection;
+            public float FixedTailLength;
             public float Radius;
             public float HeadFraction;
             public GameObject Object;
@@ -148,6 +180,29 @@ namespace UnityVisualCheck.Editor
             public Vector3 HeadWorld;
             public Vector3 TailWorld;
             public float Length;
+        }
+
+        private sealed class HandProbe
+        {
+            public string Name;
+            public Transform Wrist;
+            public Transform End;
+            public Transform Forearm;
+            public float Radius;
+            public Vector3 HeadWorld;
+            public Vector3 TailWorld;
+            public float Length;
+        }
+
+        private struct GravityProbeResult
+        {
+            public int particles;
+            public int steps;
+            public float measuredMps2;
+            public float dropM;
+            public float expectedDropM;
+            public bool ok;
+            public string note;
         }
 
         private readonly SkirtLookup.SkirtInfo _skirt;
@@ -179,6 +234,25 @@ namespace UnityVisualCheck.Editor
         private readonly bool[] _isPinned;
         private readonly Vector3[] _pinOffsets;
         private readonly List<BodyCollider> _colliders = new List<BodyCollider>();
+        private readonly List<HandProbe> _handProbes = new List<HandProbe>();
+        private long _handOverlapSamples;
+        private int _handOverlapFrames;
+        private int _handOverlapFirstFrame = -1;
+        private int _handOverlapLastFrame = -1;
+        private long _handOverlapLeftSamples;
+        private long _handOverlapRightSamples;
+        private long _handOverlapPinnedSamples;
+        private long _handOverlapFreeSamples;
+        private int _handOverlapFreeFrames;
+        private float _worstHandOverlapDepth;
+        private int _worstHandOverlapFrame = -1;
+        private int _worstHandOverlapParticle = -1;
+        private string _worstHandOverlapHand = string.Empty;
+        private float _worstFreeHandOverlapDepth;
+        private int _worstFreeHandOverlapFrame = -1;
+        private int _worstFreeHandOverlapParticle = -1;
+        private string _worstFreeHandOverlapHand = string.Empty;
+        private GravityProbeResult _gravityProbe;
 
         private readonly Matrix4x4[] _boneDeform;
         private readonly List<float> _displacements = new List<float>();
@@ -445,7 +519,16 @@ namespace UnityVisualCheck.Editor
             AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM, UpperLegHeadFraction);
             AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM, 0f);
             AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegRadiusM, 0f);
+            AddCollider("leftUpperArm", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), UpperArmRadiusM, 0f);
+            AddCollider("rightUpperArm", humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), UpperArmRadiusM, 0f);
+            AddCollider("leftForearm", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), humanoid.GetBoneTransform(HumanBodyBones.LeftHand), ForearmRadiusM, 0f);
+            AddCollider("rightForearm", humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), humanoid.GetBoneTransform(HumanBodyBones.RightHand), ForearmRadiusM, 0f);
+            AddHandCollider("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
+            AddHandCollider("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
             _overlapsByCollider = new int[_colliders.Count];
+
+            AddHandProbe("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
+            AddHandProbe("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
 
             // --- the pin inverse masses (fixed for the whole run) ---
             for (var k = 0; k < _pinParticles.Length; k++)
@@ -498,9 +581,9 @@ namespace UnityVisualCheck.Editor
             return _skinBones[boneIndex].name.IndexOf("Hips", StringComparison.OrdinalIgnoreCase) >= 0 ? weight : 0f;
         }
 
-        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction)
+        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f)
         {
-            if (head == null || tail == null)
+            if (head == null || (tail == null && fixedTailLength <= 0f))
             {
                 Console.WriteLine("SKIRT-CLOTH collider " + name + " skipped: the humanoid bone was not found");
                 return;
@@ -523,12 +606,182 @@ namespace UnityVisualCheck.Editor
                 Name = name,
                 Head = head,
                 Tail = tail,
+                TailDirection = tailDirection,
+                FixedTailLength = fixedTailLength,
                 Radius = radius,
                 HeadFraction = headFraction,
                 Object = go,
                 Capsule = capsule,
                 Collider = collider,
             });
+        }
+
+        /// <summary>Adds the hand capsule: wrist to the middle-finger proximal bone, else a fixed length along the forearm direction.</summary>
+        private void AddHandCollider(string name, Transform wrist, Transform end, Transform forearm)
+        {
+            if (wrist == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider " + name + " skipped: the humanoid bone was not found");
+                return;
+            }
+
+            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLengthM : 0f);
+        }
+
+        private void AddHandProbe(string name, Transform wrist, Transform end, Transform forearm)
+        {
+            if (wrist == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH hand probe " + name + " skipped: the humanoid hand bone was not found");
+                return;
+            }
+
+            _handProbes.Add(new HandProbe
+            {
+                Name = name,
+                Wrist = wrist,
+                End = end,
+                Forearm = forearm,
+                Radius = HandRadiusM,
+            });
+        }
+
+        /// <summary>Places the hand-probe capsules from the humanoid bones (wrist to the middle-finger proximal bone, else a fixed length along the forearm direction).</summary>
+        private void UpdateHandProbes()
+        {
+            for (var i = 0; i < _handProbes.Count; i++)
+            {
+                var probe = _handProbes[i];
+                var head = probe.Wrist.position;
+                Vector3 tail;
+                if (probe.End != null)
+                {
+                    tail = probe.End.position;
+                }
+                else
+                {
+                    var direction = probe.Forearm != null ? head - probe.Forearm.position : probe.Wrist.up;
+                    if (direction.sqrMagnitude < 1e-10f)
+                    {
+                        direction = probe.Wrist.up;
+                    }
+
+                    tail = head + direction.normalized * HandFallbackLengthM;
+                }
+
+                probe.HeadWorld = head;
+                probe.TailWorld = tail;
+                probe.Length = Vector3.Distance(head, tail);
+            }
+        }
+
+        /// <summary>
+        /// Measures the solver's gravity acting on a free particle: a 4-particle quad cloth on a
+        /// temporary solver with the same gravity, every constraint and aerodynamics off and
+        /// damping 0, stepped for one second (30 steps of 1/30 s, 4 substeps each). Under Obi's
+        /// symplectic-Euler integration the end velocity is g * t and the drop is
+        /// g * dt^2 * n(n+1)/2. The probe objects are destroyed immediately.
+        /// </summary>
+        private static GravityProbeResult MeasureGravityFreeFall()
+        {
+            const int probeSteps = 30;
+            var result = new GravityProbeResult { steps = probeSteps, ok = false };
+            GameObject solverGo = null;
+            GameObject clothGo = null;
+            Mesh mesh = null;
+            ObiClothBlueprint blueprint = null;
+            try
+            {
+                mesh = new Mesh { name = "ObiGravityProbeQuad" };
+                mesh.vertices = new[]
+                {
+                    new Vector3(-0.05f, 0f, -0.05f),
+                    new Vector3(0.05f, 0f, -0.05f),
+                    new Vector3(0.05f, 0f, 0.05f),
+                    new Vector3(-0.05f, 0f, 0.05f),
+                };
+                mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+                mesh.RecalculateNormals();
+
+                solverGo = new GameObject("ObiGravityProbeSolver");
+                var solver = solverGo.AddComponent<ObiSolver>();
+                solver.simulateWhenInvisible = true;
+                solver.substeps = Substeps;
+                solver.gravity = new Vector3(0f, GravityY, 0f);
+                solver.parameters.damping = 0f;
+                solver.distanceConstraintParameters.iterations = 1;
+                solver.bendingConstraintParameters.iterations = 1;
+                solver.collisionConstraintParameters.iterations = 1;
+
+                clothGo = new GameObject("ObiGravityProbeCloth");
+                clothGo.transform.SetParent(solverGo.transform, false);
+                var cloth = clothGo.AddComponent<ObiCloth>();
+                blueprint = ScriptableObject.CreateInstance<ObiClothBlueprint>();
+                blueprint.name = "ObiGravityProbeBlueprint";
+                blueprint.inputMesh = mesh;
+                blueprint.scale = Vector3.one;
+                blueprint.rotation = Quaternion.identity;
+                blueprint.vertexWeldDistance = 0.0001f;
+                blueprint.minimumParticleSize = 0f;
+                blueprint.GenerateImmediate();
+                cloth.clothBlueprint = blueprint;
+
+                var burstColliderWorld = UnityEngine.Object.FindAnyObjectByType<BurstColliderWorld>();
+                var colliderWorld = ObiColliderWorld.GetInstance();
+                if (burstColliderWorld != null && (colliderWorld.implementations == null || !colliderWorld.implementations.Contains(burstColliderWorld)))
+                {
+                    burstColliderWorld.Awake();
+                }
+
+                colliderWorld.SetDirty();
+                colliderWorld.UpdateWorld(0f);
+
+                cloth.distanceConstraintsEnabled = false;
+                cloth.bendConstraintsEnabled = false;
+                cloth.aerodynamicsEnabled = false;
+                cloth.volumeConstraintsEnabled = false;
+                cloth.tetherConstraintsEnabled = false;
+                cloth.selfCollisions = false;
+
+                result.particles = cloth.particleCount;
+                if (!cloth.isLoaded || result.particles == 0)
+                {
+                    result.note = "probe did not load";
+                    return result;
+                }
+
+                var index = cloth.solverIndices[0];
+                var start = solver.positions[index];
+                for (var i = 0; i < probeSteps; i++)
+                {
+                    solver.StartSimulation(StepSeconds, 1);
+                    solver.CompleteSimulation();
+                }
+
+                var end = solver.positions[index];
+                var velocity = solver.velocities[index];
+                var totalTime = probeSteps * StepSeconds;
+                var n = probeSteps * Substeps;
+                var dt = StepSeconds / Substeps;
+                result.measuredMps2 = -velocity.y / totalTime;
+                result.dropM = start.y - end.y;
+                result.expectedDropM = -GravityY * dt * dt * (n * (n + 1)) * 0.5f;
+                result.ok = true;
+                result.note = "ok";
+                return result;
+            }
+            catch (Exception exception)
+            {
+                result.note = "probe failed: " + exception.Message;
+                return result;
+            }
+            finally
+            {
+                if (clothGo != null) UnityEngine.Object.DestroyImmediate(clothGo);
+                if (solverGo != null) UnityEngine.Object.DestroyImmediate(solverGo);
+                if (blueprint != null) UnityEngine.Object.DestroyImmediate(blueprint);
+                if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
+            }
         }
 
         /// <summary>
@@ -590,11 +843,27 @@ namespace UnityVisualCheck.Editor
 
         private void UpdateColliders()
         {
+            UpdateHandProbes();
             for (var i = 0; i < _colliders.Count; i++)
             {
                 var c = _colliders[i];
                 var head = c.Head.position;
-                var tail = c.Tail.position;
+                Vector3 tail;
+                if (c.Tail != null)
+                {
+                    tail = c.Tail.position;
+                }
+                else
+                {
+                    var fallbackDirection = c.TailDirection != null ? head - c.TailDirection.position : c.Head.up;
+                    if (fallbackDirection.sqrMagnitude < 1e-10f)
+                    {
+                        fallbackDirection = c.Head.up;
+                    }
+
+                    tail = head + fallbackDirection.normalized * c.FixedTailLength;
+                }
+
                 if (c.HeadFraction > 0f)
                 {
                     head = Vector3.Lerp(head, tail, c.HeadFraction);
@@ -613,6 +882,13 @@ namespace UnityVisualCheck.Editor
                 c.Capsule.height = length + 2f * c.Radius;
                 c.Object.transform.SetPositionAndRotation(head + direction * 0.5f, Quaternion.FromToRotation(Vector3.up, direction / length));
             }
+
+            // Unity's physics engine does not tick in a batch-mode edit-mode session, so the
+            // CapsuleCollider bounds the shape tracker reads are stale (they stayed at the
+            // creation pose, centred on the origin) unless the transform changes are synced to
+            // physics first: without this the collider AABBs never follow the bones and the
+            // broadphase finds no contacts at all.
+            Physics.SyncTransforms();
 
             var colliderWorld = ObiColliderWorld.GetInstance();
             colliderWorld.SetDirty();
@@ -768,6 +1044,8 @@ namespace UnityVisualCheck.Editor
         {
             UpdateBoneDeform();
             var frameOverlap = false;
+            var frameHandOverlap = false;
+            var frameFreeHandOverlap = false;
             for (var i = 0; i < _particleCount; i++)
             {
                 var pos = _solver.positions[_solverIndex[i]];
@@ -836,6 +1114,54 @@ namespace UnityVisualCheck.Editor
                         }
                     }
                 }
+
+                for (var h = 0; h < _handProbes.Count; h++)
+                {
+                    var probe = _handProbes[h];
+                    var handDistance = probe.Length < 1e-5f
+                        ? Vector3.Distance(p, probe.HeadWorld)
+                        : DistanceToSegment(p, probe.HeadWorld, probe.TailWorld);
+                    var depth = probe.Radius - handDistance;
+                    if (depth > 0f)
+                    {
+                        _handOverlapSamples++;
+                        if (probe.Name.StartsWith("left", StringComparison.Ordinal))
+                        {
+                            _handOverlapLeftSamples++;
+                        }
+                        else
+                        {
+                            _handOverlapRightSamples++;
+                        }
+
+                        if (_isPinned[i])
+                        {
+                            _handOverlapPinnedSamples++;
+                        }
+                        else
+                        {
+                            _handOverlapFreeSamples++;
+                            frameFreeHandOverlap = true;
+                            if (depth > _worstFreeHandOverlapDepth)
+                            {
+                                _worstFreeHandOverlapDepth = depth;
+                                _worstFreeHandOverlapFrame = frame;
+                                _worstFreeHandOverlapParticle = i;
+                                _worstFreeHandOverlapHand = probe.Name;
+                            }
+                        }
+
+                        if (depth > _worstHandOverlapDepth)
+                        {
+                            _worstHandOverlapDepth = depth;
+                            _worstHandOverlapFrame = frame;
+                            _worstHandOverlapParticle = i;
+                            _worstHandOverlapHand = probe.Name;
+                        }
+
+                        frameHandOverlap = true;
+                    }
+                }
             }
 
             if (frameOverlap)
@@ -847,6 +1173,22 @@ namespace UnityVisualCheck.Editor
                 }
 
                 _lastOverlapFrame = frame;
+            }
+
+            if (frameHandOverlap)
+            {
+                _handOverlapFrames++;
+                if (_handOverlapFirstFrame < 0)
+                {
+                    _handOverlapFirstFrame = frame;
+                }
+
+                _handOverlapLastFrame = frame;
+            }
+
+            if (frameFreeHandOverlap)
+            {
+                _handOverlapFreeFrames++;
             }
         }
 
@@ -906,6 +1248,22 @@ namespace UnityVisualCheck.Editor
 
         public SequenceSkirtClothReport ToReport()
         {
+            if (!_gravityProbe.ok && string.IsNullOrEmpty(_gravityProbe.note))
+            {
+                _gravityProbe = MeasureGravityFreeFall();
+                Console.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SKIRT-CLOTH gravity probe: solver gravity (0, {0:0.00}, 0) m/s^2; free-fall quad ({1} particles, all constraints and aerodynamics off, damping 0) stepped {2} x {3:0.0000} s: velocity gives {4:0.000} m/s^2, drop {5:0.000} m (semi-implicit Euler expectation {6:0.000} m) {7}",
+                    GravityY,
+                    _gravityProbe.particles,
+                    _gravityProbe.steps,
+                    StepSeconds,
+                    _gravityProbe.measuredMps2,
+                    _gravityProbe.dropM,
+                    _gravityProbe.expectedDropM,
+                    _gravityProbe.note));
+            }
+
             var report = new SequenceSkirtClothReport
             {
                 enabled = true,
@@ -929,7 +1287,7 @@ namespace UnityVisualCheck.Editor
                 skirtTriangles = _skirt.skirtTriangleCount,
                 colliders = _colliders.Count,
                 colliderBones = ColliderNames(),
-                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM),
+                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} m along the forearm)", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthM),
                 substeps = Substeps,
                 stepSeconds = StepSeconds,
                 solverSteps = _solverSteps,
@@ -977,6 +1335,40 @@ namespace UnityVisualCheck.Editor
                 worstPinnedOverlapFrame = _worstPinnedOverlapFrame,
                 overlapsByCollider = OverlapsByCollider(),
                 rigidReferenceErrorM = _rigidReferenceError,
+                gravityProbeMps2 = _gravityProbe.measuredMps2,
+                gravityProbeDropM = _gravityProbe.dropM,
+                gravityProbeExpectedDropM = _gravityProbe.expectedDropM,
+                gravityProbeSteps = _gravityProbe.steps,
+                gravityProbe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "free-fall probe on the solver's own gravity (0, {0:0.00}, 0) m/s^2: {1}-particle quad cloth, distance/bending/volume/tether/aerodynamics off, damping 0, {2} x {3:0.0000} s ({4} substeps of {5:0.0000} s); end velocity / elapsed time = {6:0.000} m/s^2; drop {7:0.000} m, semi-implicit Euler expectation {8:0.000} m",
+                    GravityY,
+                    _gravityProbe.particles,
+                    _gravityProbe.steps,
+                    StepSeconds,
+                    _gravityProbe.steps * Substeps,
+                    StepSeconds / Substeps,
+                    _gravityProbe.measuredMps2,
+                    _gravityProbe.dropM,
+                    _gravityProbe.expectedDropM),
+                handOverlapSamples = _handOverlapSamples,
+                handOverlapFrames = _handOverlapFrames,
+                handOverlapFirstFrame = _handOverlapFirstFrame,
+                handOverlapLastFrame = _handOverlapLastFrame,
+                handOverlapLeftSamples = _handOverlapLeftSamples,
+                handOverlapRightSamples = _handOverlapRightSamples,
+                handOverlapPinnedSamples = _handOverlapPinnedSamples,
+                handOverlapFreeSamples = _handOverlapFreeSamples,
+                handOverlapFreeFrames = _handOverlapFreeFrames,
+                worstHandOverlapDepthM = _worstHandOverlapDepth,
+                worstHandOverlapFrame = _worstHandOverlapFrame,
+                worstHandOverlapParticle = _worstHandOverlapParticle,
+                worstHandOverlapHand = _worstHandOverlapHand,
+                worstFreeHandOverlapDepthM = _worstFreeHandOverlapDepth,
+                worstFreeHandOverlapFrame = _worstFreeHandOverlapFrame,
+                worstFreeHandOverlapParticle = _worstFreeHandOverlapParticle,
+                worstFreeHandOverlapHand = _worstFreeHandOverlapHand,
+                colliderContacts = _solver.contactCount,
             };
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
@@ -1001,6 +1393,32 @@ namespace UnityVisualCheck.Editor
                 _worstFreeOverlapFrame,
                 float.IsInfinity(_worstPinnedOverlapClearance) ? 0f : _worstPinnedOverlapClearance,
                 _worstPinnedOverlapFrame));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH hand overlaps (particle centre within hand capsule radius {0:0.000} m): {1} samples in {2} frames ({3}..{4}); left {5}, right {6}; pinned {11}, free {12} in {17} frames; worst depth {7:0.000} m @ frame {8} particle {9} ({10}); worst free depth {13:0.000} m @ frame {14} particle {15} ({16})",
+                HandRadiusM,
+                _handOverlapSamples,
+                _handOverlapFrames,
+                _handOverlapFirstFrame,
+                _handOverlapLastFrame,
+                _handOverlapLeftSamples,
+                _handOverlapRightSamples,
+                _worstHandOverlapDepth,
+                _worstHandOverlapFrame,
+                _worstHandOverlapParticle,
+                _worstHandOverlapHand,
+                _handOverlapPinnedSamples,
+                _handOverlapFreeSamples,
+                _worstFreeHandOverlapDepth,
+                _worstFreeHandOverlapFrame,
+                _worstFreeHandOverlapParticle,
+                _worstFreeHandOverlapHand,
+                _handOverlapFreeFrames));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH collision: {0} collider contacts in the last step, {1} colliders; collider transforms synced with Physics.SyncTransforms before each collider-world update",
+                _solver.contactCount,
+                _colliders.Count));
             return report;
         }
 

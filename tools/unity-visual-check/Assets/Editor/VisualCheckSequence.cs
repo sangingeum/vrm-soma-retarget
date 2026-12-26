@@ -1041,7 +1041,7 @@ namespace UnityVisualCheck.Editor
                 {
                     Console.WriteLine(string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0}: Obi skirt cloth {1} particles ({2} pinned, {18} warm-up frames), {3} colliders ({4}), {5} substeps x {6:0.0000} s = {7} solver steps; max particle displacement {8:0.000} m @ frame {9} (particle {10}), p99 {11:0.000} m, mean {12:0.000} m, skin radius {13:0.00} m, min collider clearance {14:0.000} m @ frame {15} ({16} overlap samples), rigid reference error {17:0.000000} m",
+                        "{0}: Obi skirt cloth {1} particles ({2} pinned, {18} warm-up frames), {3} colliders ({4}), {5} substeps x {6:0.0000} s = {7} solver steps; max particle displacement {8:0.000} m @ frame {9} (particle {10}), p99 {11:0.000} m, mean {12:0.000} m, skin radius {13:0.00} m, min collider clearance {14:0.000} m @ frame {15} ({16} overlap samples), rigid reference error {17:0.000000} m, hand capsule overlaps {19} samples in {20} frames (worst depth {21:0.000} m)",
                         characterName,
                         report.skirtCloth.particles,
                         report.skirtCloth.pinnedParticles,
@@ -1060,7 +1060,10 @@ namespace UnityVisualCheck.Editor
                         report.skirtCloth.minColliderClearanceFrame,
                         report.skirtCloth.colliderOverlapSamples,
                         report.skirtCloth.rigidReferenceErrorM,
-                        report.skirtCloth.warmupFrames));
+                        report.skirtCloth.warmupFrames,
+                        report.skirtCloth.handOverlapSamples,
+                        report.skirtCloth.handOverlapFrames,
+                        report.skirtCloth.worstHandOverlapDepthM));
                 }
                 else
                 {
