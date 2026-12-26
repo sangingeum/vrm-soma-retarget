@@ -43,27 +43,55 @@ namespace UnityVisualCheck.Editor
     /// transform every frame, the same thing an Obi static particle attachment does at simulation
     /// start. Everything below the waistband simulates.
     ///
-    /// Collision: thirteen capsule <c>ObiCollider</c>s (CapsuleCollider + ObiCollider on a plain
+    /// Collision: eleven capsule <c>ObiCollider</c>s (CapsuleCollider + ObiCollider on a plain
     /// child object of the solver, repositioned from the humanoid bones every frame): Hips (hips
-    /// to spine, 0.12 m), UpperLeg L/R (0.06 m, starting 12 % of the thigh below the hip joint:
+    /// to spine, 0.095 m), UpperLeg L/R (0.06 m, starting 12 % of the thigh below the hip joint:
     /// the seated thigh must not swallow the waistband ring pinned on the Hips bone), LowerLeg
     /// L/R (knee to ankle, 0.05 m), UpperArm L/R (upper arm to elbow, 0.045 m), Forearm L/R
     /// (elbow to wrist, 0.032 m) and Hand L/R (wrist to the middle-finger proximal bone: 0.065 m
     /// on humanis-default, else a fixed 0.09 m along the forearm direction; 0.042 m). The arm
     /// radii come from the humanoid mesh at the rest pose (dominant-weight vertices: forearm
     /// radial extent median 0.029 m, hand maximum 0.039 m; the hand is wider than its bone). The
-    /// VRM's own spring colliders are not reused: they are spheres placed for the spring-bone
-    /// chains (hair, sleeves, the two upper-leg groups), and the leg capsules cover the same
-    /// thigh volume the skirt has to slide over. The pinned waistband particles keep an inverse
-    /// mass of 0, so a collision cannot push them: where the seated thigh folds against the
-    /// waistband ring they stay inside the upper-leg capsule (reported:
-    /// colliderOverlapPinnedSamples / worstPinnedOverlapClearanceM); the simulated cloth is
-    /// collision-resolved (reported: colliderOverlapFreeSamples / worstFreeOverlapClearanceM).
-    /// In a batch-mode edit-mode session Unity does not tick physics, so the shape tracker's
-    /// CapsuleCollider.bounds stayed frozen at the creation pose (centred on the origin) and the
-    /// broadphase produced no contacts at all: UpdateColliders calls Physics.SyncTransforms()
-    /// before the collider world update so the collider bounds follow the bones (reported:
-    /// colliderContacts, the collider contacts of the last solver step).
+    /// hips radius is 0.095 m: at 0.12 m the capsule's lower cap dipped below the floor in the
+    /// lying frames (the clip's own ground penetration), trapping cloth particles in a
+    /// floor-capsule wedge. Every collider carries a 2 mm contact offset (ObiCollider.Thickness)
+    /// and the cloth particles collide as 4 mm spheres instead of the blueprint's half-shortest-
+    /// edge radius (about 23 mm): the particle centre is where the mesh vertex is drawn, so a
+    /// 23 mm sphere made the cloth hover 23 mm above the floor, the lap and the chair seats and
+    /// stopped it draping into the gaps beside the body. The VRM's own spring colliders are not
+    /// reused: they are spheres placed for the spring-bone chains (hair, sleeves, the two
+    /// upper-leg groups), and the leg capsules cover the same thigh volume the skirt has to
+    /// slide over. The pinned waistband particles keep an inverse mass of 0, so a collision
+    /// cannot push them: where the seated thigh folds against the waistband ring they stay
+    /// inside the upper-leg capsule (reported: colliderOverlapPinnedSamples /
+    /// worstPinnedOverlapClearanceM); the simulated cloth is collision-resolved (reported:
+    /// colliderOverlapFreeSamples / worstFreeOverlapClearanceM). In a batch-mode edit-mode
+    /// session Unity does not tick physics, so the shape tracker's CapsuleCollider.bounds stayed
+    /// frozen at the creation pose (centred on the origin) and the broadphase produced no
+    /// contacts at all: UpdateColliders calls Physics.SyncTransforms() before the collider world
+    /// update so the collider bounds follow the bones (reported: colliderContacts, the collider
+    /// contacts of the last solver step).
+    ///
+    /// Obstacles (props and floor): the sequence renderer passes the clip's solid objects as
+    /// <see cref="ClothObstacle"/>s - one per prop box of the <c>*.props.json</c> spec (with its
+    /// visible frame range) and the stage's floor box (always visible; top face at y = 0). The
+    /// rig mirrors each one into a world-space <c>BoxCollider</c> + <c>ObiCollider</c> on its own
+    /// root object, copying the source box's position, rotation, scale, centre and size before
+    /// every collider-world update while the obstacle is active (parked far below the floor
+    /// otherwise). The particle-sphere / box overlap is measured every frame in the rig as
+    /// well (clearance = signed distance from the box to the particle centre minus the particle
+    /// radius): propOverlapSamples (free / pinned), propNearSamples (within 1 cm of the box),
+    /// worstFreePropOverlapDepthM and propOverlapsByCollider give the collision evidence, and
+    /// nonFiniteParticleSamples / minParticleHeightM / maxParticleHeightM guard against an
+    /// explosion or tunnelling.
+    ///
+    /// Drape measurement: a frame counts as lying when the Hips and the Chest bone centres are
+    /// both below 0.25 m above the floor. Over those frames the free (non-pinned) particles'
+    /// height above the floor is collected (drapeMeanHeightM / drapeMaxHeightM /
+    /// drapeMinHeightM against drapeRigidMeanHeightM, the animated skinned skirt's own height),
+    /// together with lap contact (drapeLapContactFraction: the particle sphere within 1 cm of
+    /// either thigh capsule) and floor contact (drapeFloorContactFraction: the particle sphere
+    /// within 1 cm of the floor plane and not below it).
     ///
     /// Hand-overlap measurement: the two hand capsules are also tracked as probe segments every
     /// frame whether or not their collider objects are counted, giving the number of particle
@@ -79,16 +107,23 @@ namespace UnityVisualCheck.Editor
     /// expectation to the millimetre (gravityProbeMps2 / gravityProbeDropM /
     /// gravityProbeExpectedDropM).
     ///
-    /// Material: Obi's cloth defaults (stretch compliance 0, bending compliance 0.01 with max
-    /// bending 0.025, air drag and lift 0.05, no self collisions), tethers off (at the default
-    /// 1.02 tether scale a hem particle could not move more than 2 % past its rest distance from
-    /// the waistband, which would freeze the skirt; the distance constraints already keep the mesh
-    /// from stretching), solver gravity (0, -9.81, 0), damping 0.05, 4 substeps per 1/30 s step
-    /// (1/120 s substeps) and 4/2/2/2 distance/bending/skin/collision iterations. The skin
-    /// constraints get radius 0.30 m instead of the blueprint's 0.05 m, so a particle may hang
-    /// and swing up to 30 cm away from the rigid skinned skirt (the skinned skeleton), with the
-    /// blueprint's 0.10 m backstop keeping it in front of its skinned surface; their compliance
-    /// stays 0 (hard limit).
+    /// Material: stretch compliance 0 (stretchingScale 1), distance-constraint maxCompression 1
+    /// (Obi's default 0 resists any shortening, so the closed hem ring of the flared skirt acts
+    /// like an incompressible hoop and cannot collapse onto the lap), bending compliance 0.05
+    /// with max bending 0.08 (Obi's defaults are 0.01 / 0.025), air drag and lift 0.05, no self
+    /// collisions, tethers off (at the default 1.02 tether scale a hem particle could not move
+    /// more than 2 % past its rest distance from the waistband, which would freeze the skirt;
+    /// the distance constraints already keep the mesh from stretching), solver gravity
+    /// (0, -9.81, 0), damping 0.05, 4 substeps per 1/30 s step (1/120 s substeps) and 4/2/2/2
+    /// distance/bending/skin/collision iterations. The skin constraints get radius 0.50 m and
+    /// compliance 0.05 (the blueprint's radius is 0.05 m and its compliance 0, a hard limit),
+    /// and the backstop sphere is switched off (0): at the blueprint's 0.10 m radius the
+    /// backstop sphere is tangent to the rigid skinned skirt surface at every particle, so a
+    /// particle can only slide along that surface or move outward - the top of the lying skirt
+    /// cone cannot move down onto the lap at all (measured: the particles stayed within 12 cm
+    /// of their skinned positions and no free particle came within 1 cm of a thigh capsule).
+    /// The eleven body capsules are the body backstop instead: the simulated cloth's free
+    /// overlap stays within 1 cm and the body is not penetrated.
     ///
     /// Skinning: the skin constraint targets are the animated skeleton's skirt bones, so the
     /// sequence renderer holds the skirt spring joints at their rest local rotation while the
@@ -131,14 +166,19 @@ namespace UnityVisualCheck.Editor
 
         // --- cloth material ---
         /// <summary>Skin constraint radius: how far a particle may be from its skinned (rigid skirt) position. The blueprint's default is 0.05 m.</summary>
-        public const float SkinRadiusM = 0.30f;
+        public const float SkinRadiusM = 0.50f;
 
-        /// <summary>Skin constraint backstop sphere radius (the blueprint's default 0.10 m): keeps the cloth in front of its skinned surface.</summary>
-        public const float SkinBackstopRadiusM = 0.10f;
+        /// <summary>Skin constraint compliance (the blueprint's value is 0: a hard limit at the radius). The solver time-scales it (compliance / dt^2 with dt = 1/120 s); a positive value lets the cloth leave the skinned cone softly instead of being clamped to it.</summary>
+        public const float SkinCompliance = 0.05f;
+
+        /// <summary>Skin constraint backstop sphere radius (the blueprint's default 0.10 m): 0 disables it. At 0.10 the backstop keeps every particle on the outer side of the rigid skinned skirt surface (the sphere is tangent to the surface at each particle), so the top of the lying skirt cone cannot move downward at all and the product stays stiff; the eleven body capsules are the body backstop.</summary>
+        public const float SkinBackstopRadiusM = 0f;
 
         public const float StretchCompliance = 0f;
-        public const float BendCompliance = 0.01f;
-        public const float MaxBending = 0.025f;
+        /// <summary>Compression allowance of the distance constraints (Obi's maxCompression, a fraction of each rest length; Obi's default 0 resists any shortening like an incompressible shell, which locks the closed hem ring of the flared skirt around the thighs). 1 lets an edge shorten freely (cloth buckles instead of resisting).</summary>
+        public const float MaxCompression = 1.0f;
+        public const float BendCompliance = 0.05f;
+        public const float MaxBending = 0.08f;
         public const float Drag = 0.05f;
         public const float Lift = 0.05f;
         public const bool TethersEnabled = false;
@@ -148,8 +188,30 @@ namespace UnityVisualCheck.Editor
         public const int SkinIterations = 2;
         public const int CollisionIterations = 2;
 
+        // --- drape and obstacle measurement ---
+        /// <summary>Collision radius of the cloth particles, metres (the blueprint's half-shortest-edge value is about 0.023 m: a 2.3 cm sphere makes the coarse cloth hover 2.3 cm above the floor, the lap and the chair seat, and blocks it from draping into the gaps beside the body). 0.006 m is a thin-cloth radius: the particle centre (which is where the mesh vertex is drawn) rests 6 mm above the surface it touches.</summary>
+        public const float ParticleCollisionRadiusM = 0.004f;
+
+        /// <summary>Contact offset added to every collider (ObiCollider.Thickness), metres: collisions keep the particle sphere this far outside the collider surface, so a resting contact is a positive clearance and not counted as an overlap.</summary>
+        public const float ColliderThicknessM = 0.002f;
+
+        /// <summary>A frame counts as lying when the Hips and the Chest bone centres are both below this height above the floor (pose_puppet: frames 80..153 of 229).</summary>
+        public const float LyingHeightM = 0.25f;
+
+        /// <summary>Distance from a free particle sphere to the thigh capsule surface within which it counts as lap contact, metres (clearance = distance to the capsule axis minus the capsule radius minus the particle radius; negative = the particle sphere penetrates the capsule).</summary>
+        public const float LapContactThresholdM = 0.01f;
+
+        /// <summary>Distance from the floor plane (y = 0) to a free particle sphere centre within which it counts as floor contact, metres (|height - particle radius| <= threshold: the sphere is touching the floor within 1 cm and is not below it).</summary>
+        public const float FloorContactThresholdM = 0.01f;
+
+        /// <summary>Clearance within which a particle sphere counts as near (touching) a prop/floor obstacle, metres.</summary>
+        public const float PropNearThresholdM = 0.01f;
+
+        /// <summary>Height an inactive obstacle's collision box is parked at, metres (far below the floor, out of the broadphase).</summary>
+        public const float ObstacleParkedY = -1000f;
+
         // --- body colliders (capsules along the humanoid bones) ---
-        public const float HipsRadiusM = 0.12f;
+        public const float HipsRadiusM = 0.095f;
         public const float UpperLegRadiusM = 0.06f;
         public const float LowerLegRadiusM = 0.05f;
         public const float UpperArmRadiusM = 0.045f;
@@ -194,6 +256,19 @@ namespace UnityVisualCheck.Editor
             public float Length;
         }
 
+        private sealed class ObstacleCollider
+        {
+            public string Name;
+            public BoxCollider Source;
+            public int VisibleFrom;
+            public int VisibleTo;
+            public bool AlwaysVisible;
+            public bool Active;
+            public GameObject Object;
+            public BoxCollider Box;
+            public ObiCollider Collider;
+        }
+
         private struct GravityProbeResult
         {
             public int particles;
@@ -234,6 +309,42 @@ namespace UnityVisualCheck.Editor
         private readonly bool[] _isPinned;
         private readonly Vector3[] _pinOffsets;
         private readonly List<BodyCollider> _colliders = new List<BodyCollider>();
+        private readonly List<int> _lapColliders = new List<int>();
+        private readonly List<ObstacleCollider> _obstacles = new List<ObstacleCollider>();
+        private readonly Transform _chest;
+        private long[] _propOverlapsByCollider;
+        private long _propOverlapSamples;
+        private long _propOverlapFreeSamples;
+        private long _propOverlapFreeDeeperThan1mm;
+        private long _propOverlapFreeDeeperThan1cm;
+        private long _propOverlapPinnedSamples;
+        private long _propNearSamples;
+        private int _propOverlapFrames;
+        private int _propOverlapFirstFrame = -1;
+        private int _propOverlapLastFrame = -1;
+        private float _worstPropOverlapDepth;
+        private int _worstPropOverlapFrame = -1;
+        private int _worstPropOverlapParticle = -1;
+        private int _worstPropOverlapCollider = -1;
+        private float _worstFreePropOverlapDepth;
+        private int _worstFreePropOverlapFrame = -1;
+        private int _worstFreePropOverlapParticle = -1;
+        private int _worstFreePropOverlapCollider = -1;
+        private float _worstPinnedPropOverlapDepth;
+        private int _worstPinnedPropOverlapFrame = -1;
+        private long _nonFiniteSamples;
+        private float _minParticleHeight = float.PositiveInfinity;
+        private float _maxParticleHeight = float.NegativeInfinity;
+        private int _lyingFrames;
+        private int _lyingFirstFrame = -1;
+        private int _lyingLastFrame = -1;
+        private long _drapeSamples;
+        private double _drapeHeightSum;
+        private double _drapeRigidHeightSum;
+        private float _drapeMaxHeight = float.NegativeInfinity;
+        private float _drapeMinHeight = float.PositiveInfinity;
+        private long _drapeLapContactSamples;
+        private long _drapeFloorContactSamples;
         private readonly List<HandProbe> _handProbes = new List<HandProbe>();
         private long _handOverlapSamples;
         private int _handOverlapFrames;
@@ -266,6 +377,9 @@ namespace UnityVisualCheck.Editor
         private int[] _overlapsByCollider;
         private long _overlapPinnedSamples;
         private long _overlapFreeSamples;
+        private long _overlapFreeDeeperThan1mm;
+        private long _overlapFreeDeeperThan1cm;
+        private long _overlapFreeDeeperThan2cm;
         private long _overlapDeeper01;
         private long _overlapDeeper02;
         private long _overlapDeeper05;
@@ -279,6 +393,8 @@ namespace UnityVisualCheck.Editor
         private int _worstOverlapCollider = -1;
         private float _worstFreeOverlapClearance = float.PositiveInfinity;
         private int _worstFreeOverlapFrame = -1;
+        private int _worstFreeOverlapParticle = -1;
+        private int _worstFreeOverlapCollider = -1;
         private float _worstPinnedOverlapClearance = float.PositiveInfinity;
         private int _worstPinnedOverlapFrame = -1;
         private int _solverSteps;
@@ -287,7 +403,7 @@ namespace UnityVisualCheck.Editor
         private bool _initialised;
         private bool _disposed;
 
-        private SkirtClothRig(Vrm10Instance instance, SkirtLookup.SkirtInfo skirt)
+        private SkirtClothRig(Vrm10Instance instance, SkirtLookup.SkirtInfo skirt, IReadOnlyList<ClothObstacle> obstacles)
         {
             _skirt = skirt;
             _skirtMesh = SkirtLookup.BuildSkirtMesh(skirt.renderer, skirt);
@@ -298,6 +414,10 @@ namespace UnityVisualCheck.Editor
             {
                 throw new InvalidOperationException("the loaded rig has no humanoid hips bone");
             }
+
+            _chest = instance.Humanoid.GetBoneTransform(HumanBodyBones.Chest)
+                     ?? instance.Humanoid.GetBoneTransform(HumanBodyBones.UpperChest)
+                     ?? instance.Humanoid.GetBoneTransform(HumanBodyBones.Spine);
 
             _solverGo = new GameObject("ObiSkirtClothSolver");
             _solver = _solverGo.AddComponent<ObiSolver>();
@@ -336,6 +456,15 @@ namespace UnityVisualCheck.Editor
             _blueprint.vertexWeldDistance = 0.0001f;
             _blueprint.minimumParticleSize = 0f;
             _blueprint.GenerateImmediate();
+            // A thin collision radius: the default is half the shortest neighbour edge (about 0.023 m).
+            if (ParticleCollisionRadiusM > 0f && _blueprint.principalRadii != null)
+            {
+                for (var i = 0; i < _blueprint.principalRadii.Length; i++)
+                {
+                    _blueprint.principalRadii[i] = Vector3.one * ParticleCollisionRadiusM;
+                }
+            }
+
             _cloth.skinnedClothBlueprint = _blueprint;
 
             // Batch-mode edit-mode workaround (as ObiSkirtSmoke): the Burst solver creates the
@@ -368,6 +497,7 @@ namespace UnityVisualCheck.Editor
             _cloth.distanceConstraintsEnabled = true;
             _cloth.stretchingScale = 1f;
             _cloth.stretchCompliance = StretchCompliance;
+            _cloth.maxCompression = MaxCompression;
             _cloth.bendConstraintsEnabled = true;
             _cloth.bendCompliance = BendCompliance;
             _cloth.maxBending = MaxBending;
@@ -389,7 +519,7 @@ namespace UnityVisualCheck.Editor
                 skinBatch.skinRadiiBackstop[i * 3] = SkinRadiusM;
                 skinBatch.skinRadiiBackstop[i * 3 + 1] = SkinBackstopRadiusM;
                 skinBatch.skinRadiiBackstop[i * 3 + 2] = 0f;
-                skinBatch.skinCompliance[i] = 0f;
+                skinBatch.skinCompliance[i] = SkinCompliance;
             }
 
             _cloth.SetConstraintsDirty(Oni.ConstraintType.Skin);
@@ -527,6 +657,26 @@ namespace UnityVisualCheck.Editor
             AddHandCollider("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
             _overlapsByCollider = new int[_colliders.Count];
 
+            // The two thigh capsules are the lap-contact reference of the drape measurement.
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                if (_colliders[c].Name == "leftUpperLeg" || _colliders[c].Name == "rightUpperLeg")
+                {
+                    _lapColliders.Add(c);
+                }
+            }
+
+            // Prop boxes and the floor: Obi box colliders mirroring the scene's BoxColliders.
+            if (obstacles != null)
+            {
+                for (var o = 0; o < obstacles.Count; o++)
+                {
+                    AddObstacle(obstacles[o]);
+                }
+            }
+
+            _propOverlapsByCollider = new long[_obstacles.Count];
+
             AddHandProbe("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandProbe("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
 
@@ -555,7 +705,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>Creates the rig for one loaded character; null when the character has no skirt.</summary>
-        public static ISkirtClothRig Create(Vrm10Instance instance, SkinnedMeshRenderer[] renderers, string characterName)
+        public static ISkirtClothRig Create(Vrm10Instance instance, SkinnedMeshRenderer[] renderers, string characterName, IReadOnlyList<ClothObstacle> obstacles)
         {
             if (instance == null)
             {
@@ -568,7 +718,7 @@ namespace UnityVisualCheck.Editor
                 return null;
             }
 
-            return new SkirtClothRig(instance, skirt);
+            return new SkirtClothRig(instance, skirt, obstacles);
         }
 
         private float HipsWeight(int boneIndex, float weight)
@@ -597,6 +747,10 @@ namespace UnityVisualCheck.Editor
             capsule.height = 2f * radius;
             capsule.isTrigger = false;
             var collider = go.AddComponent<ObiCollider>();
+            if (ColliderThicknessM > 0f)
+            {
+                collider.Thickness = ColliderThicknessM;
+            }
             // Touch the handle so the collider data exists even if Unity does not call OnEnable on
             // the component in a batch-mode edit-mode session, and keep it in the update block.
             var handle = collider.Handle;
@@ -673,6 +827,102 @@ namespace UnityVisualCheck.Editor
                 probe.TailWorld = tail;
                 probe.Length = Vector3.Distance(head, tail);
             }
+        }
+
+        /// <summary>
+        /// Creates the Obi box collider of one scene obstacle (a prop box or the floor). The
+        /// collider lives on its own always-active object at the scene root; its transform, box
+        /// centre and box size are copied from the scene's BoxCollider every frame before the
+        /// collider world update while the obstacle is active, and the box is parked far below the
+        /// floor while it is not. The object is never deactivated, so the ObiCollider handle stays
+        /// registered in a batch-mode edit-mode session.
+        /// </summary>
+        private void AddObstacle(ClothObstacle obstacle)
+        {
+            if (obstacle == null || obstacle.Box == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH obstacle skipped: no BoxCollider");
+                return;
+            }
+
+            var source = obstacle.Box;
+            var go = new GameObject("SkirtObstacle_" + obstacle.Name);
+            go.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
+            go.transform.localScale = source.transform.lossyScale;
+            var box = go.AddComponent<BoxCollider>();
+            box.center = source.center;
+            box.size = source.size;
+            box.isTrigger = false;
+            var collider = go.AddComponent<ObiCollider>();
+            if (ColliderThicknessM > 0f)
+            {
+                collider.Thickness = ColliderThicknessM;
+            }
+            // Touch the handle so the collider data exists even if Unity does not call OnEnable on
+            // the component in a batch-mode edit-mode session, and keep it in the update block.
+            var handle = collider.Handle;
+            collider.ForceUpdate();
+            _obstacles.Add(new ObstacleCollider
+            {
+                Name = obstacle.Name,
+                Source = source,
+                VisibleFrom = obstacle.VisibleFrom,
+                VisibleTo = obstacle.VisibleTo,
+                AlwaysVisible = obstacle.AlwaysVisible,
+                Object = go,
+                Box = box,
+                Collider = collider,
+            });
+        }
+
+        /// <summary>Moves every obstacle's box to its scene BoxCollider while active, or parks it far below the floor when its frame range excludes the frame.</summary>
+        private void UpdateObstacles(int frame)
+        {
+            for (var i = 0; i < _obstacles.Count; i++)
+            {
+                var obstacle = _obstacles[i];
+                obstacle.Active = obstacle.AlwaysVisible || (frame >= obstacle.VisibleFrom && frame <= obstacle.VisibleTo);
+                var source = obstacle.Source;
+                if (obstacle.Active && source != null)
+                {
+                    obstacle.Object.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
+                    obstacle.Object.transform.localScale = source.transform.lossyScale;
+                    obstacle.Box.center = source.center;
+                    obstacle.Box.size = source.size;
+                }
+                else
+                {
+                    obstacle.Object.transform.SetPositionAndRotation(new Vector3(0f, ObstacleParkedY, 0f), Quaternion.identity);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Signed distance from a world point to a box collider in world metres: positive outside,
+        /// negative inside (the distance to the nearest face). The box's local axes are orthogonal
+        /// and its lossy scale is per-axis, so the local coordinate difference multiplied by the
+        /// axis scale is the world distance along that axis.
+        /// </summary>
+        private static float SignedDistanceToBox(Vector3 point, BoxCollider box)
+        {
+            var transform = box.transform;
+            var local = transform.InverseTransformPoint(point) - box.center;
+            var half = box.size * 0.5f;
+            var scale = transform.lossyScale;
+            var ex = (Mathf.Abs(local.x) - half.x) * Mathf.Abs(scale.x);
+            var ey = (Mathf.Abs(local.y) - half.y) * Mathf.Abs(scale.y);
+            var ez = (Mathf.Abs(local.z) - half.z) * Mathf.Abs(scale.z);
+            var ox = Mathf.Max(ex, 0f);
+            var oy = Mathf.Max(ey, 0f);
+            var oz = Mathf.Max(ez, 0f);
+            var outside = new Vector3(ox, oy, oz).magnitude;
+            if (outside > 0f)
+            {
+                return outside;
+            }
+
+            // Inside: the distance to the nearest face.
+            return Mathf.Max(ex, Mathf.Max(ey, ez));
         }
 
         /// <summary>
@@ -841,9 +1091,10 @@ namespace UnityVisualCheck.Editor
             }
         }
 
-        private void UpdateColliders()
+        private void UpdateColliders(int frame)
         {
             UpdateHandProbes();
+            UpdateObstacles(frame);
             for (var i = 0; i < _colliders.Count; i++)
             {
                 var c = _colliders[i];
@@ -1017,7 +1268,7 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
-            UpdateColliders();
+            UpdateColliders(frame);
             if (!_initialised)
             {
                 InitialiseParticles();
@@ -1046,10 +1297,34 @@ namespace UnityVisualCheck.Editor
             var frameOverlap = false;
             var frameHandOverlap = false;
             var frameFreeHandOverlap = false;
+            var framePropOverlap = false;
+            var hipsHeight = _hips.position.y;
+            var chestHeight = _chest != null ? _chest.position.y : hipsHeight;
+            var lying = hipsHeight < LyingHeightM && chestHeight < LyingHeightM;
+            if (lying)
+            {
+                _lyingFrames++;
+                if (_lyingFirstFrame < 0)
+                {
+                    _lyingFirstFrame = frame;
+                }
+
+                _lyingLastFrame = frame;
+            }
+
             for (var i = 0; i < _particleCount; i++)
             {
                 var pos = _solver.positions[_solverIndex[i]];
                 var p = new Vector3(pos.x, pos.y, pos.z);
+                if (float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z)
+                    || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z))
+                {
+                    _nonFiniteSamples++;
+                    continue;
+                }
+
+                _minParticleHeight = Mathf.Min(_minParticleHeight, p.y);
+                _maxParticleHeight = Mathf.Max(_maxParticleHeight, p.y);
                 var rigid = RigidTarget(i);
                 var displacement = Vector3.Distance(p, rigid);
                 _displacements.Add(displacement);
@@ -1093,10 +1368,15 @@ namespace UnityVisualCheck.Editor
                         else
                         {
                             _overlapFreeSamples++;
+                            if (clearance <= -0.001f) _overlapFreeDeeperThan1mm++;
+                            if (clearance <= -0.01f) _overlapFreeDeeperThan1cm++;
+                            if (clearance <= -0.02f) _overlapFreeDeeperThan2cm++;
                             if (clearance < _worstFreeOverlapClearance)
                             {
                                 _worstFreeOverlapClearance = clearance;
                                 _worstFreeOverlapFrame = frame;
+                                _worstFreeOverlapParticle = i;
+                                _worstFreeOverlapCollider = c;
                             }
                         }
 
@@ -1162,6 +1442,121 @@ namespace UnityVisualCheck.Editor
                         frameHandOverlap = true;
                     }
                 }
+
+                // Prop and floor obstacles: the particle sphere against the obstacle box
+                // (clearance = signed distance to the box minus the particle radius; negative =
+                // overlap, depth = -clearance).
+                for (var o = 0; o < _obstacles.Count; o++)
+                {
+                    var obstacle = _obstacles[o];
+                    if (!obstacle.Active)
+                    {
+                        continue;
+                    }
+
+                    var signedDistance = SignedDistanceToBox(p, obstacle.Box);
+                    var clearance = signedDistance - _particleRadius[i];
+                    if (clearance <= PropNearThresholdM)
+                    {
+                        _propNearSamples++;
+                    }
+
+                    if (clearance < 0f)
+                    {
+                        _propOverlapSamples++;
+                        _propOverlapsByCollider[o]++;
+                        if (_isPinned[i])
+                        {
+                            _propOverlapPinnedSamples++;
+                            if (-clearance > _worstPinnedPropOverlapDepth)
+                            {
+                                _worstPinnedPropOverlapDepth = -clearance;
+                                _worstPinnedPropOverlapFrame = frame;
+                            }
+                        }
+                        else
+                        {
+                            _propOverlapFreeSamples++;
+                            if (clearance <= -0.001f) _propOverlapFreeDeeperThan1mm++;
+                            if (clearance <= -0.01f) _propOverlapFreeDeeperThan1cm++;
+                            if (-clearance > _worstFreePropOverlapDepth)
+                            {
+                                _worstFreePropOverlapDepth = -clearance;
+                                _worstFreePropOverlapFrame = frame;
+                                _worstFreePropOverlapParticle = i;
+                                _worstFreePropOverlapCollider = o;
+                            }
+                        }
+
+                        framePropOverlap = true;
+                        var depth = -clearance;
+                        if (depth > _worstPropOverlapDepth)
+                        {
+                            _worstPropOverlapDepth = depth;
+                            _worstPropOverlapFrame = frame;
+                            _worstPropOverlapParticle = i;
+                            _worstPropOverlapCollider = o;
+                        }
+                    }
+                }
+
+                // Drape measurement over the clip's lying frames: every free particle's height
+                // above the floor, its height against its rigid skinned height, lap contact (the
+                // particle centre within 1 cm of a thigh capsule surface) and floor contact (the
+                // particle sphere within 1 cm of the floor plane y = 0).
+                if (lying && !_isPinned[i])
+                {
+                    var height = p.y;
+                    _drapeSamples++;
+                    _drapeHeightSum += height;
+                    _drapeRigidHeightSum += rigid.y;
+                    if (height > _drapeMaxHeight)
+                    {
+                        _drapeMaxHeight = height;
+                    }
+
+                    if (height < _drapeMinHeight)
+                    {
+                        _drapeMinHeight = height;
+                    }
+
+                    var lapDistance = float.PositiveInfinity;
+                    for (var l = 0; l < _lapColliders.Count; l++)
+                    {
+                        var thigh = _colliders[_lapColliders[l]];
+                        if (thigh.Length < 1e-5f)
+                        {
+                            continue;
+                        }
+
+                        var distance = DistanceToSegment(p, thigh.HeadWorld, thigh.TailWorld) - (thigh.Radius + _particleRadius[i]);
+                        if (distance < lapDistance)
+                        {
+                            lapDistance = distance;
+                        }
+                    }
+
+                    if (lapDistance <= LapContactThresholdM)
+                    {
+                        _drapeLapContactSamples++;
+                    }
+
+                    if (Mathf.Abs(height - _particleRadius[i]) <= FloorContactThresholdM)
+                    {
+                        _drapeFloorContactSamples++;
+                    }
+                }
+            }
+
+            if (framePropOverlap)
+            {
+                _propOverlapFrames++;
+                if (_propOverlapFirstFrame < 0)
+                {
+                    _propOverlapFirstFrame = frame;
+                }
+
+                _propOverlapLastFrame = frame;
             }
 
             if (frameOverlap)
@@ -1296,7 +1691,11 @@ namespace UnityVisualCheck.Editor
                 damping = SolverDamping,
                 skinRadiusM = SkinRadiusM,
                 skinBackstopRadiusM = SkinBackstopRadiusM,
+                skinCompliance = SkinCompliance,
+                particleCollisionRadiusM = ParticleCollisionRadiusM,
+                colliderThicknessM = ColliderThicknessM,
                 stretchCompliance = StretchCompliance,
+                maxCompression = MaxCompression,
                 bendingCompliance = BendCompliance,
                 maxBending = MaxBending,
                 drag = Drag,
@@ -1318,6 +1717,9 @@ namespace UnityVisualCheck.Editor
                 colliderOverlapSamples = _overlapSamples,
                 colliderOverlapPinnedSamples = _overlapPinnedSamples,
                 colliderOverlapFreeSamples = _overlapFreeSamples,
+                colliderOverlapFreeDeeperThan1mm = _overlapFreeDeeperThan1mm,
+                colliderOverlapFreeDeeperThan1cm = _overlapFreeDeeperThan1cm,
+                colliderOverlapFreeDeeperThan2cm = _overlapFreeDeeperThan2cm,
                 overlapSamplesDeeperThan1cm = _overlapDeeper01,
                 overlapSamplesDeeperThan2cm = _overlapDeeper02,
                 overlapSamplesDeeperThan5cm = _overlapDeeper05,
@@ -1331,6 +1733,8 @@ namespace UnityVisualCheck.Editor
                 worstOverlapClearanceCollider = _worstOverlapCollider >= 0 ? _colliders[_worstOverlapCollider].Name : string.Empty,
                 worstFreeOverlapClearanceM = float.IsInfinity(_worstFreeOverlapClearance) ? float.NaN : _worstFreeOverlapClearance,
                 worstFreeOverlapFrame = _worstFreeOverlapFrame,
+                worstFreeOverlapParticle = _worstFreeOverlapParticle,
+                worstFreeOverlapCollider = _worstFreeOverlapCollider >= 0 && _worstFreeOverlapCollider < _colliders.Count ? _colliders[_worstFreeOverlapCollider].Name : string.Empty,
                 worstPinnedOverlapClearanceM = float.IsInfinity(_worstPinnedOverlapClearance) ? float.NaN : _worstPinnedOverlapClearance,
                 worstPinnedOverlapFrame = _worstPinnedOverlapFrame,
                 overlapsByCollider = OverlapsByCollider(),
@@ -1369,6 +1773,45 @@ namespace UnityVisualCheck.Editor
                 worstFreeHandOverlapParticle = _worstFreeHandOverlapParticle,
                 worstFreeHandOverlapHand = _worstFreeHandOverlapHand,
                 colliderContacts = _solver.contactCount,
+                obstacleColliders = _obstacles.Count,
+                obstacleNames = ObstacleNames(),
+                propOverlapSamples = _propOverlapSamples,
+                propOverlapFreeSamples = _propOverlapFreeSamples,
+                propOverlapPinnedSamples = _propOverlapPinnedSamples,
+                propOverlapFreeDeeperThan1mm = _propOverlapFreeDeeperThan1mm,
+                propOverlapFreeDeeperThan1cm = _propOverlapFreeDeeperThan1cm,
+                propNearSamples = _propNearSamples,
+                propOverlapFrames = _propOverlapFrames,
+                propOverlapFirstFrame = _propOverlapFirstFrame,
+                propOverlapLastFrame = _propOverlapLastFrame,
+                worstPropOverlapDepthM = _worstPropOverlapDepth,
+                worstPropOverlapFrame = _worstPropOverlapFrame,
+                worstPropOverlapParticle = _worstPropOverlapParticle,
+                worstPropOverlapCollider = _worstPropOverlapCollider >= 0 && _worstPropOverlapCollider < _obstacles.Count ? _obstacles[_worstPropOverlapCollider].Name : string.Empty,
+                worstFreePropOverlapDepthM = _worstFreePropOverlapDepth,
+                worstFreePropOverlapFrame = _worstFreePropOverlapFrame,
+                worstFreePropOverlapParticle = _worstFreePropOverlapParticle,
+                worstFreePropOverlapCollider = _worstFreePropOverlapCollider >= 0 && _worstFreePropOverlapCollider < _obstacles.Count ? _obstacles[_worstFreePropOverlapCollider].Name : string.Empty,
+                worstPinnedPropOverlapDepthM = _worstPinnedPropOverlapDepth,
+                worstPinnedPropOverlapFrame = _worstPinnedPropOverlapFrame,
+                propOverlapsByCollider = PropOverlapsByCollider(),
+                nonFiniteParticleSamples = _nonFiniteSamples,
+                minParticleHeightM = float.IsInfinity(_minParticleHeight) ? float.NaN : _minParticleHeight,
+                maxParticleHeightM = float.IsInfinity(_maxParticleHeight) ? float.NaN : _maxParticleHeight,
+                drapeLyingHeightM = LyingHeightM,
+                drapeLyingFrames = _lyingFrames,
+                drapeLyingFirstFrame = _lyingFirstFrame,
+                drapeLyingLastFrame = _lyingLastFrame,
+                drapeSamples = _drapeSamples,
+                drapeMeanHeightM = _drapeSamples > 0 ? (float)(_drapeHeightSum / _drapeSamples) : 0f,
+                drapeMaxHeightM = _drapeSamples > 0 ? _drapeMaxHeight : 0f,
+                drapeMinHeightM = _drapeSamples > 0 ? _drapeMinHeight : 0f,
+                drapeRigidMeanHeightM = _drapeSamples > 0 ? (float)(_drapeRigidHeightSum / _drapeSamples) : 0f,
+                drapeLapContactThresholdM = LapContactThresholdM,
+                drapeLapContactSamples = _drapeLapContactSamples,
+                drapeLapContactFraction = _drapeSamples > 0 ? _drapeLapContactSamples / (float)_drapeSamples : 0f,
+                drapeFloorContactSamples = _drapeFloorContactSamples,
+                drapeFloorContactFraction = _drapeSamples > 0 ? _drapeFloorContactSamples / (float)_drapeSamples : 0f,
             };
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
@@ -1419,6 +1862,48 @@ namespace UnityVisualCheck.Editor
                 "SKIRT-CLOTH collision: {0} collider contacts in the last step, {1} colliders; collider transforms synced with Physics.SyncTransforms before each collider-world update",
                 _solver.contactCount,
                 _colliders.Count));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH obstacles: {0} ({1}); prop/floor overlap samples {2} ({3} free, {4} pinned; {5} near within {6:0.000} m) in {7} frames ({8}..{9}); worst depth {10:0.000} m @ frame {11} particle {12} collider {13}; by collider: {14}; non-finite particle samples {15}, particle height range {16:0.000}..{17:0.000} m",
+                report.obstacleColliders,
+                report.obstacleNames,
+                report.propOverlapSamples,
+                report.propOverlapFreeSamples,
+                report.propOverlapPinnedSamples,
+                report.propNearSamples,
+                PropNearThresholdM,
+                report.propOverlapFrames,
+                report.propOverlapFirstFrame,
+                report.propOverlapLastFrame,
+                report.worstPropOverlapDepthM,
+                report.worstPropOverlapFrame,
+                report.worstPropOverlapParticle,
+                report.worstPropOverlapCollider,
+                report.propOverlapsByCollider,
+                report.nonFiniteParticleSamples,
+                report.minParticleHeightM,
+                report.maxParticleHeightM));
+            if (report.drapeLyingFrames > 0)
+            {
+                Console.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SKIRT-CLOTH drape: {0} lying frames ({1}..{2}, hips and chest below {3:0.000} m); {4} free-particle samples: height mean {5:0.000} m, max {6:0.000} m, min {7:0.000} m (rigid skinned mean {8:0.000} m); lap contact (within {9:0.000} m of the thigh capsules) {10}/{4} = {11:0.0}%; floor contact (within {12:0.000} m of y = 0) {13}/{4} = {14:0.0}%",
+                    report.drapeLyingFrames,
+                    report.drapeLyingFirstFrame,
+                    report.drapeLyingLastFrame,
+                    report.drapeLyingHeightM,
+                    report.drapeSamples,
+                    report.drapeMeanHeightM,
+                    report.drapeMaxHeightM,
+                    report.drapeMinHeightM,
+                    report.drapeRigidMeanHeightM,
+                    report.drapeLapContactThresholdM,
+                    report.drapeLapContactSamples,
+                    report.drapeLapContactFraction * 100f,
+                    FloorContactThresholdM,
+                    report.drapeFloorContactSamples,
+                    report.drapeFloorContactFraction * 100f));
+            }
             return report;
         }
 
@@ -1444,6 +1929,28 @@ namespace UnityVisualCheck.Editor
             return string.Join(", ", names);
         }
 
+        private string ObstacleNames()
+        {
+            var names = new List<string>();
+            for (var i = 0; i < _obstacles.Count; i++)
+            {
+                names.Add(_obstacles[i].Name);
+            }
+
+            return string.Join(", ", names);
+        }
+
+        private string PropOverlapsByCollider()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _obstacles.Count; i++)
+            {
+                parts.Add(_obstacles[i].Name + " " + _propOverlapsByCollider[i]);
+            }
+
+            return string.Join(", ", parts);
+        }
+
         private float Percentile(float percentile)
         {
             if (_displacements.Count == 0)
@@ -1465,6 +1972,16 @@ namespace UnityVisualCheck.Editor
             }
 
             _disposed = true;
+
+            for (var i = 0; i < _obstacles.Count; i++)
+            {
+                if (_obstacles[i].Object != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(_obstacles[i].Object);
+                }
+            }
+
+            _obstacles.Clear();
 
             for (var i = 0; i < _colliders.Count; i++)
             {

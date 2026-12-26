@@ -24,7 +24,10 @@ namespace UnityVisualCheck.Editor
     /// <c>mtoon</c>, the VRM's own materials) and renders each frame
     /// through a camera that follows the character along the walk axis (along +Z by default, in
     /// X and Z with <c>-vcFollow xz</c>, or fixed with <c>-vcFollow fixed</c>) and, when a
-    /// <c>-vcProps</c> spec is given, draws the clip's primitive props. <c>-vcDirection x,y,z</c>
+    /// <c>-vcProps</c> spec is given, draws the clip's primitive props. Every solid object of the
+    /// demo scene (the clip's prop boxes and the stage's floor box) is handed to the local Obi
+    /// skirt cloth rig as a cloth obstacle, so the skirt collides with the chairs, the parkour
+    /// course and the floor. <c>-vcDirection x,y,z</c>
     /// sets the camera offset direction from the look target (default (0.80, 0.10, 0.60)). The demo look is a key
     /// directional light with soft shadows, a cool fill, trilight ambient, a neutral grey backdrop
     /// and a studio floor with stripes whose pitch divides the clip's travel so the sequence loops
@@ -606,19 +609,6 @@ namespace UnityVisualCheck.Editor
                     failures.Add(characterName + ": the loaded model has no SkinnedMeshRenderer");
                 }
 
-                // The local Obi skirt cloth rig (only when -vcSkirtCloth obi is available and
-                // requested): created at the model's rest pose, before any clip frame is applied,
-                // because the blueprint's particles and skin map are in the skirt mesh's rest
-                // space. Null when the character has no skirt-weighted triangles.
-                if (skirtClothOn && SkirtCloth.Factory != null)
-                {
-                    skirtRig = SkirtCloth.Factory(instance, renderers, characterName);
-                    if (skirtRig == null)
-                    {
-                        Console.WriteLine(characterName + ": no skirt-weighted triangles; the Obi skirt cloth rig is not created for this character");
-                    }
-                }
-
                 if (propSpec != null)
                 {
                     if (propSpec.clip != expected.clipName)
@@ -635,6 +625,25 @@ namespace UnityVisualCheck.Editor
                         expected.rootScale,
                         expected.restP[hips * 3],
                         expected.restP[hips * 3 + 2]));
+                }
+
+                // Every solid object of the demo scene (the clip's prop boxes and the studio
+                // floor) is a cloth obstacle: the local Obi rig mirrors each one into an
+                // ObiCollider so the skirt collides with the chairs, the parkour course and the
+                // ground.
+                var clothObstacles = ClothObstacles.Collect(propInstances, stage.FloorCollider);
+
+                // The local Obi skirt cloth rig (only when -vcSkirtCloth obi is available and
+                // requested): created at the model's rest pose, before any clip frame is applied,
+                // because the blueprint's particles and skin map are in the skirt mesh's rest
+                // space. Null when the character has no skirt-weighted triangles.
+                if (skirtClothOn && SkirtCloth.Factory != null)
+                {
+                    skirtRig = SkirtCloth.Factory(instance, renderers, characterName, clothObstacles);
+                    if (skirtRig == null)
+                    {
+                        Console.WriteLine(characterName + ": no skirt-weighted triangles; the Obi skirt cloth rig is not created for this character");
+                    }
                 }
 
                 if (withStripes)
@@ -657,6 +666,14 @@ namespace UnityVisualCheck.Editor
                     {
                         var clipWorld = clip.WorldRotations(frame);
                         Harness.ApplyFrame(clipWorld, clip.RestWorldRotations, expected, bones, nodeOfJoint, hips, restRotation, clip.RootTranslation(frame));
+                        // The props' visible frame range is applied every frame (not only rendered
+                        // frames), before the cloth steps, so the cloth collides with exactly the
+                        // props that are visible on that frame.
+                        foreach (var prop in propInstances)
+                        {
+                            prop.Object.SetActive(frame >= prop.VisibleFrom && frame <= prop.VisibleTo);
+                        }
+
                         if (frame == 0)
                         {
                             simulation.Reset();
@@ -671,11 +688,6 @@ namespace UnityVisualCheck.Editor
                         if (frame % every != 0)
                         {
                             continue;
-                        }
-
-                        foreach (var prop in propInstances)
-                        {
-                            prop.Object.SetActive(frame >= prop.VisibleFrom && frame <= prop.VisibleTo);
                         }
 
                         var root = expected.ModelRoot(frame);
