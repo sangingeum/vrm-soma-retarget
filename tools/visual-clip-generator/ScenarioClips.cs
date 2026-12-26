@@ -4,6 +4,7 @@ using System.Text;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Mapping;
 using VrmSomaRetarget.Soma;
+using VrmSomaRetarget.Vrm;
 
 namespace VisualClipGenerator;
 
@@ -29,18 +30,52 @@ public static class ScenarioClips
     private static readonly Skeleton Soma = SomaAdapter.Skeleton;
     private static readonly Vector3[] Rest = Soma.JointPositions(Soma.PoseFromNormalizedRotations(new Dictionary<HumanoidJoint, Quaternion>()));
 
-    // The rig's capsule radii in SOMA units (humanis-default is about 7 % shorter than SOMA):
-    // used only to ground the authored poses on the floor plane.
-    private const float HipsProxyRadius = 0.102f;
-    private const float ThighProxyRadius = 0.098f;
-    private const float ShinProxyRadius = 0.054f;
-    private const float HeelBehindAnkle = 0.055f;
-    private const float ToeTipAheadOfAnkle = 0.197f;
+    // Grounding is calibrated on the humanis-default fixture, the character the scenario clips are
+    // rendered on: the pose's rest-normalised rotations are transferred unchanged onto that
+    // skeleton (the same forward kinematics the retarget applies) and the lowest of the measured
+    // rest-mesh contact proxies is set on the floor plane. The SOMA skeleton alone cannot ground
+    // the posed humanis-default body: its rest proportions differ (the SOMA upper-leg joint sits
+    // 0.084 m below the hips where humanis-default's sits 0.040 m below, and its ankle is 0.062 m
+    // above the sole where humanis-default's is 0.135 m), so a SOMA-space proxy puts the seated
+    // humanis-default legs 4-5 cm above the floor and a pitched foot 2-3 cm below it.
+    private static Skeleton? _groundSkeleton;
+    private static string GroundSkeletonName = "humanis-default";
+
+    // Rest-mesh contact points of humanis-default (model space, metres) with their linear-blend
+    // skin weights, measured from the fixture (fixtures/humanis-default/humanis-default.vrm):
+    // the shoe sole corners (heel and ball on the foot bone, blended into the shin and toes, and
+    // the toe tip on the toes bone), the pelvis underside (crotch and the back of the pelvis) and
+    // the leg profile radii below.
+    private static readonly (Vector3 RestPoint, (HumanoidJoint Bone, float Weight)[] Influences)[] GroundContactPoints =
+    {
+        (new Vector3(0.0390f, 0.0005f, -0.0709f), new[] { (HumanoidJoint.LeftFoot, 0.86f), (HumanoidJoint.LeftLowerLeg, 0.14f) }),
+        (new Vector3(0.0158f, 0.0017f, 0.0594f), new[] { (HumanoidJoint.LeftFoot, 0.68f), (HumanoidJoint.LeftToes, 0.32f) }),
+        (new Vector3(0.0499f, 0.0482f, 0.1210f), new[] { (HumanoidJoint.LeftToes, 1.00f) }),
+        (new Vector3(-0.0396f, 0.0005f, -0.0709f), new[] { (HumanoidJoint.RightFoot, 0.86f), (HumanoidJoint.RightLowerLeg, 0.14f) }),
+        (new Vector3(-0.0163f, 0.0017f, 0.0594f), new[] { (HumanoidJoint.RightFoot, 0.68f), (HumanoidJoint.RightToes, 0.32f) }),
+        (new Vector3(-0.0505f, 0.0482f, 0.1210f), new[] { (HumanoidJoint.RightToes, 1.00f) }),
+        (new Vector3(0.0000f, 0.8425f, 0.0342f), new[] { (HumanoidJoint.Hips, 1.00f) }),
+        (new Vector3(0.0350f, 0.8742f, -0.0820f), new[] { (HumanoidJoint.Hips, 0.523f), (HumanoidJoint.LeftUpperLeg, 0.477f) }),
+        (new Vector3(-0.0356f, 0.8742f, -0.0820f), new[] { (HumanoidJoint.Hips, 0.523f), (HumanoidJoint.RightUpperLeg, 0.477f) }),
+    };
+
+    // Humanis-default thigh and shin radial extents (metres from the bone segment) in ten bins along
+    // the bone, head to tail (the measured limb mesh extents of the fixture).
+    private static readonly float[] ThighRadiiM = { 0.090f, 0.087f, 0.085f, 0.081f, 0.069f, 0.074f, 0.068f, 0.061f, 0.055f, 0.051f };
+    private static readonly float[] ShinRadiiM = { 0.059f, 0.070f, 0.084f, 0.085f, 0.079f, 0.075f, 0.060f, 0.050f, 0.044f, 0.043f };
 
     /// <summary>Writes the four scenario clip JSON files into <paramref name="directory"/>.</summary>
-    public static IReadOnlyList<string> WriteAll(string directory)
+    public static IReadOnlyList<string> WriteAll(string directory, string repoRoot)
     {
         Directory.CreateDirectory(directory);
+        var fixture = Path.Combine(repoRoot, "fixtures", GroundSkeletonName, GroundSkeletonName + ".vrm");
+        var model = VrmAdapter.ReadFile(fixture);
+        if (!model.IsValid || model.Skeleton is null)
+        {
+            throw new InvalidOperationException("the grounding fixture could not be read: " + fixture);
+        }
+
+        _groundSkeleton = model.Skeleton;
         PrintLandmarks();
         return new List<string>
         {
@@ -292,43 +327,67 @@ public static class ScenarioClips
     }
 
     /// <summary>
-    /// Grounds the pose: the lowest sole, pelvis, thigh or shin proxy rests on the floor plane y = 0.
-    /// The sole proxy is the DemoClip heel/toe proxy; the body proxies are the humanis-default
-    /// capsule radii divided by its 0.934657 root scale.
+    /// Grounds the pose on the floor plane: the pose's rest-normalised rotations are applied to the
+    /// humanis-default skeleton (the same forward kinematics the retarget performs) and the lowest
+    /// point of the rest-mesh contact proxies (the shoe sole corners, the pelvis underside and the
+    /// thigh and shin profile spheres) is set on y = 0. Returns the root offset in SOMA units (the
+    /// clip's root offset is scaled by the character's hip height when it is retargeted).
     /// </summary>
     private static Vector3 Ground(Dictionary<HumanoidJoint, Quaternion> n)
     {
-        var somaRootRest = Soma.RestPosition(Soma.RootIndex);
-        var pose = Soma.PoseFromNormalizedRotations(n, somaRootRest);
-        var positions = Soma.JointPositions(pose);
-        var lowest = positions[Soma.IndexOf(HumanoidJoint.Hips)].Y - HipsProxyRadius;
-        foreach (var (upper, lower, radius) in new[]
+        if (_groundSkeleton == null)
+        {
+            throw new InvalidOperationException("the grounding skeleton has not been loaded");
+        }
+
+        var skeleton = _groundSkeleton;
+        var restRoot = skeleton.RestPosition(skeleton.RootIndex);
+        var pose = skeleton.PoseFromNormalizedRotations(n, restRoot);
+        var positions = skeleton.JointPositions(pose);
+        var lowest = float.PositiveInfinity;
+        foreach (var (restPoint, influences) in GroundContactPoints)
+        {
+            var y = 0f;
+            foreach (var (bone, weight) in influences)
+            {
+                var index = skeleton.IndexOf(bone);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                var delta = WorldDelta(n, bone);
+                var offset = Rot(restPoint - skeleton.RestPosition(index), delta);
+                y += weight * (positions[index].Y + offset.Y);
+            }
+
+            lowest = Math.Min(lowest, y);
+        }
+
+        foreach (var (head, tail, radii) in new[]
                  {
-                     (HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg, ThighProxyRadius),
-                     (HumanoidJoint.RightUpperLeg, HumanoidJoint.RightLowerLeg, ThighProxyRadius),
-                     (HumanoidJoint.LeftLowerLeg, HumanoidJoint.LeftFoot, ShinProxyRadius),
-                     (HumanoidJoint.RightLowerLeg, HumanoidJoint.RightFoot, ShinProxyRadius),
+                     (HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg, ThighRadiiM),
+                     (HumanoidJoint.RightUpperLeg, HumanoidJoint.RightLowerLeg, ThighRadiiM),
+                     (HumanoidJoint.LeftLowerLeg, HumanoidJoint.LeftFoot, ShinRadiiM),
+                     (HumanoidJoint.RightLowerLeg, HumanoidJoint.RightFoot, ShinRadiiM),
                  })
         {
-            var a = positions[Soma.IndexOf(upper)];
-            var b = positions[Soma.IndexOf(lower)];
-            for (var s = 0; s <= 4; s++)
+            var a = skeleton.IndexOf(head);
+            var b = skeleton.IndexOf(tail);
+            if (a < 0 || b < 0)
             {
-                lowest = Math.Min(lowest, Vector3.Lerp(a, b, s / 4f).Y - radius);
+                continue;
+            }
+
+            for (var k = 0; k < radii.Length; k++)
+            {
+                var t = k / (float)radii.Length;
+                var axisY = positions[a].Y + (positions[b].Y - positions[a].Y) * t;
+                lowest = Math.Min(lowest, axisY - radii[k]);
             }
         }
 
-        foreach (var foot in new[] { HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot })
-        {
-            var footIndex = Soma.IndexOf(foot);
-            var footPosition = positions[footIndex];
-            var footDelta = WorldDelta(n, foot);
-            var heel = Rot(new Vector3(0f, -Rest[footIndex].Y, -HeelBehindAnkle), footDelta);
-            var toe = Rot(new Vector3(0f, -Rest[footIndex].Y, ToeTipAheadOfAnkle), footDelta);
-            lowest = Math.Min(lowest, Math.Min(footPosition.Y + heel.Y, footPosition.Y + toe.Y));
-        }
-
-        return new Vector3(0f, -lowest, 0f);
+        return new Vector3(0f, -lowest / skeleton.HipHeight, 0f);
     }
 
     private static void PrintLandmarks()
@@ -383,14 +442,16 @@ public static class ScenarioClips
 
     private static PoseSpec SitOnFloor(int frame)
     {
-        // Standing -> crouch -> seated on the floor; the grounding proxy drops the hips as the
-        // thighs go horizontal.
+        // Standing -> crouch -> seated on the floor; the grounding drops the hips as the thighs go
+        // horizontal. The descent takes 42 frames and the rise through the stand-up clip the same
+        // 42 frames so the shoulder-level body drop (0.78 m) keeps the arm-end capsules below the
+        // 4 mm particle radius per substep.
         var seated = SeatedSpec();
         return Track(frame,
             (0, RestSpec()),
-            (8, RestSpec()),
-            (24, CrouchSpec()),
-            (38, seated),
+            (2, RestSpec()),
+            (14, CrouchSpec()),
+            (56, seated),
             (60, seated));
     }
 
@@ -400,9 +461,9 @@ public static class ScenarioClips
         var seated = SeatedSpec();
         return Track(frame,
             (0, seated),
-            (8, seated),
-            (24, CrouchSpec()),
-            (42, RestSpec()),
+            (4, seated),
+            (46, CrouchSpec()),
+            (58, RestSpec()),
             (60, RestSpec()));
     }
 
@@ -548,27 +609,32 @@ public static class ScenarioClips
 
     private static PoseSpec SeatedSpec()
     {
+        // Sitting on the floor with the legs forward: the pelvis stays upright (a reclined pelvis
+        // pitches the flared skirt's waistband ring, which is pinned to the Hips bone, below the
+        // floor and drags the cloth into the hips and thigh capsules) and the torso reclines
+        // through the spine instead; the hands are propped on the floor beside the hips so the
+        // sit/stand transition does not swing the arms far from the crouch's forward reach.
         return new PoseSpec
         {
-            HipsPitch = -52f,
+            HipsPitch = 0f,
             HipsYaw = 0f,
             HipsRoll = 0f,
-            SpinePitch = -45f,
+            SpinePitch = -52f,
             SpineYaw = 0f,
             SpineRoll = 0f,
-            HeadPitch = 80f,
+            HeadPitch = 40f,
             HeadYaw = 0f,
             HeadRoll = 0f,
-            LeftThighDir = Vector3.Normalize(new Vector3(0.10f, 0.06f, 0.99f)),
-            LeftShinDir = Vector3.Normalize(new Vector3(0.06f, -0.08f, 0.99f)),
-            LeftFootDir = Vector3.Normalize(new Vector3(0.04f, 0.55f, 0.83f)),
-            RightThighDir = Vector3.Normalize(new Vector3(-0.10f, 0.06f, 0.99f)),
-            RightShinDir = Vector3.Normalize(new Vector3(-0.06f, -0.08f, 0.99f)),
-            RightFootDir = Vector3.Normalize(new Vector3(-0.04f, 0.55f, 0.83f)),
-            LeftUpperArmDir = Vector3.Normalize(new Vector3(0.60f, -0.55f, -0.55f)),
-            LeftForearmDir = Vector3.Normalize(new Vector3(0.30f, -0.05f, 0.95f)),
-            RightUpperArmDir = Vector3.Normalize(new Vector3(-0.60f, -0.55f, -0.55f)),
-            RightForearmDir = Vector3.Normalize(new Vector3(-0.30f, -0.05f, 0.95f)),
+            LeftThighDir = Vector3.Normalize(new Vector3(0.12f, -0.02f, 0.99f)),
+            LeftShinDir = Vector3.Normalize(new Vector3(0.05f, 0.00f, 0.999f)),
+            LeftFootDir = Vector3.Normalize(new Vector3(0.04f, 0.42f, 0.91f)),
+            RightThighDir = Vector3.Normalize(new Vector3(-0.12f, -0.02f, 0.99f)),
+            RightShinDir = Vector3.Normalize(new Vector3(-0.05f, 0.00f, 0.999f)),
+            RightFootDir = Vector3.Normalize(new Vector3(-0.04f, 0.42f, 0.91f)),
+            LeftUpperArmDir = Vector3.Normalize(new Vector3(0.40f, -0.88f, -0.25f)),
+            LeftForearmDir = Vector3.Normalize(new Vector3(0.30f, -0.28f, 0.91f)),
+            RightUpperArmDir = Vector3.Normalize(new Vector3(-0.40f, -0.88f, -0.25f)),
+            RightForearmDir = Vector3.Normalize(new Vector3(-0.30f, -0.28f, 0.91f)),
             LeftHandPitch = 0f,
             RightHandPitch = 0f,
         };

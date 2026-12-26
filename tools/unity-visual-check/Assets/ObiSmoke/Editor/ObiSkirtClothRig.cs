@@ -169,6 +169,9 @@ namespace UnityVisualCheck.Editor
         /// <summary>Substeps per 1/30 s clip step: 12 substeps of 1/360 s each (T-001271: 8; Obi's default 4). With the subdivided cloth (edges 4x shorter) the solver needs the smaller substep and more distance iterations to keep the cloth from tearing across an overlapping capsule pair.</summary>
         public const int Substeps = 12;
 
+        /// <summary>Contact passes per 1/30 s clip step (-vcClothContactPasses, default 1): Obi generates collider contacts once per StartSimulation call, from the positions at its start, and keeps them fixed through the substeps; with one pass a free-falling skirt hem (2.2 m/s while the seated pose meets the floor) is 3 cm deep in the floor for a frame. Two passes run the clip step as two half-steps of Substeps / 2 substeps (same 12 substeps and 1/360 s substep) and refresh the contacts mid-step.</summary>
+        private static int ContactPasses => Math.Max(1, SkirtCloth.ContactPasses);
+
         /// <summary>Solver steps run at the clip's first frame before frame 0 is measured or drawn (1/30 s each: 2 s of settling on the frame-0 pose).</summary>
         public const int WarmupSteps = 60;
 
@@ -807,7 +810,7 @@ namespace UnityVisualCheck.Editor
             _solverGo = new GameObject("ObiSkirtClothSolver");
             _solver = _solverGo.AddComponent<ObiSolver>();
             _solver.simulateWhenInvisible = true;
-            _solver.substeps = Substeps;
+            _solver.substeps = Substeps / ContactPasses;
             _solver.gravity = new Vector3(0f, GravityY, 0f);
             _solver.parameters.damping = SolverDamping;
             _solver.distanceConstraintParameters.iterations = DistanceIterations;
@@ -2143,6 +2146,16 @@ namespace UnityVisualCheck.Editor
             for (var i = 0; i < _particleCount; i++)
             {
                 var target = RigidTarget(i);
+                // A particle that starts below the floor plane (the seated pose's rigid skinned hem
+                // reaches 0.18 m below it) would sit inside the 0.2 m thick floor box below its
+                // mid-plane and be pushed out of its bottom face during the first steps; start it on
+                // the floor plane (particle radius + collider thickness) instead.
+                var floorStandoff = ParticleCollisionRadiusM + ColliderThicknessM;
+                if (target.y < floorStandoff)
+                {
+                    target.y = floorStandoff;
+                }
+
                 var index = _solverIndex[i];
                 var p = new Vector4(target.x, target.y, target.z, 1f);
                 _solver.positions[index] = p;
@@ -2169,8 +2182,12 @@ namespace UnityVisualCheck.Editor
             var warmupStart = Stopwatch.GetTimestamp();
             for (var i = 0; i < WarmupSteps; i++)
             {
-                _solver.StartSimulation(StepSeconds, 1);
-                _solver.CompleteSimulation();
+                for (var pass = 0; pass < ContactPasses; pass++)
+                {
+                    _solver.StartSimulation(StepSeconds / ContactPasses, 1);
+                    _solver.CompleteSimulation();
+                }
+
                 _solverSteps += Substeps;
             }
 
@@ -2253,8 +2270,12 @@ namespace UnityVisualCheck.Editor
             }
 
             var solveStart = Stopwatch.GetTimestamp();
-            _solver.StartSimulation(StepSeconds, 1);
-            _solver.CompleteSimulation();
+            for (var pass = 0; pass < ContactPasses; pass++)
+            {
+                _solver.StartSimulation(StepSeconds / ContactPasses, 1);
+                _solver.CompleteSimulation();
+            }
+
             RecordSolveTime(frame, (Stopwatch.GetTimestamp() - solveStart) * 1000.0 / Stopwatch.Frequency);
             _solverSteps += Substeps;
 
@@ -4857,6 +4878,7 @@ namespace UnityVisualCheck.Editor
                 syncMaxMoveM = _syncMaxMove,
                 syncMaxMoveFrame = _syncMaxMoveFrame,
                 substeps = Substeps,
+                contactPasses = ContactPasses,
                 stepSeconds = StepSeconds,
                 solverSteps = _solverSteps,
                 warmupFrames = _warmupFrames,
@@ -5365,7 +5387,7 @@ namespace UnityVisualCheck.Editor
 
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "SKIRT-CLOTH solve cost: {0} frames x {1} substeps, {2} solver steps (12 substeps per frame); solve wall time mean {3:0.00} ms/frame, min {4:0.00} ms @ frame {5}, max {6:0.00} ms @ frame {7}; warm-up {8} steps {9:0.0} ms ({10:0.00} ms/step); fine mesh {11} particles, {12} triangles",
+                "SKIRT-CLOTH solve cost: {0} frames x {1} substeps, {2} solver steps ({1} substeps x {13} contact passes per frame); solve wall time mean {3:0.00} ms/frame, min {4:0.00} ms @ frame {5}, max {6:0.00} ms @ frame {7}; warm-up {8} steps {9:0.0} ms ({10:0.00} ms/step); fine mesh {11} particles, {12} triangles",
                 _solveFrames,
                 Substeps,
                 _solverSteps,
@@ -5378,7 +5400,8 @@ namespace UnityVisualCheck.Editor
                 report.solveWarmupMs,
                 report.solveWarmupMeanMsPerStep,
                 _particleCount,
-                _fineTriangles.Length / 3));
+                _fineTriangles.Length / 3,
+                ContactPasses));
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
                 "SKIRT-CLOTH fast-hand tunnelling check: worst arm-end capsule move {0:0.0000} m/frame @ frame {1} ({2}) = {3:0.0000} m/substep; particle radius {4:0.000} m (substep / radius {5:0.00}); rest edge min/median/max {6:0.000}/{7:0.000}/{8:0.000} m (substep / min edge {9:0.00}, / median {10:0.00}); closest arm-end surface sample clearance {14:0.000} m @ frame {15} ({16}); swept-segment/edge test on {11} near frames ({12} fine edges tested): {13} cloth edges crossed",

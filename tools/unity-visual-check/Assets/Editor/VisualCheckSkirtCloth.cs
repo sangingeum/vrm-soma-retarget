@@ -84,6 +84,16 @@ namespace UnityVisualCheck.Editor
         /// report lists them.
         /// </summary>
         public static Func<Vrm10Instance, SkinnedMeshRenderer[], string, IReadOnlyList<ClothObstacle>, ISkirtClothRig> Factory;
+
+        /// <summary>
+        /// Contact passes per clip step for the local Obi rig, set from -vcClothContactPasses (1 by
+        /// default). Obi generates collider contacts once per solver step from the positions at its
+        /// start and keeps them fixed through the substeps; a value of 2 runs the step as two
+        /// half-steps (same substep count and substep length) and refreshes the contacts mid-step.
+        /// The seated scenarios use 2: a free-falling skirt hem strikes the floor at 2.2 m/s while
+        /// the seated pose lands and with one pass is 3 cm deep in the floor for a frame.
+        /// </summary>
+        public static int ContactPasses = 1;
     }
 
     /// <summary>
@@ -113,6 +123,7 @@ namespace UnityVisualCheck.Editor
         public string colliderRadiiM;
         public string colliderThicknessesM;
         public int substeps;
+        public int contactPasses;
         public float stepSeconds;
         public int solverSteps;
         public int warmupFrames;

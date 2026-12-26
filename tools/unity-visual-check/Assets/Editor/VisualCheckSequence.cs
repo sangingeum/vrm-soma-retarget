@@ -159,6 +159,15 @@ namespace UnityVisualCheck.Editor
 
             var skirtClothOn = skirtCloth == SkirtCloth.Obi;
 
+            var contactPasses = Math.Max(1, ParseInt(options, "-vcClothContactPasses", 1));
+            if (contactPasses > 4)
+            {
+                Console.WriteLine("invalid -vcClothContactPasses '" + options["-vcClothContactPasses"] + "'; expected 1..4");
+                return 2;
+            }
+
+            SkirtCloth.ContactPasses = contactPasses;
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;

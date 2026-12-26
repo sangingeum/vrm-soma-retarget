@@ -134,7 +134,9 @@ spring-bone runtime; see "Spring-bone simulation" below), `-vcSpringGravity <pow
 0.3: the `gravityPower` override on every spring joint; 0 reproduces the gravity-free run),
 `-vcSkirtCloth obi|off` (default `off`: with `obi` the local Obi 7.2 skinned cloth rig drives the
 skirt, holding the skirt spring joints at rest; see "Obi cloth (local, not distributed)" below —
-in a build without Obi the option exits 2 with a message), `-vcFollow z|xz|fixed` (camera target
+in a build without Obi the option exits 2 with a message), `-vcClothContactPasses <1..4>` (default
+1: Obi collider-contact refreshes per clip step; 2 runs the step as two half-steps of
+`Substeps / 2` substeps, used by the two seated scenarios), `-vcFollow z|xz|fixed` (camera target
 follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
@@ -443,7 +445,14 @@ The rig of one character:
   (pose_puppet −0.010 m) and the body is not penetrated.
 - **Solver** — gravity (0, −9.81, 0), velocity damping 0.05, **12 substeps** per 1/30 s step
   (1/360 s substeps; T-001271: 8, T-001270: 4), **12 / 2 / 2 / 6 iterations** for the distance /
-  bending / skin / collision constraints (T-001271: 8 / 2 / 2 / 4; T-001270: 4 / 2 / 2 / 2). The
+  bending / skin / collision constraints (T-001271: 8 / 2 / 2 / 4; T-001270: 4 / 2 / 2 / 2), and
+  **1 contact pass** per clip step (`SkirtCloth.ContactPasses`, `-vcClothContactPasses`): Obi
+  generates the collider contacts once per `StartSimulation` call from the positions at its start
+  and keeps them fixed through the substeps. `-vcClothContactPasses 2` (T-001275) runs the clip
+  step as two half-steps of `Substeps / 2` substeps (same 12 substeps and 1/360 s substep) so the
+  contacts are refreshed mid-step; it is used by the two seated scenarios, where a free-falling
+  skirt hem (2.2 m/s at frame 42 of `sit_on_floor`) is 0.030 m deep in the floor for a frame with
+  one pass. The
   substep count and distance iterations hold the cloth edges: with 4 iterations the hard collision
   projection stretched edges 2–3× across a limb so the rendered surface cut through the limb even
   with the particles outside, and with the subdivided mesh 8 substeps / 8 distance iterations
@@ -595,7 +604,11 @@ is subdivided (order 4: 1869 vertices, 3520 triangles, 1848 particles, rest edge
 waistband is 212 dynamic pins at compliance 2.000, the solver runs 12 substeps / 12 distance /
 6 collision iterations, and the mesh-surface metric also measures the arm-end overlaps per frame
 (see "Cloth", "Pins", "Collision" and "Solver" above). The T-001268, T-001269, T-001270 and
-T-001271 numbers are superseded.
+T-001271 numbers are superseded. T-001275 re-rendered the four demo clips with the round-9 rig
+(initial particle positions clamped to the floor plane, 1 contact pass): every T-001272 number
+above reproduces exactly except `pose_puppet`'s prop/floor overlap samples (1 850 → 1 844),
+collider contacts (844 → 843) and drape lap contact (37.19 → 37.21 %, floor 59.67 %); the two
+seated scenarios use `-vcClothContactPasses 2` (see "Validation scenarios" above).
 
 | Clip | Camera (D-4) | Frames | Exit | `failures` | Cloth particles / pinned | Solver steps | Max displacement | p99 / mean | Min body clearance | Body overlap samples (pinned / simulated) | Overlap frames | Collider contacts | Obstacles | Prop/floor overlap samples (pinned / simulated) |
 | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
@@ -859,10 +872,37 @@ renderer on humanis-default (`-vcSkirtCloth obi -vcSpringGravity 0.3 -vcCharacte
 -vcStripes off -job-worker-count 1`): `arms_crossing` (hands sweep across the front of the skirt),
 `hand_on_thigh` (hand presses the skirt against the right thigh and holds), `sit_on_floor`
 (standing → crouch → seated on the floor) and `stand_up` (seated → crouch → standing). Render the
-seated ones with `-vcDistance 5.8` so the low silhouette keeps the 2 % viewport margin.
+seated ones with `-vcDistance 5.8` so the low silhouette keeps the 2 % viewport margin and with
+`-vcClothContactPasses 2` (T-001275, see below); the two standing scenarios and the demo clips
+run at the default 1 contact pass.
+
+T-001275 (round 9) changed the two seated scenarios' clips, clamps the initial cloth positions to
+the floor plane and adds the contact-pass option; all four scenarios now pass. The clip changes
+(`ScenarioClips.cs`): the pose
+is grounded on the humanis-default fixture (the rest-normalised rotations are applied to the
+humanis skeleton and the lowest rest-mesh contact proxy — shoe sole corners, pelvis underside,
+thigh/shin radial-profile spheres — is set on y = 0; the previous SOMA-space capsule proxies
+were 4–5 cm off for the seated humanis body); the seated pose keeps the pelvis upright with the
+torso reclined 52° through the spine (a reclined pelvis swings the pinned waistband ring below
+the floor) and the hands beside the hips; the sit/stand transition is 42 frames (was 26), which
+halves the per-substep arm-end motion to 3.59 mm (0.90× the particle radius) and fits the clip.
+The initial particle positions are clamped to the floor plane (`InitialiseParticles`: a particle
+whose rigid skinned position is below y = 0 starts at the 0.006 m floor standoff; the seated
+skinned hem reaches 0.18 m below the floor, which the 0.2 m thick floor collider pushed out of
+its bottom face). `-vcClothContactPasses <1..4>` (default 1,
+`SkirtCloth.ContactPasses`, report field `contactPasses`) runs the clip step as that many
+sub-steps of `Substeps / passes` substeps (same 12 substeps and 1/360 s substep) so the Obi
+collider contacts, generated once per `StartSimulation` call, are refreshed mid-step: with 1 pass
+a free-falling skirt hem (2.2 m/s at frame 42 of `sit_on_floor`) is 0.030 m deep in the floor for
+a frame (mesh-floor failure); with 2 passes the floor overlap is 5 samples worst 0.0024 m and the
+scenario passes. Two passes change the demo clips' numbers (measured: `pose_puppet` 0 → 14
+surface samples, drape 36.1 / 57.6 %, stretch 10.2×; `moving_chair` stretch 7.9×, prop/floor 405
+samples), so they keep 1 pass. Collision iterations 6 vs 8 (1 pass) are identical, so 6 is kept;
+substeps stayed 12.
 
 New `skirtCloth` report fields:
 
+- contact passes: `contactPasses` (1 by default, 2 for the two seated scenarios);
 - solver cost: `solveFrames`, `solveSubsteps`, `solveTotalMs`, `solveMeanMsPerFrame`,
   `solveMinMsPerFrame` / `solveMinMsFrame`, `solveMaxMsPerFrame` / `solveMaxMsFrame`,
   `solveWarmupMs`, `solveWarmupSteps`, `solveWarmupMeanMsPerStep` (Stopwatch around
@@ -886,18 +926,22 @@ The measured numbers (humanis-default, reports in
 
 | Scenario | Surface > 1 cm / total / worst | Contact frames (run) | Max stretch | Arm-end substep (× radius, × min edge) | Crossings | Solve mean ms/frame | Failures |
 | --- | --- | --- | ---: | --- | ---: | ---: | --- |
-| arms_crossing | 0 / 0 / — | 26 (9) | 1.52 | 0.0030 m (0.75×, 0.28×) | 0 | 33.9 | 0 |
-| hand_on_thigh | 0 / 0 / — | 33 (9) | 1.52 | 0.0036 m (0.89×, 0.34×) | 0 | 33.7 | 0 |
-| sit_on_floor | 2 804 / 4 278 / 0.084 m | 8 (8) | 17.70 | 0.0122 m (3.06×, 1.15×) | 0 | 39.5 | 1 (mesh floor −0.037 m @ 38) |
-| stand_up | 604 / 2 583 / 0.048 m | 0 | 19.71 | 0.0108 m (2.70×, 1.02×) | 0 | 44.3 | 1 (mesh floor −0.295 m @ 4) |
+| arms_crossing | 0 / 0 / — | 26 (9) | 1.52 | 0.0030 m (0.75×, 0.28×) | 0 | 34.5 | 0 |
+| hand_on_thigh | 0 / 0 / — | 34 (9) | 1.51 | 0.0036 m (0.89×, 0.34×) | 0 | 33.7 | 0 |
+| sit_on_floor | 0 / 0 / — (min clearance 0.0043 m @ 0 rightHand) | 5 (5) | 1.42 | 0.0036 m (0.90×, 0.34×) | 0 | 40.2 | 0 |
+| stand_up | 0 / 0 / — (min clearance 0.0045 m @ 40 leftUpperLeg) | 5 (5) | 1.52 | 0.0036 m (0.90×, 0.34×) | 0 | 39.9 | 0 |
 
 The full threshold table, tunnelling reading and solver-cost table are in
-[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md). In short: the two
-standing hand scenarios pass (no penetration, per-substep motion below the 4 mm particle radius
-and the 10.6 mm minimum rest edge, 0 swept crossings); the two seated scenarios fail the surface
-depth threshold and one mesh-floor failure each, and their per-substep arm-end motion exceeds the
-particle radius and the minimum rest edge, so tunnelling cannot be ruled out for those transitions
-by the swept test alone (it still reports 0 crossings).
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md). In short: all four
+scenarios pass (no penetration, per-substep motion below the 4 mm particle radius and the 10.6 mm
+minimum rest edge, 0 swept crossings, solve below 50 ms/frame). Before T-001275 the two seated
+scenarios failed (sit: 2 804 surface samples deeper than 1 cm, worst 0.084 m @ 33 hips, edge
+stretch 17.70×, mesh floor −0.037 m @ 38, arm-end 0.0122 m/substep = 3.06× the radius; stand:
+604 / 0.048 m @ 21, 19.71×, mesh floor −0.295 m @ 4, 0.0108 m/substep = 2.70×); the seated
+scenarios' drape metric reports 0 lying frames because the upright seated chest joint is at
+0.330 m, above the 0.25 m lying threshold — floor contact is in the prop/floor overlap line
+(9 727 near-floor samples, 5 inside by ≤ 0.0024 m on `sit_on_floor`; 8 981 near, 0 inside on
+`stand_up`).
 
 ### Shader variants (`-vcShader`)
 

@@ -318,16 +318,19 @@ humanis-default:
 
 - `arms_crossing` — both hands sweep across the front of the skirt and cross at the centre;
 - `hand_on_thigh` — the right hand presses the skirt against the right thigh and holds;
-- `sit_on_floor` — standing → crouch → seated on the floor with legs forward and torso reclined
-  (skirt drapes over the legs and the floor);
+- `sit_on_floor` — standing → crouch → seated on the floor: legs forward, pelvis upright with the
+  torso reclined 52° through the spine, hands beside the hips (skirt drapes over the legs and the
+  floor);
 - `stand_up` — the reverse: seated → crouch → standing.
 
 Each clip was retargeted onto humanis-default and rendered with the demo sequence renderer at
 1920 × 1080, `-vcSkirtCloth obi -vcSpringGravity 0.3 -vcCharacter humanis-default -vcStripes off
 -job-worker-count 1`: the two standing clips at the default 4.4 m camera, `sit_on_floor` and
 `stand_up` at `-vcDistance 5.8` so the low seated silhouette keeps the 2 % viewport margin (the
-runs at 4.4 m left the margin at frames 31–60 / 0–16, viewport margin 0.010–0.019). The reports
-are [`unity-visual/scenario-*.sequence-report.json`](unity-visual/).
+runs at 4.4 m left the margin at frames 31–60 / 0–16, viewport margin 0.010–0.019). The two
+seated scenarios are rendered with `-vcClothContactPasses 2` (see "Round 9" below); the two
+standing scenarios and the demo clips run at the default 1 contact pass. The reports are
+[`unity-visual/scenario-*.sequence-report.json`](unity-visual/).
 
 **Acceptance thresholds** (stated before the runs, applied to all four): no non-finite particle
 samples; no mesh-surface sample deeper than 1 cm into a body capsule and worst depth ≤ 1 cm; no
@@ -338,10 +341,10 @@ every threshold holds, FAIL otherwise.
 
 | Scenario | Surface samples > 1 cm / total / worst depth | Arm-end contact frames (longest run) | Drape frames / lap / floor | Max edge stretch | Arm-end per-substep move (× particle radius, × min rest edge) | Sweep crossings | Solve mean ms/frame | Failures | Verdict |
 | --- | --- | --- | --- | ---: | --- | ---: | ---: | --- | --- |
-| arms_crossing | 0 / 0 / — | 26 (9, frames 52–60) | — | 1.52 @ 27 | 0.0030 m (0.75×, 0.28×) | 0 (33 near frames, 1.39 M edge tests) | 33.9 | 0 | **PASS** |
-| hand_on_thigh | 0 / 0 / — | 33 (9, frames 12–20) | — | 1.52 @ 27 | 0.0036 m (0.89×, 0.34×) | 0 (51 near frames, 1.86 M edge tests) | 33.7 | 0 | **PASS** |
-| sit_on_floor | 2 804 / 4 278 / 0.084 m @ 33 hips | 8 (8, frames 0–7) | 24 / 57.1 % / 13.1 % | 17.70 @ 33 | 0.0122 m (3.06×, 1.15×) | 0 (10 near frames) | 39.5 | 1 (mesh floor −0.037 m @ 38) | **FAIL** |
-| stand_up | 604 / 2 583 / 0.048 m @ 21 rightLowerLeg | 0 | 10 / 47.4 % / 40.4 % | 19.71 @ 18 | 0.0108 m (2.70×, 1.02×) | 0 (0 near frames) | 44.3 | 1 (mesh floor −0.295 m @ 4) | **FAIL** |
+| arms_crossing | 0 / 0 / — | 26 (9, frames 52–60) | — | 1.52 @ 27 | 0.0030 m (0.75×, 0.28×) | 0 (34 near frames, 1.42 M edge tests) | 34.5 | 0 | **PASS** |
+| hand_on_thigh | 0 / 0 / — | 34 (9, frames 12–20) | — | 1.51 @ 27 | 0.0036 m (0.89×, 0.34×) | 0 (51 near frames, 1.86 M edge tests) | 33.7 | 0 | **PASS** |
+| sit_on_floor | 0 / 0 / — (min clearance 0.0043 m @ 0 rightHand) | 5 (5, frames 0–4) | — | 1.42 @ 45 | 0.0036 m (0.90×, 0.34×) | 0 (5 near frames, 0.21 M edge tests) | 40.2 | 0 | **PASS** |
+| stand_up | 0 / 0 / — (min clearance 0.0045 m @ 40 leftUpperLeg) | 5 (5, frames 56–60) | — | 1.52 @ 52 | 0.0036 m (0.90×, 0.34×) | 0 (6 near frames, 0.25 M edge tests) | 39.9 | 0 | **PASS** |
 
 Reading the table:
 
@@ -351,20 +354,38 @@ Reading the table:
   contact when an arm-end capsule comes within 0.008 m of a cloth surface sample (particle radius
   plus contact slack). `arms_crossing` touches the cloth on 26 frames (longest run 9, frames
   52–60 as the hands return to the sides; mid-crossing the hands pass in front of the skirt at a
-  clearance of 6–15 cm and do not touch it), `hand_on_thigh` on 33 frames (longest run 9, frames
+  clearance of 6–15 cm and do not touch it), `hand_on_thigh` on 34 frames (longest run 9, frames
   12–20; during the hold the clearance oscillates 0.005–0.026 m as the cloth slips around the
-  hand, so contact is intermittent rather than a steady press).
-- **The two hand scenarios pass**: no penetration, no failures, low stretch, per-substep motion
-  below both the particle radius and the minimum rest edge, no swept-segment crossings.
-- **The two floor scenarios fail**: the sit transition drives the skirt into the hips/legs
-  (4 278 samples inside a body capsule, 2 804 deeper than 1 cm, worst 0.084 m into hips at frame
-  33, max edge stretch 17.7× at frame 33) and its mesh dips 0.037 m below the floor while seated;
-  standing up from the seated pose starts with the skinned skirt 0.295 m below the floor at frame
-  4 (the seated pose puts the skirt's skinned hem below the 0.2 m thick floor collider, which
-  pushes particles out of its bottom rather than back up) and its cloth recovers to standing with
-  604 samples deeper than 1 cm and 19.7× stretch at frame 18. Both report non-finite particle
-  samples 0 (no explosion) and the drape metric fires: 24 / 10 lying frames, lap contact 57.1 % /
-  47.4 %, floor contact 13.1 % / 40.4 %.
+  hand, so contact is intermittent rather than a steady press). The two seated scenarios count the
+  standing rest frames only (`sit_on_floor` 0–4, `stand_up` 56–60), where the hands hang beside
+  the skirt; the seated pose's hands are 0.19 m above the floor beside the hips and do not touch
+  the cloth.
+- **All four scenarios pass** (T-001275 round 9): no penetration, no failures, low edge stretch,
+  per-substep arm-end motion below both the particle radius (4 mm) and the minimum rest edge
+  (10.6 mm), no swept-segment crossings, solve below 50 ms/frame.
+- **Floor contact and cloth tearing (T-001274 → T-001275).** `sit_on_floor`: surface samples
+  inside a body capsule 4 278 (2 804 deeper than 1 cm, worst 0.084 m into hips at frame 33, edge
+  stretch 17.70×, edges over 1.5× / 2× rest 463 / 350) → **0** (min clearance 0.0043 m, stretch
+  1.42× @ 45, no edge over 1.5×); skinned/cloth mesh floor minimum −0.037 m @ 38 → −0.0007 m @ 3
+  (the seated body rests on the floor: hips 0.151 m, thigh capsule underside 0.017 m); prop/floor
+  overlap samples 155 in 5 frames (worst 0.041 m @ 38 floor) → 5 samples in 2 frames (43–44, worst
+  0.0024 m @ 44); body overlap samples 944 in 9 frames (worst −0.078 m @ 35) → 0; particle height
+  range −0.037..0.837 → 0.0016..0.879 m; waistband max displacement 0.382 → 0.165 m, max
+  particle displacement 0.575 @ 37 → 0.434 @ 60 m. `stand_up`: surface 2 583 (604 deeper than
+  1 cm, worst 0.048 m @ 21 rightLowerLeg, stretch 19.71× @ 18, edges over 1.5× / 2× 1 546 / 537) →
+  **0** (min clearance 0.0045 m, stretch 1.52× @ 52, 16 edges over 1.5×, none over 2×); mesh floor
+  −0.295 m @ 4 → −0.0007 m @ 57; prop/floor 53 samples → 0; body overlaps 681 in 34 frames → 0;
+  particle height range −0.295..0.643 → 0.005..0.896 m; waistband max displacement 0.887 →
+  0.175 m, max particle displacement 1.064 @ 42 → 0.401 @ 1 m. The two standing scenarios are
+  unchanged (`arms_crossing` / `hand_on_thigh` surface 0, stretch 1.52× → 1.52× / 1.51×, arm-end
+  motion 0.75× / 0.89× the particle radius, zero failures).
+- **Drape metric on the seated scenarios:** 0 lying frames. The drape summary samples only frames
+  where the Hips and Chest joints are both below 0.250 m; with the pelvis upright (required to
+  keep the pinned waistband ring above the floor) the seated chest joint is at 0.330 m, so the
+  threshold is not reached (reclining the pelvis instead pitches the waistband ring 0.15–0.18 m
+  below the floor and was the T-001274 failure). The seated skirt's floor contact is measured by
+  the prop/floor overlap line instead: 9 729 particle samples within 0.010 m of the floor and 5
+  inside it (by at most 0.0024 m) on `sit_on_floor`, 9 050 near / 0 inside on `stand_up`.
 
 **Fast-hand tunnelling check.** The rig sets each collider once per clip frame, before the 12
 fixed solver substeps, so a collider is static during a frame's substeps; the reported per-substep
@@ -376,30 +397,108 @@ where an arm-end capsule axis passes within 0.06 m of a cloth vertex (`armSweepN
 capsule axis swept from the previous frame's segment to this frame's segment forms a quad; every
 fine cloth triangle edge is tested against it (Möller–Trumbore segment–triangle,
 `armSweepEdgeTests`), and a hit is counted in `armSweepCrossings` (with the first crossing's frame
-and collider). Result: **0 crossings in all four scenarios**. For `arms_crossing` and
-`hand_on_thigh` the per-substep arm-end motion is below the particle radius (0.75× / 0.89×) and
-below the minimum rest edge (0.28× / 0.34×), so a single substep cannot carry a hand capsule past
-a cloth particle or a cloth edge: **no tunnelling is possible in these two clips**. For the sit
-and stand transitions the per-substep motion is 3.06× / 2.70× the particle radius and 1.15× /
-1.02× the minimum rest edge (the seated pose moves the forearms quickly between frames 24–38 and
-7–24); the swept test found no crossings, but with per-substep motion above both the particle
-radius and the smallest rest edge **tunnelling cannot be ruled out for the sit/stand transitions
-on this check** — they would need more substeps or per-substep collider updates.
+and collider). Result: **0 crossings in all four scenarios**. In all four the per-substep
+arm-end motion is below the particle radius (0.75× / 0.89× / 0.90× / 0.90×) and below the minimum
+rest edge (0.28× / 0.34× / 0.34× / 0.34×), so a single substep cannot carry a hand capsule past a
+cloth particle or a cloth edge: **no tunnelling is possible in any of the four clips**. The two
+seated scenarios reached this in T-001275 by lengthening the sit/stand transition to 42 frames
+(T-001274: 0.0122 / 0.0108 m per substep = 3.06× / 2.70× the radius and 1.15× / 1.02× the
+minimum rest edge on a 26-frame transition) — see "Round 9 (T-001275)" below.
 
 **Solver cost.** Wall time of the cloth solve (`StartSimulation` + `CompleteSimulation`) per
-frame, 1848 particles, 3520 triangles, 12 substeps, 61 frames plus a 60-step warm-up:
+frame, 1848 particles, 3520 triangles, 12 substeps, 61 frames plus a 60-step warm-up (the two
+seated scenarios run each clip step as two half-steps, `-vcClothContactPasses 2`):
 
 | Scenario | mean ms/frame | min @ frame | max @ frame | warm-up 60 steps total / per step |
 | --- | ---: | --- | --- | --- |
-| arms_crossing | 33.9 | 31.3 @ 33 | 38.4 @ 26 | 2 471 ms / 41.2 ms |
-| hand_on_thigh | 33.7 | 31.2 @ 39 | 41.1 @ 4 | 2 491 ms / 41.5 ms |
-| sit_on_floor | 39.5 | 31.8 @ 10 | 48.2 @ 58 | 2 472 ms / 41.2 ms |
-| stand_up | 44.3 | 33.7 @ 21 | 50.8 @ 44 | 2 906 ms / 48.4 ms |
+| arms_crossing | 34.5 | 31.8 @ 32 | 45.8 @ 1 | 2 483 ms / 41.4 ms |
+| hand_on_thigh | 33.7 | 31.6 @ 42 | 38.6 @ 31 | 2 493 ms / 41.6 ms |
+| sit_on_floor | 40.2 | 36.4 @ 9 | 48.4 @ 60 | 2 701 ms / 45.0 ms |
+| stand_up | 39.9 | 35.1 @ 52 | 48.8 @ 9 | 2 871 ms / 47.9 ms |
 
 New report fields: `solveFrames`, `solveSubsteps`, `solveTotalMs`, `solveMeanMsPerFrame`,
 `solveMinMsPerFrame` / `solveMinMsFrame`, `solveMaxMsPerFrame` / `solveMaxMsFrame`, `solveWarmupMs`,
 `solveWarmupSteps`, `solveWarmupMeanMsPerStep`; log lines `SKIRT-CLOTH solve cost: …`,
 `SKIRT-CLOTH fast-hand tunnelling check: …` and `SKIRT-CLOTH arm-end contact: …`.
+
+**Round 9 (T-001275): the two seated scenarios pass.** Three changes, each measured:
+
+1. **Authored clips** (`tools/visual-clip-generator --author-scenarios`; `ScenarioClips.cs`):
+   - *Grounding calibrated on humanis-default.* The pose's rest-normalised rotations are applied to
+     the humanis-default skeleton (the same forward kinematics the retarget performs; the clip
+     rotations were verified against `humanis-default.expected.json` to 1e-6 m on the body chain)
+     and the lowest of the fixture's measured rest-mesh contact proxies is set on y = 0: the shoe
+     sole corners (heel and ball on the foot bone, blended 0.86 / 0.14 into the shin and 0.68 /
+     0.32 into the toes; the toe tip on the toes bone), the pelvis underside (crotch on Hips; back
+     of the pelvis 0.523 Hips / 0.477 upper leg) and the thigh and shin radial profiles (ten
+     spheres along each bone segment, radius 0.051–0.090 m thigh and 0.043–0.085 m shin, measured
+     from the skin mesh). The previous SOMA-space capsule proxies put the seated humanis-default
+     legs at +0.039 m and the pitched-foot sole 0.013–0.028 m below the floor.
+   - *Seated pose.* Pelvis upright (`HipsPitch 0`), torso reclined 52° through the spine, head
+     pitched 40°, legs forward (thighs (0.12, −0.02, 0.99), shins (0.05, 0, 0.999), feet toes-up
+     (0.04, 0.42, 0.91)), hands beside the hips; grounding rests the shoe heel at 0.000 m and
+     sets the seated hips at 0.151 m, the thigh capsule underside at 0.017 m. An upright pelvis
+     is what keeps the pinned waistband ring above the floor: a reclined pelvis (T-001274 pitch
+     −52°) swings the ring — whose front and back chains hang from the upper-leg bones — 0.18 m
+     below the floor while the pins target the Hips-rigid ring, which was the source of the
+     0.084 m cloth-into-body overlaps and the 17.7× tearing.
+   - *Timelines.* `sit_on_floor`: rest 0–2, crouch at 14, seated at 56, hold to 60; `stand_up`:
+     seated 0–4, crouch at 46, rest at 58, hold to 60. The 42-frame sit/stand transition (was 26)
+     is the longest that fits the 61-frame clip and the slowest the clip can be: the 0.78 m
+     shoulder drop peaks at 0.0430 m/frame = 3.59 mm/substep (0.90× the 4 mm particle radius,
+     0.34× the 10.6 mm minimum rest edge) on a 12-frame rest↔crouch segment (3.14 mm/substep).
+     The two standing scenarios' clips changed only by the grounding (root offset −0.5 mm).
+2. **Initial particle positions on the floor plane** (local rig `InitialiseParticles`): a particle
+   whose rigid skinned position is below the floor plane — the seated pose's skinned skirt hem
+   reaches 0.18 m below it — is started at the floor standoff (particle radius + collider
+   thickness, 0.006 m) instead of below it. With the 0.2 m thick floor collider (`FloorCollider`,
+   unchanged) a particle below −0.1 m is nearer the box's bottom face and was pushed out under
+   the floor, which was the T-001274 `stand_up` mesh-floor failure (−0.295 m @ 4). The clamp only
+   applies to particles that start below the floor, so the demo clips and the two standing
+   scenarios are unchanged. A 2.0 m thick floor was tried instead and rejected: it changes the
+   floor collider's broadphase ordering and with it `pose_puppet` (surface 0 → 10 samples, drape
+   37.19 / 59.67 % → 37.09 / 59.66 %, prop/floor worst 0.0563 → 0.0601 m).
+3. **Contact passes** — new option `-vcClothContactPasses <1..4>` (default 1; seam
+   `SkirtCloth.ContactPasses`, report field `contactPasses`). Obi generates collider contacts
+   once per solver step from the positions at its start and keeps them fixed through the
+   substeps; a value of 2 runs the clip step as two half-steps of `Substeps / 2` substeps (same
+   12 substeps and 1/360 s substep) and refreshes the contacts mid-step. Measured on
+   `sit_on_floor` with the new clip: with 1 pass the skirt hem — released from the thighs around
+   frame 35, falling at 2.2 m/s into frame 42 — is 0.030 m below the floor at frame 42 (probe:
+   107 particles below y = 0.004, lowest 0.030 m at vy −2.2 to −2.65 m/s; prop/floor 144 samples
+   in 4 frames worst 0.034 m @ 42; sequence failure mesh floor −0.030 m); with 2 passes the
+   same probe reads 2 near-floor particles at frame 42 and prop/floor 5 samples in 2 frames
+   (43–44), worst 0.0024 m @ 44, mesh floor −0.0007 m @ 3, edge stretch 1.42× @ 45 → PASS. The
+   contact pass count is not free on the demo clips (measured with 2 passes and the 2.0 m floor
+   of item 2, rejected): `pose_puppet` 0 → 14 surface samples (5 deeper than 1 cm), stretch
+   7.63× → 10.21×, drape 37.19 / 59.67 % → 36.1 / 57.6 %; `moving_chair` 52 → 37 samples deeper
+   than 1 cm, stretch 5.92× → 7.85×, prop/floor 119 → 405 samples; so the demo clips and the two
+   standing scenarios keep 1 pass and the two seated scenarios use 2. Collision iterations 6 vs
+   8 on `sit_on_floor` (1 pass): identical (144 samples, −0.0304 m, solve 38.61 vs 38.59 ms) →
+   6 kept. Substeps stayed 12 (substep length unchanged; 14 substeps would add ~17 % to the
+   solve, 40.2 → ~47 ms by the substep count, and would not address the once-per-step contact
+   generation). No stretch-compliance or pin-compliance change was needed: with the upright
+   pelvis and the slower transition the cloth stretches 1.42× / 1.52× against the 20× bar.
+
+The two seated scenarios' before → after numbers are in the table above; the render commands are
+the T-001274 ones plus `-vcClothContactPasses 2` (README, scenario section).
+
+**Demo-clip regression check (final rig, T-001275).** The four demo clips were re-rendered with
+the round-9 rig (`-vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`,
+the README commands): `walk` 245 surface samples / 0 deeper than 1 cm / worst 0.0100 m @ 14,
+stretch 1.57× @ 67, 94 body overlap samples, 1 118 collider contacts, `SEQUENCE OK: 3`;
+`moving_chair` 1 045 / 52 / 0.0145 m @ 112 rightHand, stretch 5.92× @ 113, prop/floor 119 samples
+worst 0.0116 m @ 184 chair_a_seat, arm-end 26 frames / 858 samples / 48 deeper than 1 cm /
+longest run 19 f (108–126), 2 failures; `parkour` 1 906 / 555 / 0.0370 m @ 284 rightHand, stretch
+14.17× @ 324, prop/floor 145 samples worst 0.0275 m @ 280 vault_box, arm-end 43 frames / 252
+samples / 106 deeper than 1 cm / longest run 29 f (296–324), 15 failures; `pose_puppet` 0 / 0,
+stretch 7.63× @ 85, drape 74 lying frames 80–153, lap contact 37.21 % (T-001272 37.19 %), floor
+contact 59.67 % (59.67 %), prop/floor 1 844 samples worst 0.0563 m @ 85 floor (T-001272 1 850),
+3 failures. Every T-001272 number reproduces exactly except `pose_puppet`'s prop/floor samples
+(1 850 → 1 844), collider contacts (844 → 843) and lap contact (37.19 → 37.21 %) — the
+floor-plane initial-position clamp lifts the few particles whose rigid frame-0 position sits
+below y = 0.006 m. The demo media and the committed `motionbricks-*.sequence-report.json` files
+are unchanged.
 
 ## MotionBricks demo GIFs
 

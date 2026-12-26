@@ -106,16 +106,36 @@ geometrically.
 `scenario-clips/` holds four synthetic validation scenarios authored by `ScenarioClips.cs`
 (61 frames at 30 fps, one keyframe per frame in the same schema as `source-clip-demo.json`;
 poses are specified as world-space aims for the arms, Euler pitches for hips/spine/head and leg
-directions, solved through the SOMA rest-normalised rotations, with the root height grounded so
-the lowest sole, thigh, shin or pelvis proxy rests on the floor plane):
+directions, solved through the SOMA rest-normalised rotations). The root height is grounded on
+the `humanis-default` fixture (`fixtures/humanis-default/humanis-default.vrm`, read by
+`--author-scenarios`): the pose's rest-normalised rotations are applied to the humanis-default
+skeleton — the forward kinematics the retarget performs — and the lowest of the fixture's
+measured rest-mesh contact proxies is set on the floor plane: the shoe sole corners (heel and
+ball on the foot bone blended into the shin and the toes, toe tip on the toes bone), the pelvis
+underside (crotch on Hips, back of the pelvis blended into the upper legs) and the thigh and
+shin radial profiles (ten spheres along each bone segment, measured from the skin mesh). The
+SOMA skeleton alone cannot ground the posed humanis body (its upper-leg joint sits 0.084 m below
+the hips where humanis-default's sits 0.040 m below, and its ankle is 0.062 m above the sole
+where humanis-default's is 0.135 m); the previous SOMA-space capsule proxies put the seated
+humanis-default legs 4–5 cm above the floor and a pitched foot 2–3 cm below it.
 
 - `arms_crossing.json` — the arms rise and both hands sweep across the front of the skirt
   (crossing at the centre) and back;
 - `hand_on_thigh.json` — the right hand comes down onto the front of the right thigh, presses the
   skirt against the thigh and holds, then lifts back to the side;
-- `sit_on_floor.json` — standing, crouch, sit on the floor with the legs forward and the torso
-  reclined, and hold (the skirt drapes over the legs and the floor);
-- `stand_up.json` — the same seated pose, fold the legs under and rise to standing.
+- `sit_on_floor.json` — standing (0–2), crouch at 14, seated at 56, hold to 60. The seated pose
+  keeps the pelvis upright (`HipsPitch 0`), reclines the torso 52° through the spine, pitches
+  the head 40°, the legs forward (thighs (0.12, −0.02, 0.99), shins (0.05, 0, 0.999), feet
+  toes-up (0.04, 0.42, 0.91)) and the hands beside the hips; grounding rests the shoe heel at
+  0.000 m and sets the seated hips at 0.151 m. An upright pelvis keeps the flared skirt's
+  waistband ring (pinned to the Hips rigid ring; its front and back chains hang from the
+  upper-leg bones) above the floor — a reclined pelvis swings the ring 0.18 m below it;
+- `stand_up.json` — the same seated pose (0–4), crouch at 46, rest at 58, hold to 60.
+
+The 42-frame sit/stand transition (12-frame rest↔crouch segments) is the slowest that fits the
+61-frame clip and keeps the per-substep arm-end motion under the 4 mm cloth particle radius:
+0.78 m shoulder drop, worst frame move 0.043 m = 3.59 mm/substep (0.90× the particle radius,
+0.34× the 10.6 mm minimum rest edge).
 
 Author them deterministically with:
 

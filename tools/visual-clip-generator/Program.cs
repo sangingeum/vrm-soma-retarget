@@ -32,7 +32,7 @@ public static class Program
 
         if (Option(args, "--author-scenarios") is string scenarioDirectory)
         {
-            ScenarioClips.WriteAll(scenarioDirectory);
+            ScenarioClips.WriteAll(scenarioDirectory, repoRoot);
             return 0;
         }
 
