@@ -774,7 +774,7 @@ absent (`skirtClothRig` still describes the rig) and their renders are the sprin
 - The spring-bone numbers of the same clips for comparison (skirt tail displacement 0.287 / 0.181 /
 0.248 m on pose_puppet / moving_chair / parkour, walk 0.171 m) are in
 [docs/validation/unity-visual.md](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
-- The committed media of this round: `docs/media/demo-walk.gif` 4.71 MB (960 × 480, 90 frames),
+- The committed media of this round: `docs/media/demo-walk.gif` 4.75 MB (960 × 480, 90 frames),
 `demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.71 MB,
 `demo-walk-poster.png` 0.38 MB; `docs/validation/unity-visual/motionbricks-pose-puppet.gif`
 4.34 MB (228 encoded frames = 229 clip frames, 960 × 480, 30 fps, 48 colours),
@@ -785,6 +785,72 @@ absent (`skirtClothRig` still describes the rig) and their renders are the sprin
 - Caveat: Obi is not distributed with this repository (the package is git-ignored, `OBI_PRESENT`
 comes from the git-ignored `Assets/csc.rsp`); the repository default and the clean-checkout path
 stay the VRM spring-bone skirt.
+### Joint, palm and pelvis proxies and the synchronisation proof (T-001273)
+
+T-001273 added two things to the rig: a measurement of nine extra body proxies (the review's first
+priority) and a per-frame animation → physics synchronisation proof. **The nine extra proxies are
+measured but not created**: each one broke the T-001272 numbers, so the collider set stays the
+eleven capsules of T-001272 (the module constants `ProxyElbows`, `ProxyWrists`, `ProxyPalms`,
+`ProxyKnees`, `ProxyPelvis` in `ObiSkirtClothRig.cs` are all `false`).
+
+Measured at rig creation from the character's own mesh at rest (dominant-weight vertices around
+each proxy's own axis; the `SKIRT-CLOTH proxy measure` log lines, the `jointProxyRadiiM` /
+`jointProxySpans` report fields; humanis-default):
+
+| Proxy (L/R) | Axis (bone-length fractions) | Radius | Vertices | Span |
+| --- | --- | ---: | ---: | ---: |
+| elbow | elbow joint (LowerArm), 0.15 of the upper arm and 0.15 of the forearm either side | 0.065 m | 56 | 0.066 m |
+| wrist | wrist joint (Hand), 0.15 of the forearm and 0.15 of the hand | 0.066 m | 93 | 0.042 m |
+| palm | knuckle bar IndexProximal → LittleProximal (the four finger-proximal bones' vertices) | 0.039 m | 176 | 0.050 m |
+| knee | knee joint (LowerLeg), 0.15 of the thigh and 0.15 of the shin | 0.058 m | 84 | 0.114 m |
+| pelvis | Hips bone → crotch (0.14 of the thigh below the hip-joint midpoint), Hips-dominant vertices within half a hip-joint separation of the midline | 0.164 m | 105 | 0.091 m |
+
+The constants that used to be absolute humanis-default lengths are now fractions: the hand fallback
+length is `HandFallbackLengthFraction` 0.30 of the forearm bone length (the old 0.09 m constant),
+the joint spans `JointSpanFraction` 0.15 of the adjacent bone, the pelvis `PelvisCrotchFraction`
+0.14 of the thigh and `PelvisBandFraction` 0.5 of the hip-joint separation. The eleven T-001272
+capsule radii and contact offsets are unchanged.
+
+What the probes measured (humanis-default only, `-vcEvery 1000`, `-job-worker-count 1`; sample
+counts are the mesh-surface metric, order surface samples / deeper than 1 cm / worst depth):
+
+| Rig | walk | moving_chair | parkour | pose_puppet | pose_puppet drape lap / floor |
+| --- | --- | --- | --- | --- | --- |
+| T-001272 (kept) | 245 / 0 / 0.0100 | 1 045 / 52 / 0.0145 | 1 906 / 555 / 0.0370 | 0 / 0 / — | 37.19 % / 59.67 % |
+| all nine capsules | 270 / 58 / 0.0201 | 9 625 / 2 017 / 0.0334 rightPalm | 11 117 / 5 007 / 0.0899 leftUpperLeg | 2 241 / 988 / 0.0633 rightWrist | 6.31 % / 39.69 % |
+| without the pelvis | 249 / 4 / 0.0108 | 7 059 / 1 641 / 0.0387 rightWrist | 5 949 / 2 028 / 0.0839 leftUpperLeg | 1 376 / 452 / 0.0620 rightWrist | 11.09 % / 37.93 % |
+| elbows and knees | 229 / 4 / 0.0108 | 1 072 / 50 / 0.0135 rightHand | 2 302 / 598 / 0.0499 rightElbow | 0 / 0 / — | 37.04 % / 59.67 % |
+| knees only | 229 / 4 / 0.0108 | 1 072 / 50 / 0.0135 rightHand | 1 766 / 626 / 0.0416 rightUpperLeg | 0 / 0 / — | 37.04 % / 59.67 % |
+| none | 245 / 0 / 0.0100 | 1 045 / 52 / 0.0145 | 1 906 / 555 / 0.0370 | 0 / 0 / — | 37.19 % / 59.67 % |
+
+The pelvis capsule (0.164 m = the measured pelvis depth) engulfs the lap/floor wedge in
+pose_puppet, where the clip sinks the body ~0.4 m into the floor; the wrist and elbow capsules are
+the sleeve radii (0.066 / 0.065 m), which the T-001272 forearm already covers with its contact
+offset (radius 0.032 + 0.036 = 0.068 m effective) — they add no collision coverage but the
+mesh-surface metric measures against the capsule radius and counts the sleeve. Rest-pose coverage
+of the proxied body vertices (2 869 on humanis-default) is 2 155 (75.1 %) with the eleven
+capsules and 2 556 (89.1 %) with the nine extra ones (`proxyCoverageBefore` / `proxyCoverageAfter`,
+`proxyCoverageByBone`); the adjacent-pair overlap check (`proxyAdjacentWorstGapM`,
+`proxyAdjacentPairs`; axis distance minus the two radii, negative = overlapping) was negative on
+every pair in the all-nine probe (worst −0.053 m leftForearm/leftWrist). The report keeps
+`jointProxies` 9 (measured) and `jointProxyColliders` 0 (created).
+
+**Synchronisation proof.** Every clip frame runs: clip pose applied to the humanoid bones → skeleton
+transforms final → collider transforms set from the bones → `Physics.SyncTransforms()` → collider
+world update → cloth solve → measurements → bake and render (`syncOrder`; the order was already
+the sequence renderer's). After the collider-world update `MeasureColliderSync` re-reads the
+endpoints from the bones and compares the capsule's read-backs with the centre the bones give in
+that same frame: the Unity transform position, the Unity physics shape `CapsuleCollider.bounds.center`
+(only current after `Physics.SyncTransforms()`), the Obi collider world's
+`colliderTransforms[handle].translation` and `colliderAabbs[handle].center`; it also compares the
+Obi copy with the previous frame's bone centre and counts a read-back that still holds the previous
+frame's centre while the bone moved as a stale read. On the four clips: 1 001 / 3 080 / 4 521 /
+2 519 checks, **stale reads 0**, max same-frame difference 3.0e-8 m (transform), 2.4e-7 m (bounds),
+3.0e-8 m (Obi world), 2.4e-7 m (Obi AABB); max bone motion of a collider centre 0.065 / 0.047 /
+0.080 / 0.095 m (frames 14 / 168 / 314 / 52). Fields: `syncOrder`, `syncFrames`, `syncChecks`,
+`syncMovedChecks`, `syncStaleReads`, `syncMaxColliderToBoneM`, `syncMaxPhysicsBoundsToBoneM`,
+`syncMaxObiWorldToBoneM`, `syncMaxObiAabbToBoneM`, `syncMaxMoveM` (each with its frame).
+
 ### Shader variants (`-vcShader`)
 
 `-vcShader <variant>` selects the character materials. The default `mtoon` renders a copy of

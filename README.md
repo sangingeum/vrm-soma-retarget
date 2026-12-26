@@ -42,7 +42,9 @@ this round's media — the **local Obi 7.2 skirt cloth** on humanis-default: the
 cloth simulation there (a uniformly barycentric-subdivided skinned-cloth mesh — 1869 vertices, 3520 triangles, rest edges at most 0.026 m — whose 212 waistband particles are held by soft pin constraints
 that yield to collisions, 11 capsule colliders on the hips, legs, arms and hands — the thigh
 capsule 0.092 m and the hand capsule 0.039 m from the measured limb meshes, contact offsets
-covering the visible limbs — plus
+covering the visible limbs (the report proves every frame that the collider transforms were set
+from that frame's animated bones, not the previous frame's: `syncMaxColliderToBoneM` 3.0e-8 m,
+`syncStaleReads` 0) — plus
 the floor and every demo prop box, gravity −9.81 m/s² confirmed by a free-fall probe, 12 substeps
 per frame; the skirt collapses onto the lap and floor when the character lies down, and the
 skirt's own VRM spring chains are held at rest so the two do not fight). Obi is a paid

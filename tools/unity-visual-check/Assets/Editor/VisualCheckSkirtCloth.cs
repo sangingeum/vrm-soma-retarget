@@ -335,6 +335,36 @@ namespace UnityVisualCheck.Editor
         public int clothMeshStretchEdgesOver15x;
         public int clothMeshStretchEdgesOver2x;
 
+        // Joint, palm and pelvis proxies and the synchronisation proof (T-001273).
+        public int jointProxies;
+        public int jointProxyColliders;
+        public string jointProxySpans;
+        public string jointProxyRadiiM;
+        public long proxyCoverageVertices;
+        public long proxyCoverageBefore;
+        public long proxyCoverageAfter;
+        public string proxyCoverageByBone;
+        public int proxyAdjacentPairs;
+        public string proxyAdjacentWorstGapM;
+        public float proxyMaxAdjacentGapM;
+        public int proxyMaxAdjacentGapFrame;
+        public string proxyMaxAdjacentGapPair;
+        public string syncOrder;
+        public int syncFrames;
+        public int syncChecks;
+        public int syncMovedChecks;
+        public int syncStaleReads;
+        public float syncMaxColliderToBoneM;
+        public int syncMaxColliderToBoneFrame;
+        public float syncMaxPhysicsBoundsToBoneM;
+        public int syncMaxPhysicsBoundsToBoneFrame;
+        public float syncMaxObiWorldToBoneM;
+        public int syncMaxObiWorldToBoneFrame;
+        public float syncMaxObiAabbToBoneM;
+        public int syncMaxObiAabbToBoneFrame;
+        public float syncMaxMoveM;
+        public int syncMaxMoveFrame;
+
         [Serializable]
         public class MeshSurfaceArmFrame
         {
@@ -352,6 +382,18 @@ namespace UnityVisualCheck.Editor
             public float leftForearmMaxDepthM;
             public int rightForearmSamples;
             public float rightForearmMaxDepthM;
+            public int leftWristSamples;
+            public float leftWristMaxDepthM;
+            public int rightWristSamples;
+            public float rightWristMaxDepthM;
+            public int leftPalmSamples;
+            public float leftPalmMaxDepthM;
+            public int rightPalmSamples;
+            public float rightPalmMaxDepthM;
+            public int leftElbowSamples;
+            public float leftElbowMaxDepthM;
+            public int rightElbowSamples;
+            public float rightElbowMaxDepthM;
             public int deepestSample;
             public bool deepestPinned;
             public float deepestVertexMinAxisM;

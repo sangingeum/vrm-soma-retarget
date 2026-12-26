@@ -295,6 +295,20 @@ samples. The README media are these frames: `demo-walk.gif` 4.71 MB (960 × 480,
 `demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.71 MB,
 `demo-walk-poster.png` 0.38 MB.
 
+Run of 2026-12-27 (T-001273 re-render): exit 0, `SEQUENCE OK: 3 characters`, 91 frames each — the
+same numbers as the T-001272 run above (245 mesh-surface overlap samples, 0 deeper than 1 cm, worst
+0.0100 m @ 14 leftUpperLeg, 1118 collider contacts, 1848 particles), because T-001273 creates no
+new collider: the nine joint / palm / pelvis proxies it measures from the mesh (elbow 0.065 m,
+wrist 0.066 m, palm 0.039 m, knee 0.058 m, pelvis 0.164 m on humanis-default) were rejected on the
+probes (see "Joint, palm and pelvis proxies" below). What is new in the reports is the
+synchronisation proof (`syncChecks` 1001 on walk; `syncStaleReads` 0; the largest same-frame
+distance between a collider read-back — transform, `CapsuleCollider.bounds`, `colliderTransforms`,
+`colliderAabbs` — and the bones is 3.0e-8 m) and the proxy measurements (`jointProxies` 9 measured,
+`jointProxyColliders` 0, rest-pose coverage 2 155 / 2 869 = 75.1 %). The re-encoded media:
+`docs/media/demo-walk.gif` 4.75 MB (960 × 480, 90 frames), `demo-walk-single.gif` 1.82 MB,
+`demo-walk.mp4` 0.71 MB, `demo-walk-poster.png` 0.38 MB; the three MotionBricks GIFs and MP4s are
+byte-identical to the T-001272 encode (4.76 / 4.84 / 4.34 MB and 1.69 / 2.60 / 1.05 MB).
+
 ## MotionBricks demo GIFs
 
 The three MotionBricks-generated clips in
@@ -556,6 +570,30 @@ parkour 0.161–1.104, pose_puppet −0.052–0.929 m. Still open: parkour 3.7 c
 forearm-through-thigh and vault-box squeeze) and moving_chair 1.45 cm on the hand-on-lap squeeze
 (4.5 mm over the 1 cm target); the fine mesh's raw body and prop sample counts are 14× T-001271's
 by particle count.
+
+**Joint, palm and pelvis proxies: measured, then rejected (T-001273).** The review's first priority was more body-collision proxies: a wrist between hand and forearm, a palm / back-of-hand capsule, an elbow overlap, a knee overlap and a pelvis capsule between the hips and the thighs. The rig now measures all nine of them from the character's own mesh at rest (dominant-weight vertices around each proxy's own axis) and reports the numbers, but **none of them is created as a collider**: each one broke the T-001272 acceptance numbers, and the calibrated rig is kept. The measurements (humanis-default):
+
+| Proxy (L/R) | Axis (bone-length fractions) | Measured radius | Vertices | Span |
+| --- | --- | ---: | ---: | ---: |
+| elbow | elbow joint (LowerArm), 0.15 of the upper arm either side and 0.15 of the forearm | 0.065 m | 56 | 0.066 m |
+| wrist | wrist joint (Hand), 0.15 of the forearm and 0.15 of the hand | 0.066 m | 93 | 0.042 m |
+| palm | knuckle bar IndexProximal → LittleProximal (the four finger-proximal bones' vertices) | 0.039 m | 176 | 0.050 m |
+| knee | knee joint (LowerLeg), 0.15 of the thigh and 0.15 of the shin | 0.058 m | 84 | 0.114 m |
+| pelvis | Hips bone → crotch (0.14 of the thigh below the hip-joint midpoint), radius over the Hips-dominant vertices within half a hip-joint separation of the midline | 0.164 m | 105 | 0.091 m |
+
+Measurements against the T-001272 numbers (humanis-default only, `-vcEvery 1000`, `-job-worker-count 1`, the same job-worker count as the committed renders; probe logs `r7-*`):
+
+- **pelvis 0.164 m** is the measured pelvis depth (the Hips-dominant mesh is 0.09–0.21 m from the midline), but it engulfs the lap/floor wedge in pose_puppet, where the clip sinks the body ~0.4 m into the floor: drape lap contact 37.19 → 6.31 % and floor contact 59.67 → 39.69 %, 1 190 surface samples on the pelvis capsule alone. A smaller pelvis capsule cannot be sized without losing the coverage: the crotch midline is already inside the 0.095 m hips capsule's bottom cap; the hip sides are the thigh capsules'.
+- **wrist 0.066 m** and **elbow 0.065 m** are the sleeve radii. The effective collision radius of the R6 forearm capsule is already 0.068 m (radius 0.032 + 0.036 contact offset), so the capsules add no collision coverage, but the mesh-surface metric (which measures against the capsule *radius*, not the effective surface) counts the sleeve: moving_chair 1 045 → 7 059 surface samples and 52 → 1 641 deeper than 1 cm, pose_puppet 0 → 1 376, with the worst samples at the wrist (0.0387 m) and palm (0.037 m).
+- **all nine capsules at once:** walk 245 → 270 samples (>1 cm 0 → 58, worst 0.0100 → 0.0201), moving_chair 1 045 → 9 625 (>1 cm 52 → 2 017, worst 0.0145 → 0.0334 rightPalm), parkour 1 906 → 11 117 (>1 cm 555 → 5 007, worst 0.0370 → 0.0899 leftUpperLeg), pose_puppet 0 → 2 241 (>1 cm 0 → 988, worst 0.0633 rightWrist), drape 37.19 / 59.67 → 6.31 / 39.69 %.
+- **without the pelvis (elbow, wrist, palm, knee):** walk 249 / 4, moving_chair 7 059 / 1 641 (worst 0.0387 rightWrist), parkour 5 949 / 2 028 (worst 0.0839 leftUpperLeg), pose_puppet 1 376 / 452 (worst 0.0620 rightWrist, drape 11.09 / 37.93 %).
+- **elbows and knees only:** walk 229 / 4 (worst 0.0108), moving_chair 1 072 / 50 (worst 0.0135 rightHand — at or under the T-001272 numbers), parkour 2 302 / 598 (worst 0.0499 rightElbow, against 1 906 / 555 / 0.0370), pose_puppet 0, drape 37.04 / 59.67 %.
+- **knees only:** walk 229 / 4 (worst 0.0108), moving_chair 1 072 / 50, parkour 1 766 / 626 (worst 0.0416 rightUpperLeg), pose_puppet 0.
+- **none (the kept rig):** walk 245 / 0 / 0.0100, moving_chair 1 045 / 52 / 0.0145, parkour 1 906 / 555 / 0.0370, pose_puppet 0 / 0 / lap 37.19 % / floor 59.67 % — the T-001272 numbers exactly.
+
+Rest-pose coverage of the proxied body vertices (hips, legs, arms, hands and the finger-proximal bones; 2 869 vertices on humanis-default) is 2 155 (75.1 %) with the eleven T-001272 capsules and 2 556 (89.1 %) with the nine extra capsules, so the extra proxies would have covered 14 % more of the mesh; the adjacent-pair overlap check (axis distance minus the two radii, negative = overlapping) stayed negative on every pair in every probe (worst −0.053 m leftForearm/leftWrist with all nine). The rig reports both: `jointProxies` 9 (measured), `jointProxyColliders` 0 (created), `proxyCoverageBefore` / `proxyCoverageAfter`, `proxyAdjacentWorstGapM`.
+
+**Animation → physics synchronisation proof (T-001273).** The per-frame order is the sequence renderer's: the clip pose is applied to the humanoid bones, the skeleton transforms are final, the collider transforms are set from those bones, `Physics.SyncTransforms()` is called, the collider world is updated, the cloth is solved, the frame is measured and then baked and rendered (`syncOrder`). The rig now proves it every frame: after the collider-world update it re-reads the endpoints from the bones and compares what the physics actually holds against the centre the bones give in the same frame — the Unity transform position, the Unity physics shape's `CapsuleCollider.bounds.center` (only current after `Physics.SyncTransforms()`), the Obi collider world's `colliderTransforms[handle].translation` and its `colliderAabbs[handle].center` — and it also compares the Obi copy with the previous frame's bone centre, counting a read-back that still holds the previous frame's centre while the bone moved as a stale read. Result on all four clips (`-job-worker-count 1`): 1 001 / 3 080 / 4 521 / 2 519 collider checks (walk / moving_chair / parkour / pose_puppet), **stale reads 0**, and the largest same-frame difference between a read-back and the bones is **3.0e-8 m (transform), 2.4e-7 m (bounds), 3.0e-8 m (Obi world), 2.4e-7 m (Obi AABB)** — float rounding, not a frame of lag. The largest bone motion of a collider centre between two frames is 0.065 / 0.047 / 0.080 / 0.095 m (frames 14 / 168 / 314 / 52: the skeleton does move a lot per frame, so a one-frame lag would be far larger than these numbers). The code already satisfied the order before this round; the proof fields are `syncOrder`, `syncFrames`, `syncChecks`, `syncMovedChecks`, `syncStaleReads`, `syncMaxColliderToBoneM`, `syncMaxPhysicsBoundsToBoneM`, `syncMaxObiWorldToBoneM`, `syncMaxObiAabbToBoneM` and `syncMaxMoveM`.
 
 **Gravity is applied and acts (T-001269, probe fixed T-001271, sleeping off T-001272).** The solver sets `gravity = (0, −9.81, 0)`
 (`ObiSkirtClothRig.GravityY = -9.81f`; the solver transform is identity so it is world down, and

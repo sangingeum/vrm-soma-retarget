@@ -234,6 +234,16 @@ namespace UnityVisualCheck.Editor
         /// <summary>Height an inactive obstacle's collision box is parked at, metres (far below the floor, out of the broadphase).</summary>
         public const float ObstacleParkedY = -1000f;
 
+        // --- animation -> physics synchronisation proof (T-001273) ---
+        /// <summary>Bone motion of a collider centre between two frames above which the frame counts as a moved check (metres): a stale collider copy would still read the previous frame's centre.</summary>
+        public const float SyncMoveEpsilonM = 0.0005f;
+
+        /// <summary>Distance below which a collider read-back (Unity physics bounds or the Obi collider world) counts as "still the previous frame's centre", metres.</summary>
+        public const float SyncStaleEpsilonM = 0.00001f;
+
+        /// <summary>The order of one clip frame's animation -> physics -> render chain, as reported.</summary>
+        public const string SyncOrderText = "clip pose applied to the humanoid bones -> skeleton transforms final -> collider transforms set from the bones -> Physics.SyncTransforms -> collider world update -> cloth solve -> measurements -> bake and render";
+
         // --- body colliders (capsules along the humanoid bones) ---
         public const float HipsRadiusM = 0.095f;
         public const float UpperLegRadiusM = 0.092f;
@@ -243,11 +253,35 @@ namespace UnityVisualCheck.Editor
         /// <summary>Radius of the two hand capsules, metres: the measured hand mesh radial max at rest is 0.039 m (median 0.024, p95 0.037), so the capsule radius is 0.039 m (0.042 m in T-001271); with the 0.004 m contact offset the effective collision surface is 0.043 m, covering the visible hand.</summary>
         public const float HandRadiusM = 0.039f;
 
-        /// <summary>Length of the hand capsule when the humanoid has no middle-finger proximal bone (wrist to hand end, metres).</summary>
-        public const float HandFallbackLengthM = 0.09f;
+        /// <summary>Length of the hand capsule when the humanoid has no middle-finger proximal bone, as a fraction of the forearm bone length: 0.30 x 0.216 m = 0.065 m on humanis-default, the measured wrist-to-middle-finger length (the T-001272 constant was 0.09 m, an absolute humanis-default length).</summary>
+        public const float HandFallbackLengthFraction = 0.30f;
 
         /// <summary>Fraction of the thigh the upper-leg capsule leaves uncovered at the hip joint (0.12 of 0.36 m = 4.3 cm): the seated thigh must not swallow the waistband ring that is pinned on the Hips bone.</summary>
         public const float UpperLegHeadFraction = 0.12f;
+
+        // --- joint and pelvis proxies (T-001273): sized from the character's own mesh and bone lengths ---
+        /// <summary>Fraction of the adjacent bone length a joint capsule (elbow, wrist, knee) reaches beyond the joint on each side: the span is [joint + (joint - prev) normalised x f x |joint - prev|, joint + (next - joint) normalised x f x |next - joint|].</summary>
+        public const float JointSpanFraction = 0.15f;
+
+        /// <summary>Fraction of a joint capsule's span excluded at each end when the capsule radius is measured from the mesh: the vertices at the span ends belong to the whole limb (its sleeve), not to the joint.</summary>
+        public const float JointSpanEndExclusion = 0.10f;
+
+        /// <summary>Fraction of the thigh length the pelvis capsule reaches below the hip-joint midpoint: on humanis-default 0.041 m (Hips bone to hip-joint midpoint) + 0.14 x 0.359 m thigh = 0.092 m, the measured crotch height below the Hips bone.</summary>
+        public const float PelvisCrotchFraction = 0.14f;
+
+        /// <summary>Half-width of the pelvis measurement band as a fraction of the hip-joint separation: the pelvis capsule radius is the measured radial extent of the Hips-dominant vertices within this band of the midline (the hip sides outside it are the thigh capsules' side).</summary>
+        public const float PelvisBandFraction = 0.5f;
+
+        // Which T-001273 proxy groups are active. Measured round 7: the pelvis capsule (radius
+        // 0.164 m, the measured pelvis depth) cannot be sized without engulfing the lap / floor
+        // wedge (pose_puppet drape lap contact 37.19 -> 6.31 %), and the wrist / palm capsules at
+        // their mesh radii inflate the hand base over the R6 hand capsule; only the groups kept
+        // below stay within the T-001272 numbers (see the round report).
+        public const bool ProxyElbows = false;
+        public const bool ProxyWrists = false;
+        public const bool ProxyPalms = false;
+        public const bool ProxyKnees = false;
+        public const bool ProxyPelvis = false;
 
         /// <summary>A waistband vertex carries skin weight on the hips bone (any influence on the Hips bone: the waistband's hips weight is about 0.3 on average, the rest on the skirt chains).</summary>
         public const float WaistbandHipsWeight = 0.01f;
@@ -277,6 +311,9 @@ namespace UnityVisualCheck.Editor
             public float Radius;
             public float HeadFraction;
             public float Thickness;
+            public Func<Vector3> HeadPoint;
+            public Func<Vector3> TailPoint;
+            public bool JointProxy;
             public GameObject Object;
             public CapsuleCollider Capsule;
             public ObiCollider Collider;
@@ -420,24 +457,28 @@ namespace UnityVisualCheck.Editor
         private double _waistbandSumDisplacement;
         private long _waistbandDisplacementSamples;
 
-        // --- arm-end (hand and forearm) per-frame surface measurement ---
-        private static readonly string[] ArmLimbNames = { "leftHand", "rightHand", "leftForearm", "rightForearm" };
+        // --- arm-end per-frame surface measurement ---
+        // The four T-001272 arm-end capsules keep their own limb index (leftHand, rightHand,
+        // leftForearm, rightForearm), so their frames, samples, depths and runs stay comparable
+        // with the earlier rounds; the six T-001273 arm-end proxies (wrist, palm, elbow on each
+        // side) are six more limb indices, and the arm-end aggregate covers all ten.
+        private const int ArmLimbCount = 10;
+        private static readonly string[] ArmLimbNames = { "leftHand", "rightHand", "leftForearm", "rightForearm", "leftWrist", "rightWrist", "leftPalm", "rightPalm", "leftElbow", "rightElbow" };
         private int[] _armLimbOfCollider = new int[0];
-        private readonly int[] _armLimbCollider = { -1, -1, -1, -1 };
-        private readonly int[] _armLimbFrames = new int[4];
-        private readonly long[] _armLimbSamples = new long[4];
-        private readonly float[] _armLimbMaxDepth = new float[4];
-        private readonly int[] _armLimbMaxDepthFrame = { -1, -1, -1, -1 };
-        private readonly int[] _armLimbRuns = new int[4];
-        private readonly int[] _armLimbLongestRunFrames = new int[4];
-        private readonly int[] _armLimbLongestRunFirstFrame = { -1, -1, -1, -1 };
-        private readonly int[] _armLimbLongestRunLastFrame = { -1, -1, -1, -1 };
-        private readonly long[] _armLimbLongestRunSamples = new long[4];
-        private readonly float[] _armLimbLongestRunMaxDepth = new float[4];
-        private readonly int[] _armLimbCurrentRunFrames = new int[4];
-        private readonly int[] _armLimbCurrentRunFirstFrame = { -1, -1, -1, -1 };
-        private readonly long[] _armLimbCurrentRunSamples = new long[4];
-        private readonly float[] _armLimbCurrentRunMaxDepth = new float[4];
+        private readonly int[] _armLimbFrames = new int[ArmLimbCount];
+        private readonly long[] _armLimbSamples = new long[ArmLimbCount];
+        private readonly float[] _armLimbMaxDepth = new float[ArmLimbCount];
+        private readonly int[] _armLimbMaxDepthFrame = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        private readonly int[] _armLimbRuns = new int[ArmLimbCount];
+        private readonly int[] _armLimbLongestRunFrames = new int[ArmLimbCount];
+        private readonly int[] _armLimbLongestRunFirstFrame = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        private readonly int[] _armLimbLongestRunLastFrame = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        private readonly long[] _armLimbLongestRunSamples = new long[ArmLimbCount];
+        private readonly float[] _armLimbLongestRunMaxDepth = new float[ArmLimbCount];
+        private readonly int[] _armLimbCurrentRunFrames = new int[ArmLimbCount];
+        private readonly int[] _armLimbCurrentRunFirstFrame = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        private readonly long[] _armLimbCurrentRunSamples = new long[ArmLimbCount];
+        private readonly float[] _armLimbCurrentRunMaxDepth = new float[ArmLimbCount];
         private long _surfaceArmOverlapSamples;
         private int _surfaceArmOverlapFrames;
         private int _surfaceArmOverlapFirstFrame = -1;
@@ -493,8 +534,8 @@ namespace UnityVisualCheck.Editor
             public int FreeSamples;
             public float MaxDepth;
             public int DeepestLimb;
-            public int[] LimbSamples = new int[4];
-            public float[] LimbMaxDepth = new float[4];
+            public int[] LimbSamples = new int[ArmLimbCount];
+            public float[] LimbMaxDepth = new float[ArmLimbCount];
             public int DeepestSample = -1;
             public bool DeepestPinned;
             public float DeepestVertexMinAxis;
@@ -521,6 +562,21 @@ namespace UnityVisualCheck.Editor
             public float HeadFraction;
             public string Profile;
         }
+
+        /// <summary>One T-001273 joint, palm or pelvis proxy: its name, the measured rest-pose radius and the numbers that produced it (for the report).</summary>
+        private sealed class JointProxy
+        {
+            public string Name;
+            public string Axis;
+            public float Radius;
+            public int Vertices;
+            public float RadialMedian;
+            public float RadialP95;
+            public float RadialMax;
+            public float SpanM;
+            public bool Created;
+        }
+
         private readonly List<BodyCollider> _colliders = new List<BodyCollider>();
         private readonly List<int> _lapColliders = new List<int>();
         private readonly List<ObstacleCollider> _obstacles = new List<ObstacleCollider>();
@@ -577,6 +633,39 @@ namespace UnityVisualCheck.Editor
         private int _worstFreeHandOverlapParticle = -1;
         private string _worstFreeHandOverlapHand = string.Empty;
         private GravityProbeResult _gravityProbe;
+
+        // --- T-001273: joint and pelvis proxies, their radius measurements and coverage ---
+        private Vector3[] _restWorldVertices;
+        private int[] _restDominantBone;
+        private readonly List<JointProxy> _jointProxies = new List<JointProxy>();
+        private int _proxyCoverageVertices;
+        private int _proxyCoverageBefore;
+        private int _proxyCoverageAfter;
+        private string _proxyCoverageByBone = string.Empty;
+        private float[] _proxyAdjacentWorstGap = new float[0];
+        private int _proxyAdjacentChecked;
+        private int _baseColliderCount;
+        private float _proxyMaxAdjacentGap = float.NegativeInfinity;
+        private int _proxyMaxAdjacentGapFrame = -1;
+        private string _proxyMaxAdjacentGapPair = string.Empty;
+
+        // --- T-001273: animation -> physics synchronisation proof ---
+        private int _syncFrames;
+        private int _syncChecks;
+        private int _syncMovedChecks;
+        private int _syncStaleReads;
+        private float _syncMaxColliderToBone;
+        private int _syncMaxColliderToBoneFrame = -1;
+        private float _syncMaxPhysicsBoundsToBone;
+        private int _syncMaxPhysicsBoundsToBoneFrame = -1;
+        private float _syncMaxObiWorldToBone;
+        private int _syncMaxObiWorldToBoneFrame = -1;
+        private float _syncMaxObiAabbToBone;
+        private int _syncMaxObiAabbToBoneFrame = -1;
+        private float _syncMaxMove;
+        private int _syncMaxMoveFrame = -1;
+        private Vector3[] _syncPrevCentre;
+        private bool _syncPrevValid;
 
         private readonly Matrix4x4[] _boneDeform;
         private readonly List<float> _displacements = new List<float>();
@@ -933,16 +1022,17 @@ namespace UnityVisualCheck.Editor
             AddCollider("rightForearm", humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), humanoid.GetBoneTransform(HumanBodyBones.RightHand), ForearmRadiusM, 0f, null, 0f, ForearmColliderThicknessM);
             AddHandCollider("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandCollider("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
+            _baseColliderCount = _colliders.Count;
+            AddJointProxies(humanoid);
             _overlapsByCollider = new int[_colliders.Count];
             _armLimbOfCollider = new int[_colliders.Count];
+            _syncPrevCentre = new Vector3[_colliders.Count];
             for (var c = 0; c < _colliders.Count; c++)
             {
                 _armLimbOfCollider[c] = Array.IndexOf(ArmLimbNames, _colliders[c].Name);
-                if (_armLimbOfCollider[c] >= 0)
-                {
-                    _armLimbCollider[_armLimbOfCollider[c]] = c;
-                }
             }
+
+            MeasureProxyCoverage(humanoid);
 
             BuildSurfaceSamples();
             Console.WriteLine(string.Format(
@@ -1111,7 +1201,374 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
-            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLengthM : 0f, HandColliderThicknessM);
+            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLength(wrist, forearm) : 0f, HandColliderThicknessM);
+        }
+
+        /// <summary>Hand capsule length when the humanoid has no middle-finger proximal bone: HandFallbackLengthFraction x the forearm bone length (0 when the forearm bone is missing too).</summary>
+        private static float HandFallbackLength(Transform wrist, Transform forearm)
+        {
+            return wrist != null && forearm != null
+                ? HandFallbackLengthFraction * Vector3.Distance(wrist.position, forearm.position)
+                : 0f;
+        }
+
+        // --- T-001273 joint, palm and pelvis proxies ---
+        /// <summary>Direction from one point to another, or the fallback when they coincide.</summary>
+        private static Vector3 SafeDirection(Vector3 from, Vector3 to, Vector3 fallback)
+        {
+            var d = to - from;
+            return d.sqrMagnitude > 1e-10f ? d.normalized : fallback;
+        }
+
+        /// <summary>Head of a joint capsule: JointSpanFraction of the previous bone's length back from the joint along that bone.</summary>
+        private static Vector3 JointSpanHead(Transform joint, Transform prev)
+        {
+            var head = joint.position;
+            var back = prev.position;
+            return head + SafeDirection(head, back, Vector3.up) * (JointSpanFraction * Vector3.Distance(head, back));
+        }
+
+        /// <summary>Tail of a joint capsule: JointSpanFraction of the next bone's length forward from the joint along that bone.</summary>
+        private static Vector3 JointSpanTail(Transform joint, Func<Vector3> next)
+        {
+            var head = joint.position;
+            var end = next();
+            return head + SafeDirection(head, end, Vector3.up) * (JointSpanFraction * Vector3.Distance(head, end));
+        }
+
+        /// <summary>Tail of the pelvis capsule: PelvisCrotchFraction x the thigh length below the hip-joint midpoint (the crotch).</summary>
+        private static Vector3 PelvisTail(Transform hips, Transform leftUpperLeg, Transform rightUpperLeg, Transform leftLowerLeg)
+        {
+            var hipMid = (leftUpperLeg.position + rightUpperLeg.position) * 0.5f;
+            var thighLength = leftLowerLeg != null ? Vector3.Distance(leftUpperLeg.position, leftLowerLeg.position) : 0f;
+            var down = hips != null && (hipMid - hips.position).sqrMagnitude > 1e-10f ? (hipMid - hips.position).normalized : Vector3.down;
+            return hipMid + down * (PelvisCrotchFraction * thighLength);
+        }
+
+        /// <summary>
+        /// T-001273 joint, palm and pelvis proxies: a wrist, palm (knuckle bar) and elbow capsule on
+        /// each arm, a knee capsule on each leg and one pelvis capsule between the Hips bone and the
+        /// crotch. Every axis is built from bone transforms and bone-length fractions and every
+        /// radius is measured from the character's own mesh at rest (dominant-weight vertices around
+        /// the capsule's own axis), so the set follows the character's proportions; each capsule is
+        /// longer than the gap between its neighbours, so adjacent proxies overlap.
+        /// </summary>
+        private void AddJointProxies(Humanoid humanoid)
+        {
+            var hips = humanoid.GetBoneTransform(HumanBodyBones.Hips);
+            var leftUpperLeg = humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var rightUpperLeg = humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var leftLowerLeg = humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var rightLowerLeg = humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            var leftFoot = humanoid.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rightFoot = humanoid.GetBoneTransform(HumanBodyBones.RightFoot);
+            var leftUpperArm = humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var rightUpperArm = humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var leftLowerArm = humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var rightLowerArm = humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var leftHand = humanoid.GetBoneTransform(HumanBodyBones.LeftHand);
+            var rightHand = humanoid.GetBoneTransform(HumanBodyBones.RightHand);
+            var leftMiddle = humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            var rightMiddle = humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            var leftIndex = humanoid.GetBoneTransform(HumanBodyBones.LeftIndexProximal);
+            var rightIndex = humanoid.GetBoneTransform(HumanBodyBones.RightIndexProximal);
+            var leftRing = humanoid.GetBoneTransform(HumanBodyBones.LeftRingProximal);
+            var rightRing = humanoid.GetBoneTransform(HumanBodyBones.RightRingProximal);
+            var leftLittle = humanoid.GetBoneTransform(HumanBodyBones.LeftLittleProximal);
+            var rightLittle = humanoid.GetBoneTransform(HumanBodyBones.RightLittleProximal);
+
+            // Arms: the elbow spans the elbow joint 0.15 of the upper arm and 0.15 of the forearm
+            // either side; the wrist spans the wrist joint 0.15 of the forearm and 0.15 of the hand
+            // either side (the hand's end is its measured wrist-to-middle-finger length).
+            AddJointCollider("leftElbow", leftLowerArm, leftUpperArm, () => leftHand.position, new[] { leftUpperArm, leftLowerArm },
+                "elbow joint (LowerArm), 0.15 of the upper arm before and 0.15 of the forearm after it", ProxyElbows);
+            AddJointCollider("rightElbow", rightLowerArm, rightUpperArm, () => rightHand.position, new[] { rightUpperArm, rightLowerArm },
+                "elbow joint (LowerArm), 0.15 of the upper arm before and 0.15 of the forearm after it", ProxyElbows);
+            AddJointCollider("leftWrist", leftHand, leftLowerArm, HandEndPoint(leftHand, leftMiddle, leftLowerArm), new[] { leftLowerArm, leftHand },
+                "wrist joint (Hand), 0.15 of the forearm before and 0.15 of the hand after it", ProxyWrists);
+            AddJointCollider("rightWrist", rightHand, rightLowerArm, HandEndPoint(rightHand, rightMiddle, rightLowerArm), new[] { rightLowerArm, rightHand },
+                "wrist joint (Hand), 0.15 of the forearm before and 0.15 of the hand after it", ProxyWrists);
+            AddPalmCollider("leftPalm", leftIndex, leftMiddle, leftRing, leftLittle, leftHand, ProxyPalms);
+            AddPalmCollider("rightPalm", rightIndex, rightMiddle, rightRing, rightLittle, rightHand, ProxyPalms);
+
+            // Legs: the knee spans the knee joint 0.15 of the thigh above and 0.15 of the shin below.
+            AddJointCollider("leftKnee", leftLowerLeg, leftUpperLeg, () => leftFoot.position, new[] { leftUpperLeg, leftLowerLeg },
+                "knee joint (LowerLeg), 0.15 of the thigh before and 0.15 of the shin after it", ProxyKnees);
+            AddJointCollider("rightKnee", rightLowerLeg, rightUpperLeg, () => rightFoot.position, new[] { rightUpperLeg, rightLowerLeg },
+                "knee joint (LowerLeg), 0.15 of the thigh before and 0.15 of the shin after it", ProxyKnees);
+
+            if (ProxyPelvis)
+            {
+                AddPelvisCollider(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg, true);
+            }
+            else
+            {
+                AddPelvisCollider(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg, false);
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH joint proxies: {0} measured, {1} created as capsules ({2})",
+                _jointProxies.Count,
+                JointProxyCreatedText(),
+                ProxyRadiiText()));
+        }
+
+        /// <summary>The hand's end point for the wrist capsule: the middle-finger proximal bone, else the measured hand length along the forearm.</summary>
+        private static Func<Vector3> HandEndPoint(Transform hand, Transform middle, Transform forearm)
+        {
+            if (middle != null)
+            {
+                return () => middle.position;
+            }
+
+            return () =>
+            {
+                var direction = forearm != null ? SafeDirection(forearm.position, hand.position, hand.up) : hand.up;
+                return hand.position + direction * HandFallbackLength(hand, forearm);
+            };
+        }
+
+        /// <summary>Adds one joint-span capsule (elbow, wrist or knee) with a mesh-measured radius.</summary>
+        private void AddJointCollider(string name, Transform joint, Transform prev, Func<Vector3> next, Transform[] measureBones, string axis, bool create)
+        {
+            if (joint == null || prev == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider " + name + " skipped: the humanoid bone was not found");
+                return;
+            }
+
+            var head = JointSpanHead(joint, prev);
+            var tail = JointSpanTail(joint, next);
+            var radius = MeasureProxyRadius(name, measureBones, head, tail, JointSpanEndExclusion, 1f - JointSpanEndExclusion, null,
+                out var vertices, out var median, out var p95);
+            if (radius <= 0f)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider " + name + " skipped: no mesh vertices near the joint to measure");
+                return;
+            }
+
+            if (create)
+            {
+                AddPointCollider(name, joint, () => JointSpanHead(joint, prev), () => JointSpanTail(joint, next), radius, ColliderThicknessM);
+            }
+
+            RecordJointProxy(name, axis, radius, vertices, median, p95, Vector3.Distance(head, tail), create);
+        }
+
+        /// <summary>Adds the palm (knuckle bar) capsule across the four finger-proximal bones, with a mesh-measured radius.</summary>
+        private void AddPalmCollider(string name, Transform index, Transform middle, Transform ring, Transform little, Transform hand, bool create)
+        {
+            if (index == null || little == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider " + name + " skipped: the humanoid finger bones were not found");
+                return;
+            }
+
+            var head = index.position;
+            var tail = little.position;
+            var radius = MeasureProxyRadius(name, new[] { index, middle, ring, little }, head, tail, -9f, 9f, null,
+                out var vertices, out var median, out var p95);
+            if (radius <= 0f)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider " + name + " skipped: no finger mesh vertices to measure");
+                return;
+            }
+
+            if (create)
+            {
+                AddPointCollider(name, hand, () => index.position, () => little.position, radius, ColliderThicknessM);
+            }
+
+            RecordJointProxy(name, "knuckle bar across the palm: IndexProximal to LittleProximal (the four proximal finger bones' vertices)", radius, vertices, median, p95, Vector3.Distance(head, tail), create);
+        }
+
+        /// <summary>Adds the pelvis capsule: from the Hips bone down to the crotch, radius measured over the central band of the pelvis mesh.</summary>
+        private void AddPelvisCollider(Transform hips, Transform leftUpperLeg, Transform rightUpperLeg, Transform leftLowerLeg, bool create)
+        {
+            if (hips == null || leftUpperLeg == null || rightUpperLeg == null || leftLowerLeg == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider pelvis skipped: the humanoid pelvis bones were not found");
+                return;
+            }
+
+            var head = hips.position;
+            var tail = PelvisTail(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg);
+            var hipMid = (leftUpperLeg.position + rightUpperLeg.position) * 0.5f;
+            var lateral = SafeDirection(rightUpperLeg.position, leftUpperLeg.position, Vector3.right);
+            var band = PelvisBandFraction * Vector3.Distance(leftUpperLeg.position, rightUpperLeg.position) * 0.5f;
+            Func<Vector3, bool> filter = p => Mathf.Abs(Vector3.Dot(p - hipMid, lateral)) <= band;
+            var radius = MeasureProxyRadius("pelvis", new[] { hips }, head, tail, 0f, 1f, filter,
+                out var vertices, out var median, out var p95);
+            if (radius <= 0f)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider pelvis skipped: no Hips mesh vertices in the pelvis band");
+                return;
+            }
+
+            if (create)
+            {
+                AddPointCollider("pelvis", hips, () => hips.position, () => PelvisTail(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg), radius, ColliderThicknessM);
+            }
+
+            RecordJointProxy("pelvis", "Hips bone to the crotch (0.14 of the thigh length below the hip-joint midpoint); radius over the Hips-dominant vertices within half a hip-joint separation of the midline", radius, vertices, median, p95, Vector3.Distance(head, tail), create);
+        }
+
+        private void RecordJointProxy(string name, string axis, float radius, int vertices, float median, float p95, float span, bool created)
+        {
+            _jointProxies.Add(new JointProxy
+            {
+                Name = name,
+                Axis = axis,
+                Radius = radius,
+                Vertices = vertices,
+                RadialMedian = median,
+                RadialP95 = p95,
+                RadialMax = radius,
+                SpanM = span,
+                Created = created,
+            });
+        }
+
+        /// <summary>Names of the T-001273 proxies that are active capsules (e.g. "elbows, knees") and their count.</summary>
+        private string JointProxyCreatedText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _jointProxies.Count; i++)
+            {
+                if (_jointProxies[i].Created)
+                {
+                    parts.Add(_jointProxies[i].Name);
+                }
+            }
+
+            return parts.Count + (parts.Count > 0 ? " (" + string.Join(", ", parts) + ")" : string.Empty);
+        }
+
+        /// <summary>Number of the measured T-001273 proxies that are created as capsules.</summary>
+        private int JointProxyCreatedCount()
+        {
+            var count = 0;
+            for (var i = 0; i < _jointProxies.Count; i++)
+            {
+                if (_jointProxies[i].Created)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Measured radial extent of the character's mesh around one proxy axis at rest: the
+        /// distance to the segment a-b of the dominant-weight vertices of the given bones (optionally
+        /// filtered) whose projection t along a -> b lies in [tMin, tMax]. Returns the maximum (the
+        /// radius the proxy takes) and reports the vertex count, median and p95.
+        /// </summary>
+        private float MeasureProxyRadius(string label, Transform[] bones, Vector3 a, Vector3 b, float tMin, float tMax, Func<Vector3, bool> filter, out int count, out float median, out float p95)
+        {
+            count = 0;
+            median = 0f;
+            p95 = 0f;
+            if (_restWorldVertices == null || _restDominantBone == null)
+            {
+                return 0f;
+            }
+
+            var ab = b - a;
+            var lengthSq = ab.sqrMagnitude;
+            if (lengthSq < 1e-12f)
+            {
+                return 0f;
+            }
+
+            var indices = new List<int>();
+            for (var i = 0; i < bones.Length; i++)
+            {
+                if (bones[i] == null)
+                {
+                    continue;
+                }
+
+                var index = Array.IndexOf(_skinBones, bones[i]);
+                if (index >= 0 && !indices.Contains(index))
+                {
+                    indices.Add(index);
+                }
+            }
+
+            var values = new List<float>();
+            for (var v = 0; v < _restWorldVertices.Length; v++)
+            {
+                if (!indices.Contains(_restDominantBone[v]))
+                {
+                    continue;
+                }
+
+                var p = _restWorldVertices[v];
+                if (filter != null && !filter(p))
+                {
+                    continue;
+                }
+
+                var t = Vector3.Dot(p - a, ab) / lengthSq;
+                if (t < tMin || t > tMax)
+                {
+                    continue;
+                }
+
+                values.Add(DistanceToSegment(p, a, b));
+            }
+
+            if (values.Count == 0)
+            {
+                return 0f;
+            }
+
+            values.Sort();
+            count = values.Count;
+            median = values[values.Count / 2];
+            p95 = values[Mathf.Clamp(Mathf.CeilToInt(0.95f * values.Count) - 1, 0, values.Count - 1)];
+            var max = values[values.Count - 1];
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH proxy measure {0}: {1} vertices, radial median {2:0.000} p95 {3:0.000} max {4:0.000} m",
+                label, count, median, p95, max));
+            return max;
+        }
+
+        /// <summary>Adds a capsule whose world endpoints are computed by delegates every frame (a joint-span, palm or pelvis proxy).</summary>
+        private void AddPointCollider(string name, Transform anchor, Func<Vector3> headPoint, Func<Vector3> tailPoint, float radius, float thickness)
+        {
+            var go = new GameObject("SkirtCollider_" + name);
+            go.transform.SetParent(_solverGo.transform, false);
+            var capsule = go.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.radius = radius;
+            capsule.height = 2f * radius;
+            capsule.isTrigger = false;
+            var collider = go.AddComponent<ObiCollider>();
+            if (thickness > 0f)
+            {
+                collider.Thickness = thickness;
+            }
+
+            var handle = collider.Handle;
+            collider.ForceUpdate();
+            _colliders.Add(new BodyCollider
+            {
+                Name = name,
+                Head = anchor,
+                Radius = radius,
+                Thickness = thickness,
+                HeadPoint = headPoint,
+                TailPoint = tailPoint,
+                JointProxy = true,
+                Object = go,
+                Capsule = capsule,
+                Collider = collider,
+            });
         }
 
         private void AddHandProbe(string name, Transform wrist, Transform end, Transform forearm)
@@ -1152,7 +1609,7 @@ namespace UnityVisualCheck.Editor
                         direction = probe.Wrist.up;
                     }
 
-                    tail = head + direction.normalized * HandFallbackLengthM;
+                    tail = head + direction.normalized * HandFallbackLength(probe.Wrist, probe.Forearm);
                 }
 
                 probe.HeadWorld = head;
@@ -1444,28 +1901,7 @@ namespace UnityVisualCheck.Editor
             for (var i = 0; i < _colliders.Count; i++)
             {
                 var c = _colliders[i];
-                var head = c.Head.position;
-                Vector3 tail;
-                if (c.Tail != null)
-                {
-                    tail = c.Tail.position;
-                }
-                else
-                {
-                    var fallbackDirection = c.TailDirection != null ? head - c.TailDirection.position : c.Head.up;
-                    if (fallbackDirection.sqrMagnitude < 1e-10f)
-                    {
-                        fallbackDirection = c.Head.up;
-                    }
-
-                    tail = head + fallbackDirection.normalized * c.FixedTailLength;
-                }
-
-                if (c.HeadFraction > 0f)
-                {
-                    head = Vector3.Lerp(head, tail, c.HeadFraction);
-                }
-
+                ResolveColliderEndpoints(c, out var head, out var tail);
                 var direction = tail - head;
                 var length = direction.magnitude;
                 c.HeadWorld = head;
@@ -1485,11 +1921,163 @@ namespace UnityVisualCheck.Editor
             // creation pose, centred on the origin) unless the transform changes are synced to
             // physics first: without this the collider AABBs never follow the bones and the
             // broadphase finds no contacts at all.
+            //
+            // T-001273 animation -> physics order, every frame: the clip pose has been applied to
+            // the humanoid bones (Harness.ApplyFrame), the skeleton transforms are final, this loop
+            // sets every collider transform from those bones, Physics.SyncTransforms() syncs the
+            // Unity physics shapes (CapsuleCollider.bounds, which the Obi shape tracker reads),
+            // the collider world update copies the shapes and transforms into the buffers the
+            // solver reads, and only then does Step() start the solve. MeasureColliderSync re-reads
+            // all three copies after the update and proves they hold this frame's bones.
             Physics.SyncTransforms();
 
             var colliderWorld = ObiColliderWorld.GetInstance();
             colliderWorld.SetDirty();
             colliderWorld.UpdateWorld(StepSeconds);
+
+            MeasureColliderSync(frame, colliderWorld);
+        }
+
+        /// <summary>
+        /// World endpoints of one body capsule for the current pose: the bone positions for a bone
+        /// segment (with the upper-leg head fraction), or the explicit delegates of a T-001273
+        /// joint-span, palm (knuckle bar) or pelvis proxy. UpdateColliders places the capsule from
+        /// these endpoints and the synchronisation proof re-reads them from the bones after the
+        /// collider world update.
+        /// </summary>
+        private static void ResolveColliderEndpoints(BodyCollider c, out Vector3 head, out Vector3 tail)
+        {
+            if (c.HeadPoint != null)
+            {
+                head = c.HeadPoint();
+            }
+            else
+            {
+                head = c.Head.position;
+            }
+
+            if (c.TailPoint != null)
+            {
+                tail = c.TailPoint();
+            }
+            else if (c.Tail != null)
+            {
+                tail = c.Tail.position;
+            }
+            else
+            {
+                var fallbackDirection = c.TailDirection != null ? head - c.TailDirection.position : c.Head.up;
+                if (fallbackDirection.sqrMagnitude < 1e-10f)
+                {
+                    fallbackDirection = c.Head.up;
+                }
+
+                tail = head + fallbackDirection.normalized * c.FixedTailLength;
+            }
+
+            if (c.HeadFraction > 0f)
+            {
+                head = Vector3.Lerp(head, tail, c.HeadFraction);
+            }
+        }
+
+        /// <summary>
+        /// The animation -> physics synchronisation proof (T-001273): after the collider world
+        /// update, re-reads the endpoints from the bones and compares the capsule's three copies -
+        /// its Unity transform, its Unity physics shape (CapsuleCollider.bounds, which only holds
+        /// this frame's pose when Physics.SyncTransforms() has run) and the Obi collider world's
+        /// copy (colliderTransforms / colliderAabbs, the data the solver reads) - against the
+        /// centre the bones give in this same frame. It also compares against the previous frame's
+        /// bone centre: a read-back that equals the previous frame while the bone moved is counted
+        /// as a stale read (expect 0 on every clip).
+        /// </summary>
+        private void MeasureColliderSync(int frame, ObiColliderWorld world)
+        {
+            _syncFrames++;
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                var c = _colliders[i];
+                if (c.Object == null || c.Capsule == null || c.Collider == null)
+                {
+                    continue;
+                }
+
+                ResolveColliderEndpoints(c, out var head, out var tail);
+                if (Vector3.Distance(head, tail) < 1e-5f)
+                {
+                    continue;
+                }
+
+                var centre = (head + tail) * 0.5f;
+                _syncChecks++;
+
+                var transformCentre = c.Object.transform.position;
+                var dTransform = Vector3.Distance(transformCentre, centre);
+                if (dTransform > _syncMaxColliderToBone)
+                {
+                    _syncMaxColliderToBone = dTransform;
+                    _syncMaxColliderToBoneFrame = frame;
+                }
+
+                var boundsCentre = c.Capsule.bounds.center;
+                var dBounds = Vector3.Distance(boundsCentre, centre);
+                if (dBounds > _syncMaxPhysicsBoundsToBone)
+                {
+                    _syncMaxPhysicsBoundsToBone = dBounds;
+                    _syncMaxPhysicsBoundsToBoneFrame = frame;
+                }
+
+                var handle = c.Collider.Handle;
+                var obiCentre = Vector3.zero;
+                var obiAabbCentre = Vector3.zero;
+                if (handle != null && handle.index >= 0 && world.colliderTransforms != null && world.colliderAabbs != null)
+                {
+                    var translation = world.colliderTransforms[handle.index].translation;
+                    obiCentre = new Vector3(translation.x, translation.y, translation.z);
+                    var aabb = world.colliderAabbs[handle.index].center;
+                    obiAabbCentre = new Vector3(aabb.x, aabb.y, aabb.z);
+                    var dObi = Vector3.Distance(obiCentre, centre);
+                    if (dObi > _syncMaxObiWorldToBone)
+                    {
+                        _syncMaxObiWorldToBone = dObi;
+                        _syncMaxObiWorldToBoneFrame = frame;
+                    }
+
+                    var dAabb = Vector3.Distance(obiAabbCentre, centre);
+                    if (dAabb > _syncMaxObiAabbToBone)
+                    {
+                        _syncMaxObiAabbToBone = dAabb;
+                        _syncMaxObiAabbToBoneFrame = frame;
+                    }
+                }
+
+                if (_syncPrevValid)
+                {
+                    var previous = _syncPrevCentre[i];
+                    var boneMove = Vector3.Distance(centre, previous);
+                    if (boneMove > SyncMoveEpsilonM)
+                    {
+                        _syncMovedChecks++;
+                        if (boneMove > _syncMaxMove)
+                        {
+                            _syncMaxMove = boneMove;
+                            _syncMaxMoveFrame = frame;
+                        }
+
+                        // A stale copy would still hold the previous frame's bone centre while
+                        // the bone itself has moved: count it.
+                        if (Vector3.Distance(obiCentre, previous) < SyncStaleEpsilonM
+                            || Vector3.Distance(boundsCentre, previous) < SyncStaleEpsilonM)
+                        {
+                            _syncStaleReads++;
+                        }
+                    }
+                }
+
+                _syncPrevCentre[i] = centre;
+            }
+
+            _syncPrevValid = true;
         }
 
         private void InitialiseParticles()
@@ -1916,6 +2504,7 @@ namespace UnityVisualCheck.Editor
             }
 
             MeasureMeshSurface(frame);
+            MeasureAdjacentProxyGaps(frame);
         }
 
         private void CreateWaistbandPin()
@@ -2020,6 +2609,10 @@ namespace UnityVisualCheck.Editor
                 if (w.weight3 > bestWeight) { bestWeight = w.weight3; best = w.boneIndex3; }
                 dominant[v] = best;
             }
+
+            // Kept for the T-001273 joint, palm and pelvis proxy measurement and the coverage check.
+            _restWorldVertices = world;
+            _restDominantBone = dominant;
 
             var hips = humanoid.GetBoneTransform(HumanBodyBones.Hips);
             var spine = humanoid.GetBoneTransform(HumanBodyBones.Spine);
@@ -2129,7 +2722,7 @@ namespace UnityVisualCheck.Editor
                 direction = wrist.up;
             }
 
-            return wrist.position + direction.normalized * HandFallbackLengthM;
+            return wrist.position + direction.normalized * HandFallbackLength(wrist, forearm);
         }
 
         private LimbMeshExtent AddLimbExtent(string name, Transform head, Vector3 tailWorld, bool hasTail, float headFraction, Vector3[] world, int[] dominant, List<float> pool = null)
@@ -2879,11 +3472,17 @@ namespace UnityVisualCheck.Editor
 
             var frameOverlap = false;
             var frameFreeOverlap = false;
-            var frameLimbSamples = new int[4];
-            var frameLimbPinned = new int[4];
-            var frameLimbMaxDepth = new float[4];
-            var frameLimbMaxSample = new int[] { -1, -1, -1, -1 };
-            var frameLimbDeeperThan1cm = new int[4];
+            var frameLimbSamples = new int[ArmLimbCount];
+            var frameLimbPinned = new int[ArmLimbCount];
+            var frameLimbMaxDepth = new float[ArmLimbCount];
+            var frameLimbMaxSample = new int[ArmLimbCount];
+            var frameLimbDeepestCollider = new int[ArmLimbCount];
+            var frameLimbDeeperThan1cm = new int[ArmLimbCount];
+            for (var limb = 0; limb < ArmLimbCount; limb++)
+            {
+                frameLimbMaxSample[limb] = -1;
+                frameLimbDeepestCollider[limb] = -1;
+            }
             var frameSqueezed = 0;
             var frameSqueezedPinned = 0;
             for (var s = 0; s < _surfaceSampleCount; s++)
@@ -2935,6 +3534,7 @@ namespace UnityVisualCheck.Editor
                         {
                             frameLimbMaxDepth[limb] = depth;
                             frameLimbMaxSample[limb] = s;
+                            frameLimbDeepestCollider[limb] = c;
                         }
 
                         if (depth > 0.01f)
@@ -3049,7 +3649,7 @@ namespace UnityVisualCheck.Editor
             var frameArmMaxDepth = 0f;
             var frameArmDeepestLimb = -1;
             var frameArmDeeperThan1cm = false;
-            for (var limb = 0; limb < 4; limb++)
+            for (var limb = 0; limb < ArmLimbCount; limb++)
             {
                 if (frameLimbSamples[limb] > 0)
                 {
@@ -3105,11 +3705,12 @@ namespace UnityVisualCheck.Editor
             // offset + particle radius on both sides). A negative gap means no cloth particle
             // sphere can satisfy both colliders at once, so the cloth is squeezed out of the
             // gap and rendered inside one of them.
-            var frameLimbGap = new float[4];
-            var frameLimbGapCollider = new int[] { -1, -1, -1, -1 };
-            for (var limb = 0; limb < 4; limb++)
+            var frameLimbGap = new float[ArmLimbCount];
+            var frameLimbGapCollider = new int[ArmLimbCount];
+            for (var limb = 0; limb < ArmLimbCount; limb++)
             {
                 frameLimbGap[limb] = float.PositiveInfinity;
+                frameLimbGapCollider[limb] = -1;
             }
 
             for (var c = 0; c < _colliders.Count; c++)
@@ -3159,7 +3760,7 @@ namespace UnityVisualCheck.Editor
             var frameMinGap = float.PositiveInfinity;
             var frameGapLimb = -1;
             var frameGapCollider = -1;
-            for (var limb = 0; limb < 4; limb++)
+            for (var limb = 0; limb < ArmLimbCount; limb++)
             {
                 if (frameLimbSamples[limb] > 0 && frameLimbGap[limb] < frameMinGap)
                 {
@@ -3171,7 +3772,7 @@ namespace UnityVisualCheck.Editor
 
             if (frameGapLimb < 0)
             {
-                for (var limb = 0; limb < 4; limb++)
+                for (var limb = 0; limb < ArmLimbCount; limb++)
                 {
                     if (frameLimbGap[limb] < frameMinGap)
                     {
@@ -3182,7 +3783,7 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            for (var limb = 0; limb < 4; limb++)
+            for (var limb = 0; limb < ArmLimbCount; limb++)
             {
                 if (frameLimbDeeperThan1cm[limb] > 0)
                 {
@@ -3242,7 +3843,7 @@ namespace UnityVisualCheck.Editor
                 var deepestMaxEdge = 0f;
                 if (deepestSample >= 0 && frameArmDeepestLimb >= 0)
                 {
-                    var armIdx = _armLimbCollider[frameArmDeepestLimb];
+                    var armIdx = frameLimbDeepestCollider[frameArmDeepestLimb];
                     var v0 = _skirtDeformed[_surfaceTriV0[deepestSample]];
                     var v1 = _skirtDeformed[_surfaceTriV1[deepestSample]];
                     var v2 = _skirtDeformed[_surfaceTriV2[deepestSample]];
@@ -3276,7 +3877,7 @@ namespace UnityVisualCheck.Editor
                     GapLimb = frameGapLimb,
                     GapCollider = frameGapCollider,
                 };
-                for (var limb = 0; limb < 4; limb++)
+                for (var limb = 0; limb < ArmLimbCount; limb++)
                 {
                     record.LimbSamples[limb] = frameLimbSamples[limb];
                     record.LimbMaxDepth[limb] = frameLimbMaxDepth[limb];
@@ -3316,6 +3917,262 @@ namespace UnityVisualCheck.Editor
             var start = _vertexOffset[vertex];
             var end = _vertexOffset[vertex + 1];
             return end > start ? _vertexParticle[start] : -1;
+        }
+
+        /// <summary>The body-proxy chain (T-001273): neighbouring capsules whose surfaces must overlap so that no gap is left along a limb or through the pelvis.</summary>
+        private static readonly string[][] ProxyAdjacentPairs =
+        {
+            new[] { "hips", "pelvis" },
+            new[] { "pelvis", "leftUpperLeg" },
+            new[] { "pelvis", "rightUpperLeg" },
+            new[] { "leftUpperLeg", "leftKnee" },
+            new[] { "leftKnee", "leftLowerLeg" },
+            new[] { "rightUpperLeg", "rightKnee" },
+            new[] { "rightKnee", "rightLowerLeg" },
+            new[] { "leftUpperArm", "leftElbow" },
+            new[] { "leftElbow", "leftForearm" },
+            new[] { "leftForearm", "leftWrist" },
+            new[] { "leftWrist", "leftHand" },
+            new[] { "leftHand", "leftPalm" },
+            new[] { "rightUpperArm", "rightElbow" },
+            new[] { "rightElbow", "rightForearm" },
+            new[] { "rightForearm", "rightWrist" },
+            new[] { "rightWrist", "rightHand" },
+            new[] { "rightHand", "rightPalm" },
+        };
+
+        /// <summary>Index of the collider with this name, or -1 when the character has none.</summary>
+        private int ColliderIndex(string name)
+        {
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                if (_colliders[i].Name == name)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Adjacent proxy overlap check (T-001273): for every neighbouring pair in the body-proxy
+        /// chain, the distance between the two capsule axes minus the two radii. A negative value
+        /// means the two capsule surfaces overlap; the largest value over all frames and pairs is
+        /// reported - the chain has no gap while it stays below zero.
+        /// </summary>
+        private void MeasureAdjacentProxyGaps(int frame)
+        {
+            if (_proxyAdjacentWorstGap.Length != ProxyAdjacentPairs.Length)
+            {
+                _proxyAdjacentWorstGap = new float[ProxyAdjacentPairs.Length];
+                for (var p = 0; p < _proxyAdjacentWorstGap.Length; p++)
+                {
+                    _proxyAdjacentWorstGap[p] = float.NegativeInfinity;
+                }
+            }
+
+            for (var p = 0; p < ProxyAdjacentPairs.Length; p++)
+            {
+                var a = ColliderIndex(ProxyAdjacentPairs[p][0]);
+                var b = ColliderIndex(ProxyAdjacentPairs[p][1]);
+                if (a < 0 || b < 0)
+                {
+                    continue;
+                }
+
+                var ca = _colliders[a];
+                var cb = _colliders[b];
+                if (ca.Length < 1e-5f || cb.Length < 1e-5f)
+                {
+                    continue;
+                }
+
+                var gap = SegmentSegmentDistance(ca.HeadWorld, ca.TailWorld, cb.HeadWorld, cb.TailWorld) - (ca.Radius + cb.Radius);
+                _proxyAdjacentChecked++;
+                if (gap > _proxyAdjacentWorstGap[p])
+                {
+                    _proxyAdjacentWorstGap[p] = gap;
+                }
+
+                if (gap > _proxyMaxAdjacentGap)
+                {
+                    _proxyMaxAdjacentGap = gap;
+                    _proxyMaxAdjacentGapFrame = frame;
+                    _proxyMaxAdjacentGapPair = ProxyAdjacentPairs[p][0] + "/" + ProxyAdjacentPairs[p][1];
+                }
+            }
+        }
+
+        /// <summary>
+        /// Rest-pose coverage of the character's mesh by the body proxies: for every vertex whose
+        /// dominant bone is one of the proxied body bones (hips, upper and lower legs, upper arms,
+        /// forearms, hands and the four finger-proximal bones of each hand), whether its distance to
+        /// some proxy axis is within that proxy's radius. Reported before (the eleven T-001272
+        /// capsules) and after (with the T-001273 joint, palm and pelvis proxies).
+        /// </summary>
+        private void MeasureProxyCoverage(Humanoid humanoid)
+        {
+            if (_restWorldVertices == null || _restDominantBone == null || humanoid == null)
+            {
+                return;
+            }
+
+            var bones = new List<KeyValuePair<string, Transform>>
+            {
+                new KeyValuePair<string, Transform>("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips)),
+                new KeyValuePair<string, Transform>("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg)),
+                new KeyValuePair<string, Transform>("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg)),
+                new KeyValuePair<string, Transform>("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg)),
+                new KeyValuePair<string, Transform>("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg)),
+                new KeyValuePair<string, Transform>("leftUpperArm", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm)),
+                new KeyValuePair<string, Transform>("rightUpperArm", humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm)),
+                new KeyValuePair<string, Transform>("leftLowerArm", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm)),
+                new KeyValuePair<string, Transform>("rightLowerArm", humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm)),
+                new KeyValuePair<string, Transform>("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand)),
+                new KeyValuePair<string, Transform>("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand)),
+                new KeyValuePair<string, Transform>("leftIndexProximal", humanoid.GetBoneTransform(HumanBodyBones.LeftIndexProximal)),
+                new KeyValuePair<string, Transform>("leftMiddleProximal", humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal)),
+                new KeyValuePair<string, Transform>("leftRingProximal", humanoid.GetBoneTransform(HumanBodyBones.LeftRingProximal)),
+                new KeyValuePair<string, Transform>("leftLittleProximal", humanoid.GetBoneTransform(HumanBodyBones.LeftLittleProximal)),
+                new KeyValuePair<string, Transform>("rightIndexProximal", humanoid.GetBoneTransform(HumanBodyBones.RightIndexProximal)),
+                new KeyValuePair<string, Transform>("rightMiddleProximal", humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal)),
+                new KeyValuePair<string, Transform>("rightRingProximal", humanoid.GetBoneTransform(HumanBodyBones.RightRingProximal)),
+                new KeyValuePair<string, Transform>("rightLittleProximal", humanoid.GetBoneTransform(HumanBodyBones.RightLittleProximal)),
+            };
+
+            var indices = new int[bones.Count];
+            var totals = new int[bones.Count];
+            var coveredBefore = new int[bones.Count];
+            var coveredAfter = new int[bones.Count];
+            for (var b = 0; b < bones.Count; b++)
+            {
+                indices[b] = bones[b].Value != null ? Array.IndexOf(_skinBones, bones[b].Value) : -1;
+            }
+
+            var head = new Vector3[_colliders.Count];
+            var tail = new Vector3[_colliders.Count];
+            var length = new float[_colliders.Count];
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                ResolveColliderEndpoints(_colliders[c], out head[c], out tail[c]);
+                length[c] = Vector3.Distance(head[c], tail[c]);
+            }
+
+            for (var v = 0; v < _restWorldVertices.Length; v++)
+            {
+                var bone = Array.IndexOf(indices, _restDominantBone[v]);
+                if (bone < 0)
+                {
+                    continue;
+                }
+
+                totals[bone]++;
+                var p = _restWorldVertices[v];
+                var insideBefore = false;
+                var insideAfter = false;
+                for (var c = 0; c < _colliders.Count; c++)
+                {
+                    if (length[c] < 1e-5f || DistanceToSegment(p, head[c], tail[c]) > _colliders[c].Radius)
+                    {
+                        continue;
+                    }
+
+                    insideAfter = true;
+                    if (c < _baseColliderCount)
+                    {
+                        insideBefore = true;
+                        break;
+                    }
+                }
+
+                if (insideBefore)
+                {
+                    coveredBefore[bone]++;
+                    coveredAfter[bone]++;
+                }
+                else if (insideAfter)
+                {
+                    coveredAfter[bone]++;
+                }
+            }
+
+            _proxyCoverageVertices = 0;
+            _proxyCoverageBefore = 0;
+            _proxyCoverageAfter = 0;
+            var parts = new List<string>();
+            for (var b = 0; b < bones.Count; b++)
+            {
+                if (totals[b] == 0)
+                {
+                    continue;
+                }
+
+                _proxyCoverageVertices += totals[b];
+                _proxyCoverageBefore += coveredBefore[b];
+                _proxyCoverageAfter += coveredAfter[b];
+                parts.Add(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} {1}: {2} -> {3}",
+                    bones[b].Key, totals[b], coveredBefore[b], coveredAfter[b]));
+            }
+
+            _proxyCoverageByBone = string.Join("; ", parts);
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH proxy coverage at rest: {0} body vertices; covered by the eleven T-001272 capsules {1} ({2:0.0}%), by the {3} T-001273 capsules {4} ({5:0.0}%); by bone: {6}",
+                _proxyCoverageVertices,
+                _proxyCoverageBefore,
+                _proxyCoverageVertices > 0 ? 100f * _proxyCoverageBefore / _proxyCoverageVertices : 0f,
+                _colliders.Count,
+                _proxyCoverageAfter,
+                _proxyCoverageVertices > 0 ? 100f * _proxyCoverageAfter / _proxyCoverageVertices : 0f,
+                _proxyCoverageByBone));
+        }
+
+        private string ProxyRadiiText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _jointProxies.Count; i++)
+            {
+                var p = _jointProxies[i];
+                parts.Add(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} {1:0.000} m ({2} vertices, radial median {3:0.000}, p95 {4:0.000}, span {5:0.000} m)",
+                    p.Name, p.Radius, p.Vertices, p.RadialMedian, p.RadialP95, p.SpanM));
+            }
+
+            return string.Join("; ", parts);
+        }
+
+        private string ProxySpanText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _jointProxies.Count; i++)
+            {
+                parts.Add(_jointProxies[i].Name + ": " + _jointProxies[i].Axis);
+            }
+
+            return string.Join("; ", parts);
+        }
+
+        private string ProxyAdjacentGapText()
+        {
+            var parts = new List<string>();
+            if (_proxyAdjacentWorstGap.Length == ProxyAdjacentPairs.Length)
+            {
+                for (var p = 0; p < ProxyAdjacentPairs.Length; p++)
+                {
+                    if (float.IsInfinity(_proxyAdjacentWorstGap[p]))
+                    {
+                        continue;
+                    }
+
+                    parts.Add(ProxyAdjacentPairs[p][0] + "/" + ProxyAdjacentPairs[p][1] + " " + _proxyAdjacentWorstGap[p].ToString("0.000", CultureInfo.InvariantCulture));
+                }
+            }
+
+            return string.Join(", ", parts);
         }
 
         private string LimbExtentsText()
@@ -3365,21 +4222,28 @@ namespace UnityVisualCheck.Editor
             return string.Join(", ", parts);
         }
 
-        /// <summary>True when the two capsules are two segments of the same limb chain (they share an elbow or wrist joint, so their axes meet there).</summary>
+        /// <summary>
+        /// True when the two capsules are two segments of the same arm (two of the ten arm-end
+        /// capsules - hand, forearm, wrist, palm, elbow - on the same side): their axes meet at the
+        /// elbow or wrist joint, so the exclusion gap between two of them is not a squeeze (a
+        /// particle inside two arm-end capsules is simply inside the arm). Capsules that are not
+        /// arm-end capsules (legs, hips, pelvis) are never adjacent.
+        /// </summary>
         private static bool AreAdjacentArmColliders(string arm, string other)
         {
-            if (arm == "leftHand" || arm == "rightHand")
+            if (Array.IndexOf(ArmLimbNames, arm) < 0)
             {
-                return other == arm.Substring(0, arm.Length - 4) + "Forearm";
+                return false;
             }
 
-            if (arm == "leftForearm" || arm == "rightForearm")
+            var side = arm.StartsWith("left", StringComparison.Ordinal) ? "left" : "right";
+            if (!other.StartsWith(side, StringComparison.Ordinal))
             {
-                var side = arm.Substring(0, arm.Length - 7);
-                return other == side + "Hand" || other == side + "UpperArm";
+                return false;
             }
 
-            return false;
+            var tail = other.Substring(side.Length);
+            return tail == "UpperArm" || tail == "Forearm" || tail == "Hand" || tail == "Wrist" || tail == "Palm" || tail == "Elbow";
         }
 
         private static string ArmLimbName(int limb)
@@ -3400,7 +4264,7 @@ namespace UnityVisualCheck.Editor
         private string ArmLimbStatsText()
         {
             var parts = new List<string>();
-            for (var limb = 0; limb < 4; limb++)
+            for (var limb = 0; limb < ArmLimbCount; limb++)
             {
                 var runs = _armLimbRuns[limb] + (_armLimbCurrentRunFrames[limb] > 0 ? 1 : 0);
                 parts.Add(string.Format(
@@ -3444,6 +4308,18 @@ namespace UnityVisualCheck.Editor
                     leftForearmMaxDepthM = r.LimbMaxDepth[2],
                     rightForearmSamples = r.LimbSamples[3],
                     rightForearmMaxDepthM = r.LimbMaxDepth[3],
+                    leftWristSamples = r.LimbSamples[4],
+                    leftWristMaxDepthM = r.LimbMaxDepth[4],
+                    rightWristSamples = r.LimbSamples[5],
+                    rightWristMaxDepthM = r.LimbMaxDepth[5],
+                    leftPalmSamples = r.LimbSamples[6],
+                    leftPalmMaxDepthM = r.LimbMaxDepth[6],
+                    rightPalmSamples = r.LimbSamples[7],
+                    rightPalmMaxDepthM = r.LimbMaxDepth[7],
+                    leftElbowSamples = r.LimbSamples[8],
+                    leftElbowMaxDepthM = r.LimbMaxDepth[8],
+                    rightElbowSamples = r.LimbSamples[9],
+                    rightElbowMaxDepthM = r.LimbMaxDepth[9],
                     deepestSample = r.DeepestSample,
                     deepestPinned = r.DeepestPinned,
                     deepestVertexMinAxisM = r.DeepestVertexMinAxis,
@@ -3695,8 +4571,36 @@ namespace UnityVisualCheck.Editor
                 skirtTriangles = _fineTriangles.Length / 3,
                 colliders = _colliders.Count,
                 colliderBones = ColliderNames(),
-                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} m along the forearm)", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthM),
-                colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM),
+                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} x the forearm length along the forearm); joint, palm and pelvis proxies measured from the mesh: {8}", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthFraction, ProxyRadiiText()),
+                colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}; joint, palm and pelvis proxies {6:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM, ColliderThicknessM),
+                jointProxies = _jointProxies.Count,
+                jointProxyColliders = JointProxyCreatedCount(),
+                jointProxySpans = ProxySpanText(),
+                jointProxyRadiiM = ProxyRadiiText(),
+                proxyCoverageVertices = _proxyCoverageVertices,
+                proxyCoverageBefore = _proxyCoverageBefore,
+                proxyCoverageAfter = _proxyCoverageAfter,
+                proxyCoverageByBone = _proxyCoverageByBone,
+                proxyAdjacentPairs = _proxyAdjacentChecked,
+                proxyAdjacentWorstGapM = ProxyAdjacentGapText(),
+                proxyMaxAdjacentGapM = float.IsInfinity(_proxyMaxAdjacentGap) ? float.NaN : _proxyMaxAdjacentGap,
+                proxyMaxAdjacentGapFrame = _proxyMaxAdjacentGapFrame,
+                proxyMaxAdjacentGapPair = _proxyMaxAdjacentGapPair,
+                syncOrder = SyncOrderText,
+                syncFrames = _syncFrames,
+                syncChecks = _syncChecks,
+                syncMovedChecks = _syncMovedChecks,
+                syncStaleReads = _syncStaleReads,
+                syncMaxColliderToBoneM = _syncMaxColliderToBone,
+                syncMaxColliderToBoneFrame = _syncMaxColliderToBoneFrame,
+                syncMaxPhysicsBoundsToBoneM = _syncMaxPhysicsBoundsToBone,
+                syncMaxPhysicsBoundsToBoneFrame = _syncMaxPhysicsBoundsToBoneFrame,
+                syncMaxObiWorldToBoneM = _syncMaxObiWorldToBone,
+                syncMaxObiWorldToBoneFrame = _syncMaxObiWorldToBoneFrame,
+                syncMaxObiAabbToBoneM = _syncMaxObiAabbToBone,
+                syncMaxObiAabbToBoneFrame = _syncMaxObiAabbToBoneFrame,
+                syncMaxMoveM = _syncMaxMove,
+                syncMaxMoveFrame = _syncMaxMoveFrame,
                 substeps = Substeps,
                 stepSeconds = StepSeconds,
                 solverSteps = _solverSteps,
@@ -3949,6 +4853,26 @@ namespace UnityVisualCheck.Editor
                 _handOverlapFreeFrames));
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH sync proof: order {0}; {1} frames, {2} collider checks ({3} moved between frames); max distance to the same frame's bone centre: transform {4:0.000000} m (frame {5}), Unity physics shape (CapsuleCollider.bounds) {6:0.000000} m (frame {7}), Obi collider world transform {8:0.000000} m (frame {9}), Obi collider AABB {10:0.000000} m (frame {11}); stale reads (a read-back still holding the previous frame's centre while the bone moved) {12}; max bone motion of a collider centre {13:0.000} m @ frame {14}",
+                SyncOrderText, _syncFrames, _syncChecks, _syncMovedChecks,
+                _syncMaxColliderToBone, _syncMaxColliderToBoneFrame,
+                _syncMaxPhysicsBoundsToBone, _syncMaxPhysicsBoundsToBoneFrame,
+                _syncMaxObiWorldToBone, _syncMaxObiWorldToBoneFrame,
+                _syncMaxObiAabbToBone, _syncMaxObiAabbToBoneFrame,
+                _syncStaleReads, _syncMaxMove, _syncMaxMoveFrame));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH proxies: {0} joint/palm/pelvis capsules; mesh coverage at rest {1}/{2} -> {3}/{2}; adjacent proxy overlap (axis distance minus radii, larger = closer to a gap) worst {4:0.000} m @ frame {5} ({6}); per pair: {7}",
+                _jointProxies.Count,
+                _proxyCoverageBefore,
+                _proxyCoverageVertices,
+                _proxyCoverageAfter,
+                float.IsInfinity(_proxyMaxAdjacentGap) ? float.NaN : _proxyMaxAdjacentGap,
+                _proxyMaxAdjacentGapFrame,
+                _proxyMaxAdjacentGapPair,
+                ProxyAdjacentGapText()));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
                 "SKIRT-CLOTH collision: {0} collider contacts in the last step, {1} colliders; collider transforms synced with Physics.SyncTransforms before each collider-world update",
                 _solver.contactCount,
                 _colliders.Count));
@@ -4093,7 +5017,7 @@ namespace UnityVisualCheck.Editor
             {
                 Console.WriteLine(string.Format(
                     CultureInfo.InvariantCulture,
-                    "SKIRT-CLOTH arm frame {0}: {1} samples ({2} pinned, {3} free), max {4:0.000} m {5} (sample {6}, pinned {7}, vertex min axis {8:0.000} m / clearance {9:0.000} m, tri max edge {10:0.000} m); leftHand {11} ({12:0.000}), rightHand {13} ({14:0.000}), leftForearm {15} ({16:0.000}), rightForearm {17} ({18:0.000}); squeezed {19} (pinned {20}); gap {21:0.000} m ({22})",
+                    "SKIRT-CLOTH arm frame {0}: {1} samples ({2} pinned, {3} free), max {4:0.000} m {5} (sample {6}, pinned {7}, vertex min axis {8:0.000} m / clearance {9:0.000} m, tri max edge {10:0.000} m); leftHand {11} ({12:0.000}), rightHand {13} ({14:0.000}), leftForearm {15} ({16:0.000}), rightForearm {17} ({18:0.000}); leftWrist {23} ({24:0.000}), rightWrist {25} ({26:0.000}), leftPalm {27} ({28:0.000}), rightPalm {29} ({30:0.000}), leftElbow {31} ({32:0.000}), rightElbow {33} ({34:0.000}); squeezed {19} (pinned {20}); gap {21:0.000} m ({22})",
                     record.Frame,
                     record.Samples,
                     record.PinnedSamples,
@@ -4113,6 +5037,18 @@ namespace UnityVisualCheck.Editor
                     record.LimbMaxDepth[2],
                     record.LimbSamples[3],
                     record.LimbMaxDepth[3],
+                    record.LimbSamples[4],
+                    record.LimbMaxDepth[4],
+                    record.LimbSamples[5],
+                    record.LimbMaxDepth[5],
+                    record.LimbSamples[6],
+                    record.LimbMaxDepth[6],
+                    record.LimbSamples[7],
+                    record.LimbMaxDepth[7],
+                    record.LimbSamples[8],
+                    record.LimbMaxDepth[8],
+                    record.LimbSamples[9],
+                    record.LimbMaxDepth[9],
                     record.SqueezedSamples,
                     record.SqueezedPinnedSamples,
                     float.IsInfinity(record.MinEffectiveGap) ? 0f : record.MinEffectiveGap,

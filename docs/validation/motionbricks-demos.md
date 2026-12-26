@@ -643,6 +643,30 @@ Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
 not distributed)" section.
 
+## Joint, palm and pelvis proxies measured and rejected (T-001273, local Obi 7.2, not distributed)
+
+The review's top priority after T-001272 was more body-collision proxies: a wrist between hand and
+forearm, a palm / back-of-hand capsule, an elbow overlap, a knee overlap and a pelvis capsule
+between the hips and the thighs. The rig measures all nine from the character's own mesh at rest
+(elbow 0.065 m, wrist 0.066 m, palm 0.039 m, knee 0.058 m, pelvis 0.164 m on humanis-default) and
+reports the numbers (`jointProxies` 9 measured, `jointProxyColliders` 0), but **none of them is
+created as a collider**: the probes showed that they break the T-001272 numbers. The 0.164 m pelvis
+capsule (the measured pelvis depth) engulfs the lap/floor wedge in pose_puppet (drape lap contact
+37.19 → 6.31 %, floor 59.67 → 39.69 %); the wrist / elbow capsules are sleeve radii (0.066 /
+0.065 m) which the T-001272 forearm already covers with its contact offset (0.032 + 0.036 = 0.068 m
+effective), so they add no collision coverage but the mesh-surface metric counts the sleeve (all
+nine: moving_chair 1 045 → 9 625 samples, worst 0.0145 → 0.0334; parkour 1 906 → 11 117, worst
+0.0370 → 0.0899; pose_puppet 0 → 2 241, worst 0.0633 rightWrist). Elbows and knees alone gave
+parkour 2 302 / 598 (worst 0.0499 rightElbow); knees alone gave 1 766 / 626 (worst 0.0416
+rightUpperLeg); with none of them the four clips reproduce T-001272 exactly (walk 245 / 0 / 0.0100,
+moving_chair 1 045 / 52 / 0.0145, parkour 1 906 / 555 / 0.0370, pose_puppet 0 / lap 37.19 % /
+floor 59.67 %). Rest-pose coverage of the proxied body vertices would have risen 2 155 (75.1 %) →
+2 556 (89.1 %) and the adjacent-pair overlap stayed negative everywhere (worst −0.053 m
+leftForearm/leftWrist). The same round adds the animation → physics synchronisation proof
+(`syncOrder`, `syncChecks`, `syncStaleReads` 0, max same-frame collider-to-bone distance 3.0e-8 m
+transform / 2.4e-7 m bounds / 3.0e-8 m Obi world / 2.4e-7 m Obi AABB); details in
+[unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README.
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view
