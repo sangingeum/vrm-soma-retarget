@@ -11,6 +11,7 @@ using System.Globalization;
 using UnityEditor;
 using UnityEngine;
 using UniVRM10;
+using UniHumanoid;
 using Obi;
 
 namespace UnityVisualCheck.Editor
@@ -153,7 +154,7 @@ namespace UnityVisualCheck.Editor
         public const float StepSeconds = 1f / 30f;
 
         /// <summary>Obi's default 4 substeps per step: 1/120 s per substep.</summary>
-        public const int Substeps = 4;
+        public const int Substeps = 8;
 
         /// <summary>Solver steps run at the clip's first frame before frame 0 is measured or drawn (1/30 s each: 2 s of settling on the frame-0 pose).</summary>
         public const int WarmupSteps = 60;
@@ -183,10 +184,10 @@ namespace UnityVisualCheck.Editor
         public const float Lift = 0.05f;
         public const bool TethersEnabled = false;
         public const bool SelfCollisions = false;
-        public const int DistanceIterations = 4;
+        public const int DistanceIterations = 8;
         public const int BendingIterations = 2;
         public const int SkinIterations = 2;
-        public const int CollisionIterations = 2;
+        public const int CollisionIterations = 4;
 
         // --- drape and obstacle measurement ---
         /// <summary>Collision radius of the cloth particles, metres (the blueprint's half-shortest-edge value is about 0.023 m: a 2.3 cm sphere makes the coarse cloth hover 2.3 cm above the floor, the lap and the chair seat, and blocks it from draping into the gaps beside the body). 0.006 m is a thin-cloth radius: the particle centre (which is where the mesh vertex is drawn) rests 6 mm above the surface it touches.</summary>
@@ -194,6 +195,17 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>Contact offset added to every collider (ObiCollider.Thickness), metres: collisions keep the particle sphere this far outside the collider surface, so a resting contact is a positive clearance and not counted as an overlap.</summary>
         public const float ColliderThicknessM = 0.002f;
+
+        /// <summary>Contact offset of the two hand capsules, metres: the hand capsule is 0.042 m in radius while the skirt mesh edges are up to 0.102 m long, so a single edge can span the hand capsule and the rendered surface would cut through the hand even when every particle is outside; a 0.016 m offset keeps the particles 0.062 m from the hand axis, so the longest edge chord stays within 1 cm of the capsule surface (depth = 0.042 - sqrt(0.062^2 - 0.051^2) = 0.007 m).</summary>
+        public const float HandColliderThicknessM = 0.016f;
+
+        /// <summary>Contact offsets of the lower-leg, upper-arm and forearm capsules, metres: the same edge-chord bound as the hand (the longest skirt edge is 0.102 m, so a capsule whose radius is below 0.051 m can be spanned by one edge; the offset keeps the longest chord within 1 cm of the capsule surface). The effective collision radius is the capsule radius plus this offset: lower leg 0.056 m (calf mesh max 0.085 m), upper arm 0.078 m (sleeve max 0.074 m), forearm 0.068 m (sleeve max 0.066 m).</summary>
+        public const float LowerLegColliderThicknessM = 0.006f;
+        public const float UpperArmColliderThicknessM = 0.033f;
+        public const float ForearmColliderThicknessM = 0.036f;
+
+        /// <summary>Contact offset of the two thigh capsules, metres: the thigh capsule is 0.092 m (the measured thigh mesh radial max is 0.090 m, the covered part max 0.087 m), so a 0.002 m offset puts the effective collision surface at 0.094 m, outside the visible thigh.</summary>
+        public const float ThighColliderThicknessM = 0.002f;
 
         /// <summary>A frame counts as lying when the Hips and the Chest bone centres are both below this height above the floor (pose_puppet: frames 80..153 of 229).</summary>
         public const float LyingHeightM = 0.25f;
@@ -212,7 +224,7 @@ namespace UnityVisualCheck.Editor
 
         // --- body colliders (capsules along the humanoid bones) ---
         public const float HipsRadiusM = 0.095f;
-        public const float UpperLegRadiusM = 0.06f;
+        public const float UpperLegRadiusM = 0.092f;
         public const float LowerLegRadiusM = 0.05f;
         public const float UpperArmRadiusM = 0.045f;
         public const float ForearmRadiusM = 0.032f;
@@ -226,6 +238,17 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>A waistband vertex carries skin weight on the hips bone (any influence on the Hips bone: the waistband's hips weight is about 0.3 on average, the rest on the skirt chains).</summary>
         public const float WaistbandHipsWeight = 0.01f;
+
+        // --- waistband hold (dynamic pin constraints, the batch a dynamic ObiParticleAttachment adds) ---
+        /// <summary>Linear compliance of the waistband pin constraints, metres/newton: the waistband particles keep their inverse mass and are pulled toward their rest offset on the Hips bone by a soft pin constraint (the same ObiPinConstraintsBatch a dynamic ObiParticleAttachment adds with compliance &gt; 0), so a collision projection can push the ring out of a thigh or hand and the pin pulls it back when the limb moves away. 0 would be a hard pin (the particle cannot be pushed at all); larger values are softer.</summary>
+        public const float WaistbandPinCompliance = 1.0f;
+
+        /// <summary>Rotational compliance of the waistband pin constraints: 10000 disables orientation pinning (cloth particles have identity orientation).</summary>
+        public const float WaistbandPinRotationalCompliance = 10000f;
+
+        // --- mesh-surface penetration measurement ---
+        /// <summary>Barycentric subdivisions per skirt triangle edge: (n + 1)(n + 2) / 2 samples per triangle (n = 8: 45 samples, 9900 per frame on the 220-triangle skirt).</summary>
+        public const int MeshSurfaceSubdivisions = 8;
 
         private sealed class BodyCollider
         {
@@ -308,6 +331,79 @@ namespace UnityVisualCheck.Editor
         private readonly int[] _pinParticles;
         private readonly bool[] _isPinned;
         private readonly Vector3[] _pinOffsets;
+        private GameObject _pinTargetGo;
+        private ObiCollider _pinTargetCollider;
+        private ObiPinConstraintsBatch _pinBatch;
+        private readonly float[] _skirtVertexHipsWeight;
+        private readonly List<LimbMeshExtent> _limbExtents = new List<LimbMeshExtent>();
+        private int _thighMeshVertices;
+        private float _thighMeshRadialMedian;
+        private float _thighMeshRadialP95;
+        private float _thighMeshRadialMax;
+        private float _thighMeshRadialMaxCovered;
+        private float _thighMeshTMin;
+        private float _thighMeshTMax;
+        private float _waistbandRingRadiusMin = float.PositiveInfinity;
+        private float _waistbandRingRadiusMedian;
+        private float _waistbandRingRadiusMax;
+        private float _waistbandThighMin = float.PositiveInfinity;
+        private float _waistbandThighMedian;
+        private int[] _surfaceTriV0;
+        private int[] _surfaceTriV1;
+        private int[] _surfaceTriV2;
+        private Vector3[] _surfaceBary;
+        private bool[] _surfacePinned;
+        private int _surfaceSampleCount;
+        private Vector3[] _skirtDeformed;
+        private long _surfaceSamples;
+        private long _surfaceTests;
+        private long _surfaceOverlapSamples;
+        private long _surfacePinnedSamples;
+        private long _surfaceFreeSamples;
+        private long _surfaceDeeperThan1cm;
+        private long _surfacePinnedDeeperThan1cm;
+        private long _surfaceFreeDeeperThan1cm;
+        private long _surfaceDeeperThan2cm;
+        private int _surfaceOverlapFrames;
+        private int _surfaceFirstOverlapFrame = -1;
+        private int _surfaceLastOverlapFrame = -1;
+        private int _surfaceFreeOverlapFrames;
+        private float _surfaceWorstDepth;
+        private int _surfaceWorstDepthFrame = -1;
+        private int _surfaceWorstDepthSample = -1;
+        private int _surfaceWorstDepthCollider = -1;
+        private bool _surfaceWorstDepthPinned;
+        private float _surfaceWorstFreeDepth;
+        private int _surfaceWorstFreeFrame = -1;
+        private int _surfaceWorstFreeSample = -1;
+        private int _surfaceWorstFreeCollider = -1;
+        private float _surfaceWorstPinnedDepth;
+        private int _surfaceWorstPinnedFrame = -1;
+        private int _surfaceWorstPinnedSample = -1;
+        private int _surfaceWorstPinnedCollider = -1;
+        private int[] _surfaceByCollider;
+        private float[] _surfaceMaxDepthByCollider;
+        private float _surfaceMinClearance = float.PositiveInfinity;
+        private int _surfaceMinClearanceFrame = -1;
+        private int _surfaceMinClearanceCollider = -1;
+        private float _waistbandMaxDisplacement;
+        private double _waistbandSumDisplacement;
+        private long _waistbandDisplacementSamples;
+
+        private sealed class LimbMeshExtent
+        {
+            public string Name;
+            public int Vertices;
+            public float RadialMedian;
+            public float RadialP95;
+            public float RadialMax;
+            public float RadialMaxHead;
+            public float RadialMaxCovered;
+            public float TMin;
+            public float TMax;
+            public float HeadFraction;
+            public string Profile;
+        }
         private readonly List<BodyCollider> _colliders = new List<BodyCollider>();
         private readonly List<int> _lapColliders = new List<int>();
         private readonly List<ObstacleCollider> _obstacles = new List<ObstacleCollider>();
@@ -586,14 +682,16 @@ namespace UnityVisualCheck.Editor
             _bindPoses = _skirtMesh.bindposes;
             _boneDeform = new Matrix4x4[_skinBones.Length];
 
-            // --- the waistband pins ---
+            // --- the waistband particles (soft hold: dynamic pin constraints on the Hips bone) ---
             var boneWeights = _skirtMesh.boneWeights;
             var waistband = new bool[_skirtVertices.Length];
+            _skirtVertexHipsWeight = new float[_skirtVertices.Length];
             for (var v = 0; v < waistband.Length; v++)
             {
                 var w = boneWeights[v];
                 var hipsWeight = HipsWeight(w.boneIndex0, w.weight0) + HipsWeight(w.boneIndex1, w.weight1)
                                  + HipsWeight(w.boneIndex2, w.weight2) + HipsWeight(w.boneIndex3, w.weight3);
+                _skirtVertexHipsWeight[v] = hipsWeight;
                 waistband[v] = hipsWeight >= WaistbandHipsWeight;
             }
 
@@ -642,20 +740,28 @@ namespace UnityVisualCheck.Editor
                 _pinOffsets[k] = hipsToLocal.MultiplyPoint3x4(_restPosition[_pinParticles[k]]);
             }
 
+            // --- limb mesh extents at rest (dominant-weight vertices) and the waistband ring radius ---
+            MeasureLimbMeshExtents(instance.Humanoid, waistband);
+
             // --- body colliders ---
             var humanoid = instance.Humanoid;
             AddCollider("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips), humanoid.GetBoneTransform(HumanBodyBones.Spine), HipsRadiusM, 0f);
-            AddCollider("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), UpperLegRadiusM, UpperLegHeadFraction);
-            AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM, UpperLegHeadFraction);
-            AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM, 0f);
-            AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegRadiusM, 0f);
-            AddCollider("leftUpperArm", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), UpperArmRadiusM, 0f);
-            AddCollider("rightUpperArm", humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), UpperArmRadiusM, 0f);
-            AddCollider("leftForearm", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), humanoid.GetBoneTransform(HumanBodyBones.LeftHand), ForearmRadiusM, 0f);
-            AddCollider("rightForearm", humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), humanoid.GetBoneTransform(HumanBodyBones.RightHand), ForearmRadiusM, 0f);
+            AddCollider("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), UpperLegRadiusM, UpperLegHeadFraction, null, 0f, ThighColliderThicknessM);
+            AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM, UpperLegHeadFraction, null, 0f, ThighColliderThicknessM);
+            AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM, 0f, null, 0f, LowerLegColliderThicknessM);
+            AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegRadiusM, 0f, null, 0f, LowerLegColliderThicknessM);
+            AddCollider("leftUpperArm", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), UpperArmRadiusM, 0f, null, 0f, UpperArmColliderThicknessM);
+            AddCollider("rightUpperArm", humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), UpperArmRadiusM, 0f, null, 0f, UpperArmColliderThicknessM);
+            AddCollider("leftForearm", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), humanoid.GetBoneTransform(HumanBodyBones.LeftHand), ForearmRadiusM, 0f, null, 0f, ForearmColliderThicknessM);
+            AddCollider("rightForearm", humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), humanoid.GetBoneTransform(HumanBodyBones.RightHand), ForearmRadiusM, 0f, null, 0f, ForearmColliderThicknessM);
             AddHandCollider("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandCollider("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
             _overlapsByCollider = new int[_colliders.Count];
+            BuildSurfaceSamples();
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH collider thicknesses: {0}",
+                ColliderThicknessText()));
 
             // The two thigh capsules are the lap-contact reference of the drape measurement.
             for (var c = 0; c < _colliders.Count; c++)
@@ -680,11 +786,16 @@ namespace UnityVisualCheck.Editor
             AddHandProbe("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandProbe("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
 
-            // --- the pin inverse masses (fixed for the whole run) ---
-            for (var k = 0; k < _pinParticles.Length; k++)
-            {
-                _solver.invMasses[_solverIndex[_pinParticles[k]]] = 0f;
-            }
+            // --- the waistband hold: a dynamic pin constraint batch on the Hips bone ---
+            // The same ObiPinConstraintsBatch a dynamic ObiParticleAttachment adds (linear
+            // compliance > 0, rotational compliance 10000 = off), created directly because the
+            // attachment's edit-mode lifecycle is not driven in a batch-mode session. The pin
+            // target is an ObiCollider on a transform that follows the Hips bone; the pin job
+            // reads its transform from the collider world every substep. The waistband particles
+            // keep their inverse mass, so the collision projection (applied after the pin
+            // constraint in every substep) can push the ring out of a thigh or a hand, and the
+            // pin pulls it back to the hips when the limb moves away.
+            CreateWaistbandPin();
 
             _rigidReferenceError = MeasureRigidReference();
 
@@ -731,7 +842,7 @@ namespace UnityVisualCheck.Editor
             return _skinBones[boneIndex].name.IndexOf("Hips", StringComparison.OrdinalIgnoreCase) >= 0 ? weight : 0f;
         }
 
-        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f)
+        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM)
         {
             if (head == null || (tail == null && fixedTailLength <= 0f))
             {
@@ -747,9 +858,9 @@ namespace UnityVisualCheck.Editor
             capsule.height = 2f * radius;
             capsule.isTrigger = false;
             var collider = go.AddComponent<ObiCollider>();
-            if (ColliderThicknessM > 0f)
+            if (thickness > 0f)
             {
-                collider.Thickness = ColliderThicknessM;
+                collider.Thickness = thickness;
             }
             // Touch the handle so the collider data exists even if Unity does not call OnEnable on
             // the component in a batch-mode edit-mode session, and keep it in the update block.
@@ -779,7 +890,7 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
-            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLengthM : 0f);
+            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLengthM : 0f, HandColliderThicknessM);
         }
 
         private void AddHandProbe(string name, Transform wrist, Transform end, Transform forearm)
@@ -945,10 +1056,10 @@ namespace UnityVisualCheck.Editor
                 mesh = new Mesh { name = "ObiGravityProbeQuad" };
                 mesh.vertices = new[]
                 {
-                    new Vector3(-0.05f, 0f, -0.05f),
-                    new Vector3(0.05f, 0f, -0.05f),
-                    new Vector3(0.05f, 0f, 0.05f),
-                    new Vector3(-0.05f, 0f, 0.05f),
+                    new Vector3(-0.05f, 1f, -0.05f),
+                    new Vector3(0.05f, 1f, -0.05f),
+                    new Vector3(0.05f, 1f, 0.05f),
+                    new Vector3(-0.05f, 1f, 0.05f),
                 };
                 mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
                 mesh.RecalculateNormals();
@@ -962,6 +1073,8 @@ namespace UnityVisualCheck.Editor
                 solver.distanceConstraintParameters.iterations = 1;
                 solver.bendingConstraintParameters.iterations = 1;
                 solver.collisionConstraintParameters.iterations = 1;
+                solver.collisionConstraintParameters.enabled = false;
+                solver.particleCollisionConstraintParameters.enabled = false;
 
                 clothGo = new GameObject("ObiGravityProbeCloth");
                 clothGo.transform.SetParent(solverGo.transform, false);
@@ -1093,6 +1206,14 @@ namespace UnityVisualCheck.Editor
 
         private void UpdateColliders(int frame)
         {
+            // The waistband pin target follows the Hips bone: the pin constraints read its
+            // collider transform from the collider world every substep.
+            if (_pinTargetGo != null && _hips != null)
+            {
+                _pinTargetGo.transform.SetPositionAndRotation(_hips.position, _hips.rotation);
+                _pinTargetGo.transform.localScale = _hips.lossyScale;
+            }
+
             UpdateHandProbes();
             UpdateObstacles(frame);
             for (var i = 0; i < _colliders.Count; i++)
@@ -1144,30 +1265,6 @@ namespace UnityVisualCheck.Editor
             var colliderWorld = ObiColliderWorld.GetInstance();
             colliderWorld.SetDirty();
             colliderWorld.UpdateWorld(StepSeconds);
-        }
-
-        private void UpdatePins()
-        {
-            if (_pinParticles.Length == 0)
-            {
-                return;
-            }
-
-            var hipsToWorld = _hips.localToWorldMatrix;
-            var worldToSolver = _solver.transform.worldToLocalMatrix;
-            for (var k = 0; k < _pinParticles.Length; k++)
-            {
-                var index = _solverIndex[_pinParticles[k]];
-                var world = hipsToWorld.MultiplyPoint3x4(_pinOffsets[k]);
-                var p = worldToSolver.MultiplyPoint3x4(world);
-                var pin = new Vector4(p.x, p.y, p.z, 1f);
-                _solver.invMasses[index] = 0f;
-                _solver.positions[index] = pin;
-                _solver.startPositions[index] = pin;
-                _solver.endPositions[index] = pin;
-                _solver.prevPositions[index] = pin;
-                _solver.velocities[index] = Vector4.zero;
-            }
         }
 
         private void InitialiseParticles()
@@ -1272,7 +1369,6 @@ namespace UnityVisualCheck.Editor
             if (!_initialised)
             {
                 InitialiseParticles();
-                UpdatePins();
                 if (WarmupSteps > 0)
                 {
                     WarmUp();
@@ -1281,8 +1377,6 @@ namespace UnityVisualCheck.Editor
                 _initialised = true;
                 ReportClearance("settled");
             }
-
-            UpdatePins();
 
             _solver.StartSimulation(StepSeconds, 1);
             _solver.CompleteSimulation();
@@ -1334,6 +1428,16 @@ namespace UnityVisualCheck.Editor
                     _maxDisplacement = displacement;
                     _maxDisplacementFrame = frame;
                     _maxDisplacementParticle = i;
+                }
+
+                if (_isPinned[i])
+                {
+                    _waistbandDisplacementSamples++;
+                    _waistbandSumDisplacement += displacement;
+                    if (displacement > _waistbandMaxDisplacement)
+                    {
+                        _waistbandMaxDisplacement = displacement;
+                    }
                 }
 
                 for (var c = 0; c < _colliders.Count; c++)
@@ -1585,6 +1689,596 @@ namespace UnityVisualCheck.Editor
             {
                 _handOverlapFreeFrames++;
             }
+
+            MeasureMeshSurface(frame);
+        }
+
+        private void CreateWaistbandPin()
+        {
+            _pinTargetGo = new GameObject("SkirtPinTarget");
+            _pinTargetGo.transform.SetParent(_solverGo.transform, false);
+            _pinTargetGo.transform.SetPositionAndRotation(_hips.position, _hips.rotation);
+            _pinTargetGo.transform.localScale = _hips.lossyScale;
+            var sphere = _pinTargetGo.AddComponent<SphereCollider>();
+            sphere.radius = 0.001f;
+            sphere.isTrigger = false;
+            _pinTargetCollider = _pinTargetGo.AddComponent<ObiCollider>();
+            _pinTargetCollider.Thickness = 0f;
+            var handle = _pinTargetCollider.Handle;
+            _pinTargetCollider.ForceUpdate();
+
+            var pins = _cloth.GetConstraintsByType(Oni.ConstraintType.Pin) as ObiPinConstraintsData;
+            if (pins == null)
+            {
+                throw new InvalidOperationException("the Obi skirt cloth actor has no pin constraints data");
+            }
+
+            _pinBatch = new ObiPinConstraintsBatch(pins);
+            var targetToLocal = _pinTargetGo.transform.worldToLocalMatrix;
+            for (var k = 0; k < _pinParticles.Length; k++)
+            {
+                var particle = _pinParticles[k];
+                var offset = targetToLocal.MultiplyPoint3x4(_restPosition[particle]);
+                _pinBatch.AddConstraint(
+                    _solverIndex[particle],
+                    _pinTargetCollider,
+                    offset,
+                    Quaternion.identity,
+                    WaistbandPinCompliance,
+                    WaistbandPinRotationalCompliance,
+                    false);
+                _pinBatch.activeConstraintCount++;
+            }
+
+            pins.AddBatch(_pinBatch);
+            _cloth.SetConstraintsDirty(Oni.ConstraintType.Pin);
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH waistband hold: {0} dynamic pin constraints on the Hips bone, linear compliance {1:0.000}, rotational compliance {2:0.0} (off), particles keep their inverse mass (mean {3:0.0})",
+                _pinBatch.activeConstraintCount,
+                WaistbandPinCompliance,
+                WaistbandPinRotationalCompliance,
+                MeanWaistbandInverseMass()));
+        }
+
+        private float MeanWaistbandInverseMass()
+        {
+            if (_pinParticles.Length == 0)
+            {
+                return 0f;
+            }
+
+            var sum = 0f;
+            for (var k = 0; k < _pinParticles.Length; k++)
+            {
+                sum += _solver.invMasses[_solverIndex[_pinParticles[k]]];
+            }
+
+            return sum / _pinParticles.Length;
+        }
+
+        /// <summary>
+        /// Measures the limb mesh at rest: for every limb bone, the vertices whose dominant skin
+        /// weight is that bone (the way the forearm and hand radii were measured), their radial
+        /// distance to the bone segment (median, p95, max), the axial parameter range and the
+        /// radial max in 0.1 bins along the segment. The two thigh extents are also pooled into
+        /// the thighMesh* fields. The waistband ring radius around the hips capsule axis is
+        /// measured from the waistband vertices.
+        /// </summary>
+        private void MeasureLimbMeshExtents(Humanoid humanoid, bool[] waistband)
+        {
+            var sourceMesh = _skirt.renderer.sharedMesh;
+            if (sourceMesh == null || humanoid == null)
+            {
+                return;
+            }
+
+            var vertices = sourceMesh.vertices;
+            var weights = sourceMesh.boneWeights;
+            var localToWorld = _skirt.renderer.transform.localToWorldMatrix;
+            var world = new Vector3[vertices.Length];
+            for (var v = 0; v < vertices.Length; v++)
+            {
+                world[v] = localToWorld.MultiplyPoint3x4(vertices[v]);
+            }
+
+            var dominant = new int[vertices.Length];
+            for (var v = 0; v < vertices.Length; v++)
+            {
+                var w = weights[v];
+                var best = -1;
+                var bestWeight = 0f;
+                if (w.weight0 > bestWeight) { bestWeight = w.weight0; best = w.boneIndex0; }
+                if (w.weight1 > bestWeight) { bestWeight = w.weight1; best = w.boneIndex1; }
+                if (w.weight2 > bestWeight) { bestWeight = w.weight2; best = w.boneIndex2; }
+                if (w.weight3 > bestWeight) { bestWeight = w.weight3; best = w.boneIndex3; }
+                dominant[v] = best;
+            }
+
+            var hips = humanoid.GetBoneTransform(HumanBodyBones.Hips);
+            var spine = humanoid.GetBoneTransform(HumanBodyBones.Spine);
+            var leftUpperLeg = humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var rightUpperLeg = humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var leftLowerLeg = humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var rightLowerLeg = humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            var leftFoot = humanoid.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rightFoot = humanoid.GetBoneTransform(HumanBodyBones.RightFoot);
+            var leftUpperArm = humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var rightUpperArm = humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var leftLowerArm = humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var rightLowerArm = humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var leftHand = humanoid.GetBoneTransform(HumanBodyBones.LeftHand);
+            var rightHand = humanoid.GetBoneTransform(HumanBodyBones.RightHand);
+
+            AddLimbExtent("hips", hips, spine != null ? spine.position : Vector3.zero, spine != null, 0f, world, dominant);
+            var thighPool = new List<float>();
+            var leftThigh = AddLimbExtent("leftUpperLeg", leftUpperLeg, leftLowerLeg != null ? leftLowerLeg.position : Vector3.zero, leftLowerLeg != null, UpperLegHeadFraction, world, dominant, thighPool);
+            var rightThigh = AddLimbExtent("rightUpperLeg", rightUpperLeg, rightLowerLeg != null ? rightLowerLeg.position : Vector3.zero, rightLowerLeg != null, UpperLegHeadFraction, world, dominant, thighPool);
+            AddLimbExtent("leftLowerLeg", leftLowerLeg, leftFoot != null ? leftFoot.position : Vector3.zero, leftFoot != null, 0f, world, dominant);
+            AddLimbExtent("rightLowerLeg", rightLowerLeg, rightFoot != null ? rightFoot.position : Vector3.zero, rightFoot != null, 0f, world, dominant);
+            AddLimbExtent("leftUpperArm", leftUpperArm, leftLowerArm != null ? leftLowerArm.position : Vector3.zero, leftLowerArm != null, 0f, world, dominant);
+            AddLimbExtent("rightUpperArm", rightUpperArm, rightLowerArm != null ? rightLowerArm.position : Vector3.zero, rightLowerArm != null, 0f, world, dominant);
+            AddLimbExtent("leftForearm", leftLowerArm, leftHand != null ? leftHand.position : Vector3.zero, leftHand != null, 0f, world, dominant);
+            AddLimbExtent("rightForearm", rightLowerArm, rightHand != null ? rightHand.position : Vector3.zero, rightHand != null, 0f, world, dominant);
+            AddLimbExtent("leftHand", leftHand, HandTail(leftHand, humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), leftLowerArm), leftHand != null, 0f, world, dominant);
+            AddLimbExtent("rightHand", rightHand, HandTail(rightHand, humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), rightLowerArm), rightHand != null, 0f, world, dominant);
+
+            if (thighPool.Count > 0)
+            {
+                thighPool.Sort();
+                _thighMeshVertices = thighPool.Count;
+                _thighMeshRadialMedian = thighPool[thighPool.Count / 2];
+                _thighMeshRadialP95 = thighPool[Mathf.Clamp(Mathf.CeilToInt(0.95f * thighPool.Count) - 1, 0, thighPool.Count - 1)];
+                _thighMeshRadialMax = thighPool[thighPool.Count - 1];
+                _thighMeshRadialMaxCovered = Mathf.Max(leftThigh != null ? leftThigh.RadialMaxCovered : 0f, rightThigh != null ? rightThigh.RadialMaxCovered : 0f);
+                _thighMeshTMin = Mathf.Min(leftThigh != null ? leftThigh.TMin : float.PositiveInfinity, rightThigh != null ? rightThigh.TMin : float.PositiveInfinity);
+                _thighMeshTMax = Mathf.Max(leftThigh != null ? leftThigh.TMax : float.NegativeInfinity, rightThigh != null ? rightThigh.TMax : float.NegativeInfinity);
+            }
+
+            if (hips != null && spine != null)
+            {
+                var radii = new List<float>();
+                for (var v = 0; v < waistband.Length; v++)
+                {
+                    if (!waistband[v])
+                    {
+                        continue;
+                    }
+
+                    var p = localToWorld.MultiplyPoint3x4(_skirtVertices[v]);
+                    radii.Add(DistanceToSegment(p, hips.position, spine.position));
+                }
+
+                if (radii.Count > 0)
+                {
+                    radii.Sort();
+                    _waistbandRingRadiusMin = radii[0];
+                    _waistbandRingRadiusMedian = radii[radii.Count / 2];
+                    _waistbandRingRadiusMax = radii[radii.Count - 1];
+                }
+            }
+
+            // Distance from the waistband vertices to the two thigh segments at rest (the
+            // clearance the thigh capsule radius must stay below so the ring is not swallowed).
+            if (leftUpperLeg != null && leftLowerLeg != null && rightUpperLeg != null && rightLowerLeg != null)
+            {
+                var distances = new List<float>();
+                for (var v = 0; v < waistband.Length; v++)
+                {
+                    if (!waistband[v])
+                    {
+                        continue;
+                    }
+
+                    var p = localToWorld.MultiplyPoint3x4(_skirtVertices[v]);
+                    var dl = DistanceToSegment(p, leftUpperLeg.position, leftLowerLeg.position);
+                    var dr = DistanceToSegment(p, rightUpperLeg.position, rightLowerLeg.position);
+                    distances.Add(Mathf.Min(dl, dr));
+                }
+
+                if (distances.Count > 0)
+                {
+                    distances.Sort();
+                    _waistbandThighMin = distances[0];
+                    _waistbandThighMedian = distances[distances.Count / 2];
+                }
+            }
+        }
+
+        private Vector3 HandTail(Transform wrist, Transform end, Transform forearm)
+        {
+            if (wrist == null)
+            {
+                return Vector3.zero;
+            }
+
+            if (end != null)
+            {
+                return end.position;
+            }
+
+            var direction = forearm != null ? wrist.position - forearm.position : wrist.up;
+            if (direction.sqrMagnitude < 1e-10f)
+            {
+                direction = wrist.up;
+            }
+
+            return wrist.position + direction.normalized * HandFallbackLengthM;
+        }
+
+        private LimbMeshExtent AddLimbExtent(string name, Transform head, Vector3 tailWorld, bool hasTail, float headFraction, Vector3[] world, int[] dominant, List<float> pool = null)
+        {
+            if (head == null || !hasTail)
+            {
+                return null;
+            }
+
+            var headIndex = Array.IndexOf(_skinBones, head);
+            if (headIndex < 0)
+            {
+                return null;
+            }
+
+            var a = head.position;
+            var ab = tailWorld - a;
+            var lengthSq = ab.sqrMagnitude;
+            if (lengthSq < 1e-12f)
+            {
+                return null;
+            }
+
+            var radial = new List<float>();
+            var tMin = float.PositiveInfinity;
+            var tMax = float.NegativeInfinity;
+            var maxHead = 0f;
+            var maxCovered = 0f;
+            var bins = new float[10];
+            for (var v = 0; v < world.Length; v++)
+            {
+                if (dominant[v] != headIndex)
+                {
+                    continue;
+                }
+
+                var p = world[v];
+                var t = Vector3.Dot(p - a, ab) / lengthSq;
+                var clamped = Mathf.Clamp01(t);
+                var closest = a + ab * clamped;
+                var r = Vector3.Distance(p, closest);
+                radial.Add(r);
+                pool?.Add(r);
+                tMin = Mathf.Min(tMin, t);
+                tMax = Mathf.Max(tMax, t);
+                if (t < headFraction)
+                {
+                    maxHead = Mathf.Max(maxHead, r);
+                }
+                else
+                {
+                    maxCovered = Mathf.Max(maxCovered, r);
+                }
+
+                var bin = Mathf.Clamp(Mathf.FloorToInt(clamped * 10f), 0, 9);
+                if (r > bins[bin])
+                {
+                    bins[bin] = r;
+                }
+            }
+
+            if (radial.Count == 0)
+            {
+                return null;
+            }
+
+            radial.Sort();
+            var extent = new LimbMeshExtent
+            {
+                Name = name,
+                Vertices = radial.Count,
+                RadialMedian = radial[radial.Count / 2],
+                RadialP95 = radial[Mathf.Clamp(Mathf.CeilToInt(0.95f * radial.Count) - 1, 0, radial.Count - 1)],
+                RadialMax = radial[radial.Count - 1],
+                RadialMaxHead = maxHead,
+                RadialMaxCovered = maxCovered,
+                TMin = tMin,
+                TMax = tMax,
+                HeadFraction = headFraction,
+                Profile = string.Join("/", Array.ConvertAll(bins, x => x.ToString("0.000", CultureInfo.InvariantCulture))),
+            };
+            _limbExtents.Add(extent);
+            return extent;
+        }
+
+        private void BuildSurfaceSamples()
+        {
+            var triangles = _skirtMesh.triangles;
+            var triangleCount = triangles.Length / 3;
+            var n = MeshSurfaceSubdivisions;
+            var perTriangle = (n + 1) * (n + 2) / 2;
+            var count = triangleCount * perTriangle;
+            _surfaceTriV0 = new int[count];
+            _surfaceTriV1 = new int[count];
+            _surfaceTriV2 = new int[count];
+            _surfaceBary = new Vector3[count];
+            _surfacePinned = new bool[count];
+            var s = 0;
+            var tri0 = 0;
+            var tri1 = 0;
+            var tri2 = 0;
+            var tri3 = 0;
+            for (var t = 0; t < triangleCount; t++)
+            {
+                var v0 = triangles[t * 3];
+                var v1 = triangles[t * 3 + 1];
+                var v2 = triangles[t * 3 + 2];
+                var w0 = _skirtVertexHipsWeight[v0];
+                var w1 = _skirtVertexHipsWeight[v1];
+                var w2 = _skirtVertexHipsWeight[v2];
+                var waistbandVertices = (w0 >= WaistbandHipsWeight ? 1 : 0) + (w1 >= WaistbandHipsWeight ? 1 : 0) + (w2 >= WaistbandHipsWeight ? 1 : 0);
+                if (waistbandVertices == 0) tri0++;
+                else if (waistbandVertices == 1) tri1++;
+                else if (waistbandVertices == 2) tri2++;
+                else tri3++;
+                var trianglePinned = waistbandVertices > 0;
+                for (var i = 0; i <= n; i++)
+                {
+                    for (var j = 0; j <= n - i; j++)
+                    {
+                        var b0 = i / (float)n;
+                        var b1 = j / (float)n;
+                        var b2 = 1f - b0 - b1;
+                        _surfaceTriV0[s] = v0;
+                        _surfaceTriV1[s] = v1;
+                        _surfaceTriV2[s] = v2;
+                        _surfaceBary[s] = new Vector3(b0, b1, b2);
+                        _surfacePinned[s] = trianglePinned;
+                        s++;
+                    }
+                }
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH mesh surface samples: {0} triangles ({1} with no waistband vertex, {2} with one, {3} with two, {4} with three), {5} samples/triangle, {6} samples/frame; a sample is waistband (pinned) when its triangle has a waistband vertex",
+                triangleCount,
+                tri0,
+                tri1,
+                tri2,
+                tri3,
+                perTriangle,
+                s));
+
+            var edgeLengths = new List<float>();
+            for (var t = 0; t < triangleCount; t++)
+            {
+                var a = _skirtVertices[triangles[t * 3]];
+                var b = _skirtVertices[triangles[t * 3 + 1]];
+                var c = _skirtVertices[triangles[t * 3 + 2]];
+                edgeLengths.Add(Vector3.Distance(a, b));
+                edgeLengths.Add(Vector3.Distance(b, c));
+                edgeLengths.Add(Vector3.Distance(c, a));
+            }
+
+            edgeLengths.Sort();
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH skirt mesh edge lengths: min {0:0.000} median {1:0.000} p95 {2:0.000} max {3:0.000} m; renderer lossy scale {4:0.000}/{5:0.000}/{6:0.000}",
+                edgeLengths[0],
+                edgeLengths[edgeLengths.Count / 2],
+                edgeLengths[Mathf.Clamp(Mathf.CeilToInt(0.95f * edgeLengths.Count) - 1, 0, edgeLengths.Count - 1)],
+                edgeLengths[edgeLengths.Count - 1],
+                _skirt.renderer.transform.lossyScale.x,
+                _skirt.renderer.transform.lossyScale.y,
+                _skirt.renderer.transform.lossyScale.z));
+
+            _surfaceSampleCount = s;
+            _skirtDeformed = new Vector3[_skirtVertices.Length];
+            _surfaceByCollider = new int[_colliders.Count];
+            _surfaceMaxDepthByCollider = new float[_colliders.Count];
+        }
+
+        private void UpdateSkirtDeformation()
+        {
+            var solverLocalToWorld = _solver.transform.localToWorldMatrix;
+            for (var v = 0; v < _skirtVertices.Length; v++)
+            {
+                var meshVertex = _skirtVertices[v];
+                var blended = Vector3.zero;
+                var start = _vertexOffset[v];
+                var end = _vertexOffset[v + 1];
+                for (var k = start; k < end; k++)
+                {
+                    var particle = _vertexParticle[k];
+                    if (particle < 0 || particle >= _particleCount)
+                    {
+                        continue;
+                    }
+
+                    var position = _solver.positions[_solverIndex[particle]];
+                    var trfm = Matrix4x4.Translate(new Vector3(position.x, position.y, position.z)) * _particleBindPose[particle];
+                    blended += trfm.MultiplyPoint3x4(meshVertex) * _vertexWeight[k];
+                }
+
+                _skirtDeformed[v] = solverLocalToWorld.MultiplyPoint3x4(blended);
+            }
+        }
+
+        /// <summary>
+        /// Mesh-surface penetration: every barycentric sample of the rendered skirt triangles
+        /// against every body capsule. A sample is inside a capsule when its distance to the
+        /// capsule axis is below the capsule radius; depth = radius - distance. A sample is
+        /// waistband (pinned) when its triangle has a waistband vertex (the band the hard pin
+        /// held), else free.
+        /// </summary>
+        private void MeasureMeshSurface(int frame)
+        {
+            if (_surfaceSampleCount == 0)
+            {
+                return;
+            }
+
+            UpdateSkirtDeformation();
+            var frameOverlap = false;
+            var frameFreeOverlap = false;
+            for (var s = 0; s < _surfaceSampleCount; s++)
+            {
+                var b = _surfaceBary[s];
+                var p = _skirtDeformed[_surfaceTriV0[s]] * b.x
+                        + _skirtDeformed[_surfaceTriV1[s]] * b.y
+                        + _skirtDeformed[_surfaceTriV2[s]] * b.z;
+                var pinned = _surfacePinned[s];
+                for (var c = 0; c < _colliders.Count; c++)
+                {
+                    var collider = _colliders[c];
+                    if (collider.Length < 1e-5f)
+                    {
+                        continue;
+                    }
+
+                    var distance = DistanceToSegment(p, collider.HeadWorld, collider.TailWorld);
+                    var clearance = distance - collider.Radius;
+                    _surfaceTests++;
+                    if (clearance < _surfaceMinClearance)
+                    {
+                        _surfaceMinClearance = clearance;
+                        _surfaceMinClearanceFrame = frame;
+                        _surfaceMinClearanceCollider = c;
+                    }
+
+                    if (clearance >= 0f)
+                    {
+                        continue;
+                    }
+
+                    var depth = -clearance;
+                    _surfaceOverlapSamples++;
+                    _surfaceByCollider[c]++;
+                    if (depth > _surfaceMaxDepthByCollider[c])
+                    {
+                        _surfaceMaxDepthByCollider[c] = depth;
+                    }
+
+                    if (pinned)
+                    {
+                        _surfacePinnedSamples++;
+                        if (depth > 0.01f)
+                        {
+                            _surfacePinnedDeeperThan1cm++;
+                        }
+
+                        if (depth > _surfaceWorstPinnedDepth)
+                        {
+                            _surfaceWorstPinnedDepth = depth;
+                            _surfaceWorstPinnedFrame = frame;
+                            _surfaceWorstPinnedSample = s;
+                            _surfaceWorstPinnedCollider = c;
+                        }
+                    }
+                    else
+                    {
+                        _surfaceFreeSamples++;
+                        frameFreeOverlap = true;
+                        if (depth > 0.01f)
+                        {
+                            _surfaceFreeDeeperThan1cm++;
+                        }
+
+                        if (depth > _surfaceWorstFreeDepth)
+                        {
+                            _surfaceWorstFreeDepth = depth;
+                            _surfaceWorstFreeFrame = frame;
+                            _surfaceWorstFreeSample = s;
+                            _surfaceWorstFreeCollider = c;
+                        }
+                    }
+
+                    if (depth > 0.01f)
+                    {
+                        _surfaceDeeperThan1cm++;
+                    }
+
+                    if (depth > 0.02f)
+                    {
+                        _surfaceDeeperThan2cm++;
+                    }
+
+                    if (depth > _surfaceWorstDepth)
+                    {
+                        _surfaceWorstDepth = depth;
+                        _surfaceWorstDepthFrame = frame;
+                        _surfaceWorstDepthSample = s;
+                        _surfaceWorstDepthCollider = c;
+                        _surfaceWorstDepthPinned = pinned;
+                    }
+
+                    frameOverlap = true;
+                }
+            }
+
+            _surfaceSamples += _surfaceSampleCount;
+            if (frameOverlap)
+            {
+                _surfaceOverlapFrames++;
+                if (_surfaceFirstOverlapFrame < 0)
+                {
+                    _surfaceFirstOverlapFrame = frame;
+                }
+
+                _surfaceLastOverlapFrame = frame;
+            }
+
+            if (frameFreeOverlap)
+            {
+                _surfaceFreeOverlapFrames++;
+            }
+        }
+
+        private string LimbExtentsText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _limbExtents.Count; i++)
+            {
+                var e = _limbExtents[i];
+                parts.Add(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}: {1} verts, radial median {2:0.000} p95 {3:0.000} max {4:0.000} m (head t<{5:0.00}: {6:0.000}, covered {7:0.000}), t {8:0.00}..{9:0.00}, 0.1-t bins {10}",
+                    e.Name,
+                    e.Vertices,
+                    e.RadialMedian,
+                    e.RadialP95,
+                    e.RadialMax,
+                    e.HeadFraction,
+                    e.RadialMaxHead,
+                    e.RadialMaxCovered,
+                    e.TMin,
+                    e.TMax,
+                    e.Profile));
+            }
+
+            return string.Join("; ", parts);
+        }
+
+        private string SurfaceByColliderText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                parts.Add(_colliders[i].Name + " " + _surfaceByCollider[i]);
+            }
+
+            return string.Join(", ", parts);
+        }
+
+        private string SurfaceMaxDepthByColliderText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                parts.Add(_colliders[i].Name + " " + _surfaceMaxDepthByCollider[i].ToString("0.000", CultureInfo.InvariantCulture));
+            }
+
+            return string.Join(", ", parts);
         }
 
         private static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b)
@@ -1677,12 +2371,17 @@ namespace UnityVisualCheck.Editor
                 backend = _solver.backendType.ToString(),
                 particles = _particleCount,
                 pinnedParticles = _pinParticles.Length,
-                pin = "waistband particles (particles of the skirt vertices that carry skin weight on the Hips bone: 33 vertices, about 0.3 of their weight) held on the Hips bone: inverse mass 0, position set from the Hips transform before every step (the operation of an Obi static particle attachment)",
+                pin = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "waistband particles (particles of the skirt vertices that carry skin weight on the Hips bone: 33 vertices, about 0.3 of their weight) held on the Hips bone by dynamic pin constraints (the ObiPinConstraintsBatch a dynamic ObiParticleAttachment adds): linear compliance {0:0.000}, rotational compliance {1:0.0} (off); the particles keep their inverse mass, so the collision constraint can push the ring out of a thigh or hand and the pin pulls it back",
+                    WaistbandPinCompliance,
+                    WaistbandPinRotationalCompliance),
                 skirtVertices = _skirt.skirtVertexCount,
                 skirtTriangles = _skirt.skirtTriangleCount,
                 colliders = _colliders.Count,
                 colliderBones = ColliderNames(),
                 colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} m along the forearm)", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthM),
+                colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM),
                 substeps = Substeps,
                 stepSeconds = StepSeconds,
                 solverSteps = _solverSteps,
@@ -1812,6 +2511,55 @@ namespace UnityVisualCheck.Editor
                 drapeLapContactFraction = _drapeSamples > 0 ? _drapeLapContactSamples / (float)_drapeSamples : 0f,
                 drapeFloorContactSamples = _drapeFloorContactSamples,
                 drapeFloorContactFraction = _drapeSamples > 0 ? _drapeFloorContactSamples / (float)_drapeSamples : 0f,
+                waistbandPinCompliance = WaistbandPinCompliance,
+                waistbandMaxDisplacementM = _waistbandMaxDisplacement,
+                waistbandMeanDisplacementM = _waistbandDisplacementSamples > 0 ? (float)(_waistbandSumDisplacement / _waistbandDisplacementSamples) : 0f,
+                waistbandDisplacementSamples = _waistbandDisplacementSamples,
+                limbMeshExtents = LimbExtentsText(),
+                thighMeshVertices = _thighMeshVertices,
+                thighMeshRadialMedianM = _thighMeshRadialMedian,
+                thighMeshRadialP95M = _thighMeshRadialP95,
+                thighMeshRadialMaxM = _thighMeshRadialMax,
+                thighMeshRadialMaxCoveredM = _thighMeshRadialMaxCovered,
+                thighMeshTMin = _thighMeshTMin,
+                thighMeshTMax = _thighMeshTMax,
+                waistbandRingRadiusMinM = float.IsInfinity(_waistbandRingRadiusMin) ? float.NaN : _waistbandRingRadiusMin,
+                waistbandRingRadiusMedianM = _waistbandRingRadiusMedian,
+                waistbandRingRadiusMaxM = _waistbandRingRadiusMax,
+                meshSurfaceSubdivisions = MeshSurfaceSubdivisions,
+                meshSurfaceSamplesPerTriangle = (MeshSurfaceSubdivisions + 1) * (MeshSurfaceSubdivisions + 2) / 2,
+                meshSurfaceSamplesPerFrame = _surfaceSampleCount,
+                meshSurfaceSamples = _surfaceSamples,
+                meshSurfaceColliderTests = _surfaceTests,
+                meshSurfaceOverlapSamples = _surfaceOverlapSamples,
+                meshSurfaceOverlapPinnedSamples = _surfacePinnedSamples,
+                meshSurfaceOverlapFreeSamples = _surfaceFreeSamples,
+                meshSurfaceOverlapSamplesDeeperThan1cm = _surfaceDeeperThan1cm,
+                meshSurfaceOverlapPinnedDeeperThan1cm = _surfacePinnedDeeperThan1cm,
+                meshSurfaceOverlapFreeDeeperThan1cm = _surfaceFreeDeeperThan1cm,
+                meshSurfaceOverlapSamplesDeeperThan2cm = _surfaceDeeperThan2cm,
+                meshSurfaceOverlapFrames = _surfaceOverlapFrames,
+                meshSurfaceOverlapFirstFrame = _surfaceFirstOverlapFrame,
+                meshSurfaceOverlapLastFrame = _surfaceLastOverlapFrame,
+                meshSurfaceOverlapFreeFrames = _surfaceFreeOverlapFrames,
+                meshSurfaceWorstDepthM = _surfaceWorstDepth,
+                meshSurfaceWorstDepthFrame = _surfaceWorstDepthFrame,
+                meshSurfaceWorstDepthSample = _surfaceWorstDepthSample,
+                meshSurfaceWorstDepthCollider = _surfaceWorstDepthCollider >= 0 && _surfaceWorstDepthCollider < _colliders.Count ? _colliders[_surfaceWorstDepthCollider].Name : string.Empty,
+                meshSurfaceWorstDepthPinned = _surfaceWorstDepthPinned,
+                meshSurfaceWorstFreeDepthM = _surfaceWorstFreeDepth,
+                meshSurfaceWorstFreeFrame = _surfaceWorstFreeFrame,
+                meshSurfaceWorstFreeSample = _surfaceWorstFreeSample,
+                meshSurfaceWorstFreeCollider = _surfaceWorstFreeCollider >= 0 && _surfaceWorstFreeCollider < _colliders.Count ? _colliders[_surfaceWorstFreeCollider].Name : string.Empty,
+                meshSurfaceWorstPinnedDepthM = _surfaceWorstPinnedDepth,
+                meshSurfaceWorstPinnedFrame = _surfaceWorstPinnedFrame,
+                meshSurfaceWorstPinnedSample = _surfaceWorstPinnedSample,
+                meshSurfaceWorstPinnedCollider = _surfaceWorstPinnedCollider >= 0 && _surfaceWorstPinnedCollider < _colliders.Count ? _colliders[_surfaceWorstPinnedCollider].Name : string.Empty,
+                meshSurfaceOverlapsByCollider = SurfaceByColliderText(),
+                meshSurfaceMaxDepthByCollider = SurfaceMaxDepthByColliderText(),
+                meshSurfaceMinClearanceM = float.IsInfinity(_surfaceMinClearance) ? float.NaN : _surfaceMinClearance,
+                meshSurfaceMinClearanceFrame = _surfaceMinClearanceFrame,
+                meshSurfaceMinClearanceCollider = _surfaceMinClearanceCollider >= 0 && _surfaceMinClearanceCollider < _colliders.Count ? _colliders[_surfaceMinClearanceCollider].Name : string.Empty,
             };
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
@@ -1904,6 +2652,61 @@ namespace UnityVisualCheck.Editor
                     report.drapeFloorContactSamples,
                     report.drapeFloorContactFraction * 100f));
             }
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH mesh surface: {0} subdivisions, {1} samples/triangle, {2} samples/frame, {3} samples, {4} collider tests; overlaps {5} (pinned {6}, free {7}) in {8} frames ({9}..{10}); deeper than 1 cm {11} (pinned {12}, free {13}), 2 cm {14}; worst {15:0.000} m @ frame {16} sample {17} collider {18} (pinned {19}); worst free {20:0.000} m @ frame {21} sample {22} collider {23}; worst pinned {24:0.000} m @ frame {25} sample {26} collider {27}; min clearance {28:0.000} m @ frame {29} collider {30}; by collider: {31}; max depth by collider: {32}",
+                report.meshSurfaceSubdivisions,
+                report.meshSurfaceSamplesPerTriangle,
+                report.meshSurfaceSamplesPerFrame,
+                report.meshSurfaceSamples,
+                report.meshSurfaceColliderTests,
+                report.meshSurfaceOverlapSamples,
+                report.meshSurfaceOverlapPinnedSamples,
+                report.meshSurfaceOverlapFreeSamples,
+                report.meshSurfaceOverlapFrames,
+                report.meshSurfaceOverlapFirstFrame,
+                report.meshSurfaceOverlapLastFrame,
+                report.meshSurfaceOverlapSamplesDeeperThan1cm,
+                report.meshSurfaceOverlapPinnedDeeperThan1cm,
+                report.meshSurfaceOverlapFreeDeeperThan1cm,
+                report.meshSurfaceOverlapSamplesDeeperThan2cm,
+                report.meshSurfaceWorstDepthM,
+                report.meshSurfaceWorstDepthFrame,
+                report.meshSurfaceWorstDepthSample,
+                report.meshSurfaceWorstDepthCollider,
+                report.meshSurfaceWorstDepthPinned,
+                report.meshSurfaceWorstFreeDepthM,
+                report.meshSurfaceWorstFreeFrame,
+                report.meshSurfaceWorstFreeSample,
+                report.meshSurfaceWorstFreeCollider,
+                report.meshSurfaceWorstPinnedDepthM,
+                report.meshSurfaceWorstPinnedFrame,
+                report.meshSurfaceWorstPinnedSample,
+                report.meshSurfaceWorstPinnedCollider,
+                report.meshSurfaceMinClearanceM,
+                report.meshSurfaceMinClearanceFrame,
+                report.meshSurfaceMinClearanceCollider,
+                report.meshSurfaceOverlapsByCollider,
+                report.meshSurfaceMaxDepthByCollider));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH waistband: {0} pinned particles, max displacement {1:0.000} m, mean {2:0.000} m; thigh mesh extent: {3} vertices, radial median {4:0.000} p95 {5:0.000} max {6:0.000} m (covered {7:0.000} m), t {8:0.00}..{9:0.00}; waistband ring radius {10:0.000}/{11:0.000}/{12:0.000} m (min/median/max), distance to the thigh segments {14:0.000}/{15:0.000} m (min/median); limb mesh extents: {13}",
+                report.pinnedParticles,
+                report.waistbandMaxDisplacementM,
+                report.waistbandMeanDisplacementM,
+                report.thighMeshVertices,
+                report.thighMeshRadialMedianM,
+                report.thighMeshRadialP95M,
+                report.thighMeshRadialMaxM,
+                report.thighMeshRadialMaxCoveredM,
+                report.thighMeshTMin,
+                report.thighMeshTMax,
+                report.waistbandRingRadiusMinM,
+                report.waistbandRingRadiusMedianM,
+                report.waistbandRingRadiusMaxM,
+                report.limbMeshExtents,
+                _waistbandThighMin,
+                _waistbandThighMedian));
             return report;
         }
 
@@ -1927,6 +2730,17 @@ namespace UnityVisualCheck.Editor
             }
 
             return string.Join(", ", names);
+        }
+
+        private string ColliderThicknessText()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                parts.Add(_colliders[i].Name + " " + _colliders[i].Collider.Thickness.ToString("0.000", CultureInfo.InvariantCulture));
+            }
+
+            return string.Join(", ", parts);
         }
 
         private string ObstacleNames()
@@ -1992,6 +2806,11 @@ namespace UnityVisualCheck.Editor
             }
 
             _colliders.Clear();
+
+            if (_pinTargetGo != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_pinTargetGo);
+            }
 
             if (_clothGo != null)
             {

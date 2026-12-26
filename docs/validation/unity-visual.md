@@ -275,20 +275,22 @@ no magenta pixels, minimum viewport margin 0.031 / 0.045 / 0.039, frame 0 charac
 part of the measurements in this note: it is a presentation render of an authored clip, not a
 quality benchmark.
 
-Run of 2026-12-26 (Obi skirt cloth, T-001270): exit 0, `SEQUENCE OK: 3 characters`, 91 frames each, with
+Run of 2026-12-27 (Obi skirt cloth, T-001271): exit 0, `SEQUENCE OK: 3 characters`, 91 frames each, with
 `-vcSkirtCloth obi` at the same 4.2 m camera (the local Obi 7.2 skirt cloth on humanis-default,
 its 18 skirt spring joints held, the other spring bones on with `-vcSpringGravity 0.3`). Mesh
 minimum y −0.00046 m (Seed-san), −0.00509 m (humanis-default) and −0.00755 m (Sakurada_Fumiriya),
 no magenta pixels, minimum viewport margin 0.031 / 0.045 / 0.039, frame 0 character pixels
-141 430 / 112 141 / 133 860. Seed-san and Sakurada_Fumiriya are unchanged (±1 px, no skirt);
-humanis-default is 7717 px smaller than in the spring-bone render because the cloth skirt hangs
-closer to the legs. humanis-default's cloth: 132 particles (32 pinned), 604 solver steps (4
-substeps × 1/30 s), 60 warm-up frames before frame 0, max particle displacement 0.196 m @ frame
-30, p99 0.145 m, mean 0.047 m, 55 collider contacts in the last step, 268 body overlap samples
-(260 pinned / 8 simulated, worst simulated −0.017 m @ 23), 1 obstacle (the floor), 0 prop/floor
-overlap samples (the skirt stays 0.62–0.89 m above the floor). The README media are these
-frames: `demo-walk.gif` 4.73 MB (960 × 480, 90 frames), `demo-walk-single.gif` 1.77 MB (960 × 540,
-90 frames), `demo-walk.mp4` 0.67 MB, `demo-walk-poster.png` 0.39 MB.
+141 430 / 115 231 / 133 860. Seed-san and Sakurada_Fumiriya are unchanged (±1 px, no skirt);
+humanis-default is 4627 px smaller than in the spring-bone render because the cloth skirt hangs
+closer to the legs. humanis-default's cloth: 132 particles (32 held by dynamic pin constraints),
+1208 solver steps (8 substeps × 1/30 s), 60 warm-up frames before frame 0, max particle
+displacement 0.191 m @ frame 14, p99 0.160 m, mean 0.071 m, 84 collider contacts in the last step,
+3 body overlap samples (0 pinned / 3 simulated, worst simulated −0.017 m @ 14), 1 obstacle (the
+floor), 0 prop/floor overlap samples (the skirt stays 0.52–0.88 m above the floor), mesh-surface
+overlap samples 2103 (8 pinned / 2095 simulated), 9 deeper than 1 cm, worst 0.0126 m @ 14
+leftUpperLeg. The README media are these frames: `demo-walk.gif` 4.71 MB (960 × 480, 90 frames),
+`demo-walk-single.gif` 1.79 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.70 MB,
+`demo-walk-poster.png` 0.39 MB.
 
 ## MotionBricks demo GIFs
 
@@ -310,8 +312,8 @@ render:
 
 | Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.36 MB | 229 | 0.112 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
-| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 4.74 MB | 280 | 0.077 (Sakurada @ 146) | 0.093 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
+| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.38 MB | 229 | 0.112 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.4082 @ 51 / −0.4340 @ 49 | 0 |
+| moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 4.76 MB | 280 | 0.077 (Sakurada @ 146) | 0.093 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
 | parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 4.85 MB | 411 | 0.130 (Seed-san @ 96) | −1.039 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
 
 The parkour prop margin is negative because the vault box is out of the frame at frame 1 (the far
@@ -324,17 +326,18 @@ All three runs rendered every frame of every character at 1920 × 1080, 4× MSAA
 `mtoon` with outlines on, 0 magenta pixels, and a mean frame-to-frame delta of 0.48–0.95
 (moving_chair), 0.76–1.07 (parkour) and 0.38–0.73 (pose_puppet) (per-character values in each
 run's `sequence-report.json`). Frame-0 character pixels (against a character-free reference with
-the floor and props in both images) were 95 604 / 78 828 / 87 468 (moving_chair), 76 997 / 60 409 /
-64 211 (parkour) and 79 557 / 61 127 / 67 030 (pose_puppet), for Seed-san / humanis-default /
+the floor and props in both images) were 95 604 / 78 983 / 87 468 (moving_chair), 76 997 / 62 301 /
+64 211 (parkour) and 79 557 / 61 210 / 67 030 (pose_puppet), for Seed-san / humanis-default /
 Sakurada_Fumiriya — Seed-san and Sakurada_Fumiriya are unchanged (±3 px), humanis-default is
-99–284 px smaller than in the T-001269 render of the same clips. **`failures` is not empty** — every run fails the mesh floor limit below (two
+83–1892 px larger than in the T-001270 render of the same clips (the 0.092 m thigh capsule and the
+yielding waistband hold the cloth further out). **`failures` is not empty** — every run fails the mesh floor limit below (two
 characters on moving_chair, three on parkour, three on pose_puppet), and the parkour run also
 records the four prop-margin failures per character (the far prop leaves the frame at the ends of
 the clip: the vault box at frame 1 and the duck bar at frame 409; the prop in use stays inside the
 2 % margin — duck bar 0.092–0.348 at frames 143/184, vault box 0.068–0.096 at frame 296); all three
 exit 1. Every other check passes, including the spring-bone checks (0 failures). The 1080p MP4s of
 the same renders (humanis-default) are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4`
-(1.31 MB), `motionbricks-moving-chair.mp4` (1.58 MB), `motionbricks-parkour.mp4` (2.38 MB).
+(1.04 MB), `motionbricks-moving-chair.mp4` (1.67 MB), `motionbricks-parkour.mp4` (2.52 MB).
 
 **Spring-bone simulation (T-001264).** These renders step the VRM 1.0 spring-bone runtime
 (`-vcSpringBones on`, the sequence renderer's default; the tool README's "Spring-bone simulation"
@@ -408,69 +411,89 @@ setup is a local, non-distributed option** — the committed media of this round
 on the existing model, not cloth (the tool README's "Obi cloth (local, not distributed)" section
 has the rig).
 
-**Obi skirt cloth (T-001268, arm colliders and gravity check T-001269, drape and prop colliders T-001270, local only).** The
+**Obi skirt cloth (T-001268, arm colliders and gravity check T-001269, drape and prop colliders T-001270, waistband hold and thigh/hand colliders T-001271, local only).** The
 committed walk media and the three MotionBricks GIFs/MP4s of this round are rendered with
 `-vcSkirtCloth obi`: humanis-default's 138-vertex / 220-triangle skirt submesh (the skirt lookup
 of `SkirtLookup` in `VisualCheckSkirt.cs`) is an Obi 7.2 skinned cloth — 132 particles, 32 of them
-pinned at the waistband on the Hips bone with inverse mass 0, 11 capsule `ObiCollider`s
-reconstructed from the humanoid bones every frame (hips 0.095 m — 0.12 m in T-001269; thigh
-0.06 m from 12 % below the hip joint to the knee; shin 0.05 m; upper arm 0.045 m; forearm 0.032 m;
-hand 0.042 m from the wrist to the middle-finger proximal bone, 0.065 m on humanis-default, else a
-fixed 0.09 m along the forearm direction), gravity −9.81 m/s², 4 substeps per 1/30 s clip frame,
-60 warm-up frames before frame 0. **T-001270** rebuilt the cloth's drape and collision: the
-particles collide as 4 mm spheres with a 2 mm collider contact offset (`ObiCollider.Thickness`),
-the skin constraint's backstop sphere is off and its radius/compliance are 0.50 m / 0.05,
-distance-constraint `maxCompression` is 1 and bending compliance / max bending are 0.05 / 0.08
-(see the table below), and **every demo prop box and the floor is an Obi collider** — 1 obstacle
-(floor) on walk and pose_puppet, 13 (12 chair boxes + floor) on moving_chair, 5 (duck bar, two
-posts, vault box, floor) on parkour. When the cloth drives the skirt the skirt's 18 VRM spring
-joints are held at rest local
-rotation for the run so the two do not fight, and the sleeve, bust and hair springs stay on with
-`-vcSpringGravity 0.3`. The rig, material values and report fields are in the tool README's "Obi
-cloth (local, not distributed)" section. **Obi is a paid package and is not part of this
-repository**: the local `Assets/Obi` copy is git-ignored and `OBI_PRESENT` comes from the
-git-ignored `Assets/csc.rsp`; a clean checkout builds and renders the VRM spring-bone skirt
-(`-vcSkirtCloth off` is the default, and `obi` exits 2 with a message without the package), and
-the previous round's spring-bone media stay in git history for that path.
+held at the waistband on the Hips bone by **dynamic pin constraints** (linear compliance 1.000,
+rotational compliance off, the particles keep their inverse mass — T-001271; T-001270 pinned them
+with inverse mass 0), 11 capsule `ObiCollider`s reconstructed from the humanoid bones every frame
+(hips 0.095 m — 0.12 m in T-001269; thigh **0.092 m** — 0.060 m in T-001270, measured from the
+thigh mesh: dominant-weight vertices radial median 0.063 m, p95 0.084 m, max 0.090 m, covered part
+max 0.087 m — from 12 % below the hip joint to the knee; shin 0.050 m; upper arm 0.045 m; forearm
+0.032 m; hand 0.042 m from the wrist to the middle-finger proximal bone, 0.065 m on
+humanis-default, else a fixed 0.09 m along the forearm direction), gravity −9.81 m/s², **8
+substeps** per 1/30 s clip frame (T-001270: 4), 60 warm-up frames before frame 0. **T-001270**
+rebuilt the cloth's drape and collision: the particles collide as 4 mm spheres with a collider
+contact offset (`ObiCollider.Thickness`), the skin constraint's backstop sphere is off and its
+radius/compliance are 0.50 m / 0.05, distance-constraint `maxCompression` is 1 and bending
+compliance / max bending are 0.05 / 0.08, and **every demo prop box and the floor is an Obi
+collider** — 1 obstacle (floor) on walk and pose_puppet, 13 (12 chair boxes + floor) on
+moving_chair, 5 (duck bar, two posts, vault box, floor) on parkour. **T-001271** made the
+waistband yield, set the thigh capsule from the measured thigh mesh and raised the contact offsets
+of the small limb capsules (thigh 0.002, lower leg 0.006, upper arm 0.033, forearm 0.036, hand
+0.016 m; effective collision radii 0.094 / 0.056 / 0.078 / 0.068 / 0.058 m) so the visible limb
+surface is inside the effective collider and the longest skirt edge (0.102 m) cannot span a small
+capsule, and raised the solver to 8 substeps / 8 distance / 4 collision iterations so the cloth
+edges hold instead of stretching across a limb. When the cloth drives the skirt the skirt's 18 VRM
+spring joints are held at rest local rotation for the run so the two do not fight, and the sleeve,
+bust and hair springs stay on with `-vcSpringGravity 0.3`. The rig, material values and report
+fields are in the tool README's "Obi cloth (local, not distributed)" section. **Obi is a paid
+package and is not part of this repository**: the local `Assets/Obi` copy is git-ignored and
+`OBI_PRESENT` comes from the git-ignored `Assets/csc.rsp`; a clean checkout builds and renders the
+VRM spring-bone skirt (`-vcSkirtCloth off` is the default, and `obi` exits 2 with a message
+without the package), and the previous round's spring-bone media stay in git history for that
+path.
 
-**Gravity is applied and acts (T-001269).** The solver sets `gravity = (0, −9.81, 0)`
+**Gravity is applied and acts (T-001269, probe fixed T-001271).** The solver sets `gravity = (0, −9.81, 0)`
 (`ObiSkirtClothRig.GravityY = -9.81f`; the solver transform is identity so it is world down, and
 no override touches it), and every clip's `sequence-report.json` records
 `skirtCloth.gravityY = -9.8100004196167` for humanis-default (the two skirt-less characters report
 0 with `enabled: false`). The rig also proves the gravity acts: `ToReport` runs a free-fall probe
 on a temporary solver with the same gravity — a 4-particle quad cloth with every constraint and
-aerodynamics off and damping 0, stepped 30 × 1/30 s with 4 substeps of 1/120 s — giving
-`gravityProbeMps2` 9.8099 m/s² (end velocity over elapsed time) and `gravityProbeDropM` 4.94584 m
-against the semi-implicit Euler expectation `gravityProbeExpectedDropM` 4.94588 m.
+aerodynamics off, damping 0 and (since T-001271) collisions off, starting at y = 1, stepped
+30 × 1/30 s with 8 substeps of 1/240 s — giving `gravityProbeMps2` 9.8088 m/s² (end velocity over
+elapsed time) and `gravityProbeDropM` 4.9251 m against the semi-implicit Euler expectation
+`gravityProbeExpectedDropM` 4.9254 m. The T-001270 probe had been resting on the floor collider
+at y = 0 (the committed T-001270 reports read 0.000 m/s² and drop −0.052 m); the probe now
+disables collisions.
 
 **Collision had never acted before T-001269.** In the batch-mode edit-mode session Unity does not
 tick physics, so the `CapsuleCollider.bounds` the Obi shape tracker reads stayed frozen at the
 colliders' creation pose (centred on the origin), the broadphase generated no contacts and the
 collision constraint moved nothing (`colliderContacts` 0 on every T-001268 run). The rig now calls
-`Physics.SyncTransforms()` before the collider-world update and reports `colliderContacts` (55 /
-176 / 30 / 31 on walk / moving_chair / parkour / pose_puppet in T-001270). The eleven colliders are
-hips, both thighs, both shins, both upper arms, both forearms and both hands; the forearm
-(0.032 m) and hand (0.042 m) radii come from the humanoid mesh at rest (dominant-weight vertices:
-forearm radial extent median 0.029 m, hand maximum 0.039 m). T-001270 also gives every collider a
-2 mm contact offset, shrinks the cloth particle collision radius to 4 mm (the blueprint default is
-about 23 mm) and lowers the hips capsule to 0.095 m (at 0.12 m its lower cap dipped below the
-floor in the lying frames of pose_puppet and trapped cloth particles in a floor–capsule wedge).
+`Physics.SyncTransforms()` before the collider-world update and reports `colliderContacts` (84 /
+249 / 64 / 53 on walk / moving_chair / parkour / pose_puppet in T-001271). The eleven colliders are
+hips, both thighs, both shins, both upper arms, both forearms and both hands. The radii come from
+the humanoid mesh at rest (dominant-weight vertices, radial distance to the bone segment): thigh
+median 0.063 / p95 0.084 / max 0.090 m (covered part max 0.087 m — T-001271 raised the capsule
+from 0.060 to 0.092 m), lower leg 0.032 / 0.070 / 0.085 m, upper arm 0.041 / 0.064 / 0.074 m,
+forearm 0.029 / 0.062 / 0.066 m (the sleeve), hand 0.024 / 0.037 / 0.039 m. T-001270 gave every
+collider a 2 mm contact offset, shrank the cloth particle collision radius to 4 mm (the blueprint
+default is about 23 mm) and lowered the hips capsule to 0.095 m (at 0.12 m its lower cap dipped
+below the floor in the lying frames of pose_puppet and trapped cloth particles in a floor–capsule
+wedge). T-001271 sets the contact offsets per collider (thigh 0.002, lower leg 0.006, upper arm
+0.033, forearm 0.036, hand 0.016 m) so the effective collision surface covers the visible limb
+surface (0.094 / 0.056 / 0.078 / 0.068 / 0.058 m) and the longest skirt edge (0.102 m) cannot span
+a small capsule; the waistband vertices are at least 0.126 m from the thigh segments at rest
+(median 0.165 m), so the 0.092 m thigh capsule does not swallow the ring.
 
 Hand-through-skirt: a cloth particle whose centre lies within the 0.042 m hand capsule radius
 (pinned waistband / simulated cloth), samples over the clip, frames, worst depth:
 
-| Clip | Before (2b152cb: 5 capsules, no active collision) | T-001269 (11 capsules, collision active) | T-001270 | Simulated worst depth: before → T-001269 → T-001270 |
-| --- | --- | --- | --- | --- |
-| walk (91 f) | 254 (159 / 95), 91 f, 0.036 m | 165 (159 / 6), 91 f (6), 0.036 m | 167 (159 / 8), 91 f (4), 0.036 m | 0.030 → 0.003 → 0.013 m |
-| moving_chair (280 f) | 894 (298 / 596), 224 f, 0.041 m | 302 (298 / 4), 154 f (4), 0.034 m | 298 (298 / 0), 154 f (0), 0.034 m | 0.041 → 0.003 → 0 m |
-| parkour (411 f) | 1692 (1050 / 642), 367 f, 0.041 m | 1060 (1050 / 10), 351 f (9), 0.041 m | 1088 (1050 / 38), 351 f (34), 0.041 m | 0.038 → 0.016 → 0.028 m |
-| pose_puppet (229 f) | 547 (406 / 141), 100 f, 0.041 m | 406 (406 / 0), 100 f (0), 0.041 m | 406 (406 / 0), 100 f (0), 0.041 m | 0.032 → 0 → 0 m |
+| Clip | Before (2b152cb: 5 capsules, no active collision) | T-001269 (11 capsules, collision active) | T-001270 | T-001271 (dynamic waistband, hand offset 0.016 m) | Simulated worst depth: before → T-001269 → T-001270 → T-001271 |
+| --- | --- | --- | --- | --- | --- |
+| walk (91 f) | 254 (159 / 95), 91 f, 0.036 m | 165 (159 / 6), 91 f (6), 0.036 m | 167 (159 / 8), 91 f (4), 0.036 m | 0 (0 / 0) | 0.030 → 0.003 → 0.013 → 0 m |
+| moving_chair (280 f) | 894 (298 / 596), 224 f, 0.041 m | 302 (298 / 4), 154 f (4), 0.034 m | 298 (298 / 0), 154 f (0), 0.034 m | 0 (0 / 0) | 0.041 → 0.003 → 0 → 0 m |
+| parkour (411 f) | 1692 (1050 / 642), 367 f, 0.041 m | 1060 (1050 / 10), 351 f (9), 0.041 m | 1088 (1050 / 38), 351 f (34), 0.041 m | 6 (6 / 0), 6 f (0) | 0.038 → 0.016 → 0.028 → 0 m (worst 0.023 m pinned) |
+| pose_puppet (229 f) | 547 (406 / 141), 100 f, 0.041 m | 406 (406 / 0), 100 f (0), 0.041 m | 406 (406 / 0), 100 f (0), 0.041 m | 0 (0 / 0) | 0.032 → 0 → 0 → 0 m |
 
-The worst depths left after the fix are the pinned waistband particles (inverse mass 0), which a
-collision cannot move; the simulated cloth's worst hand penetration (`worstFreeHandOverlapDepthM`)
-and its hand-overlap frames (`handOverlapFreeFrames`) are the fix measure. T-001270's thin-
-cloth particles (4 mm spheres, 2 mm contact offset) can come closer to the hands than the
-23 mm spheres did, hence the slightly larger simulated numbers on walk and parkour.
+T-001270's worst depths were the pinned waistband particles (inverse mass 0), which a collision
+cannot move. T-001271's dynamic waistband removes them: the hand-overlap samples are 0 on walk,
+moving_chair and pose_puppet and 6 (all waistband, worst 0.023 m) on parkour, where the hand
+presses the waistband against the body; the hand's 0.016 m contact offset keeps the cloth outside
+the hand capsule (the hand mesh max radial extent is 0.039 m, the capsule 0.042 m, the effective
+collider 0.058 m).
 
 The same clips, humanis-default skirt, spring bones (table above) against the Obi cloth (each
 run's `sequence-report.json` carries the per-character `skirtCloth` object; the spring-bone
@@ -479,10 +502,10 @@ the T-001270 render):
 
 | Clip | Spring bones: max skirt joint angle / max skirt tail displacement | Obi cloth: max particle displacement | p99 / mean | Worst body overlap (pinned / simulated) | Overlap samples (pinned / simulated) | Solver steps | Collider contacts |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| walk (91 f) | 45.36° @ 7 / 0.171 m @ 5 | 0.196 m @ 30 | 0.145 / 0.047 m | −0.040 m @ 78 | 268 (260 / 8) | 604 | 55 |
-| moving_chair | 46.61° @ 119 / 0.181 m @ 119 | 0.354 m @ 270 | 0.293 / 0.085 m | −0.057 m @ 121 | 1249 (1240 / 9) | 1360 | 176 |
-| parkour | 79.74° @ 309 / 0.248 m @ 180 | 0.475 m @ 314 | 0.307 / 0.075 m | −0.063 m @ 167 | 2108 (2041 / 67) | 1884 | 30 |
-| pose_puppet | 80.56° @ 67 / 0.287 m @ 198 | 0.436 m @ 63 | 0.352 / 0.121 m | −0.057 m @ 181 | 1332 (1310 / 22) | 1156 | 31 |
+| walk (91 f) | 45.36° @ 7 / 0.171 m @ 5 | 0.191 m @ 14 | 0.160 / 0.071 m | −0.017 m @ 14 | 3 (0 / 3) | 1208 | 84 |
+| moving_chair | 46.61° @ 119 / 0.181 m @ 119 | 0.348 m @ 273 | 0.252 / 0.103 m | −0.010 m @ 210 | 5 (4 / 1) | 2720 | 249 |
+| parkour | 79.74° @ 309 / 0.248 m @ 180 | 0.573 m @ 317 | 0.323 / 0.088 m | −0.075 m @ 322 | 64 (9 / 55) | 3768 | 64 |
+| pose_puppet | 80.56° @ 67 / 0.287 m @ 198 | 0.540 m @ 192 | 0.399 / 0.135 m | −0.013 m @ 135 | 44 (23 / 21) | 2312 | 53 |
 
 The two are different simulations and their numbers only compare in scale: the spring bones are
 six VRM bone chains (18 joints) with `gravityPower 0.3` and the model's own colliders, the cloth
@@ -532,16 +555,17 @@ simulated worst −0.017 / −0.003 / −0.042 / −0.010 m against −0.026 / �
 
 *Drape metric (pose_puppet, humanis-default, the 74 lying frames 80..153 where the Hips and Chest
 bone centres are below 0.25 m; 7400 free-particle samples; before = T-001269 material and
-colliders with no floor collider, run with the same T-001270 metric code):*
+colliders with no floor collider, run with the same T-001270 metric code; T-001271 = the dynamic
+waistband, 0.092 m thigh capsule and 8 substeps):*
 
-| Metric | Before (T-001269, stiff cone) | After (T-001270) |
-| --- | ---: | ---: |
-| Mean free-particle height | 0.0639 m | 0.0583 m |
-| Max free-particle height | 0.3306 m | 0.2918 m |
-| Min free-particle height | −0.1792 m (hanging through the floor) | −0.0067 m |
-| Rigid skinned skirt mean height (same samples) | 0.0631 m | 0.0631 m |
-| Lap contact (free particle sphere within 1 cm of either thigh capsule) | 38 / 7400 = 0.51 % | 989 / 7400 = 13.36 % |
-| Floor contact (free particle sphere within ±1 cm of y = 0) | 268 / 7400 = 3.62 % | 3893 / 7400 = 52.61 % |
+| Metric | Before (T-001269, stiff cone) | T-001270 | T-001271 |
+| --- | ---: | ---: | ---: |
+| Mean free-particle height | 0.0639 m | 0.0583 m | 0.0524 m |
+| Max free-particle height | 0.3306 m | 0.2918 m | 0.2516 m |
+| Min free-particle height | −0.1792 m (hanging through the floor) | −0.0067 m | −0.0094 m |
+| Rigid skinned skirt mean height (same samples) | 0.0631 m | 0.0631 m | 0.0631 m |
+| Lap contact (free particle sphere within 1 cm of either thigh capsule) | 38 / 7400 = 0.51 % | 989 / 7400 = 13.36 % | 2800 / 7400 = 37.84 % |
+| Floor contact (free particle sphere within ±1 cm of y = 0) | 268 / 7400 = 3.62 % | 3893 / 7400 = 52.61 % | 4472 / 7400 = 60.43 % |
 
 The mean height barely moves because before it compared a cone hanging below the floor with a
 skirt lying on it (the rigid mean is 0.063 m); the min height, the contact fractions and the max
@@ -561,45 +585,56 @@ while it is visible and measures the particle-sphere/box overlap every frame:
 
 | Clip | Obstacles | Prop/floor overlap samples (pinned / simulated) | Near (≤1 cm) | Frames | Worst depth | Worst simulated depth | By collider |
 | --- | --- | ---: | ---: | --- | ---: | ---: | --- |
-| walk | floor (1) | 0 | 0 | — | — | — | floor 0 (skirt 0.62–0.89 m high) |
-| moving_chair | 12 chair boxes + floor (13) | 236 (175 / 61) | 2447 | 44 (80..279) | 0.0271 m @ 104 (pinned, chair_a_back) | 0.0092 m @ 108 chair_a_seat | seat A 58, back A 133, seat B 3, back B 42, legs 0, floor 0 |
-| parkour | 4 course boxes + floor (5) | 53 (3 / 50) | 260 | 13 (303..316) | 0.0416 m @ 311 (vault_box) | 0.0416 m @ 311 vault_box | vault_box 53, duck bar / posts / floor 0 |
-| pose_puppet | floor (1) | 992 (910 / 82) | 9050 | 119 (58..177) | 0.1039 m @ 102 (pinned waistband, floor) | 0.0107 m @ 94 floor | floor 992 |
+| walk | floor (1) | 0 | 0 | — | — | — | floor 0 (skirt 0.52–0.88 m high) |
+| moving_chair | 12 chair boxes + floor (13) | 7 (0 / 7) | 2459 | 5 (108..264) | 0.0108 m @ 264 (chair_b_seat) | 0.0108 m @ 264 chair_b_seat | seat A 1, seat B 6, others 0 |
+| parkour | 4 course boxes + floor (5) | 25 (1 / 24) | 156 | 6 (309..319) | 0.0394 m @ 312 vault_box | 0.0394 m @ 312 vault_box | vault_box 25, others 0 |
+| pose_puppet | floor (1) | 135 (44 / 91) | 9643 | 38 (46..147) | 0.0237 m @ 89 (pinned waistband, floor) | 0.0134 m @ 136 floor | floor 135 |
 
-On moving_chair the seated skirt rests on the chair seats and lies against the backs, no simulated
-sample deeper than 1 cm (0); on pose_puppet the lying skirt lies on the floor (52.6 % of the
-simulated samples within ±1 cm of y = 0, worst simulated depth 1.07 cm; the 0.104 m depth is a
-pinned waistband particle during the fall); on parkour the skirt touches only the vault box and
-only during the vault frames 303–316, where the clip's own tucked legs pass through the box volume
-and squeeze the cloth between the right thigh capsule and the box (worst simulated body overlap
-−0.0418 m @ 315 and 0.0416 m into the box @ 311). `nonFiniteParticleSamples` is 0 on all four clips;
-particle height ranges are walk 0.624–0.885 m, moving_chair 0.395–0.970 m, parkour 0.315–0.974 m,
-pose_puppet −0.114 to 0.887 m (the minimum is the pinned waistband point during the fall) — no
-NaN, tunnelling or explosion.
+On moving_chair the seated skirt rests on the chair seats and lies against the backs, no sample
+deeper than 1.1 cm; on pose_puppet the lying skirt lies on the floor (60.4 % of the free-particle
+samples within ±1 cm of y = 0, worst simulated depth 1.34 cm; the 2.37 cm depth is a pinned
+waistband particle squeezed between the body and the floor at frame 89); on parkour the skirt
+touches only the vault box and only during the vault frames 309–319, where the clip's own tucked
+legs pass through the box volume and squeeze the cloth between the right thigh capsule and the box
+(worst simulated body overlap −0.075 m @ 322 and 0.0394 m into the box @ 312).
+`nonFiniteParticleSamples` is 0 on all four clips; particle height ranges are walk 0.525–0.876 m,
+moving_chair 0.369–0.958 m, parkour 0.246–1.071 m, pose_puppet −0.020 to 0.926 m — no NaN,
+tunnelling or explosion.
 
-Caveats, measured: (1) the 32 pinned waistband particles keep inverse mass 0 (a static
-attachment), so a collision cannot push them: where a seated thigh or a hand meets the waistband
-ring they stay inside the capsule — most overlap samples are these pinned particles (1240 of 1249
-on moving_chair, 2041 of 2108 on parkour, 1310 of 1332 on pose_puppet, 260 of 268 on walk; deepest
-−0.040 / −0.057 / −0.063 / −0.057 m). The simulated cloth's own worst overlap is −0.017 / −0.003 /
-−0.042 / −0.010 m at frames 23 / 76 / 315 / 135 (walk / moving_chair / parkour / pose_puppet);
-T-001269 had −0.026 / −0.026 / −0.039 / −0.019 m (simulated samples 17 / 321 / 287 / 117 after the
-`Physics.SyncTransforms` fix, 0 / 107 / 438 / 433 before it in T-001268).
-(2) The colliders are eleven capsules from the humanoid bones plus one box per demo prop and the
-floor box, not the model's 28 VRM spring colliders (those are spheres authored for the springs).
-(3) Only humanis-default has a skirt: Seed-san and Sakurada_Fumiriya have no
-skirt-weighted triangles and the rig is not created for them (their `skirtCloth` report stays
-empty, the run does not fail). (4) The run is reproducible: the step is fixed at 1/30 s with 4
-substeps and the bulk numbers (max displacement, p99, drape heights) are stable; with collisions
-active single contact samples can vary between runs (T-001269 pose_puppet 2399–3468 overlap
-samples across runs; the T-001270 full pose_puppet render reproduced its lower-resolution trial:
-1332 samples, floor 992 vs 991, lap 989 vs 994, worst simulated overlap −0.010 m at frame 135 vs
-136). (5) The warm-up and the fixed 1/30 s step are what make frame 0 deterministic; the
-cloth's frame 0 is a settled pose, not the bind pose. (6) The hand-overlap totals include the
-pinned waistband ring; the simulated cloth's numbers are the `handOverlapFreeSamples` /
-`handOverlapFreeFrames` / `worstFreeHandOverlapDepthM` fields. (7) The prop/floor overlap counts
-include the pinned waistband ring where it passes through the floor during the pose_puppet fall;
-the `propOverlapFreeSamples` / `worstFreePropOverlapDepthM` fields are the simulated cloth's.
+Caveats, measured: (1) T-001271 made the waistband yield: the 32 waistband particles keep their
+inverse mass and are held by dynamic pin constraints (compliance 1.000), so the collision
+constraint pushes the ring out of a thigh or hand and the pin pulls it back. The remaining body
+overlaps are 3 (0 / 3), 5 (4 / 1), 64 (9 / 55), 44 (23 / 21) on walk / moving_chair / parkour /
+pose_puppet; the parkour worst (−0.075 m @ 322) is the vault-box squeeze above, the others are
+≤ 1.3 cm. (2) The new mesh-surface metric (8 subdivisions, 45 samples per triangle, 9900 samples
+per frame; a sample is waistband when its triangle has a waistband vertex, inside a capsule when
+its distance to the capsule axis is below the capsule radius) measures the rendered skirt triangles,
+not the particle centres: before → after overlap samples 16,995 → 2,103 (walk), 159,839 → 29,248
+(moving_chair), 205,993 → 35,818 (parkour), 146,087 → 93,498 (pose_puppet); samples deeper than
+1 cm 6,695 → 9, 76,794 → 106, 98,533 → 1,984, 60,750 → 116; worst depth 0.0415 → 0.0126,
+0.0599 → 0.0265, 0.0598 → 0.0732, 0.0595 → 0.0119 m. The target (no sample deeper than 1 cm) is
+met on pose_puppet and nearly on walk; the remaining deep samples are the parkour vault-box
+squeeze and the hand pressed between the waistband and the body. (3) The skirt mesh is coarse
+(edges 0.043–0.102 m): a single edge can still span a limb capsule when the cloth is dragged
+across it, which is why the contact offsets of the small capsules were raised (thigh 0.002, lower
+leg 0.006, upper arm 0.033, forearm 0.036, hand 0.016 m) — the cloth stands off the hand by up to
+1.6 cm and the forearm by 3.6 cm. (4) The lower-leg capsule stays 0.050 m (the calf mesh reaches
+0.085 m) so its lower cap does not dip below the floor in the lying pose; the cloth can sink
+into the calf by up to 1 cm. (5) The colliders are eleven capsules from the humanoid bones plus
+one box per demo prop and the floor box, not the model's 28 VRM spring colliders (those are
+spheres authored for the springs). (6) Only humanis-default has a skirt: Seed-san and
+Sakurada_Fumiriya have no skirt-weighted triangles and the rig is not created for them (their
+`skirtCloth` report stays empty, the run does not fail). (7) The run is reproducible in bulk: the
+step is fixed at 1/30 s with 8 substeps and the bulk numbers (max displacement, p99, drape
+heights) are stable; with collisions active single contact samples vary between runs (the
+pose_puppet surface samples deeper than 1 cm were 0–116 across runs, worst 0.008–0.013 m; the
+T-001270 pose_puppet overlaps varied by a few samples). (8) The warm-up and the fixed 1/30 s step
+are what make frame 0 deterministic; the cloth's frame 0 is a settled pose, not the bind pose.
+(9) The hand-overlap totals include the waistband ring; the simulated cloth's numbers are the
+`handOverlapFreeSamples` / `handOverlapFreeFrames` / `worstFreeHandOverlapDepthM` fields. (10) The
+prop/floor overlap counts include the waistband ring where it passes through the floor during the
+pose_puppet fall; the `propOverlapFreeSamples` / `worstFreePropOverlapDepthM` fields are the
+simulated cloth's.
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
 checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
