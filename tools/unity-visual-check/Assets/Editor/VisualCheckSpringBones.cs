@@ -66,12 +66,14 @@ namespace UnityVisualCheck.Editor
         }
 
         private readonly bool _enabled;
+        private readonly bool _skipSkirtJoints;
         private readonly IVrm10SpringBoneRuntime _runtime;
         private readonly string _runtimeName;
         private readonly float _gravityPower;
         private readonly int _gravityOverrideJoints;
         private readonly List<JointState> _joints = new List<JointState>();
         private readonly List<ChainState> _chains = new List<ChainState>();
+        private readonly List<JointState> _skirtJoints = new List<JointState>();
 
         private Vector3 _gravityDir;
         private bool _gravityDirMixed;
@@ -103,9 +105,10 @@ namespace UnityVisualCheck.Editor
         public const string GravityOffDescription =
             "not applied (spring bones off)";
 
-        private SpringBoneSimulation(Vrm10Instance instance, bool enabled, IVrm10SpringBoneRuntime runtime, float gravityPower, int gravityOverrideJoints)
+        private SpringBoneSimulation(Vrm10Instance instance, bool enabled, bool skipSkirtJoints, IVrm10SpringBoneRuntime runtime, float gravityPower, int gravityOverrideJoints)
         {
             _enabled = enabled;
+            _skipSkirtJoints = skipSkirtJoints;
             _runtime = runtime;
             _runtimeName = runtime != null ? runtime.GetType().Name : "none";
             _gravityPower = gravityPower;
@@ -113,7 +116,7 @@ namespace UnityVisualCheck.Editor
             Capture(instance);
         }
 
-        public static SpringBoneSimulation Create(Vrm10Instance instance, bool enabled, float gravityPower)
+        public static SpringBoneSimulation Create(Vrm10Instance instance, bool enabled, float gravityPower, bool skipSkirtJoints = false)
         {
             if (instance == null)
             {
@@ -141,7 +144,7 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            return new SpringBoneSimulation(instance, enabled, runtime, gravityPower, gravityOverrideJoints);
+            return new SpringBoneSimulation(instance, enabled, skipSkirtJoints, runtime, gravityPower, gravityOverrideJoints);
         }
 
         /// <summary>
@@ -253,14 +256,19 @@ namespace UnityVisualCheck.Editor
                         _skirtJointCount++;
                     }
 
-                    _joints.Add(new JointState
+                    var state = new JointState
                     {
                         Transform = joint.transform,
                         Anchor = anchor,
                         RigidOffset = Quaternion.Inverse(anchor.rotation) * joint.transform.rotation,
                         IsSkirt = jointIsSkirt,
                         Name = joint.transform.name,
-                    });
+                    };
+                    _joints.Add(state);
+                    if (jointIsSkirt)
+                    {
+                        _skirtJoints.Add(state);
+                    }
                 }
 
                 if (chainIsSkirt)
@@ -301,9 +309,29 @@ namespace UnityVisualCheck.Editor
             if (_enabled)
             {
                 _runtime.Process(StepSeconds);
+                if (_skipSkirtJoints)
+                {
+                    HoldSkirtJointsAtRest();
+                }
             }
 
             Measure(frame);
+        }
+
+        /// <summary>
+        /// Returns every skirt spring joint to its rigid world rotation (the anchor's rotation x
+        /// the rest offset captured at load, i.e. the rest local rotation under the posed parent).
+        /// The skinned-cloth skin constraint targets are read from the animated skeleton, so the
+        /// skirt spring chains must not move the skirt bones while the Obi cloth drives the skirt;
+        /// the sleeve, bust and hair springs are untouched (they still run).
+        /// </summary>
+        private void HoldSkirtJointsAtRest()
+        {
+            for (var i = 0; i < _skirtJoints.Count; i++)
+            {
+                var joint = _skirtJoints[i];
+                joint.Transform.rotation = joint.Anchor.rotation * joint.RigidOffset;
+            }
         }
 
         private void Measure(int frame)
@@ -360,7 +388,7 @@ namespace UnityVisualCheck.Editor
                 failures.Add(characterName + ": spring bones are on but no spring joint moved away from the rigid pose (max angle 0 deg)");
             }
 
-            if (_skirtJointCount > 0 && (_maxSkirtAngle <= 0f || _maxSkirtTail <= 0f))
+            if (!_skipSkirtJoints && _skirtJointCount > 0 && (_maxSkirtAngle <= 0f || _maxSkirtTail <= 0f))
             {
                 failures.Add(string.Format(
                     CultureInfo.InvariantCulture,
@@ -399,6 +427,11 @@ namespace UnityVisualCheck.Editor
                 maxSkirtTailDisplacementM = _maxSkirtTail,
                 maxSkirtTailDisplacementJoint = _maxSkirtTailName,
                 maxSkirtTailDisplacementFrame = _maxSkirtTailFrame,
+                skirtJointsHeld = _skipSkirtJoints,
+                skirtJointsHeldCount = _skipSkirtJoints ? _skirtJoints.Count : 0,
+                skirtJointsHeldNote = _skipSkirtJoints
+                    ? "skirt spring joints held at their rest local rotation after every spring step: the Obi skirt cloth drives the skirt and its skin constraint targets read the animated skeleton (sleeve, bust and hair springs run)"
+                    : string.Empty,
             };
         }
     }
