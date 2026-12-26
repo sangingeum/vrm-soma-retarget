@@ -523,6 +523,126 @@ Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
 not distributed)" section.
 
+## Skirt cloth fine mesh and measured hand colliders (T-001272, local Obi 7.2, not distributed)
+
+The owner reported that humanis-default's hand was still inside the skirt and stayed inside it for
+a long time. Measured per frame (the arm-end frames of the four hand and forearm capsules,
+`meshSurfaceArm*` in the report, printed as `SKIRT-CLOTH mesh surface arm ends`): on the T-001271
+rig the sustained overlaps were moving_chair 34 frames in 5 runs (longest run 14 frames, 81..94),
+718 samples, 97 deeper than 1 cm in 8 frames, worst 0.0333 m @ 206 leftHand; parkour 18 frames
+(194..293), 714 samples, 289 deeper than 1 cm in 17 frames, worst 0.0396 m @ 283 rightHand,
+longest run 12 frames (282..293); pose_puppet 5 frames (85..89), 89 samples, worst 0.0296 m @ 89
+leftHand; walk 0. Two measured causes: (1) a **coarse triangle spanning the capsule** — in the
+deepest frames every particle sat at its collider standoff (vertex clearance +0.004 m) while the
+triangle interior was 1.6–4.0 cm inside the hand, with edges 0.08–0.16 m against a 0.102 m rest
+maximum; (2) a **squeeze between two overlapping capsules** — the hand rests on the lap and the
+forearm passes through the thigh in the parkour run-up (collider axes down to 0.002–0.10 m apart,
+minimum effective gap −0.097 m on moving_chair and −0.169 m on parkour), no particle position is
+outside both, and the hard collision projection tears the cloth up to 13–14× its rest edge length.
+
+**What changed on the local Obi rig (`ObiSkirtClothRig.cs`):**
+
+- **Fine cloth mesh.** The skirt sub-mesh is uniformly barycentric-subdivided before the blueprint
+  is built (order 4: 138 vertices / 220 triangles → **1869 vertices / 3520 triangles**, 1848
+  particles, rest edges at most 0.026 m instead of 0.102 m; the 33 source waistband vertices
+  become 213 ring vertices, 212 pinned particles). A rendered triangle is now smaller than the
+  capsules it can be dragged across and the mesh-surface metric samples the drawn surface.
+- **Hand capsule back to the measured hand.** Radius 0.042 → **0.039 m** (the measured hand mesh
+  radial max) and contact offset 0.016 → **0.002 m** (effective 0.041 m, particle standoff
+  0.046 m), so the 0.058 m effective hand capsule no longer overlaps the 0.094 m thigh capsule
+  whenever the hand rests on the lap. Offsets of 0.005 m and 0.004 m were tried: they sat on the
+  edge of the hand-vs-thigh squeeze and landed on two different outcomes depending on the
+  collision contact order (mesh-surface samples deeper than 1 cm 18 vs 256–337 on moving_chair at
+  0.005 m; 0 vs 350–579 on pose_puppet at 0.004 m).
+- **Waistband hold scaled.** The 212 fine pins at compliance 1.000 held the ring about ten times
+  stiffer than the 32 coarse pins did; compliance is **2.000** (4.000 let the ring sag in the
+  parkour vault: samples deeper than 1 cm 13,041 against 555).
+- **Solver.** 12 substeps (1/360 s) / 12 distance / 2 bending / 2 skin / 6 collision iterations
+  (T-001271: 8 / 8 / 2 / 2 / 4); 16 substeps with 16 distance iterations was measured worse
+  (parkour 21,756 samples deeper than 1 cm against 681). The thigh capsule stays 0.092 m (p95
+  0.084 m measured worse: walk 5 → 35, parkour 681 → 2,725).
+- **Gravity probe.** At 12 substeps the per-substep gravity velocity (0.027 m/s) has a kinetic
+  energy (0.00037) below Obi's default 0.0005 sleep threshold, so a sleeping probe particle was
+  held at its previous position and the probe read 0.000 m/s²; the probe switches sleeping off:
+  `gravityProbeMps2` 9.8070 m/s², `gravityProbeDropM` 4.9184 m against the expectation 4.9186 m.
+- **Per-frame measurement.** `meshSurfaceArm*` (frames, samples, runs, longest run, per-hand
+  counts and depths, squeezed samples, minimum effective gap, worst sample vertex clearance and
+  triangle edge) and `clothMeshMaxEdgeStretchRatio` / `clothMeshMaxDeformedEdgeM` /
+  `clothMeshStretchEdgesOver15x` / `Over2x`.
+- **Reproducible render.** `-job-worker-count 1` (one Burst job worker): with the default worker
+  count the same command lands on two squeeze outcomes; with one worker it reproduced the same
+  numbers twice.
+
+**Surface metric (8 subdivisions, 9900 samples/frame), T-001271 → T-001272:**
+
+| Clip | Surface overlap samples | >1 cm / >2 cm | Worst depth |
+| --- | ---: | ---: | ---: |
+| walk (91 f) | 2,103 → 245 | 9 / 0 → 0 / 0 | 0.0126 @ 14 leftUpperLeg → 0.0100 @ 14 leftUpperLeg |
+| moving_chair (280 f) | 29,248 → 1,045 | 106 / 2 → 52 / 0 | 0.0265 @ 206 leftHand → 0.0145 @ 112 rightHand |
+| parkour (411 f) | 35,818 → 1,906 | 1,984 / 1,164 → 555 / 194 | 0.0732 @ 322 rightUpperLeg → 0.0370 @ 284 rightHand |
+| pose_puppet (229 f) | 93,498 → 0 | 116 / 0 → 0 / 0 | 0.0119 @ 137 rightUpperLeg → none (min clearance 0.0029 m) |
+
+**Sustained hand/forearm frames (the owner's report), T-001271 → T-001272:**
+
+| Clip | Before: frames / samples | Before: >1 cm | Before worst / longest run | After: frames / samples | After: >1 cm | After worst / longest run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| walk | 0 / 0 | 0 | — | 0 / 0 | 0 | — |
+| moving_chair | 34 / 718 | 97 in 8 frames | 0.0333 @ 206 leftHand; 14 f (81..94) max 0.001 | 26 / 858 | 48 in 14 frames | 0.0145 @ 112 rightHand; 19 f (108..126) max 0.0145 |
+| parkour | 18 / 714 | 289 in 17 frames | 0.0396 @ 283 rightHand; 12 f (282..293) max 0.040 | 43 / 252 | 106 in 37 frames | 0.0370 @ 284 rightHand; 29 f (296..324) max 0.0315 |
+| pose_puppet | 5 / 89 | 28 in 3 frames | 0.0296 @ 89 leftHand; 5 f (85..89) max 0.0296 | 0 / 0 | 0 | — |
+
+Read: walk and pose_puppet have no arm-end samples (pose_puppet's closest sample is 2.9 mm
+outside the hand capsule); moving_chair's sustained hand-on-lap run (108..126, 19 frames) has its
+worst sample 1.45 cm inside the hand capsule (from 3.3 cm @ 206), 48 samples deeper than 1 cm
+in 14 frames against 97 in 8, and the cloth there is stretched 5.9× by the hand-vs-thigh squeeze
+(0.091 m deformed edge @ 112); parkour's remaining arm-end frames are frames 282..324, the
+clip's own right forearm passing through the right thigh and the vault-box squeeze, where no
+cloth position is outside both capsules (worst 3.7 cm @ 284 rightHand against 4.0 cm before).
+The 1 cm target is met on walk and pose_puppet and missed by 4.5 mm on moving_chair (1.45 cm).
+
+**Body overlaps, density-normalised.** The fine mesh has 14× the particles (1,848 against 132),
+so the raw particle overlap samples scale: walk 3 → 94, moving_chair 5 → 307, parkour 64 → 634,
+pose_puppet 44 → 0. Per 1,000 particle-frames: walk 0.250 → 0.559, moving_chair 0.135 → 0.593,
+parkour 1.180 → 0.835, pose_puppet 1.456 → 0.000 (walk and moving_chair rise because more fine
+particles sit in the inter-thigh and hand-on-thigh pockets). The depth is what did not regress:
+worst simulated clearance −0.014 / −0.019 / −0.020 / +0.001 m against −0.017 / −0.010 / −0.075 /
+−0.013 m; free samples deeper than 1 cm 16 / 16 / 65 / 0 against 1 / 0 / 28 / 3; overlap frames
+7 / 52 / 51 / 0 against 3 / 5 / 28 / 22. Prop/floor overlap samples: moving_chair 7 → 119 (both
+chair seats, worst 0.0116 m @ 184; T-001271 0.0108 m), parkour 25 → 145 (vault box, worst
+0.0275 m @ 280; T-001271 0.0394 m @ 312), pose_puppet 135 → 1,850 (floor, worst 0.0563 m @ 85
+against 0.0237 m @ 89, minimum particle height −0.052 m against −0.020 m — more particles between
+the lying body and the floor plane), walk 0 → 0; `nonFiniteParticleSamples` 0.
+
+**Drape (pose_puppet, 74 lying frames 80..153, 121,064 free-particle samples — the fractions
+compare, the counts are 14× T-001270's 7,400):** mean height 0.0534 m, max 0.2636 m, min
+−0.0523 m (rigid skinned mean 0.0650 m); lap contact 37.19 % (T-001271 37.84 %, T-001270
+13.36 %), floor contact 59.67 % (T-001271 60.43 %, T-001270 52.61 %). Waistband displacement
+max / mean 0.201 / 0.070, 0.258 / 0.080, 0.388 / 0.091, 0.218 / 0.051 m (walk, moving_chair,
+parkour, pose_puppet). `failures` are unchanged from T-001271: walk 0 (`SEQUENCE OK: 3
+characters`), moving_chair 2 mesh floor, parkour 15 = 3 mesh floor + 12 prop margin, pose_puppet 3
+mesh floor; solver steps 1812 / 4080 / 5652 / 3468; collider contacts 1,118 / 3,496 / 1,330 / 844.
+
+**Caveats, measured.** (1) The hand-vs-thigh and forearm-vs-thigh squeezes come from the clips'
+own limb interpenetration (the forearm bone passes within 0.002–0.10 m of the thigh bone in the
+parkour run-up; the hand rests on the lap in moving_chair): two bounding capsules overlap there,
+and the mesh-surface metric counts cloth inside either one — parkour's 555 samples deeper than
+1 cm and moving_chair's 52 are those frames (the parkour vault squeeze is the same class and was
+left as it was). (2) The cloth is nondeterministic with the default Burst worker count: with
+the finer mesh the squeeze frames can land on two outcomes (see the 0.005 m / 0.004 m hand offsets
+above); `-job-worker-count 1` makes the commissioned render reproducible. (3) The fine mesh
+increases the raw particle-level body and prop sample counts 14× (see "density-normalised"); the
+fractions and depths are the comparable numbers. (4) Obi is not distributed with this repository;
+the repository default and the clean-checkout path stay the VRM spring-bone skirt.
+
+Committed media: `motionbricks-pose-puppet.gif` 4.34 MB (228 encoded frames, 960 × 480, 30 fps,
+48 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48
+colours), `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360, 40 colours),
+`docs/media/motionbricks-*.mp4` 1.05 / 1.69 / 2.60 MB, `demo-walk.gif` 4.71 MB (960 × 480, 90
+frames), `demo-walk-single.gif` 1.82 MB, `demo-walk.mp4` 0.71 MB, `demo-walk-poster.png` 0.38 MB.
+Report fields, the material table and the full comparison are in
+[unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
+not distributed)" section.
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view
