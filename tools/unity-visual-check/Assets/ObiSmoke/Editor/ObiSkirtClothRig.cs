@@ -45,10 +45,15 @@ namespace UnityVisualCheck.Editor
     ///
     /// Collision: five capsule <c>ObiCollider</c>s (CapsuleCollider + ObiCollider on a plain child
     /// object of the solver, repositioned from the humanoid bones every frame): Hips (hips to
-    /// spine, 0.12 m), UpperLeg L/R (hip to knee, 0.075 m) and LowerLeg L/R (knee to ankle,
-    /// 0.055 m). The VRM's own spring colliders are not reused: they are spheres placed for the
-    /// spring-bone chains (hair, sleeves, the two upper-leg groups), and the leg capsules cover the
-    /// same thigh volume the skirt has to slide over.
+    /// spine, 0.12 m), UpperLeg L/R (0.06 m, starting 12 % of the thigh below the hip joint: the
+    /// seated thigh must not swallow the waistband ring pinned on the Hips bone) and LowerLeg L/R
+    /// (knee to ankle, 0.05 m). The VRM's own spring colliders are not reused: they are spheres
+    /// placed for the spring-bone chains (hair, sleeves, the two upper-leg groups), and the leg
+    /// capsules cover the same thigh volume the skirt has to slide over. The pinned waistband
+    /// particles keep an inverse mass of 0, so a collision cannot push them: where the seated
+    /// thigh folds against the waistband ring they stay inside the upper-leg capsule (reported:
+    /// colliderOverlapPinnedSamples / worstPinnedOverlapClearanceM); the simulated cloth is
+    /// collision-resolved (reported: colliderOverlapFreeSamples / worstFreeOverlapClearanceM).
     ///
     /// Material: Obi's cloth defaults (stretch compliance 0, bending compliance 0.01 with max
     /// bending 0.025, air drag and lift 0.05, no self collisions), tethers off (at the default
@@ -121,8 +126,11 @@ namespace UnityVisualCheck.Editor
 
         // --- body colliders (capsules along the humanoid bones) ---
         public const float HipsRadiusM = 0.12f;
-        public const float UpperLegRadiusM = 0.075f;
-        public const float LowerLegRadiusM = 0.055f;
+        public const float UpperLegRadiusM = 0.06f;
+        public const float LowerLegRadiusM = 0.05f;
+
+        /// <summary>Fraction of the thigh the upper-leg capsule leaves uncovered at the hip joint (0.12 of 0.36 m = 4.3 cm): the seated thigh must not swallow the waistband ring that is pinned on the Hips bone.</summary>
+        public const float UpperLegHeadFraction = 0.12f;
 
         /// <summary>A waistband vertex carries skin weight on the hips bone (any influence on the Hips bone: the waistband's hips weight is about 0.3 on average, the rest on the skirt chains).</summary>
         public const float WaistbandHipsWeight = 0.01f;
@@ -133,6 +141,7 @@ namespace UnityVisualCheck.Editor
             public Transform Head;
             public Transform Tail;
             public float Radius;
+            public float HeadFraction;
             public GameObject Object;
             public CapsuleCollider Capsule;
             public ObiCollider Collider;
@@ -167,6 +176,7 @@ namespace UnityVisualCheck.Editor
         private readonly Matrix4x4[] _particleBindPose;
 
         private readonly int[] _pinParticles;
+        private readonly bool[] _isPinned;
         private readonly Vector3[] _pinOffsets;
         private readonly List<BodyCollider> _colliders = new List<BodyCollider>();
 
@@ -179,6 +189,24 @@ namespace UnityVisualCheck.Editor
         private float _minClearance = float.PositiveInfinity;
         private int _minClearanceFrame = -1;
         private long _overlapSamples;
+        private int[] _overlapsByCollider;
+        private long _overlapPinnedSamples;
+        private long _overlapFreeSamples;
+        private long _overlapDeeper01;
+        private long _overlapDeeper02;
+        private long _overlapDeeper05;
+        private long _overlapDeeper08;
+        private int _overlapFrames;
+        private int _firstOverlapFrame = -1;
+        private int _lastOverlapFrame = -1;
+        private float _worstOverlapClearance = float.PositiveInfinity;
+        private int _worstOverlapFrame = -1;
+        private int _worstOverlapParticle = -1;
+        private int _worstOverlapCollider = -1;
+        private float _worstFreeOverlapClearance = float.PositiveInfinity;
+        private int _worstFreeOverlapFrame = -1;
+        private float _worstPinnedOverlapClearance = float.PositiveInfinity;
+        private int _worstPinnedOverlapFrame = -1;
         private int _solverSteps;
         private int _warmupFrames;
         private float _rigidReferenceError = -1f;
@@ -395,6 +423,12 @@ namespace UnityVisualCheck.Editor
             }
 
             _pinParticles = pinned.ToArray();
+            _isPinned = new bool[_particleCount];
+            for (var k = 0; k < _pinParticles.Length; k++)
+            {
+                _isPinned[_pinParticles[k]] = true;
+            }
+
             _pinOffsets = new Vector3[_pinParticles.Length];
             var hipsToLocal = _hips.worldToLocalMatrix;
             for (var k = 0; k < _pinParticles.Length; k++)
@@ -406,11 +440,12 @@ namespace UnityVisualCheck.Editor
 
             // --- body colliders ---
             var humanoid = instance.Humanoid;
-            AddCollider("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips), humanoid.GetBoneTransform(HumanBodyBones.Spine), HipsRadiusM);
-            AddCollider("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), UpperLegRadiusM);
-            AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM);
-            AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM);
-            AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegRadiusM);
+            AddCollider("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips), humanoid.GetBoneTransform(HumanBodyBones.Spine), HipsRadiusM, 0f);
+            AddCollider("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), UpperLegRadiusM, UpperLegHeadFraction);
+            AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM, UpperLegHeadFraction);
+            AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM, 0f);
+            AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegRadiusM, 0f);
+            _overlapsByCollider = new int[_colliders.Count];
 
             // --- the pin inverse masses (fixed for the whole run) ---
             for (var k = 0; k < _pinParticles.Length; k++)
@@ -463,7 +498,7 @@ namespace UnityVisualCheck.Editor
             return _skinBones[boneIndex].name.IndexOf("Hips", StringComparison.OrdinalIgnoreCase) >= 0 ? weight : 0f;
         }
 
-        private void AddCollider(string name, Transform head, Transform tail, float radius)
+        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction)
         {
             if (head == null || tail == null)
             {
@@ -489,6 +524,7 @@ namespace UnityVisualCheck.Editor
                 Head = head,
                 Tail = tail,
                 Radius = radius,
+                HeadFraction = headFraction,
                 Object = go,
                 Capsule = capsule,
                 Collider = collider,
@@ -559,6 +595,11 @@ namespace UnityVisualCheck.Editor
                 var c = _colliders[i];
                 var head = c.Head.position;
                 var tail = c.Tail.position;
+                if (c.HeadFraction > 0f)
+                {
+                    head = Vector3.Lerp(head, tail, c.HeadFraction);
+                }
+
                 var direction = tail - head;
                 var length = direction.magnitude;
                 c.HeadWorld = head;
@@ -726,6 +767,7 @@ namespace UnityVisualCheck.Editor
         private void Measure(int frame)
         {
             UpdateBoneDeform();
+            var frameOverlap = false;
             for (var i = 0; i < _particleCount; i++)
             {
                 var pos = _solver.positions[_solverIndex[i]];
@@ -760,8 +802,51 @@ namespace UnityVisualCheck.Editor
                     if (clearance < 0f)
                     {
                         _overlapSamples++;
+                        _overlapsByCollider[c]++;
+                        if (_isPinned[i])
+                        {
+                            _overlapPinnedSamples++;
+                            if (clearance < _worstPinnedOverlapClearance)
+                            {
+                                _worstPinnedOverlapClearance = clearance;
+                                _worstPinnedOverlapFrame = frame;
+                            }
+                        }
+                        else
+                        {
+                            _overlapFreeSamples++;
+                            if (clearance < _worstFreeOverlapClearance)
+                            {
+                                _worstFreeOverlapClearance = clearance;
+                                _worstFreeOverlapFrame = frame;
+                            }
+                        }
+
+                        if (clearance <= -0.01f) _overlapDeeper01++;
+                        if (clearance <= -0.02f) _overlapDeeper02++;
+                        if (clearance <= -0.05f) _overlapDeeper05++;
+                        if (clearance <= -0.08f) _overlapDeeper08++;
+                        frameOverlap = true;
+                        if (clearance < _worstOverlapClearance)
+                        {
+                            _worstOverlapClearance = clearance;
+                            _worstOverlapFrame = frame;
+                            _worstOverlapParticle = i;
+                            _worstOverlapCollider = c;
+                        }
                     }
                 }
+            }
+
+            if (frameOverlap)
+            {
+                _overlapFrames++;
+                if (_firstOverlapFrame < 0)
+                {
+                    _firstOverlapFrame = frame;
+                }
+
+                _lastOverlapFrame = frame;
             }
         }
 
@@ -844,7 +929,7 @@ namespace UnityVisualCheck.Editor
                 skirtTriangles = _skirt.skirtTriangleCount,
                 colliders = _colliders.Count,
                 colliderBones = ColliderNames(),
-                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}", HipsRadiusM, UpperLegRadiusM, LowerLegRadiusM),
+                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM),
                 substeps = Substeps,
                 stepSeconds = StepSeconds,
                 solverSteps = _solverSteps,
@@ -873,9 +958,61 @@ namespace UnityVisualCheck.Editor
                 minColliderClearanceM = float.IsInfinity(_minClearance) ? float.NaN : _minClearance,
                 minColliderClearanceFrame = _minClearanceFrame,
                 colliderOverlapSamples = _overlapSamples,
+                colliderOverlapPinnedSamples = _overlapPinnedSamples,
+                colliderOverlapFreeSamples = _overlapFreeSamples,
+                overlapSamplesDeeperThan1cm = _overlapDeeper01,
+                overlapSamplesDeeperThan2cm = _overlapDeeper02,
+                overlapSamplesDeeperThan5cm = _overlapDeeper05,
+                overlapSamplesDeeperThan8cm = _overlapDeeper08,
+                overlapFrames = _overlapFrames,
+                firstOverlapFrame = _firstOverlapFrame,
+                lastOverlapFrame = _lastOverlapFrame,
+                worstOverlapClearanceM = float.IsInfinity(_worstOverlapClearance) ? float.NaN : _worstOverlapClearance,
+                worstOverlapClearanceFrame = _worstOverlapFrame,
+                worstOverlapClearanceParticle = _worstOverlapParticle,
+                worstOverlapClearanceCollider = _worstOverlapCollider >= 0 ? _colliders[_worstOverlapCollider].Name : string.Empty,
+                worstFreeOverlapClearanceM = float.IsInfinity(_worstFreeOverlapClearance) ? float.NaN : _worstFreeOverlapClearance,
+                worstFreeOverlapFrame = _worstFreeOverlapFrame,
+                worstPinnedOverlapClearanceM = float.IsInfinity(_worstPinnedOverlapClearance) ? float.NaN : _worstPinnedOverlapClearance,
+                worstPinnedOverlapFrame = _worstPinnedOverlapFrame,
+                overlapsByCollider = OverlapsByCollider(),
                 rigidReferenceErrorM = _rigidReferenceError,
             };
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH overlaps: {0} samples ({1} pinned, {2} free) in {3} frames ({4}..{5}); deeper than 1/2/5/8 cm: {6}/{7}/{8}/{9}; worst {10:0.000} m @ frame {11} particle {12} collider {13} (pinned {15}); worst free {16:0.000} m @ frame {17}, worst pinned {18:0.000} m @ frame {19}; by collider: {14}",
+                _overlapSamples,
+                _overlapPinnedSamples,
+                _overlapFreeSamples,
+                _overlapFrames,
+                _firstOverlapFrame,
+                _lastOverlapFrame,
+                _overlapDeeper01,
+                _overlapDeeper02,
+                _overlapDeeper05,
+                _overlapDeeper08,
+                float.IsInfinity(_worstOverlapClearance) ? 0f : _worstOverlapClearance,
+                _worstOverlapFrame,
+                _worstOverlapParticle,
+                _worstOverlapCollider >= 0 ? _colliders[_worstOverlapCollider].Name : "none",
+                report.overlapsByCollider,
+                _worstOverlapParticle >= 0 && _isPinned[_worstOverlapParticle],
+                float.IsInfinity(_worstFreeOverlapClearance) ? 0f : _worstFreeOverlapClearance,
+                _worstFreeOverlapFrame,
+                float.IsInfinity(_worstPinnedOverlapClearance) ? 0f : _worstPinnedOverlapClearance,
+                _worstPinnedOverlapFrame));
             return report;
+        }
+
+        private string OverlapsByCollider()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                parts.Add(_colliders[i].Name + " " + _overlapsByCollider[i]);
+            }
+
+            return string.Join(", ", parts);
         }
 
         private string ColliderNames()

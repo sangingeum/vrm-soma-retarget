@@ -104,6 +104,24 @@ namespace UnityVisualCheck.Editor
         public float minColliderClearanceM;
         public int minColliderClearanceFrame;
         public long colliderOverlapSamples;
+        public long colliderOverlapPinnedSamples;
+        public long colliderOverlapFreeSamples;
+        public long overlapSamplesDeeperThan1cm;
+        public long overlapSamplesDeeperThan2cm;
+        public long overlapSamplesDeeperThan5cm;
+        public long overlapSamplesDeeperThan8cm;
+        public int overlapFrames;
+        public int firstOverlapFrame;
+        public int lastOverlapFrame;
+        public float worstOverlapClearanceM;
+        public int worstOverlapClearanceFrame;
+        public int worstOverlapClearanceParticle;
+        public string worstOverlapClearanceCollider;
+        public float worstFreeOverlapClearanceM;
+        public int worstFreeOverlapFrame;
+        public float worstPinnedOverlapClearanceM;
+        public int worstPinnedOverlapFrame;
+        public string overlapsByCollider;
         public float rigidReferenceErrorM;
     }
 }
