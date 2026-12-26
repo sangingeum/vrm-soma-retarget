@@ -1,9 +1,39 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UniVRM10;
 
 namespace UnityVisualCheck.Editor
 {
+    /// <summary>
+    /// One solid obstacle the cloth collides with besides the character's own body capsules: a
+    /// prop box of a demo clip or the studio floor. The sequence renderer builds one per prop
+    /// box (with its visible frame range) and one for the floor (always visible); the local Obi
+    /// rig mirrors each one into a world-space box collider every frame while it is active.
+    /// </summary>
+    public sealed class ClothObstacle
+    {
+        /// <summary>The obstacle name (<c>floor</c> or the prop's <c>name</c>), used in the report.</summary>
+        public string Name;
+
+        /// <summary>The Unity box collider that describes the obstacle's world box (a prop cube's BoxCollider or the floor box).</summary>
+        public BoxCollider Box;
+
+        /// <summary>First clip frame the obstacle is present (inclusive).</summary>
+        public int VisibleFrom;
+
+        /// <summary>Last clip frame the obstacle is present (inclusive).</summary>
+        public int VisibleTo;
+
+        /// <summary>True for the floor: present on every frame.</summary>
+        public bool AlwaysVisible;
+
+        public bool IsActive(int frame)
+        {
+            return AlwaysVisible || (frame >= VisibleFrom && frame <= VisibleTo);
+        }
+    }
+
     /// <summary>
     /// The Obi-free seam between the sequence renderer and the local-only Obi skirt cloth rig.
     ///
@@ -49,9 +79,11 @@ namespace UnityVisualCheck.Editor
         /// <summary>
         /// Set by the local-only Obi rig when the editor loads (an [InitializeOnLoad] class in the
         /// assembly that holds the rig); null in a build without Obi. Signature:
-        /// (instance, renderers, characterName) -> rig, or null when the character has no skirt.
+        /// (instance, renderers, characterName, obstacles) -> rig, or null when the character has
+        /// no skirt. The obstacles are the clip's prop boxes and the floor, in the order the
+        /// report lists them.
         /// </summary>
-        public static Func<Vrm10Instance, SkinnedMeshRenderer[], string, ISkirtClothRig> Factory;
+        public static Func<Vrm10Instance, SkinnedMeshRenderer[], string, IReadOnlyList<ClothObstacle>, ISkirtClothRig> Factory;
     }
 
     /// <summary>
@@ -59,8 +91,10 @@ namespace UnityVisualCheck.Editor
     /// material, solver), what the simulation did (displacement of the cloth particles from the
     /// rigid skinned skirt, max and p99, and the smallest clearance between a particle and a body
     /// collider), the hand-capsule overlap measurement (particle centre within a hand capsule
-    /// radius) and the gravity free-fall probe. Written by the local Obi rig; a character without a
-    /// skirt (or a run with -vcSkirtCloth off) reports enabled false and a note.
+    /// radius), the prop/floor obstacle overlaps, the drape measurement over the clip's lying
+    /// frames (free particle heights above the floor, lap contact fraction) and the gravity
+    /// free-fall probe. Written by the local Obi rig; a character without a skirt (or a run with
+    /// -vcSkirtCloth off) reports enabled false and a note.
     /// </summary>
     [Serializable]
     public class SequenceSkirtClothReport
@@ -85,7 +119,11 @@ namespace UnityVisualCheck.Editor
         public float damping;
         public float skinRadiusM;
         public float skinBackstopRadiusM;
+        public float skinCompliance;
+        public float particleCollisionRadiusM;
+        public float colliderThicknessM;
         public float stretchCompliance;
+        public float maxCompression;
         public float bendingCompliance;
         public float maxBending;
         public float drag;
@@ -107,6 +145,9 @@ namespace UnityVisualCheck.Editor
         public long colliderOverlapSamples;
         public long colliderOverlapPinnedSamples;
         public long colliderOverlapFreeSamples;
+        public long colliderOverlapFreeDeeperThan1mm;
+        public long colliderOverlapFreeDeeperThan1cm;
+        public long colliderOverlapFreeDeeperThan2cm;
         public long overlapSamplesDeeperThan1cm;
         public long overlapSamplesDeeperThan2cm;
         public long overlapSamplesDeeperThan5cm;
@@ -120,6 +161,8 @@ namespace UnityVisualCheck.Editor
         public string worstOverlapClearanceCollider;
         public float worstFreeOverlapClearanceM;
         public int worstFreeOverlapFrame;
+        public int worstFreeOverlapParticle;
+        public string worstFreeOverlapCollider;
         public float worstPinnedOverlapClearanceM;
         public int worstPinnedOverlapFrame;
         public string overlapsByCollider;
@@ -147,5 +190,50 @@ namespace UnityVisualCheck.Editor
         public int worstFreeHandOverlapParticle;
         public string worstFreeHandOverlapHand;
         public int colliderContacts;
+
+        // Prop and floor obstacle colliders (the scene's solid objects) and their overlaps.
+        public int obstacleColliders;
+        public string obstacleNames;
+        public long propOverlapSamples;
+        public long propOverlapFreeSamples;
+        public long propOverlapPinnedSamples;
+        public long propOverlapFreeDeeperThan1mm;
+        public long propOverlapFreeDeeperThan1cm;
+        public long propNearSamples;
+        public int propOverlapFrames;
+        public int propOverlapFirstFrame;
+        public int propOverlapLastFrame;
+        public float worstPropOverlapDepthM;
+        public int worstPropOverlapFrame;
+        public int worstPropOverlapParticle;
+        public string worstPropOverlapCollider;
+        public float worstFreePropOverlapDepthM;
+        public int worstFreePropOverlapFrame;
+        public int worstFreePropOverlapParticle;
+        public string worstFreePropOverlapCollider;
+        public float worstPinnedPropOverlapDepthM;
+        public int worstPinnedPropOverlapFrame;
+        public string propOverlapsByCollider;
+
+        // Stiffness / explosion guards over every particle sample.
+        public long nonFiniteParticleSamples;
+        public float minParticleHeightM;
+        public float maxParticleHeightM;
+
+        // Drape over the clip's lying frames (hips and chest below drapeLyingHeightM).
+        public float drapeLyingHeightM;
+        public int drapeLyingFrames;
+        public int drapeLyingFirstFrame;
+        public int drapeLyingLastFrame;
+        public long drapeSamples;
+        public float drapeMeanHeightM;
+        public float drapeMaxHeightM;
+        public float drapeMinHeightM;
+        public float drapeRigidMeanHeightM;
+        public float drapeLapContactThresholdM;
+        public long drapeLapContactSamples;
+        public float drapeLapContactFraction;
+        public long drapeFloorContactSamples;
+        public float drapeFloorContactFraction;
     }
 }

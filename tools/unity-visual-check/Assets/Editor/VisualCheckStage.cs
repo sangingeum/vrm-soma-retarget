@@ -10,6 +10,8 @@ namespace UnityVisualCheck.Editor
     /// A minimal render stage for the visual check: a camera, a key light, a ground plane at the
     /// measured ground (y = 0; the drawn plane sits 1 mm below it so a sole at y = 0 does not
     /// z-fight with it) and a fixed 1280 x 720 render target. The scene exists in memory only.
+    /// The stage also carries a floor collision box (the <c>FloorCollider</c> object, top face at
+    /// y = 0, 400 m square) for the local Obi cloth: it is the floor obstacle of every clip.
     /// </summary>
     public sealed class VisualCheckStage
     {
@@ -17,6 +19,10 @@ namespace UnityVisualCheck.Editor
         public const int ImageHeight = 720;
         public const float DrawnGroundY = -0.001f;
         public const float VerticalFov = 30f;
+        /// <summary>Floor collision box side length, metres (covers the whole studio floor).</summary>
+        public const float FloorColliderSizeM = 400f;
+        /// <summary>Floor collision box thickness, metres (top face sits on the ground plane y = 0).</summary>
+        public const float FloorColliderThicknessM = 0.2f;
 
         private static readonly Color Background = new Color(0.13f, 0.14f, 0.17f, 1f);
 
@@ -24,6 +30,9 @@ namespace UnityVisualCheck.Editor
         private Color32[] _reference;
 
         public Camera Camera { get; private set; }
+
+        /// <summary>The floor box collider the cloth collides with: a 400 m square box whose top face sits at y = 0 (the measured ground plane).</summary>
+        public BoxCollider FloorCollider { get; private set; }
 
         public int Width { get; private set; } = ImageWidth;
 
@@ -69,6 +78,15 @@ namespace UnityVisualCheck.Editor
                 ground.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
 
+            var floorColliderObject = new GameObject("FloorCollider");
+            floorColliderObject.transform.position = Vector3.zero;
+            floorColliderObject.transform.rotation = Quaternion.identity;
+            var floorCollider = floorColliderObject.AddComponent<BoxCollider>();
+            floorCollider.size = new Vector3(FloorColliderSizeM, FloorColliderThicknessM, FloorColliderSizeM);
+            // Top face on the measured ground plane y = 0 (the box extends downwards).
+            floorCollider.center = new Vector3(0f, -0.5f * FloorColliderThicknessM, 0f);
+            floorCollider.isTrigger = false;
+
             var cameraObject = new GameObject("VisualCheckCamera");
             var camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -84,7 +102,7 @@ namespace UnityVisualCheck.Editor
             camera.transform.position = new Vector3(1f, 1f, 4f);
             camera.transform.LookAt(new Vector3(0f, 0.9f, 0f));
 
-            var stage = new VisualCheckStage { Camera = camera, Width = width, Height = height };
+            var stage = new VisualCheckStage { Camera = camera, Width = width, Height = height, FloorCollider = floorCollider };
             stage._target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
             {
                 antiAliasing = 4,

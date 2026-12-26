@@ -40,8 +40,10 @@ rendered with each avatar's own toon materials, the model's own VRM spring-bone 
 (sleeves, bust and hair stepped at a fixed 1/30 s per frame), a soft-shadow key light and — in
 this round's media — the **local Obi 7.2 skirt cloth** on humanis-default: the skirt is a real
 cloth simulation there (skinned-cloth particles pinned at the waistband, 11 capsule colliders on
-the hips, legs, arms and hands, gravity −9.81 m/s² confirmed by a free-fall probe, 4 substeps per
-frame; the skirt's own VRM spring chains are held at rest so the two do not fight). Obi is a paid
+the hips, legs, arms and hands plus the floor and every demo prop box, gravity −9.81 m/s²
+confirmed by a free-fall probe, 4 substeps per frame; the skirt collapses onto the lap and floor
+when the character lies down, and the skirt's own VRM spring chains are held at rest so the two
+do not fight). Obi is a paid
 package and is **not** distributed with this repository:
 a clean checkout renders the model's VRM spring-bone skirt (the repo default, `-vcSkirtCloth off`),
 and the cloth option needs a local Obi install (`-vcSkirtCloth obi`, see
@@ -70,8 +72,10 @@ characters (left to right: Seed-san, humanis-default, Sakurada_Fumiriya) and ren
 the tuned MToon look, the VRM spring-bone simulation (sleeves, bust and hair), the local Obi 7.2
 skirt cloth on humanis-default (local, not distributed: a clean checkout renders the model's VRM
 spring-bone skirt) and simple primitive props (two
-chairs, a duck bar on two posts, a vault box). The props are placed for orientation only — nothing
-simulates or asserts contact with them. They replace the key-frame stills in
+chairs, a duck bar on two posts, a vault box). The props are placed for orientation only — the
+characters do not grip or push them and no contact assertion is made — but they are solid to the
+local Obi skirt cloth (each prop box and the floor is an Obi collider, so the skirt drapes over
+the chair seats and hits the vault box). They replace the key-frame stills in
 `docs/validation/unity-visual/`; generation, verdicts and props in
 [docs/validation/motionbricks-demos.md](docs/validation/motionbricks-demos.md).*
 

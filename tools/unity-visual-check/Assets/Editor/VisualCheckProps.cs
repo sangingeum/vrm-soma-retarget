@@ -49,7 +49,9 @@ namespace UnityVisualCheck.Editor
     /// <c>rootScale * (position.x, position.y, position.z)</c> offset by the character's rest hips
     /// in x and z, with size scaled by <c>rootScale</c>; x is mirrored into Unity's left-handed
     /// world and the yaw changes sign with it. Only the yaw component of <c>rotation</c> is used.
-    /// The boxes are visual props: the renderer neither simulates nor asserts contact.
+    /// Each box keeps its cube <c>BoxCollider</c> (the local Obi cloth rig mirrors it into an
+    /// <c>ObiCollider</c> so the skirt collides with the prop); the renderer itself still neither
+    /// simulates nor asserts contact with the character.
     /// </summary>
     public static class Props
     {
@@ -81,10 +83,14 @@ namespace UnityVisualCheck.Editor
                 CheckBox(box);
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 go.name = "Prop_" + box.name;
-                var collider = go.GetComponent<Collider>();
+                // Keep the cube's BoxCollider: it is the prop's collision shape for the cloth (the
+                // local Obi rig reads it through ClothObstacle); the visual check itself uses no
+                // physics on the props.
+                var collider = go.GetComponent<BoxCollider>();
                 if (collider != null)
                 {
-                    UnityEngine.Object.DestroyImmediate(collider);
+                    collider.isTrigger = false;
+                    collider.enabled = true;
                 }
 
                 go.transform.position = new Vector3(
@@ -150,6 +156,54 @@ namespace UnityVisualCheck.Editor
             {
                 throw new InvalidDataException("prop " + box.name + " has visibleFrom after visibleTo");
             }
+        }
+    }
+
+    /// <summary>
+    /// Collects the scene's solid cloth obstacles for the local Obi skirt rig: one per prop box
+    /// (its cube <c>BoxCollider</c>, present on the box's visible frame range) and the studio floor
+    /// box (always present). Every solid object of the demo scene is in this list: the prop boxes of
+    /// the clip's <c>*.props.json</c> and the floor; the stage's camera and lights are not solid.
+    /// </summary>
+    public static class ClothObstacles
+    {
+        public const string FloorName = "floor";
+
+        public static List<ClothObstacle> Collect(IEnumerable<PropInstance> props, BoxCollider floor)
+        {
+            var obstacles = new List<ClothObstacle>();
+            if (props != null)
+            {
+                foreach (var prop in props)
+                {
+                    var box = prop.Object != null ? prop.Object.GetComponent<BoxCollider>() : null;
+                    if (box == null)
+                    {
+                        throw new InvalidDataException("prop " + prop.Name + " has no BoxCollider for the cloth obstacle");
+                    }
+
+                    obstacles.Add(new ClothObstacle
+                    {
+                        Name = prop.Name,
+                        Box = box,
+                        VisibleFrom = prop.VisibleFrom,
+                        VisibleTo = prop.VisibleTo,
+                    });
+                }
+            }
+
+            if (floor == null)
+            {
+                throw new InvalidOperationException("the stage has no floor BoxCollider for the cloth obstacle");
+            }
+
+            obstacles.Add(new ClothObstacle
+            {
+                Name = FloorName,
+                Box = floor,
+                AlwaysVisible = true,
+            });
+            return obstacles;
         }
     }
 }
