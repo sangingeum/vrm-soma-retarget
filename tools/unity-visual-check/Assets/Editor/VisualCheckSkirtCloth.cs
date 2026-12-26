@@ -297,5 +297,70 @@ namespace UnityVisualCheck.Editor
         public float meshSurfaceMinClearanceM;
         public int meshSurfaceMinClearanceFrame;
         public string meshSurfaceMinClearanceCollider;
+
+        // Per-frame mesh-surface overlaps of the four arm-end capsules (left and right hand and
+        // forearm): the frames in which any skirt-surface sample lies inside a hand or forearm
+        // capsule, with the sample count and deepest depth per limb, so a sustained overlap (a
+        // run of consecutive frames) is quantified apart from the clip totals. A frame entry is
+        // recorded for every frame with at least one hand or forearm surface overlap. The
+        // effective gap is the distance between an arm-end capsule axis and another body capsule
+        // axis minus the two exclusion radii (capsule radius + contact offset + particle radius):
+        // a negative gap means no cloth particle sphere fits between them. A squeezed sample is a
+        // surface sample inside an arm-end capsule and another body capsule at the same time.
+        public int meshSurfaceArmOverlapFrames;
+        public int meshSurfaceArmOverlapFirstFrame;
+        public int meshSurfaceArmOverlapLastFrame;
+        public long meshSurfaceArmOverlapSamples;
+        public long meshSurfaceArmSamplesDeeperThan1cm;
+        public int meshSurfaceArmDeeperThan1cmFrames;
+        public float meshSurfaceArmWorstDepthM;
+        public int meshSurfaceArmWorstDepthFrame;
+        public string meshSurfaceArmWorstDepthCollider;
+        public int meshSurfaceArmLongestRunFrames;
+        public int meshSurfaceArmLongestRunFirstFrame;
+        public int meshSurfaceArmLongestRunLastFrame;
+        public long meshSurfaceArmLongestRunSamples;
+        public float meshSurfaceArmLongestRunMaxDepthM;
+        public long meshSurfaceArmSqueezedSamples;
+        public int meshSurfaceArmSqueezedFrames;
+        public float meshSurfaceArmMinEffectiveGapM;
+        public int meshSurfaceArmMinEffectiveGapFrame;
+        public string meshSurfaceArmMinEffectiveGapPair;
+        public string meshSurfaceArmByLimb;
+        public MeshSurfaceArmFrame[] meshSurfaceArmFrames;
+        public float clothMeshMaxEdgeStretchRatio;
+        public int clothMeshMaxEdgeStretchFrame;
+        public float clothMeshMaxDeformedEdgeM;
+        public int clothMeshMaxDeformedEdgeFrame;
+        public int clothMeshStretchEdgesOver15x;
+        public int clothMeshStretchEdgesOver2x;
+
+        [Serializable]
+        public class MeshSurfaceArmFrame
+        {
+            public int frame;
+            public int samples;
+            public int pinnedSamples;
+            public int freeSamples;
+            public float maxDepthM;
+            public string deepestCollider;
+            public int leftHandSamples;
+            public float leftHandMaxDepthM;
+            public int rightHandSamples;
+            public float rightHandMaxDepthM;
+            public int leftForearmSamples;
+            public float leftForearmMaxDepthM;
+            public int rightForearmSamples;
+            public float rightForearmMaxDepthM;
+            public int deepestSample;
+            public bool deepestPinned;
+            public float deepestVertexMinAxisM;
+            public float deepestVertexMinClearanceM;
+            public float deepestTriangleMaxEdgeM;
+            public int squeezedSamples;
+            public int squeezedPinnedSamples;
+            public float minEffectiveGapM;
+            public string minEffectiveGapPair;
+        }
     }
 }
