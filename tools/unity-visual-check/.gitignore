@@ -25,3 +25,12 @@
 # version pin is committed.
 /ProjectSettings/*
 !/ProjectSettings/ProjectVersion.txt
+
+# Obi 7.2 (paid Asset Store package, not redistributable): a local install for
+# the cloth experiments is never committed, nor the local compiler switch that
+# turns the guarded Obi smoke code on (see the README, "Obi cloth (local, not
+# distributed)").
+/Assets/Obi/
+/Assets/Obi.meta
+/Assets/csc.rsp
+/Assets/csc.rsp.meta

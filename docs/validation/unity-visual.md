@@ -382,8 +382,9 @@ renders. The spring simulation changes one measured number of the demo renders: 
 Seed-san mesh minimum dips to −0.6279 m @ 98 (the moving hair tails; it was −0.6012 m @ 93
 without spring bones, −0.6209 m with gravity off); the other mesh minima are unchanged (the
 margins and prop margins move with the camera, see "Camera (camera pass)" above). **An Obi cloth
-setup is still pending the owner's package** — this is VRM spring bones on the existing model,
-not cloth.
+setup is a local, non-distributed option** — this is VRM spring bones on the existing model, not
+cloth; the local Obi 7.2 skirt lookup and solver smoke are described under "Obi cloth (local, not
+distributed)" in [`tools/unity-visual-check/README.md`](../../tools/unity-visual-check/README.md#obi-cloth-local-not-distributed).
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
 checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
