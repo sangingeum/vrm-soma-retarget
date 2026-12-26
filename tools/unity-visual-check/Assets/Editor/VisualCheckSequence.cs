@@ -1076,6 +1076,38 @@ namespace UnityVisualCheck.Editor
                         report.skirtCloth.handOverlapSamples,
                         report.skirtCloth.handOverlapFrames,
                         report.skirtCloth.worstHandOverlapDepthM));
+                    Console.WriteLine(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: Obi skirt cloth mesh surface {1} samples/frame ({2}/triangle, {3} subdivisions): {4} overlap samples ({5} pinned, {6} free) in {7} frames ({8}..{9}), deeper than 1 cm {10} (pinned {11}, free {12}), 2 cm {13}; worst {14:0.000} m @ frame {15} ({16}, pinned {17}), worst free {18:0.000} m @ frame {19} ({20}), worst pinned {21:0.000} m @ frame {22} ({23}); waistband pin compliance {24:0.000}, waistband max displacement {25:0.000} m, mean {26:0.000} m; thigh mesh radial max {27:0.000} m (covered {28:0.000} m)",
+                        characterName,
+                        report.skirtCloth.meshSurfaceSamplesPerFrame,
+                        report.skirtCloth.meshSurfaceSamplesPerTriangle,
+                        report.skirtCloth.meshSurfaceSubdivisions,
+                        report.skirtCloth.meshSurfaceOverlapSamples,
+                        report.skirtCloth.meshSurfaceOverlapPinnedSamples,
+                        report.skirtCloth.meshSurfaceOverlapFreeSamples,
+                        report.skirtCloth.meshSurfaceOverlapFrames,
+                        report.skirtCloth.meshSurfaceOverlapFirstFrame,
+                        report.skirtCloth.meshSurfaceOverlapLastFrame,
+                        report.skirtCloth.meshSurfaceOverlapSamplesDeeperThan1cm,
+                        report.skirtCloth.meshSurfaceOverlapPinnedDeeperThan1cm,
+                        report.skirtCloth.meshSurfaceOverlapFreeDeeperThan1cm,
+                        report.skirtCloth.meshSurfaceOverlapSamplesDeeperThan2cm,
+                        report.skirtCloth.meshSurfaceWorstDepthM,
+                        report.skirtCloth.meshSurfaceWorstDepthFrame,
+                        report.skirtCloth.meshSurfaceWorstDepthCollider,
+                        report.skirtCloth.meshSurfaceWorstDepthPinned,
+                        report.skirtCloth.meshSurfaceWorstFreeDepthM,
+                        report.skirtCloth.meshSurfaceWorstFreeFrame,
+                        report.skirtCloth.meshSurfaceWorstFreeCollider,
+                        report.skirtCloth.meshSurfaceWorstPinnedDepthM,
+                        report.skirtCloth.meshSurfaceWorstPinnedFrame,
+                        report.skirtCloth.meshSurfaceWorstPinnedCollider,
+                        report.skirtCloth.waistbandPinCompliance,
+                        report.skirtCloth.waistbandMaxDisplacementM,
+                        report.skirtCloth.waistbandMeanDisplacementM,
+                        report.skirtCloth.thighMeshRadialMaxM,
+                        report.skirtCloth.thighMeshRadialMaxCoveredM));
                 }
                 else
                 {

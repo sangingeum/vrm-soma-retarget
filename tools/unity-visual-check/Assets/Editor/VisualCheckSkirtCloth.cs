@@ -111,6 +111,7 @@ namespace UnityVisualCheck.Editor
         public int colliders;
         public string colliderBones;
         public string colliderRadiiM;
+        public string colliderThicknessesM;
         public int substeps;
         public float stepSeconds;
         public int solverSteps;
@@ -235,5 +236,66 @@ namespace UnityVisualCheck.Editor
         public float drapeLapContactFraction;
         public long drapeFloorContactSamples;
         public float drapeFloorContactFraction;
+
+        // Waistband hold: dynamic pin constraints on the Hips bone (linear compliance > 0, the
+        // particles keep their inverse mass) and the waistband particles' displacement from
+        // their rigid skinned position.
+        public float waistbandPinCompliance;
+        public float waistbandMaxDisplacementM;
+        public float waistbandMeanDisplacementM;
+        public long waistbandDisplacementSamples;
+
+        // Limb mesh extents at rest (dominant-weight vertices, radial distance to the bone
+        // segment) and the waistband ring radius around the hips capsule axis.
+        public string limbMeshExtents;
+        public int thighMeshVertices;
+        public float thighMeshRadialMedianM;
+        public float thighMeshRadialP95M;
+        public float thighMeshRadialMaxM;
+        public float thighMeshRadialMaxCoveredM;
+        public float thighMeshTMin;
+        public float thighMeshTMax;
+        public float waistbandRingRadiusMinM;
+        public float waistbandRingRadiusMedianM;
+        public float waistbandRingRadiusMaxM;
+
+        // Mesh-surface penetration: barycentric samples of the rendered skirt triangles against
+        // the eleven body capsules (a sample is inside a capsule when its distance to the capsule
+        // axis is below the capsule radius; depth = radius - distance). A sample is waistband
+        // (pinned) when its triangle has a waistband vertex, else free.
+        public int meshSurfaceSubdivisions;
+        public int meshSurfaceSamplesPerTriangle;
+        public int meshSurfaceSamplesPerFrame;
+        public long meshSurfaceSamples;
+        public long meshSurfaceColliderTests;
+        public long meshSurfaceOverlapSamples;
+        public long meshSurfaceOverlapPinnedSamples;
+        public long meshSurfaceOverlapFreeSamples;
+        public long meshSurfaceOverlapSamplesDeeperThan1cm;
+        public long meshSurfaceOverlapPinnedDeeperThan1cm;
+        public long meshSurfaceOverlapFreeDeeperThan1cm;
+        public long meshSurfaceOverlapSamplesDeeperThan2cm;
+        public int meshSurfaceOverlapFrames;
+        public int meshSurfaceOverlapFirstFrame;
+        public int meshSurfaceOverlapLastFrame;
+        public int meshSurfaceOverlapFreeFrames;
+        public float meshSurfaceWorstDepthM;
+        public int meshSurfaceWorstDepthFrame;
+        public int meshSurfaceWorstDepthSample;
+        public string meshSurfaceWorstDepthCollider;
+        public bool meshSurfaceWorstDepthPinned;
+        public float meshSurfaceWorstFreeDepthM;
+        public int meshSurfaceWorstFreeFrame;
+        public int meshSurfaceWorstFreeSample;
+        public string meshSurfaceWorstFreeCollider;
+        public float meshSurfaceWorstPinnedDepthM;
+        public int meshSurfaceWorstPinnedFrame;
+        public int meshSurfaceWorstPinnedSample;
+        public string meshSurfaceWorstPinnedCollider;
+        public string meshSurfaceOverlapsByCollider;
+        public string meshSurfaceMaxDepthByCollider;
+        public float meshSurfaceMinClearanceM;
+        public int meshSurfaceMinClearanceFrame;
+        public string meshSurfaceMinClearanceCollider;
     }
 }
