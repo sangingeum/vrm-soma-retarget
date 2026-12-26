@@ -25,6 +25,8 @@ migration enabled), applies each frame onto the loaded humanoid bones, measures 
 - Network access to `github.com` on the first open (UniVRM is a git package: `com.vrmc.gltf` and
   `com.vrmc.vrm` from `https://github.com/vrm-c/UniVRM.git` tag `v0.131.4`, plus the registry
   packages `com.unity.mathematics` 1.2.6, `com.unity.timeline` 1.7.6 and `com.unity.test-framework` 1.4.6).
+  The manifest also carries the built-in packages `com.unity.burst` 2.0.0, `com.unity.collections` 6.7.0 and
+  `com.unity.ugui` 2.7.0, which the optional local Obi cloth setup needs (see "Obi cloth (local, not distributed)" below).
   The shader comparison's `liltoon` variant also needs `jp.lilxyzw.liltoon` 2.4.1 from
   `https://github.com/lilxyzw/lilToon.git?path=Assets/lilToon#2.4.1` (MIT).
 - A display and a graphics device: the harness renders with a camera to a `RenderTexture`, so it
@@ -261,10 +263,71 @@ own value and reproduces the gravity-free numbers. The default 0.3 was chosen fr
 0.1 / 0.3 / 0.5 over the three demo clips (the per-clip numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)).
 
-What it is not: cloth. There is no cloth solver and no collision beyond the model's own colliders
-(humanis-default's skirt chains collide only with the two upper-leg collider groups, three
-spheres each); hair, sleeves and bust move with the same runtime. An Obi cloth setup is pending
-the package download.
+What it is not: cloth. There is no cloth solver in these renders and no collision beyond the model's
+own colliders (humanis-default's skirt chains collide only with the two upper-leg collider groups,
+three spheres each); hair, sleeves and bust move with the same runtime. A cloth solver is a local,
+non-distributed option: see "Obi cloth (local, not distributed)" below.
+
+### Obi cloth (local, not distributed)
+
+The skirt cloth experiments use [Obi](https://obi.virtualmethodstudio.com/) 7.2, a paid Unity Asset
+Store package. Obi is **not** part of this repository: no Obi script, shader, sample, prefab,
+texture or `.meta` is committed (`Assets/Obi/` and `Assets/Obi.meta` are git-ignored), and the
+committed code does not reference an Obi type unless it is guarded, so a clean checkout builds
+without Obi.
+
+Enabling the option locally takes two steps:
+
+1. Copy a licensed Obi 7.2 install to `tools/unity-visual-check/Assets/Obi` (the whole folder,
+   `Samples` included). The manifest carries `com.unity.burst` 2.0.0, `com.unity.collections` 6.7.0
+   and `com.unity.ugui` 2.7.0, so Obi's Burst backend and its sample scripts compile.
+2. Create `tools/unity-visual-check/Assets/csc.rsp` holding the single line `-define:OBI_PRESENT`
+   (git-ignored). Unity reads the response file at startup and defines the symbol for every
+   script; without it `Assets/ObiSmoke/Editor/ObiSkirtSmoke.cs` compiles to nothing.
+
+What the option adds:
+
+- `Assets/Editor/VisualCheckSkirt.cs` (`SkirtLookup`) is always compiled and has no Obi dependency.
+  It finds the skirt of a loaded character: the sub-mesh and the triangles whose three vertices each
+  carry at least half of their skin weight on a bone whose name contains `Skirt`; it reports the
+  mesh, sub-mesh, material, vertex and triangle counts, the bones that carry the weight and the
+  triangles, and it cuts the triangles into a stand-alone mesh that keeps the source's skin weights
+  and bind poses. `UnityVisualCheck.Editor.SkirtLookup.Run` loads a VRM fixture (`-vcVrm`, default
+  humanis-default) and writes `skirt-lookup.json` into `-vcOut` (default `Logs/`).
+- `Assets/ObiSmoke/Editor/ObiSkirtSmoke.cs` (`ObiSkirtSmoke.Run`) exists only when `OBI_PRESENT` is
+  defined. It loads humanis-default through the same loader, builds an `ObiSkinnedClothBlueprint`
+  from the skirt mesh, creates an `ObiSolver` + `ObiSkinnedCloth` + `ObiSkinnedClothRenderer`, applies
+  the first frames of the walk demo clip and steps the solver at 1/30 s with the Burst backend. It
+  writes `obi-skirt-smoke.json` into `-vcOut` (default `Logs/`): particle counts, the character's
+  hips travel against the cloth's travel, the largest frame-to-frame particle move and an FNV-1a
+  checksum of the particle positions per frame (quantised to 0.01 mm) plus the cumulative checksum.
+  It exits 0 only when the solver ran, the blueprint has particles and the cloth moved with the
+  character; 1 when an assertion failed, 2 when the smoke could not run. `-vcFrames <n>` sets the
+  number of clip frames simulated (default 15); `-vcData <dir>` sets the clip data directory
+  (default `Assets/VisualCheckDataDemo`). In a batch-mode edit-mode session the smoke initialises
+  Obi's collision-world object by hand (Unity does not call `Awake` on the game object the Burst
+  solver creates in edit mode) and drives the solver with `StartSimulation` / `CompleteSimulation`
+  instead of the player loop.
+
+Run both from the repository root with Obi installed and `OBI_PRESENT` defined:
+
+```sh
+xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
+  -executeMethod UnityVisualCheck.Editor.SkirtLookup.Run \
+  -vcOut Logs -logFile Logs/skirt-lookup.log
+
+xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity-visual-check \
+  -executeMethod UnityVisualCheck.Editor.ObiSkirtSmoke.Run \
+  -vcOut Logs -logFile Logs/obi-skirt-smoke.log
+```
+
+humanis-default's skirt as found by the lookup: mesh `Body.baked` (6642 vertices, 4 sub-meshes),
+sub-mesh 1, material `F00_002_01_Tops_01_CLOTH` (1251 vertices and 2122 triangles in the sub-mesh),
+138 skirt vertices and 220 skirt triangles. The renderer `Body` binds 152 bones / 152 bind poses,
+24 of them skirt-named: the six `J_Sec_*_Skirt*` chains (18 joints) and their 6 `_end` leaves; the
+weights sit on the twelve chains' level-1 and level-2 joints (about 37 to 49 skirt vertices each)
+and on `J_Bip_C_Hips` at the waistband (33 vertices). The smoke's blueprint welds the 138 vertices
+into 132 particles.
 
 ### Shader variants (`-vcShader`)
 
@@ -525,17 +588,21 @@ Assets/Editor/VisualCheckHarness.cs  entry point, per-frame apply / measure loop
 Assets/Editor/VisualCheckData.cs     expected-data and .vrma readers, VRM bone-name mapping, mirroring
 Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render and silhouette check
 Assets/Editor/VisualCheckReport.cs   the report shape
+Assets/Editor/VisualCheckSkirt.cs    skirt lookup: weight-based skirt triangles, counts, bone influences, cloth mesh cut-out
+Assets/ObiSmoke/Editor/ObiSkirtSmoke.cs local-only Obi cloth smoke (`#if OBI_PRESENT`: compiles to nothing without Obi)
 Assets/VisualCheckData/           generated: <character>.vrma and <character>.expected.json (check clip)
 Assets/VisualCheckDataDemo/       generated: the walk demo clip's .vrma and .expected.json
 ```
 
-`Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, the resolved `Packages/packages-lock.json`
-and the generated `ProjectSettings/` files are git-ignored.
+`Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, the resolved `Packages/packages-lock.json`,
+the generated `ProjectSettings/` files, the local Obi install (`Assets/Obi/`, `Assets/Obi.meta`) and
+the local symbol file (`Assets/csc.rsp`) are git-ignored.
 
 ## Limits
 
 See the "What it does and does not show" section of
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md). In short: one synthetic
 clip, three characters, one camera, a rest-pose contact reference, no foot IK in the clip, no
-cloth simulation (the sequence renderer steps the model's VRM spring bones by default; the
-validation harness does not), and no claim about naturalness.
+cloth simulation in the committed renders (the sequence renderer steps the model's VRM spring
+bones by default; the validation harness does not; the local Obi cloth option is a solver smoke
+only, see "Obi cloth (local, not distributed)"), and no claim about naturalness.
