@@ -547,6 +547,20 @@ cannot tell a joint overlap from a pose overlap, and the proxy metric measures a
 from the solver. Each experiment states what changes in the rig, what it is expected to move, its
 cost and the guards that reject it.
 
+**Status (T-001283).** E1 (4.2) and E2 (4.3) were swept on humanis-default: the hips radius
+0.11 / 0.12 / 0.13 m, the pelvis capsule at the measured p95 (0.101 m), and a Spine -> Chest
+torso capsule 0.10 / 0.11 / 0.12 m each failed at least one acceptance guard (drape lap floor
+35 %, parkour proxy deeper than 1 cm <= 555, parkour body-mesh count <= 56,595); no collider
+change was accepted. E2's blouse-bowl guard is the reason: the torso capsule's added body-mesh
+samples are in the bowl band (winding 0.47-0.66), so E2 needs the winding-band split of the
+body-mesh count before a torso primitive (box or lateral pair) can be judged on skin
+penetration. The T-001278 collision-parameter instrumentation landed (surface collisions,
+simplex counts, depenetration / margin / CCD / surface parameters, constraint-group orders and
+iterations); this note's 4.1 proxy-penetration histogram and coverage-class fields are not yet
+reported. E3-E6 remain open. Numbers: see
+[docs/validation/unity-visual.md](../validation/unity-visual.md), section "Collision coverage
+sweep and collision instrumentation (T-001283)".
+
 ### 4.1 Instrumentation first (no physics change)
 
 Add these to the rig report so every later experiment is judged on numbers that separate the

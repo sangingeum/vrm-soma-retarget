@@ -1401,3 +1401,109 @@ closest approach when there is no overlap). The debug option stays opt-in: the d
 README demo media and the committed GIFs are unchanged, and a clean checkout without Obi still
 prints the exit-2 message for `-vcSkirtCloth obi` / `-vcDebugCloth on`.
 
+
+## Collision coverage sweep and collision instrumentation (T-001283)
+
+Experiment 1 of the research notes ([`collision-proxy-calibration.md`](../research/collision-proxy-calibration.md)
+§4.2-4.3, [`obi-collision-architecture.md`](../research/obi-collision-architecture.md) §4) was
+swept on humanis-default: `-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
+-vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`, no debug overlay, log and
+report per configuration under `artifacts/unity-visual-t1283/sweep/`. The body-mesh metric and
+the solve do not depend on the render stride: the instrumentation-only baseline reproduced the
+T-001277 numbers exactly (`pose_puppet` 449,968 body-mesh samples, worst 0.0456 m @ 110 winding
+1.70, drape lap 37.19 % / floor 59.67 %, proxy 0; `parkour` 56,595, worst 0.0631 m @ 312,
+proxy 1,906 / 555 deeper than 1 cm). Three sweep options were added, each defaulting to the
+rig's compiled-in value (`ObiSkirtClothRig.cs`): `-vcHipsRadius <m>` (override the Hips capsule
+radius 0.095 m); `-vcPelvisProxy default|off|p95|<m>` (the T-001273 Hips -> crotch capsule, `p95`
+sizing it from the mesh-measured p95 radial extent of the pelvis band, 0.101 m, instead of the
+0.164 m outward maximum); `-vcTorsoProxy default|off|<m>` (a Spine -> Chest capsule at the given
+radius, thickness 0.002 m).
+
+The sweep matrix (coarse runs; body = actual body-mesh inside samples; proxy = mesh-surface
+samples inside a body capsule):
+
+| Config | parkour body (free / pinned) | parkour body > 1 cm / > 2 cm | parkour body worst (winding) | parkour proxy / > 1 cm (free > 1 cm) | stretch | solve ms |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| baseline (11 capsules) | 56,595 (30,519 / 26,076) | 24,693 / 5,164 | 0.063 m @ 312 (1.89) | 1,906 / 555 (184) | 14.17 | 37.94 |
+| hips 0.11 m | 53,701 (30,013 / 23,688) | 17,473 / 3,933 | 0.065 m @ 313 (1.90) | 1,709 / 669 (102) | 13.26 | 39.23 |
+| hips 0.12 m | 49,988 (28,329 / 21,659) | 17,006 / 3,999 | 0.067 m @ 314 (1.91) | 2,198 / 746 (237) | 14.19 | 39.40 |
+| hips 0.13 m | 38,587 (21,063 / 17,524) | 14,632 / 3,798 | 0.067 m @ 313 (1.91) | 1,462 / 599 (85) | 14.12 | 39.26 |
+| pelvis p95 (0.101 m) | 54,941 (28,270 / 26,671) | 23,991 / 5,192 | 0.063 m @ 312 (1.89) | 3,556 / 1,403 (272) | 13.59 | 39.57 |
+| torso 0.10 m | 86,737 (54,263 / 32,474) | 43,353 / 12,330 | 0.045 m @ 329 (0.52) | 2,429 / 901 (867) | 14.13 | 39.00 |
+| torso 0.11 m | 75,079 (43,882 / 31,197) | 35,353 / 10,933 | 0.044 m @ 329 (0.51) | 2,699 / 886 (776) | 14.25 | 38.81 |
+| torso 0.12 m | 70,099 (40,197 / 29,902) | 34,763 / 13,766 | 0.044 m @ 328 (0.49) | 2,981 / 1,275 (1,119) | 13.02 | 39.14 |
+
+| Config | pose_puppet body (free / pinned) | pose_puppet body > 1 cm / > 2 cm | pose_puppet body worst (winding) | pose_puppet proxy / > 1 cm | drape lap / floor | stretch | solve ms |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| baseline (11 capsules) | 449,968 (365,951 / 84,017) | 221,802 / 43,716 | 0.046 m @ 110 (1.70) | 0 / 0 | 37.19 / 59.67 % | 7.63 | 46.80 |
+| hips 0.11 m | 373,447 (292,636 / 80,811) | 186,172 / 33,972 | 0.039 m @ 60 (0.42) | 0 / 0 | 31.34 / 58.56 % | 4.72 | 47.41 |
+| hips 0.12 m | 271,794 (189,873 / 81,921) | 138,015 / 16,352 | 0.040 m @ 82 (0.39) | 0 / 0 | 30.60 / 58.15 % | 2.90 | 47.52 |
+| hips 0.13 m | 161,354 (102,680 / 58,674) | 67,784 / 8,576 | 0.039 m @ 44 (0.51) | 4 / 0 | 30.62 / 57.93 % | 2.78 | 47.73 |
+| pelvis p95 (0.101 m) | 481,323 (384,389 / 96,934) | 236,387 / 37,453 | 0.041 m @ 110 (1.70) | 2 / 0 | 29.55 / 59.86 % | 3.69 | 49.15 |
+| torso 0.10 m | 423,869 (343,349 / 80,520) | 208,450 / 40,869 | 0.046 m @ 116 (1.70) | 0 / 0 | 36.92 / 59.58 % | 6.99 | 48.49 |
+| torso 0.11 m | 387,805 (317,243 / 70,562) | 199,209 / 39,468 | 0.041 m @ 115 (1.70) | 0 / 0 | 37.79 / 59.72 % | 3.61 | 49.42 |
+| torso 0.12 m | 336,098 (261,625 / 74,473) | 171,518 / 31,071 | 0.038 m @ 43 (0.52) | 0 / 0 | 37.46 / 59.39 % | 2.70 | 48.84 |
+
+**Decision: no collider change accepted; the rig keeps its eleven capsules.** Every candidate
+fails a stated acceptance guard:
+
+- **Hips radius 0.11 / 0.12 / 0.13 m** lowers the total body-mesh count but fails the pose_puppet
+drape floor (lap contact 30.6-31.3 % against the 35 % bar, baseline 37.19 %) and raises the
+parkour proxy deeper than 1 cm (599-746 against 555); the parkour vault worst depth does not
+fall (0.063 -> 0.065-0.067 m).
+- **Pelvis capsule at the measured p95 (0.101 m)** fails the drape floor (29.55 %), raises the
+pose_puppet body-mesh count (481,323 against 449,968) and explodes the parkour proxy (3,556
+samples, 1,403 deeper than 1 cm against 555) because a 0.101 m radius around the Hips -> crotch
+axis reaches the lap wedge between the thighs.
+- **Spine -> Chest torso capsule 0.10 / 0.11 / 0.12 m** cuts the parkour vault frames 311-313
+(body worst 0.0597 / 0.0631 / 0.0625 m at winding 1.89-1.91 falls to 0.019-0.035 m) and
+improves pose_puppet (449,968 -> 423,869 / 387,805 / 336,098; worst depth 0.046 -> 0.046 /
+0.041 / 0.038 m; drape lap 36.92-37.79 % and floor 59.39-59.72 %; proxy still 0). It fails the
+parkour guards: the clip-wide body-mesh count rises (86,737 / 75,079 / 70,099 against 56,595)
+and the parkour proxy deeper than 1 cm rises (901 / 886 / 1,275 against 555; free 867 / 776 /
+1,119 against 184). The added body-mesh samples are in the open-blouse bowl band (winding
+0.47-0.66; e.g. frame 320 goes from 755 samples at winding 1.55 to 4,530 at winding 0.48 for
+the 0.11 m capsule) and the proxy samples sit in the clip's own right-forearm/thigh squeeze:
+the torso capsule pushes the skirt out of the body skin into the space between the skin and the
+blouse, and into the limb-capsule overlap. Judging that trade needs the body-mesh count split
+into the body-skin winding band (1.0-2.0) and the blouse-bowl band; the report does not yet
+carry that split, so no torso capsule is kept.
+
+The decision keeps the collider set and all its numbers at the T-001277 baseline
+(`walk` 734 body-mesh / 245 proxy, `moving_chair` 8,663 / 1,045 / 52 deeper than 1 cm,
+`parkour` 56,595 / 1,906 / 555, `pose_puppet` 449,968 / 0, arm-end runs 19 / 29 frames,
+drape 37.19 / 59.67 %).
+
+**Instrumentation added (values unchanged).** Every skirt-cloth report now carries
+`surfaceCollisions`; the simplex counts `simplexCount`, `simplexPointCount`, `simplexEdgeCount`,
+`simplexTriangleCount`; the solver collision parameters `maxDepenetration`, `collisionMargin`,
+`colliderCCD`, `particleCCD`, `surfaceCollisionIterations`, `surfaceCollisionTolerance`; and
+for the six configured constraint groups (`distance`, `bending`, `skin`, `collision`,
+`particleCollision`, `pin`) the `...ConstraintEnabled` and `...EvaluationOrder` fields plus
+`pinIterations`. The rig prints a `SKIRT-CLOTH collision parameters:` log line per report.
+Measured baseline: surface collisions false; 1,848 point simplices (0 edge, 0 triangle);
+collision margin 0.020 m; max depenetration 10 m/s; collider CCD 1; particle CCD 0; surface
+collision iterations 8; tolerance 0.005 m; distance Sequential x12, bending Parallel x2, skin
+Sequential x2, collision Sequential x6, particle collision Sequential x1, pin Parallel x1.
+
+**Refresh of the eight clips.** The eight clips were re-rendered with the unchanged rig and the
+new report fields (`-vcSkirtCloth obi -vcSpringGravity 0.3 -job-worker-count 1`, the D-4 cameras,
+the seated scenarios with `-vcDistance 5.8 -vcClothContactPasses 2`, `-vcDebugCloth on`,
+`-vcClothSelfCollisions off`), and the seven committed reports
+(`motionbricks-{moving-chair,parkour,pose-puppet}.sequence-report.json` and
+`scenario-*.sequence-report.json`) plus the eight debug images were refreshed (`debug-walk.png`
+is the walk run's `debug-soma_walk_demo.png`). Every physics field reproduces the T-001277
+numbers exactly: `walk` 734 body-mesh / 0.0056 m @ 7 / proxy 245 / 0 deeper than 1 cm, failures 0;
+`moving_chair` 8,663 / 0.035 m @ 265 / > 1 cm 2,552 / proxy 1,045 / 52, failures 2, arm-end
+longest run 19 frames; `parkour` 56,595 / 0.063 m @ 312 (winding 1.89) / > 1 cm 24,693 /
+> 2 cm 5,164 / proxy 1,906 / 555, failures 15, arm-end longest run 29 frames; `pose_puppet`
+449,968 (84,017 pinned / 365,951 free) / 0.046 m @ 110 winding 1.70 / > 1 cm 221,802 /
+> 2 cm 43,716 / proxy 0 / drape lap 37.19 % and floor 59.67 %, failures 3; `arms_crossing` 198,
+`hand_on_thigh` 172, `sit_on_floor` 1,377, `stand_up` 1,972, failures 0. All eight debug images
+are byte-identical to the T-001277 files (MD5), as expected from the unchanged physics. The
+refreshed solve means are 37.5 / 40.9 / 38.9 / 47.6 ms per frame on walk / moving_chair / parkour /
+pose_puppet and 35.3 / 35.7 / 41.5 / 41.4 on the four scenarios, all below the 50 ms bar. Each
+report now carries the new fields (`surfaceCollisions` false, `simplexCount` 1,848 = 1,848 point /
+0 edge / 0 triangle, `maxDepenetration` 10, `collisionMargin` 0.02, `colliderCCD` 1,
+`particleCCD` 0, `surfaceCollisionIterations` 8, `surfaceCollisionTolerance` 0.005, and the
+constraint-group fields listed above).

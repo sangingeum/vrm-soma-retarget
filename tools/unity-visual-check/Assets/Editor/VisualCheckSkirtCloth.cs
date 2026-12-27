@@ -153,6 +153,21 @@ namespace UnityVisualCheck.Editor
         /// the overlay onto that rendered frame (debug-&lt;clip&gt;.png). Needs -vcSkirtCloth obi.
         /// </summary>
         public static bool DebugCloth = false;
+
+        /// <summary>Hips capsule radius override for the collision-coverage sweep (-vcHipsRadius),
+        /// metres: 0 keeps the rig's default radius.</summary>
+        public static float HipsRadiusOverride = 0f;
+
+        /// <summary>Pelvis proxy override for the collision-coverage sweep (-vcPelvisProxy): NaN keeps
+        /// the rig's default, 0 disables the proxy, a negative value sizes the capsule from the
+        /// mesh-measured p95 radial extent (the T-001280 pelvis band p95), a positive value is the
+        /// capsule radius in metres. The pelvis capsule runs from the Hips bone down to the crotch.</summary>
+        public static float PelvisProxyRadius = float.NaN;
+
+        /// <summary>Torso capsule override for the collision-coverage sweep (-vcTorsoProxy), metres:
+        /// NaN keeps the rig's default, 0 disables the capsule, a positive value is the radius of
+        /// the Spine -> Chest capsule.</summary>
+        public static float TorsoProxyRadius = float.NaN;
     }
 
     /// <summary>
@@ -210,6 +225,34 @@ namespace UnityVisualCheck.Editor
         public int bendingIterations;
         public int skinIterations;
         public int collisionIterations;
+
+        // Collision and constraint configuration (T-001283 instrumentation; reported, not changed):
+        // the surface-collision switch and simplex counts, the solver's collision parameters, and
+        // the evaluation order / iterations of the constraint groups the rig configures.
+        public bool surfaceCollisions;
+        public int simplexCount;
+        public int simplexPointCount;
+        public int simplexEdgeCount;
+        public int simplexTriangleCount;
+        public float maxDepenetration;
+        public float collisionMargin;
+        public float colliderCCD;
+        public float particleCCD;
+        public int surfaceCollisionIterations;
+        public float surfaceCollisionTolerance;
+        public bool distanceConstraintEnabled;
+        public string distanceEvaluationOrder;
+        public bool bendingConstraintEnabled;
+        public string bendingEvaluationOrder;
+        public bool skinConstraintEnabled;
+        public string skinEvaluationOrder;
+        public bool collisionConstraintEnabled;
+        public string collisionEvaluationOrder;
+        public bool particleCollisionConstraintEnabled;
+        public string particleCollisionEvaluationOrder;
+        public bool pinConstraintEnabled;
+        public string pinEvaluationOrder;
+        public int pinIterations;
         public float maxDisplacementM;
         public int maxDisplacementFrame;
         public int maxDisplacementParticle;

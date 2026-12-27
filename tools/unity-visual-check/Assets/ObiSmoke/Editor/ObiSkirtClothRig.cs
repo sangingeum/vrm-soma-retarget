@@ -298,6 +298,18 @@ namespace UnityVisualCheck.Editor
         public const bool ProxyKnees = false;
         public const bool ProxyPelvis = false;
 
+        /// <summary>T-001283 torso capsule: a Spine -> Chest capsule over the torso/back (the
+        /// lying pose_puppet contribution); radius 0 disables it. The T-001280 torso radial p95s
+        /// are 0.135 (spine), 0.107 (chest) and 0.130 (upperChest).</summary>
+        public const bool ProxyTorso = false;
+        public const float TorsoRadiusM = 0f;
+
+        /// <summary>T-001283 pelvis proxy sizing: when true the pelvis capsule uses the measured
+        /// p95 radial extent of the pelvis band (0.101 m, T-001280) instead of the outward maximum
+        /// (0.164 m) that collapsed the pose_puppet drape (lap 37.19 -> 6.31 %, floor 59.67 ->
+        /// 39.69 %, T-001273 round 7).</summary>
+        public const bool PelvisProxyP95 = false;
+
         /// <summary>A waistband vertex carries skin weight on the hips bone (any influence on the Hips bone: the waistband's hips weight is about 0.3 on average, the rest on the skirt chains).</summary>
         public const float WaistbandHipsWeight = 0.01f;
 
@@ -590,6 +602,7 @@ namespace UnityVisualCheck.Editor
             public float RadialMax;
             public float SpanM;
             public bool Created;
+            public float ColliderRadius;
         }
 
         private readonly List<BodyCollider> _colliders = new List<BodyCollider>();
@@ -1211,7 +1224,7 @@ namespace UnityVisualCheck.Editor
 
             // --- body colliders ---
             var humanoid = instance.Humanoid;
-            AddCollider("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips), humanoid.GetBoneTransform(HumanBodyBones.Spine), HipsRadiusM, 0f);
+            AddCollider("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips), humanoid.GetBoneTransform(HumanBodyBones.Spine), HipsColliderRadius, 0f);
             AddCollider("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), UpperLegRadiusM, UpperLegHeadFraction, null, 0f, ThighColliderThicknessM);
             AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM, UpperLegHeadFraction, null, 0f, ThighColliderThicknessM);
             AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM, 0f, null, 0f, LowerLegColliderThicknessM);
@@ -1222,6 +1235,7 @@ namespace UnityVisualCheck.Editor
             AddCollider("rightForearm", humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), humanoid.GetBoneTransform(HumanBodyBones.RightHand), ForearmRadiusM, 0f, null, 0f, ForearmColliderThicknessM);
             AddHandCollider("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandCollider("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
+            AddTorsoCollider(humanoid);
             _baseColliderCount = _colliders.Count;
             AddJointProxies(humanoid);
             _overlapsByCollider = new int[_colliders.Count];
@@ -1352,6 +1366,46 @@ namespace UnityVisualCheck.Editor
             }
 
             return _skinBones[boneIndex].name.IndexOf("Hips", StringComparison.OrdinalIgnoreCase) >= 0 ? weight : 0f;
+        }
+
+        /// <summary>Hips capsule radius: the sweep override (-vcHipsRadius) when set, else HipsRadiusM.</summary>
+        private float HipsColliderRadius => SkirtCloth.HipsRadiusOverride > 0f ? SkirtCloth.HipsRadiusOverride : HipsRadiusM;
+
+        /// <summary>Torso capsule radius: the sweep override (-vcTorsoProxy) when set, else the compiled-in default (0 when off).</summary>
+        private float TorsoColliderRadius => float.IsNaN(SkirtCloth.TorsoProxyRadius) ? (ProxyTorso ? TorsoRadiusM : 0f) : SkirtCloth.TorsoProxyRadius;
+
+        /// <summary>The report suffix for the torso capsule when it is active.</summary>
+        private string TorsoColliderText()
+        {
+            var radius = TorsoColliderRadius;
+            return radius > 0f
+                ? string.Format(CultureInfo.InvariantCulture, ", torso {0:0.000} (Spine -> Chest, thickness {1:0.000})", radius, ColliderThicknessM)
+                : string.Empty;
+        }
+
+        /// <summary>Adds the T-001283 torso capsule: Spine -> Chest at the configured radius, when active.</summary>
+        private void AddTorsoCollider(Humanoid humanoid)
+        {
+            var radius = TorsoColliderRadius;
+            if (radius <= 0f)
+            {
+                return;
+            }
+
+            var spine = humanoid.GetBoneTransform(HumanBodyBones.Spine);
+            var chest = humanoid.GetBoneTransform(HumanBodyBones.Chest);
+            if (chest == null)
+            {
+                chest = humanoid.GetBoneTransform(HumanBodyBones.UpperChest);
+            }
+
+            if (spine == null || chest == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH collider torso skipped: the humanoid spine/chest bones were not found");
+                return;
+            }
+
+            AddCollider("torso", spine, chest, radius, 0f);
         }
 
         private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM)
@@ -1499,13 +1553,15 @@ namespace UnityVisualCheck.Editor
             AddJointCollider("rightKnee", rightLowerLeg, rightUpperLeg, () => rightFoot.position, new[] { rightUpperLeg, rightLowerLeg },
                 "knee joint (LowerLeg), 0.15 of the thigh before and 0.15 of the shin after it", ProxyKnees);
 
-            if (ProxyPelvis)
+            var pelvisOverride = SkirtCloth.PelvisProxyRadius;
+            if (float.IsNaN(pelvisOverride))
             {
-                AddPelvisCollider(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg, true);
+                AddPelvisCollider(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg, ProxyPelvis, PelvisProxyP95, 0f);
             }
             else
             {
-                AddPelvisCollider(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg, false);
+                AddPelvisCollider(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg,
+                    pelvisOverride != 0f, pelvisOverride < 0f, pelvisOverride > 0f ? pelvisOverride : 0f);
             }
 
             Console.WriteLine(string.Format(
@@ -1585,8 +1641,8 @@ namespace UnityVisualCheck.Editor
             RecordJointProxy(name, "knuckle bar across the palm: IndexProximal to LittleProximal (the four proximal finger bones' vertices)", radius, vertices, median, p95, Vector3.Distance(head, tail), create);
         }
 
-        /// <summary>Adds the pelvis capsule: from the Hips bone down to the crotch, radius measured over the central band of the pelvis mesh.</summary>
-        private void AddPelvisCollider(Transform hips, Transform leftUpperLeg, Transform rightUpperLeg, Transform leftLowerLeg, bool create)
+        /// <summary>Adds the pelvis capsule: from the Hips bone down to the crotch, radius measured over the central band of the pelvis mesh. useP95 takes the band's p95 radial extent instead of the outward maximum; a forcedRadius above 0 overrides both.</summary>
+        private void AddPelvisCollider(Transform hips, Transform leftUpperLeg, Transform rightUpperLeg, Transform leftLowerLeg, bool create, bool useP95, float forcedRadius)
         {
             if (hips == null || leftUpperLeg == null || rightUpperLeg == null || leftLowerLeg == null)
             {
@@ -1600,23 +1656,24 @@ namespace UnityVisualCheck.Editor
             var lateral = SafeDirection(rightUpperLeg.position, leftUpperLeg.position, Vector3.right);
             var band = PelvisBandFraction * Vector3.Distance(leftUpperLeg.position, rightUpperLeg.position) * 0.5f;
             Func<Vector3, bool> filter = p => Mathf.Abs(Vector3.Dot(p - hipMid, lateral)) <= band;
-            var radius = MeasureProxyRadius("pelvis", new[] { hips }, head, tail, 0f, 1f, filter,
+            var measured = MeasureProxyRadius("pelvis", new[] { hips }, head, tail, 0f, 1f, filter,
                 out var vertices, out var median, out var p95);
-            if (radius <= 0f)
+            if (measured <= 0f)
             {
                 Console.WriteLine("SKIRT-CLOTH collider pelvis skipped: no Hips mesh vertices in the pelvis band");
                 return;
             }
 
+            var radius = forcedRadius > 0f ? forcedRadius : (useP95 ? p95 : measured);
             if (create)
             {
                 AddPointCollider("pelvis", hips, () => hips.position, () => PelvisTail(hips, leftUpperLeg, rightUpperLeg, leftLowerLeg), radius, ColliderThicknessM);
             }
 
-            RecordJointProxy("pelvis", "Hips bone to the crotch (0.14 of the thigh length below the hip-joint midpoint); radius over the Hips-dominant vertices within half a hip-joint separation of the midline", radius, vertices, median, p95, Vector3.Distance(head, tail), create);
+            RecordJointProxy("pelvis", "Hips bone to the crotch (0.14 of the thigh length below the hip-joint midpoint); radius over the Hips-dominant vertices within half a hip-joint separation of the midline", measured, vertices, median, p95, Vector3.Distance(head, tail), create, radius);
         }
 
-        private void RecordJointProxy(string name, string axis, float radius, int vertices, float median, float p95, float span, bool created)
+        private void RecordJointProxy(string name, string axis, float radius, int vertices, float median, float p95, float span, bool created, float colliderRadius = 0f)
         {
             _jointProxies.Add(new JointProxy
             {
@@ -1629,6 +1686,7 @@ namespace UnityVisualCheck.Editor
                 RadialMax = radius,
                 SpanM = span,
                 Created = created,
+                ColliderRadius = created ? (colliderRadius > 0f ? colliderRadius : radius) : 0f,
             });
         }
 
@@ -5452,8 +5510,9 @@ namespace UnityVisualCheck.Editor
             _proxyCoverageByBone = string.Join("; ", parts);
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "SKIRT-CLOTH proxy coverage at rest: {0} body vertices; covered by the eleven T-001272 capsules {1} ({2:0.0}%), by the {3} T-001273 capsules {4} ({5:0.0}%); by bone: {6}",
+                "SKIRT-CLOTH proxy coverage at rest: {0} body vertices; covered by the {1} base body capsules {2} ({3:0.0}%), by the {4} measured proxies {5} ({6:0.0}%); by bone: {7}",
                 _proxyCoverageVertices,
+                _baseColliderCount,
                 _proxyCoverageBefore,
                 _proxyCoverageVertices > 0 ? 100f * _proxyCoverageBefore / _proxyCoverageVertices : 0f,
                 _colliders.Count,
@@ -5468,10 +5527,20 @@ namespace UnityVisualCheck.Editor
             for (var i = 0; i < _jointProxies.Count; i++)
             {
                 var p = _jointProxies[i];
-                parts.Add(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} {1:0.000} m ({2} vertices, radial median {3:0.000}, p95 {4:0.000}, span {5:0.000} m)",
-                    p.Name, p.Radius, p.Vertices, p.RadialMedian, p.RadialP95, p.SpanM));
+                if (p.Created)
+                {
+                    parts.Add(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} {1:0.000} m capsule ({2} vertices, radial median {3:0.000}, p95 {4:0.000}, max {5:0.000}, span {6:0.000} m)",
+                        p.Name, p.ColliderRadius, p.Vertices, p.RadialMedian, p.RadialP95, p.Radius, p.SpanM));
+                }
+                else
+                {
+                    parts.Add(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} {1:0.000} m ({2} vertices, radial median {3:0.000}, p95 {4:0.000}, span {5:0.000} m)",
+                        p.Name, p.Radius, p.Vertices, p.RadialMedian, p.RadialP95, p.SpanM));
+                }
             }
 
             return string.Join("; ", parts);
@@ -5982,7 +6051,7 @@ namespace UnityVisualCheck.Editor
                 skirtTriangles = _fineTriangles.Length / 3,
                 colliders = _colliders.Count,
                 colliderBones = ColliderNames(),
-                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} x the forearm length along the forearm); joint, palm and pelvis proxies measured from the mesh: {8}", HipsRadiusM, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthFraction, ProxyRadiiText()),
+                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} x the forearm length along the forearm){9}; joint, palm and pelvis proxies measured from the mesh: {8}", HipsColliderRadius, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthFraction, ProxyRadiiText(), TorsoColliderText()),
                 colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}; joint, palm and pelvis proxies {6:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM, ColliderThicknessM),
                 jointProxies = _jointProxies.Count,
                 jointProxyColliders = JointProxyCreatedCount(),
@@ -6041,6 +6110,30 @@ namespace UnityVisualCheck.Editor
                 bendingIterations = BendingIterations,
                 skinIterations = SkinIterations,
                 collisionIterations = CollisionIterations,
+                surfaceCollisions = _cloth.surfaceCollisions,
+                simplexCount = _solver.simplexCounts.simplexCount,
+                simplexPointCount = _solver.simplexCounts.pointCount,
+                simplexEdgeCount = _solver.simplexCounts.edgeCount,
+                simplexTriangleCount = _solver.simplexCounts.triangleCount,
+                maxDepenetration = _solver.parameters.maxDepenetration,
+                collisionMargin = _solver.parameters.collisionMargin,
+                colliderCCD = _solver.parameters.colliderCCD,
+                particleCCD = _solver.parameters.particleCCD,
+                surfaceCollisionIterations = _solver.parameters.surfaceCollisionIterations,
+                surfaceCollisionTolerance = _solver.parameters.surfaceCollisionTolerance,
+                distanceConstraintEnabled = _solver.distanceConstraintParameters.enabled,
+                distanceEvaluationOrder = _solver.distanceConstraintParameters.evaluationOrder.ToString(),
+                bendingConstraintEnabled = _solver.bendingConstraintParameters.enabled,
+                bendingEvaluationOrder = _solver.bendingConstraintParameters.evaluationOrder.ToString(),
+                skinConstraintEnabled = _solver.skinConstraintParameters.enabled,
+                skinEvaluationOrder = _solver.skinConstraintParameters.evaluationOrder.ToString(),
+                collisionConstraintEnabled = _solver.collisionConstraintParameters.enabled,
+                collisionEvaluationOrder = _solver.collisionConstraintParameters.evaluationOrder.ToString(),
+                particleCollisionConstraintEnabled = _solver.particleCollisionConstraintParameters.enabled,
+                particleCollisionEvaluationOrder = _solver.particleCollisionConstraintParameters.evaluationOrder.ToString(),
+                pinConstraintEnabled = _solver.pinConstraintParameters.enabled,
+                pinEvaluationOrder = _solver.pinConstraintParameters.evaluationOrder.ToString(),
+                pinIterations = _solver.pinConstraintParameters.iterations,
                 maxDisplacementM = _maxDisplacement,
                 maxDisplacementFrame = _maxDisplacementFrame,
                 maxDisplacementParticle = _maxDisplacementParticle,
@@ -6359,6 +6452,38 @@ namespace UnityVisualCheck.Editor
                 "SKIRT-CLOTH collision: {0} collider contacts in the last step, {1} colliders; collider transforms synced with Physics.SyncTransforms before each collider-world update",
                 _solver.contactCount,
                 _colliders.Count));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH collision parameters: surface collisions {0}; simplices {1} (point {2}, edge {3}, triangle {4}); collision margin {5:0.000} m, max depenetration {6:0.0} m/s, collider CCD {7:0.0}, particle CCD {8:0.0}, surface collision iterations {9}, tolerance {10:0.000}; groups: distance {11} {12} x{13}, bending {14} {15} x{16}, skin {17} {18} x{19}, collision {20} {21} x{22}, particle collision {23} {24} x{25}, pin {26} {27} x{28}",
+                report.surfaceCollisions,
+                report.simplexCount,
+                report.simplexPointCount,
+                report.simplexEdgeCount,
+                report.simplexTriangleCount,
+                report.collisionMargin,
+                report.maxDepenetration,
+                report.colliderCCD,
+                report.particleCCD,
+                report.surfaceCollisionIterations,
+                report.surfaceCollisionTolerance,
+                report.distanceConstraintEnabled ? "on" : "off",
+                report.distanceEvaluationOrder,
+                report.distanceIterations,
+                report.bendingConstraintEnabled ? "on" : "off",
+                report.bendingEvaluationOrder,
+                report.bendingIterations,
+                report.skinConstraintEnabled ? "on" : "off",
+                report.skinEvaluationOrder,
+                report.skinIterations,
+                report.collisionConstraintEnabled ? "on" : "off",
+                report.collisionEvaluationOrder,
+                report.collisionIterations,
+                report.particleCollisionConstraintEnabled ? "on" : "off",
+                report.particleCollisionEvaluationOrder,
+                report.particleCollisionIterations,
+                report.pinConstraintEnabled ? "on" : "off",
+                report.pinEvaluationOrder,
+                report.pinIterations));
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
                 "SKIRT-CLOTH obstacles: {0} ({1}); prop/floor overlap samples {2} ({3} free, {4} pinned; {5} near within {6:0.000} m) in {7} frames ({8}..{9}); worst depth {10:0.000} m @ frame {11} particle {12} collider {13}; by collider: {14}; non-finite particle samples {15}, particle height range {16:0.000}..{17:0.000} m",

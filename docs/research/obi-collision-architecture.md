@@ -512,6 +512,23 @@ contact run ≥ 5 frames on the hand scenarios), measured with `-job-worker-coun
 eight clips (four scenarios, four demo clips), against the committed baselines. The body-mesh
 metric (0.6–1.2 s/frame) is on for every skirt-rig run.
 
+**Status (T-001283).** Experiment 1 was swept on humanis-default (`-vcEvery 1000`; the
+instrumentation-only baseline reproduced the committed numbers exactly). No collider change was
+accepted: hips radius 0.11 / 0.12 / 0.13 m fail the `pose_puppet` drape lap floor (30.6-31.3 %
+against 35 %) and raise the parkour proxy deeper than 1 cm (599-746 against 555); the pelvis
+capsule at the measured p95 (0.101 m) fails the drape floor (29.55 %), raises the `pose_puppet`
+body-mesh count and explodes the parkour proxy (1,403 deeper than 1 cm); a Spine -> Chest torso
+capsule 0.10 / 0.11 / 0.12 m cuts the parkour vault frames 311-313 (worst depth 0.063 ->
+0.019-0.035 m) and improves `pose_puppet` (449,968 -> 336,098 at 0.12 m, drape 37.46 / 59.39 %),
+but raises the clip-wide parkour body-mesh count (70,099-86,737 against 56,595, the added samples
+in the blouse-bowl winding band) and the parkour proxy (886-1,275 against 555). The collision-
+parameter instrumentation named at the end of this section is now reported (`surfaceCollisions`,
+simplex counts, `maxDepenetration`, `collisionMargin`, `colliderCCD`, `particleCCD`,
+`surfaceCollisionIterations`, `surfaceCollisionTolerance`, constraint-group orders and
+iterations); the values are unchanged. The sweep matrix is in
+[docs/validation/unity-visual.md](../validation/unity-visual.md), section "Collision coverage
+sweep and collision instrumentation (T-001283)". Experiments 2-6 remain open.
+
 1. **Pelvis and torso coverage (highest priority: largest measured real penetration).**
    *What to change:* sweep the hips capsule radius (0.095 → 0.11 / 0.12 / 0.13 m) and test a
    pelvis proxy sized from the mesh without repeating the rejected 0.164 m full pelvis

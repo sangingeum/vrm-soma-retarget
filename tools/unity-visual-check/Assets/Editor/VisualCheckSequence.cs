@@ -206,6 +206,80 @@ namespace UnityVisualCheck.Editor
 
             SkirtCloth.DebugCloth = debugCloth;
 
+            // Collision-coverage sweep options (T-001283): the hips capsule radius, the pelvis
+            // proxy and the torso capsule. Each defaults to the rig's compiled-in value; the
+            // options exist to sweep the coverage matrix without recompiling.
+            SkirtCloth.HipsRadiusOverride = 0f;
+            if (options.TryGetValue("-vcHipsRadius", out var hipsRadiusOption))
+            {
+                if (!float.TryParse(hipsRadiusOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var hipsRadius)
+                    || float.IsNaN(hipsRadius)
+                    || float.IsInfinity(hipsRadius)
+                    || hipsRadius <= 0f)
+                {
+                    Console.WriteLine("invalid -vcHipsRadius '" + hipsRadiusOption + "'; expected a radius > 0 m");
+                    return 2;
+                }
+
+                SkirtCloth.HipsRadiusOverride = hipsRadius;
+            }
+
+            SkirtCloth.PelvisProxyRadius = float.NaN;
+            if (options.TryGetValue("-vcPelvisProxy", out var pelvisProxyOption))
+            {
+                var trimmedPelvis = pelvisProxyOption.Trim().ToLowerInvariant();
+                if (trimmedPelvis == "default")
+                {
+                    SkirtCloth.PelvisProxyRadius = float.NaN;
+                }
+                else if (trimmedPelvis == "off")
+                {
+                    SkirtCloth.PelvisProxyRadius = 0f;
+                }
+                else if (trimmedPelvis == "p95")
+                {
+                    SkirtCloth.PelvisProxyRadius = -1f;
+                }
+                else if (float.TryParse(trimmedPelvis, NumberStyles.Float, CultureInfo.InvariantCulture, out var pelvisRadius)
+                    && !float.IsNaN(pelvisRadius)
+                    && !float.IsInfinity(pelvisRadius)
+                    && pelvisRadius > 0f)
+                {
+                    SkirtCloth.PelvisProxyRadius = pelvisRadius;
+                }
+                else
+                {
+                    Console.WriteLine("invalid -vcPelvisProxy '" + pelvisProxyOption + "'; expected default, off, p95 or a radius > 0 m");
+                    return 2;
+                }
+            }
+
+            SkirtCloth.TorsoProxyRadius = float.NaN;
+            if (options.TryGetValue("-vcTorsoProxy", out var torsoProxyOption))
+            {
+                var trimmedTorso = torsoProxyOption.Trim().ToLowerInvariant();
+                if (trimmedTorso == "default")
+                {
+                    SkirtCloth.TorsoProxyRadius = float.NaN;
+                }
+                else if (trimmedTorso == "off")
+                {
+                    SkirtCloth.TorsoProxyRadius = 0f;
+                }
+                else if (float.TryParse(trimmedTorso, NumberStyles.Float, CultureInfo.InvariantCulture, out var torsoRadius)
+                    && !float.IsNaN(torsoRadius)
+                    && !float.IsInfinity(torsoRadius)
+                    && torsoRadius > 0f)
+                {
+                    SkirtCloth.TorsoProxyRadius = torsoRadius;
+                }
+                else
+                {
+                    Console.WriteLine("invalid -vcTorsoProxy '" + torsoProxyOption + "'; expected default, off or a radius > 0 m");
+                    return 2;
+                }
+            }
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
