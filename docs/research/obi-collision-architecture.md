@@ -567,6 +567,12 @@ metric (0.6–1.2 s/frame) is on for every skirt-rig run.
    body-mesh metric as a cross-check only once it is no longer independent, and rely on proxy
    counts, drape, stretch, failures and rendered inspection.
 
+   *Measured comparison:* [skinned-mesh-collision-detection.md](skinned-mesh-collision-detection.md)
+   compares the candidate methods on this same body mesh (BakeMesh, point-in-mesh ray votes,
+   generalized winding numbers, signed distance fields, inclusion fields, bone-local fields),
+   with the prototype cost and accuracy of each, and proposes a per-character bone-local
+   collision profile in place of a distance field of the skinned mesh.
+
 Instrumentation to add before the experiments: `surfaceCollisions`, `simplexCount` (with
 point/edge/triangle split), `maxDepenetration`, `collisionMargin`, `colliderCCD`,
 `particleCCD`, `surfaceCollisionIterations`, `surfaceCollisionTolerance`, the evaluation

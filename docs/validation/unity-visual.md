@@ -1264,6 +1264,10 @@ hierarchy (median split on the longest centroid axis, 8-triangle leaves) and the
   (280) 7 min 54 s, `parkour` (411) 11 min 19 s, scenarios (61 each) 1 min 20–40 s. The cloth,
   the renders and the proxy numbers are unchanged.
 
+The method comparison for this metric, the prototype measurements behind the 24-direction and
+topology choices and the limits they set are in
+[docs/research/skinned-mesh-collision-detection.md](../research/skinned-mesh-collision-detection.md).
+
 ### Why not a signed nearest-surface test (the open-hem lesson)
 
 The obvious approach — the closest body triangle and the sign of `dot(sample − closest,
