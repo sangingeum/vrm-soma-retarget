@@ -1918,3 +1918,67 @@ full render was not repeated.
 5, collision iterations / contact passes with surface collisions on, is moot while surface
 collisions stay off; experiment 6, a body-mesh collider or per-bone distance field, is
 exploratory).
+
+## Character collision profile prototype sweep (T-001287)
+
+A per-character, bone-local collision profile of closed primitives (capsules and oriented
+boxes, optional convex hulls) was fitted from each character's rest-pose body mesh, generated
+by `tools/collision-profile` into `fixtures/<character>/<character>.collision-profile.json`,
+and loaded into the local Obi rig through `-vcCollisionProfile <path> -vcCollisionProfilePrimitives
+<selection>` (default off; the eleven-capsule production configuration is unchanged). The
+schema, the three-character fitting report (`docs/validation/collision-profile/fitting-report.json`,
+humanis-default torso 585/826 effective, pelvis 223/363; Seed-san 13 primitives; Sakurada 14),
+the fitting validation against the rig's own `limbMeshExtents` (all eleven bones agree to
+0.001 m), and the full sweep matrix live in
+[`collision-profile.md`](collision-profile.md).
+
+The pelvis/torso profile primitives were swept on humanis-default (`-vcEvery 1000`, the T-001286
+setup) on `parkour` and `pose_puppet`: configs `pelvis` (hips_box + lateral pair), `hips_box`,
+`lateral` and `torso` (spine_box + chest_box + upper_chest_box). Base runs reproduce this
+round's baseline exactly (`parkour` 56,595 body / 1,906 proxy / 555 > 1 cm / 0.0631 m @ 312 /
+29 arm frames / 14.17× stretch; `pose_puppet` 449,968 / 37.19 % / 59.67 % / 0.0456 m @ 110).
+Every profile run keeps the sync proof clean (profile primitives: 0 stale reads, max
+|collider − bone| 0 m transform, 2.4e-7 m bounds/Obi AABB; combined sync max 3.0e-8 m) and
+no non-finite sample; the only report failures are the two coarse render-stride entries.
+
+| Clip | Config | body-mesh | > 1 cm / > 2 cm | worst @ frame | proxy / > 1 cm (free) | drape lap / floor | stretch | solve ms | arm run |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| parkour | base | 56,595 | 24,693 / 5,164 | 0.0631 m @ 312 | 1,906 / 555 (184) | - | 14.17 | 39.1 | 29 |
+| parkour | pelvis | 41,236 | 18,611 / 6,414 | 0.0628 m @ 310 | 1,898 / 507 (224) | - | 13.64 | 39.1 | 31 |
+| parkour | hips_box | 56,365 | 24,417 / 5,406 | 0.0627 m @ 313 | 2,000 / 686 (326) | - | 14.08 | 39.3 | 42 |
+| parkour | lateral | 44,590 | 19,685 / 6,221 | 0.0630 m @ 309 | 3,886 / 1,368 (706) | - | 14.36 | 39.5 | 42 |
+| parkour | torso | 47,161 | 19,329 / 4,421 | 0.0711 m @ 319 | 3,179 / 1,026 (727) | - | 14.42 | 39.2 | 16 |
+| pose_puppet | base | 449,968 | 221,802 / 43,716 | 0.0456 m @ 110 | 0 / 0 (0) | 37.19 / 59.67 % | 7.63 | 48.0 | 0 |
+| pose_puppet | pelvis | 312,682 | 148,635 / 19,751 | 0.0390 m @ 113 | 0 / 0 (0) | 45.96 / 56.13 % | 8.10 | 51.7 | 0 |
+| pose_puppet | hips_box | 405,067 | 204,278 / 32,076 | 0.0452 m @ 111 | 88 / 0 (0) | 46.74 / 57.14 % | 8.05 | 50.5 | 0 |
+| pose_puppet | lateral | 331,438 | 161,447 / 20,665 | 0.0383 m @ 45 | 0 / 0 (0) | 38.95 / 57.74 % | 6.35 | 49.2 | 0 |
+| pose_puppet | torso | 410,459 | 211,016 / 42,856 | 0.0455 m @ 112 | 693 / 0 (0) | 35.92 / 59.81 % | 6.24 | 48.2 | 0 |
+
+**Decision: no change accepted; the rig keeps its eleven capsules and `-vcCollisionProfile
+off`.** Every candidate fails a stated guard: the pelvis variants drop the pose_puppet floor
+drape fraction (59.67 → 56.13 / 57.14 / 57.74 %) and raise parkour proxy deeper than 1 cm
+(hips_box 686, lateral 1,368), free deeper-than-1 cm (184 → 224 / 326 / 706), > 2 cm body
+samples (5,164 → 6,414 / 5,406 / 6,221) and the arm-end run (29 → 31 / 42 / 42); pelvis and
+hips_box also exceed the 50 ms solve bar on pose_puppet (51.7 / 50.5 ms). The torso boxes lower
+parkour total body-mesh (47,161) and the arm run (16) but raise proxy deeper than 1 cm
+555 → 1,026 (free 184 → 727), raise the worst parkour body depth to 0.0711 m @ 319, and drop
+pose_puppet lap drape 37.19 → 35.92 %. Geometric cause: the pelvis boxes overlap the existing
+hips capsule deeply (min effective gap −0.165 m; 411/411 parkour frames, 229/229 pose_puppet
+frames), so the pelvis volume grows and lifts the skirt onto the lap/off the floor; the torso
+boxes avoid the blouse as a fitting target (122 / 231 non-skin vertices inside chest_box /
+upper_chest_box versus 360 for the rejected uniform torso capsule) yet still push cloth out of
+the torso skin into the open blouse bowl winding band (worst pose_puppet samples move from
+winding 1.70 to 0.45-0.50 for the pelvis variants; parkour chest_box holds 945 samples
+> 1 cm, worst 0.0565 m @ 315). No threshold was relaxed.
+
+The four T-001274 scenarios were re-run with the profile off (`-vcEvery 1000`):
+`arms_crossing` 198, `hand_on_thigh` 172, `sit_on_floor` 1,377, `stand_up` 1,972 body-mesh
+samples, all at the committed baseline (physics failures 0). On `hand_on_thigh` the pelvis
+profile gives 174 samples (worst 0.00630 m @ 12, stretch 1.577×) and the torso profile leaves it
+at 172 with identical physics; debug overlays:
+`docs/validation/collision-profile/before-hand_on_thigh.png` and
+`after-hand_on_thigh-pelvis.png`. Tests: 435 passing (11 new collision-profile tests).
+Compile checks: Unity batchmode without Obi (`csc.rsp` hidden) and with `OBI_PRESENT` both
+compiled with no `error CS`; no Obi file committed. Production integration recommendation:
+keep the default off; revisit only after the body-mesh metric separates the blouse-bowl
+winding band and a primitive can be placed without overlapping the existing capsules.

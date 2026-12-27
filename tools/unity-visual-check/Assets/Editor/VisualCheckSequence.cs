@@ -416,7 +416,7 @@ namespace UnityVisualCheck.Editor
                 var trimmedProfile = collisionProfileOption.Trim();
                 if (!string.Equals(trimmedProfile, "off", StringComparison.OrdinalIgnoreCase))
                 {
-                    var profilePath = Path.GetFullPath(trimmedProfile);
+                    var profilePath = Path.IsPathRooted(trimmedProfile) ? Path.GetFullPath(trimmedProfile) : Path.GetFullPath(Path.Combine(repoRoot, trimmedProfile));
                     var loadedProfile = CollisionProfileUnity.Load(profilePath, out var profileError);
                     if (loadedProfile == null)
                     {

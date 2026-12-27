@@ -1477,6 +1477,50 @@ the sim is deterministic. The base runs reproduce the T-001285 baseline on all f
 the committed seven sequence reports and eight debug images are unchanged (the default path now
 sets the same 10 / 0.02 explicitly; the reports already carry all six solver values).
 
+### Character collision profile prototype (T-001287)
+
+A character-specific collision profile (`character-collision-profile/1`, one JSON file per
+fixture under `fixtures/<character>/<character>.collision-profile.json`) stores closed
+primitives in the **local rest frame of their humanoid bone** (capsules and oriented boxes;
+the schema also accepts convex hulls and the offline generator can emit them). The generator
+is the .NET console `tools/collision-profile` (rest-pose dominant-weight vertices of the
+body mesh, fitted from the file's own skin, skeleton and humanoid bone map):
+
+```sh
+dotnet run --project tools/collision-profile -- \
+  --batch . --report docs/validation/collision-profile/fitting-report.json
+```
+
+It writes the three fixture profiles, their fitting evidence (`derivation`: vertex count,
+radial p50/p95/max, 0.1-t bins, coverage at radius and effective surface, over-cover, fit
+error, false-collision count) and a fitting report; the profile schema and the per-character
+numbers are described in
+[`docs/validation/collision-profile.md`](../../docs/validation/collision-profile.md).
+
+Two options run the prototype in the local Obi rig, both defaulting to the unchanged
+eleven-capsule configuration:
+
+- `-vcCollisionProfile off|<path>` — path to a profile JSON (relative paths resolve against
+the repository root); `off` (the default) leaves the rig untouched; needs `-vcSkirtCloth obi`;
+- `-vcCollisionProfilePrimitives <selection>` — comma-separated primitive ids or region names
+(`pelvis`, `torso`, ...) or `all` (default `all`).
+
+The profile primitives are **added on top of** the eleven base capsules (the production
+collider set is never modified by the prototype). Each selected primitive becomes a Unity
+`CapsuleCollider` or `BoxCollider` + `ObiCollider` whose transform is set every frame from its
+associated humanoid bone (`transform = bone × profile local transform`; no hardcoded
+world-space dimensions), inside the same animation → physics → solve order and
+`Physics.SyncTransforms()` step as the base capsules. The glTF bone-local frame (right-handed,
++Y up, +Z forward) converts to Unity as position `(-x, y, z)` and quaternion `(x, -y, -z, w)`.
+Each skirt-cloth report carries a `collisionProfile` block (enabled, source, selection,
+primitive geometry, rest-pose body-mesh coverage at radius and effective surface, cloth
+surface samples inside a profile primitive and deeper than 1 cm, worst depth and primitive,
+overlap frames and minimum gap against the base capsules, and the profile's own sync-proof
+counters: checks, stale reads, max |collider − bone| for the transform, the Unity bounds and
+the Obi world transform/AABB). A run without `-vcCollisionProfile` reports `enabled: false`
+and every other field unchanged. Convex-hull primitives are accepted by the schema and used by
+the offline generator but the local Obi adapter logs them as skipped (unsupported kind).
+
 ### Shader variants (`-vcShader`)
 
 `-vcShader <variant>` selects the character materials. The default `mtoon` renders a copy of

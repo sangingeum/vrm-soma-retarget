@@ -1,0 +1,2316 @@
+{
+  "schema": "collision-profile-fitting-report/1",
+  "characters": [
+    {
+      "fixture": "humanis-default",
+      "output": "fixtures/humanis-default/humanis-default.collision-profile.json",
+      "vrmVersion": "1.0",
+      "character": {
+        "fixture": "humanis-default",
+        "source": "fixtures/humanis-default/humanis-default.vrm",
+        "mesh": {
+          "vertices": 6642,
+          "triangles": 10774,
+          "skirtTrianglesRemoved": 220,
+          "weldCellM": 0.0001,
+          "sha256": "6a7d4156c7b29b9f365bedf4cd87ad1265ce9aae5cf0dad488453e20219e132f"
+        }
+      },
+      "coverage": {
+        "proxiedVertices": 3159,
+        "insideRadius": 2709,
+        "insideEffective": 2768,
+        "byRegion": [
+          {
+            "region": "pelvis",
+            "vertices": 363,
+            "insideRadius": 213,
+            "insideEffective": 223,
+            "fitErrorM": 0.08312284
+          },
+          {
+            "region": "torso",
+            "vertices": 826,
+            "insideRadius": 542,
+            "insideEffective": 585,
+            "fitErrorM": 0.06276506
+          },
+          {
+            "region": "upperArm",
+            "vertices": 458,
+            "insideRadius": 458,
+            "insideEffective": 458,
+            "fitErrorM": 0
+          },
+          {
+            "region": "lowerArm",
+            "vertices": 546,
+            "insideRadius": 546,
+            "insideEffective": 546,
+            "fitErrorM": 0
+          },
+          {
+            "region": "upperLeg",
+            "vertices": 368,
+            "insideRadius": 352,
+            "insideEffective": 358,
+            "fitErrorM": 0.008635335
+          },
+          {
+            "region": "lowerLeg",
+            "vertices": 598,
+            "insideRadius": 598,
+            "insideEffective": 598,
+            "fitErrorM": 0
+          }
+        ]
+      },
+      "limbExtents": [
+        "hips: 363 verts, radial median 0.114 p95 0.178 max 0.211 m (head t\u003C0.00: 0.211, covered 0.185), t -1.59..2.25, 0.1-t bins 0.211/0.145/0.148/0.150/0.169/0.185/0.150/0.102/0.132/0.160",
+        "leftUpperLeg: 184 verts, radial median 0.063 p95 0.084 max 0.090 m (head t\u003C0.12: 0.090, covered 0.087), t -0.05..0.98, 0.1-t bins 0.090/0.087/0.085/0.081/0.069/0.074/0.068/0.061/0.055/0.051",
+        "rightUpperLeg: 184 verts, radial median 0.063 p95 0.084 max 0.090 m (head t\u003C0.12: 0.090, covered 0.087), t -0.05..0.98, 0.1-t bins 0.090/0.087/0.085/0.081/0.069/0.074/0.068/0.061/0.055/0.051",
+        "leftLowerLeg: 299 verts, radial median 0.032 p95 0.070 max 0.085 m (head t\u003C0.00: 0.059, covered 0.085), t -0.05..1.03, 0.1-t bins 0.059/0.070/0.084/0.085/0.079/0.075/0.060/0.050/0.044/0.043",
+        "rightLowerLeg: 299 verts, radial median 0.032 p95 0.070 max 0.085 m (head t\u003C0.00: 0.059, covered 0.085), t -0.05..1.03, 0.1-t bins 0.059/0.070/0.084/0.085/0.079/0.075/0.060/0.050/0.044/0.043",
+        "leftUpperArm: 229 verts, radial median 0.041 p95 0.064 max 0.074 m (head t\u003C0.00: 0.062, covered 0.074), t -0.04..1.01, 0.1-t bins 0.073/0.074/0.053/0.064/0.061/0.060/0.061/0.062/0.058/0.065",
+        "rightUpperArm: 229 verts, radial median 0.041 p95 0.064 max 0.074 m (head t\u003C0.00: 0.062, covered 0.074), t -0.04..1.00, 0.1-t bins 0.073/0.074/0.053/0.064/0.061/0.060/0.061/0.062/0.058/0.065",
+        "leftLowerArm: 273 verts, radial median 0.029 p95 0.062 max 0.066 m (head t\u003C0.00: 0.060, covered 0.066), t -0.15..1.01, 0.1-t bins 0.062/0.062/0.056/0.061/0.064/0.066/0.065/0.062/0.054/0.066",
+        "rightLowerArm: 273 verts, radial median 0.030 p95 0.064 max 0.068 m (head t\u003C0.00: 0.060, covered 0.068), t -0.15..1.01, 0.1-t bins 0.062/0.065/0.057/0.065/0.065/0.067/0.068/0.063/0.055/0.066",
+        "leftHand: 92 verts, radial median 0.024 p95 0.037 max 0.039 m (head t\u003C0.00: 0.000, covered 0.039), t 0.02..1.08, 0.1-t bins 0.026/0.029/0.024/0.032/0.033/0.036/0.019/0.038/0.039/0.037",
+        "rightHand: 93 verts, radial median 0.024 p95 0.037 max 0.039 m (head t\u003C0.00: 0.000, covered 0.039), t 0.02..1.08, 0.1-t bins 0.026/0.029/0.024/0.032/0.033/0.036/0.019/0.038/0.039/0.037"
+      ],
+      "primitives": [
+        {
+          "id": "leftUpperLeg",
+          "region": "upperLeg",
+          "kind": "capsule",
+          "bone": "leftUpperLeg",
+          "tailBone": "leftLowerLeg",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            5.82077E-11,
+            0.35915142,
+            -2.4574682E-09
+          ],
+          "headFraction": 0.12,
+          "radius": 0.09070356,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 184,
+            "radialP50": 0.06324881,
+            "radialP95": 0.08398327,
+            "radialMax": 0.08970356,
+            "tBinsWorst": [
+              0.08970356,
+              0.08651831,
+              0.08545916,
+              0.0805883,
+              0.06938439,
+              0.07419865,
+              0.06760835,
+              0.061206512,
+              0.054568637,
+              0.051247414
+            ],
+            "coverRadius": 0.95652175,
+            "coverEffective": 0.97282606,
+            "overCoverMedian": 0.030862808,
+            "overCoverMax": 0.061517686,
+            "fitErrorM": 0.008635022,
+            "underCoverMaxM": 0.008635022,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.98); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightUpperLeg",
+          "region": "upperLeg",
+          "kind": "capsule",
+          "bone": "rightUpperLeg",
+          "tailBone": "rightLowerLeg",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -5.995389E-09,
+            0.3591511,
+            -1.1641527E-09
+          ],
+          "headFraction": 0.12,
+          "radius": 0.090703,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 184,
+            "radialP50": 0.06324842,
+            "radialP95": 0.08398325,
+            "radialMax": 0.089703,
+            "tBinsWorst": [
+              0.089703,
+              0.08651785,
+              0.08545871,
+              0.08058791,
+              0.0693842,
+              0.07419831,
+              0.067608096,
+              0.06120629,
+              0.054568477,
+              0.051247302
+            ],
+            "coverRadius": 0.95652175,
+            "coverEffective": 0.97282606,
+            "overCoverMedian": 0.030862417,
+            "overCoverMax": 0.061517168,
+            "fitErrorM": 0.008635335,
+            "underCoverMaxM": 0.008635335,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.98); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftLowerLeg",
+          "region": "lowerLeg",
+          "kind": "capsule",
+          "bone": "leftLowerLeg",
+          "tailBone": "leftFoot",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -2.997696E-09,
+            0.40127286,
+            2.4447353E-09
+          ],
+          "headFraction": 0,
+          "radius": 0.08601627,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 299,
+            "radialP50": 0.032326076,
+            "radialP95": 0.06711368,
+            "radialMax": 0.085016266,
+            "tBinsWorst": [
+              0.059192646,
+              0.0695845,
+              0.084209025,
+              0.085016266,
+              0.07943626,
+              0.074522205,
+              0.060494762,
+              0.04998156,
+              0.04363778,
+              0.04332016
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.055690188,
+            "overCoverMax": 0.071377635,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightLowerLeg",
+          "region": "lowerLeg",
+          "kind": "capsule",
+          "bone": "rightLowerLeg",
+          "tailBone": "rightFoot",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            1.9936126E-09,
+            0.40127304,
+            1.9790596E-09
+          ],
+          "headFraction": 0,
+          "radius": 0.086015455,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 299,
+            "radialP50": 0.03232566,
+            "radialP95": 0.06711303,
+            "radialMax": 0.08501545,
+            "tBinsWorst": [
+              0.059191998,
+              0.069583826,
+              0.08420821,
+              0.08501545,
+              0.07943547,
+              0.0745214,
+              0.060494,
+              0.049980856,
+              0.04363707,
+              0.043319512
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.055689793,
+            "overCoverMax": 0.071376614,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftUpperArm",
+          "region": "upperArm",
+          "kind": "capsule",
+          "bone": "leftUpperArm",
+          "tailBone": "leftLowerArm",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            2.9802326E-08,
+            0.2242615,
+            -8.940698E-08
+          ],
+          "headFraction": 0,
+          "radius": 0.075252295,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 229,
+            "radialP50": 0.040972117,
+            "radialP95": 0.06363471,
+            "radialMax": 0.07425229,
+            "tBinsWorst": [
+              0.0727061,
+              0.07425229,
+              0.05274318,
+              0.06363471,
+              0.060508225,
+              0.060163703,
+              0.06061176,
+              0.06173794,
+              0.058171567,
+              0.06487329
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.036280174,
+            "overCoverMax": 0.057921242,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightUpperArm",
+          "region": "upperArm",
+          "kind": "capsule",
+          "bone": "rightUpperArm",
+          "tailBone": "rightLowerArm",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            5.9604638E-08,
+            0.22426504,
+            1.192093E-07
+          ],
+          "headFraction": 0,
+          "radius": 0.075278126,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 229,
+            "radialP50": 0.040946513,
+            "radialP95": 0.06364029,
+            "radialMax": 0.07427812,
+            "tBinsWorst": [
+              0.072715364,
+              0.07427812,
+              0.052792452,
+              0.06364029,
+              0.060547866,
+              0.060211908,
+              0.060608815,
+              0.061734922,
+              0.05811044,
+              0.06487561
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.03633161,
+            "overCoverMax": 0.05797121,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftLowerArm",
+          "region": "lowerArm",
+          "kind": "capsule",
+          "bone": "leftLowerArm",
+          "tailBone": "leftHand",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -5.960465E-08,
+            0.21644954,
+            1.1920932E-07
+          ],
+          "headFraction": 0,
+          "radius": 0.066876136,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 273,
+            "radialP50": 0.029279197,
+            "radialP95": 0.062316693,
+            "radialMax": 0.065876134,
+            "tBinsWorst": [
+              0.06216307,
+              0.062349588,
+              0.056363877,
+              0.06130015,
+              0.06381449,
+              0.06567017,
+              0.06520725,
+              0.062261965,
+              0.054220475,
+              0.065876134
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.039596938,
+            "overCoverMax": 0.055504993,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightLowerArm",
+          "region": "lowerArm",
+          "kind": "capsule",
+          "bone": "rightLowerArm",
+          "tailBone": "rightHand",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            2.9802322E-08,
+            0.21644697,
+            -2.980233E-08
+          ],
+          "headFraction": 0,
+          "radius": 0.069100335,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 273,
+            "radialP50": 0.029682988,
+            "radialP95": 0.063781284,
+            "radialMax": 0.06810033,
+            "tBinsWorst": [
+              0.062254135,
+              0.06549484,
+              0.057222895,
+              0.06483076,
+              0.06532427,
+              0.06686458,
+              0.06810033,
+              0.06278629,
+              0.05465197,
+              0.06592719
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.041417345,
+            "overCoverMax": 0.057664223,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "hips_box",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            8.90091E-07,
+            -0.013701776,
+            -0.004861997
+          ],
+          "localHalfExtents": [
+            0.090580195,
+            0.07869845,
+            0.07210034
+          ],
+          "localRotation": [
+            -0.12884511,
+            0.6952796,
+            0.1288215,
+            0.69526273
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 174,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.8448276,
+            "coverEffective": 0.87356323,
+            "overCoverMedian": 0.015703745,
+            "overCoverMax": 0.036888894,
+            "fitErrorM": 0.032476064,
+            "underCoverMaxM": 0.032476064,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "pelvis band: Hips-dominant skin vertices within half the hip-joint separation (0.158 m) of the midline; 213 band vertices in the whole body mesh (174 skin), hip-joint separation 0.158 m"
+          }
+        },
+        {
+          "id": "hips_lateral_left",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            0.11042305,
+            0.03579352,
+            -0.0041138367
+          ],
+          "localHalfExtents": [
+            0.08169755,
+            0.06651451,
+            0.025131952
+          ],
+          "localRotation": [
+            0.024935134,
+            0.68468076,
+            -0.2229019,
+            0.69347334
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 42,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.5714286,
+            "coverEffective": 0.5714286,
+            "overCoverMedian": 0.011582358,
+            "overCoverMax": 0.025460504,
+            "fitErrorM": 0.029778458,
+            "underCoverMaxM": 0.029778458,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 8,
+            "falseCollisionShare": 0.004012036,
+            "note": "lateral pelvis lobe on the left side of the midline (Hips-dominant skin vertices outside the central band) (42 vertices)"
+          }
+        },
+        {
+          "id": "hips_lateral_right",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            -0.110423066,
+            0.035793453,
+            -0.0041137706
+          ],
+          "localHalfExtents": [
+            0.08169758,
+            0.06651449,
+            0.025131967
+          ],
+          "localRotation": [
+            0.22290218,
+            0.6934732,
+            -0.024935191,
+            0.6846808
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 42,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.7619048,
+            "coverEffective": 0.8095238,
+            "overCoverMedian": 0.008459643,
+            "overCoverMax": 0.01594506,
+            "fitErrorM": 0.028131988,
+            "underCoverMaxM": 0.028131988,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 5,
+            "falseCollisionShare": 0.0025075225,
+            "note": "lateral pelvis lobe on the right side of the midline (Hips-dominant skin vertices outside the central band) (42 vertices)"
+          }
+        },
+        {
+          "id": "spine_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "spine",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            5.015976E-09,
+            0.046146493,
+            0.08328321
+          ],
+          "localHalfExtents": [
+            0.075807855,
+            0.042860776,
+            0.013357332
+          ],
+          "localRotation": [
+            -1.6058671E-07,
+            0.99892217,
+            -0.046417292,
+            1.386913E-07
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 40,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.85,
+            "coverEffective": 0.925,
+            "overCoverMedian": 0.005842097,
+            "overCoverMax": 0.014996862,
+            "fitErrorM": 0.0072783604,
+            "underCoverMaxM": 0.0072783604,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 2,
+            "falseCollisionShare": 0.001003009,
+            "note": "spine dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        },
+        {
+          "id": "chest_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "chest",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            1.5052359E-09,
+            0.0014422782,
+            0.010755686
+          ],
+          "localHalfExtents": [
+            0.08131598,
+            0.09425185,
+            0.054497205
+          ],
+          "localRotation": [
+            -0.48541155,
+            0.4854116,
+            -0.51417464,
+            0.5141748
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 111,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.6036036,
+            "coverEffective": 0.6126126,
+            "overCoverMedian": 0.018943045,
+            "overCoverMax": 0.03781903,
+            "fitErrorM": 0.04365064,
+            "underCoverMaxM": 0.04365064,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 122,
+            "falseCollisionShare": 0.06118355,
+            "note": "chest dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        },
+        {
+          "id": "upper_chest_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "upperChest",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            -3.238818E-08,
+            0.0020329468,
+            0.013871683
+          ],
+          "localHalfExtents": [
+            0.10883299,
+            0.10460146,
+            0.086549595
+          ],
+          "localRotation": [
+            0.34978363,
+            4.6571316E-05,
+            8.971854E-05,
+            0.9368305
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 260,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.72692305,
+            "coverEffective": 0.7653846,
+            "overCoverMedian": 0.016017359,
+            "overCoverMax": 0.056139745,
+            "fitErrorM": 0.019792613,
+            "underCoverMaxM": 0.019792613,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 231,
+            "falseCollisionShare": 0.11584754,
+            "note": "upper chest dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "Seed-san",
+      "output": "fixtures/Seed-san/Seed-san.collision-profile.json",
+      "vrmVersion": "1.0",
+      "character": {
+        "fixture": "Seed-san",
+        "source": "fixtures/Seed-san/Seed-san.vrm",
+        "mesh": {
+          "vertices": 18781,
+          "triangles": 23374,
+          "skirtTrianglesRemoved": 0,
+          "weldCellM": 0.0001,
+          "sha256": "73b9d25b172cb116f34c8b248c45e4f3bfc36958e018fa827e8b44a2c4db1a00"
+        }
+      },
+      "coverage": {
+        "proxiedVertices": 9481,
+        "insideRadius": 6301,
+        "insideEffective": 6450,
+        "byRegion": [
+          {
+            "region": "pelvis",
+            "vertices": 1881,
+            "insideRadius": 1229,
+            "insideEffective": 1299,
+            "fitErrorM": 0.07900938
+          },
+          {
+            "region": "torso",
+            "vertices": 4602,
+            "insideRadius": 2074,
+            "insideEffective": 2153,
+            "fitErrorM": 0.10937484
+          },
+          {
+            "region": "upperArm",
+            "vertices": 838,
+            "insideRadius": 838,
+            "insideEffective": 838,
+            "fitErrorM": 0
+          },
+          {
+            "region": "lowerArm",
+            "vertices": 90,
+            "insideRadius": 90,
+            "insideEffective": 90,
+            "fitErrorM": 0
+          },
+          {
+            "region": "upperLeg",
+            "vertices": 1054,
+            "insideRadius": 1054,
+            "insideEffective": 1054,
+            "fitErrorM": 0
+          },
+          {
+            "region": "lowerLeg",
+            "vertices": 1016,
+            "insideRadius": 1016,
+            "insideEffective": 1016,
+            "fitErrorM": 0
+          }
+        ]
+      },
+      "limbExtents": [
+        "hips: 1881 verts, radial median 0.123 p95 0.149 max 0.157 m (head t\u003C0.00: 0.130, covered 0.157), t -0.62..1.56, 0.1-t bins 0.156/0.148/0.152/0.155/0.157/0.147/0.149/0.154/0.154/0.153",
+        "leftUpperLeg: 536 verts, radial median 0.072 p95 0.136 max 0.190 m (head t\u003C0.12: 0.112, covered 0.190), t -0.00..1.00, 0.1-t bins 0.099/0.112/0.132/0.176/0.190/0.075/0.084/0.080/0.078/0.078",
+        "rightUpperLeg: 518 verts, radial median 0.071 p95 0.131 max 0.160 m (head t\u003C0.12: 0.112, covered 0.160), t -0.00..1.00, 0.1-t bins 0.097/0.112/0.132/0.146/0.160/0.075/0.084/0.080/0.078/0.078",
+        "leftLowerLeg: 508 verts, radial median 0.054 p95 0.073 max 0.079 m (head t\u003C0.00: 0.000, covered 0.079), t 0.03..0.98, 0.1-t bins 0.077/0.078/0.077/0.076/0.079/0.054/0.049/0.046/0.043/0.039",
+        "rightLowerLeg: 508 verts, radial median 0.054 p95 0.073 max 0.079 m (head t\u003C0.00: 0.000, covered 0.079), t 0.03..0.98, 0.1-t bins 0.077/0.078/0.077/0.076/0.079/0.054/0.049/0.046/0.043/0.039",
+        "leftUpperArm: 419 verts, radial median 0.089 p95 0.162 max 0.186 m (head t\u003C0.00: 0.069, covered 0.186), t -0.02..0.78, 0.1-t bins 0.079/0.112/0.130/0.155/0.161/0.186/0.183/0.172/0.000/0.000",
+        "rightUpperArm: 419 verts, radial median 0.089 p95 0.162 max 0.186 m (head t\u003C0.00: 0.069, covered 0.186), t -0.02..0.78, 0.1-t bins 0.079/0.112/0.130/0.155/0.161/0.186/0.183/0.172/0.000/0.000",
+        "leftLowerArm: 45 verts, radial median 0.213 p95 0.236 max 0.238 m (head t\u003C0.00: 0.238, covered 0.000), t -0.41..-0.10, 0.1-t bins 0.238/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000",
+        "rightLowerArm: 45 verts, radial median 0.213 p95 0.236 max 0.238 m (head t\u003C0.00: 0.238, covered 0.000), t -0.41..-0.10, 0.1-t bins 0.238/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000",
+        "leftHand: 265 verts, radial median 0.346 p95 0.383 max 0.393 m (head t\u003C0.00: 0.393, covered 0.000), t -1.86..-0.73, 0.1-t bins 0.393/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000",
+        "rightHand: 19 verts, radial median 0.365 p95 0.393 max 0.393 m (head t\u003C0.00: 0.393, covered 0.000), t -1.86..-1.17, 0.1-t bins 0.393/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000/0.000"
+      ],
+      "primitives": [
+        {
+          "id": "leftUpperLeg",
+          "region": "upperLeg",
+          "kind": "capsule",
+          "bone": "leftUpperLeg",
+          "tailBone": "leftLowerLeg",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            5.697366E-07,
+            0.34246945,
+            -5.4916376E-07
+          ],
+          "headFraction": 0.12,
+          "radius": 0.19051625,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 536,
+            "radialP50": 0.07234433,
+            "radialP95": 0.13577285,
+            "radialMax": 0.18951625,
+            "tBinsWorst": [
+              0.099210806,
+              0.11192382,
+              0.13242312,
+              0.17616099,
+              0.18951625,
+              0.07479398,
+              0.08392813,
+              0.079662345,
+              0.07840688,
+              0.07798278
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.118876,
+            "overCoverMax": 0.15769216,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightUpperLeg",
+          "region": "upperLeg",
+          "kind": "capsule",
+          "bone": "rightUpperLeg",
+          "tailBone": "rightLowerLeg",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -5.697357E-07,
+            0.34246945,
+            -5.492256E-07
+          ],
+          "headFraction": 0.12,
+          "radius": 0.1611886,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 518,
+            "radialP50": 0.07089241,
+            "radialP95": 0.12976834,
+            "radialMax": 0.1601886,
+            "tBinsWorst": [
+              0.097226284,
+              0.11192382,
+              0.13242313,
+              0.14604214,
+              0.1601886,
+              0.07479399,
+              0.083928116,
+              0.079662345,
+              0.07840688,
+              0.07798278
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.09144178,
+            "overCoverMax": 0.1283645,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftLowerLeg",
+          "region": "lowerLeg",
+          "kind": "capsule",
+          "bone": "leftLowerLeg",
+          "tailBone": "leftFoot",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            4.29364E-05,
+            0.38811237,
+            -0.0026632664
+          ],
+          "headFraction": 0,
+          "radius": 0.07951687,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 508,
+            "radialP50": 0.054055046,
+            "radialP95": 0.07302454,
+            "radialMax": 0.07851687,
+            "tBinsWorst": [
+              0.07703974,
+              0.07831733,
+              0.0767129,
+              0.07569509,
+              0.07851687,
+              0.05413453,
+              0.049419615,
+              0.045837823,
+              0.043053236,
+              0.038622096
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.027461823,
+            "overCoverMax": 0.062676676,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.03..0.98); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightLowerLeg",
+          "region": "lowerLeg",
+          "kind": "capsule",
+          "bone": "rightLowerLeg",
+          "tailBone": "rightFoot",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -4.293454E-05,
+            0.38811234,
+            -0.0026632666
+          ],
+          "headFraction": 0,
+          "radius": 0.07951687,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 508,
+            "radialP50": 0.054055043,
+            "radialP95": 0.07302454,
+            "radialMax": 0.07851687,
+            "tBinsWorst": [
+              0.07703974,
+              0.07831733,
+              0.0767129,
+              0.07569508,
+              0.07851687,
+              0.05413452,
+              0.049419623,
+              0.04583782,
+              0.043053236,
+              0.03862209
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.027461827,
+            "overCoverMax": 0.06267667,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.03..0.98); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftUpperArm",
+          "region": "upperArm",
+          "kind": "capsule",
+          "bone": "leftUpperArm",
+          "tailBone": "leftLowerArm",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -7.450581E-08,
+            0.25507322,
+            5.662441E-07
+          ],
+          "headFraction": 0,
+          "radius": 0.1871831,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 419,
+            "radialP50": 0.08926531,
+            "radialP95": 0.1620461,
+            "radialMax": 0.1861831,
+            "tBinsWorst": [
+              0.079366624,
+              0.11210161,
+              0.1298946,
+              0.15531704,
+              0.16069685,
+              0.1861831,
+              0.18328719,
+              0.17202958,
+              0,
+              0
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.09991779,
+            "overCoverMax": 0.18213445,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.78); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightUpperArm",
+          "region": "upperArm",
+          "kind": "capsule",
+          "bone": "rightUpperArm",
+          "tailBone": "rightLowerArm",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            8.940694E-08,
+            0.25507307,
+            5.364419E-07
+          ],
+          "headFraction": 0,
+          "radius": 0.18718293,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 419,
+            "radialP50": 0.089265205,
+            "radialP95": 0.16204591,
+            "radialMax": 0.18618293,
+            "tBinsWorst": [
+              0.07936663,
+              0.11210153,
+              0.1298945,
+              0.15531687,
+              0.16069672,
+              0.18618293,
+              0.18328702,
+              0.17202936,
+              0,
+              0
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.09991773,
+            "overCoverMax": 0.18213427,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.78); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftLowerArm",
+          "region": "lowerArm",
+          "kind": "capsule",
+          "bone": "leftLowerArm",
+          "tailBone": "leftHand",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -0.0044461787,
+            0.21989885,
+            0.00037151575
+          ],
+          "headFraction": 0,
+          "radius": 0.23855561,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 45,
+            "radialP50": 0.2132221,
+            "radialP95": 0.23615852,
+            "radialMax": 0.23755561,
+            "tBinsWorst": [
+              0.23755561,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.027333513,
+            "overCoverMax": 0.06814641,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightLowerArm",
+          "region": "lowerArm",
+          "kind": "capsule",
+          "bone": "rightLowerArm",
+          "tailBone": "rightHand",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            0.004446238,
+            0.21989885,
+            0.00037136686
+          ],
+          "headFraction": 0,
+          "radius": 0.23855539,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 45,
+            "radialP50": 0.2132219,
+            "radialP95": 0.23615833,
+            "radialMax": 0.23755538,
+            "tBinsWorst": [
+              0.23755538,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.027333498,
+            "overCoverMax": 0.06814638,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "hips_box",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            0.00082519674,
+            0.060307834,
+            0.035417177
+          ],
+          "localHalfExtents": [
+            0.10387019,
+            0.10014773,
+            0.07882114
+          ],
+          "localRotation": [
+            0.13338077,
+            0.69537896,
+            -0.14085262,
+            0.69196695
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 923,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.6782232,
+            "coverEffective": 0.72806066,
+            "overCoverMedian": 0.020665843,
+            "overCoverMax": 0.044128772,
+            "fitErrorM": 0.06714696,
+            "underCoverMaxM": 0.06714696,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "pelvis band: Hips-dominant skin vertices within half the hip-joint separation (0.178 m) of the midline; 923 band vertices in the whole body mesh (923 skin), hip-joint separation 0.178 m"
+          }
+        },
+        {
+          "id": "hips_lateral_left",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            0.1208481,
+            0.107272044,
+            0.006923968
+          ],
+          "localHalfExtents": [
+            0.092449404,
+            0.08580209,
+            0.025913728
+          ],
+          "localRotation": [
+            -0.29240224,
+            0.65713876,
+            0.26135233,
+            0.6437115
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 502,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.6075697,
+            "coverEffective": 0.64741033,
+            "overCoverMedian": 0.014794627,
+            "overCoverMax": 0.027899379,
+            "fitErrorM": 0.07652908,
+            "underCoverMaxM": 0.07652908,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "lateral pelvis lobe on the left side of the midline (Hips-dominant skin vertices outside the central band) (502 vertices)"
+          }
+        },
+        {
+          "id": "hips_lateral_right",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            -0.12002457,
+            0.1053645,
+            0.019114792
+          ],
+          "localHalfExtents": [
+            0.09534204,
+            0.07289172,
+            0.026842609
+          ],
+          "localRotation": [
+            -0.4509368,
+            0.5296094,
+            0.47804075,
+            0.53632724
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 456,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.4868421,
+            "coverEffective": 0.5131579,
+            "overCoverMedian": 0.013924222,
+            "overCoverMax": 0.0283239,
+            "fitErrorM": 0.08582715,
+            "underCoverMaxM": 0.08582715,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "lateral pelvis lobe on the right side of the midline (Hips-dominant skin vertices outside the central band) (456 vertices)"
+          }
+        },
+        {
+          "id": "spine_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "spine",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            4.163405E-05,
+            0.07385261,
+            0.01748886
+          ],
+          "localHalfExtents": [
+            0.13837886,
+            0.085719556,
+            0.03746459
+          ],
+          "localRotation": [
+            0.008385174,
+            0.7931191,
+            0.60897017,
+            0.006867495
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 198,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.8333333,
+            "coverEffective": 0.9141414,
+            "overCoverMedian": 0.011018794,
+            "overCoverMax": 0.03671023,
+            "fitErrorM": 0.01555562,
+            "underCoverMaxM": 0.01555562,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "spine dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        },
+        {
+          "id": "chest_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "chest",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            0.0050262003,
+            0.010300438,
+            -0.068845555
+          ],
+          "localHalfExtents": [
+            0.21553425,
+            0.16395721,
+            0.10793589
+          ],
+          "localRotation": [
+            -0.2535921,
+            0.25638628,
+            -0.6458676,
+            0.6729132
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 4404,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.4130336,
+            "coverEffective": 0.42801997,
+            "overCoverMedian": 0.028705966,
+            "overCoverMax": 0.10391349,
+            "fitErrorM": 0.10937484,
+            "underCoverMaxM": 0.10937484,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "chest dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        }
+      ]
+    },
+    {
+      "fixture": "Sakurada_Fumiriya",
+      "output": "fixtures/Sakurada_Fumiriya/Sakurada_Fumiriya.collision-profile.json",
+      "vrmVersion": "0.x",
+      "character": {
+        "fixture": "Sakurada_Fumiriya",
+        "source": "fixtures/Sakurada_Fumiriya/Sakurada_Fumiriya.vrm",
+        "mesh": {
+          "vertices": 70416,
+          "triangles": 12008,
+          "skirtTrianglesRemoved": 0,
+          "weldCellM": 0.0001,
+          "sha256": "0f327042df00973bcca44f9668775abc8449eb39e340d34ab18907f54b965679"
+        }
+      },
+      "coverage": {
+        "proxiedVertices": 38826,
+        "insideRadius": 35793,
+        "insideEffective": 36396,
+        "byRegion": [
+          {
+            "region": "pelvis",
+            "vertices": 7146,
+            "insideRadius": 5643,
+            "insideEffective": 5787,
+            "fitErrorM": 0.03842731
+          },
+          {
+            "region": "torso",
+            "vertices": 9234,
+            "insideRadius": 7704,
+            "insideEffective": 8163,
+            "fitErrorM": 0.050705977
+          },
+          {
+            "region": "upperArm",
+            "vertices": 5274,
+            "insideRadius": 5274,
+            "insideEffective": 5274,
+            "fitErrorM": 0
+          },
+          {
+            "region": "lowerArm",
+            "vertices": 3456,
+            "insideRadius": 3456,
+            "insideEffective": 3456,
+            "fitErrorM": 0
+          },
+          {
+            "region": "upperLeg",
+            "vertices": 6210,
+            "insideRadius": 6210,
+            "insideEffective": 6210,
+            "fitErrorM": 0
+          },
+          {
+            "region": "lowerLeg",
+            "vertices": 7506,
+            "insideRadius": 7506,
+            "insideEffective": 7506,
+            "fitErrorM": 0
+          }
+        ]
+      },
+      "limbExtents": [
+        "hips: 7146 verts, radial median 0.116 p95 0.149 max 0.161 m (head t\u003C0.00: 0.161, covered 0.152), t -1.10..1.12, 0.1-t bins 0.161/0.148/0.145/0.147/0.149/0.149/0.152/0.141/0.130/0.134",
+        "leftUpperLeg: 3105 verts, radial median 0.069 p95 0.092 max 0.102 m (head t\u003C0.12: 0.098, covered 0.102), t -0.02..1.00, 0.1-t bins 0.098/0.102/0.098/0.000/0.092/0.088/0.082/0.079/0.081/0.082",
+        "rightUpperLeg: 3105 verts, radial median 0.069 p95 0.092 max 0.102 m (head t\u003C0.12: 0.098, covered 0.102), t -0.02..1.00, 0.1-t bins 0.098/0.102/0.098/0.000/0.092/0.088/0.082/0.079/0.081/0.082",
+        "leftLowerLeg: 3753 verts, radial median 0.045 p95 0.085 max 0.098 m (head t\u003C0.00: 0.086, covered 0.098), t -0.04..1.02, 0.1-t bins 0.091/0.091/0.096/0.098/0.093/0.087/0.078/0.071/0.052/0.066",
+        "rightLowerLeg: 3753 verts, radial median 0.045 p95 0.085 max 0.098 m (head t\u003C0.00: 0.086, covered 0.098), t -0.04..1.02, 0.1-t bins 0.091/0.091/0.096/0.098/0.093/0.087/0.078/0.071/0.052/0.066",
+        "leftUpperArm: 2637 verts, radial median 0.053 p95 0.073 max 0.084 m (head t\u003C0.00: 0.067, covered 0.084), t -0.16..0.92, 0.1-t bins 0.080/0.084/0.080/0.077/0.073/0.073/0.059/0.044/0.029/0.037",
+        "rightUpperArm: 2637 verts, radial median 0.053 p95 0.073 max 0.084 m (head t\u003C0.00: 0.067, covered 0.084), t -0.16..0.92, 0.1-t bins 0.080/0.084/0.080/0.077/0.073/0.073/0.059/0.044/0.029/0.037",
+        "leftLowerArm: 1728 verts, radial median 0.028 p95 0.041 max 0.045 m (head t\u003C0.00: 0.045, covered 0.044), t -0.16..1.01, 0.1-t bins 0.045/0.041/0.044/0.042/0.039/0.000/0.032/0.029/0.000/0.032",
+        "rightLowerArm: 1728 verts, radial median 0.028 p95 0.041 max 0.045 m (head t\u003C0.00: 0.045, covered 0.044), t -0.16..1.01, 0.1-t bins 0.045/0.041/0.044/0.042/0.039/0.000/0.032/0.029/0.000/0.032",
+        "leftHand: 828 verts, radial median 0.026 p95 0.040 max 0.042 m (head t\u003C0.00: 0.000, covered 0.042), t 0.03..1.08, 0.1-t bins 0.028/0.031/0.022/0.034/0.027/0.038/0.020/0.040/0.042/0.040",
+        "rightHand: 828 verts, radial median 0.026 p95 0.040 max 0.042 m (head t\u003C0.00: 0.000, covered 0.042), t 0.03..1.08, 0.1-t bins 0.028/0.031/0.022/0.034/0.027/0.038/0.020/0.040/0.042/0.040"
+      ],
+      "primitives": [
+        {
+          "id": "leftUpperLeg",
+          "region": "upperLeg",
+          "kind": "capsule",
+          "bone": "leftUpperLeg",
+          "tailBone": "leftLowerLeg",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            0.029520541,
+            -0.52615637,
+            0.017039346
+          ],
+          "headFraction": 0.12,
+          "radius": 0.10285033,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 3105,
+            "radialP50": 0.068553396,
+            "radialP95": 0.09208375,
+            "radialMax": 0.10185033,
+            "tBinsWorst": [
+              0.09784247,
+              0.10185033,
+              0.09844303,
+              0,
+              0.09208375,
+              0.087732986,
+              0.08221408,
+              0.07878031,
+              0.080517665,
+              0.08171038
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.03533403,
+            "overCoverMax": 0.069997385,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightUpperLeg",
+          "region": "upperLeg",
+          "kind": "capsule",
+          "bone": "rightUpperLeg",
+          "tailBone": "rightLowerLeg",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -0.02952104,
+            -0.5261563,
+            0.017039163
+          ],
+          "headFraction": 0.12,
+          "radius": 0.10285031,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 3105,
+            "radialP50": 0.06855339,
+            "radialP95": 0.092083745,
+            "radialMax": 0.10185031,
+            "tBinsWorst": [
+              0.097842455,
+              0.10185031,
+              0.09844298,
+              0,
+              0.092083745,
+              0.08773298,
+              0.08221408,
+              0.0787803,
+              0.08051767,
+              0.081710376
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.035334013,
+            "overCoverMax": 0.06999738,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftLowerLeg",
+          "region": "lowerLeg",
+          "kind": "capsule",
+          "bone": "leftLowerLeg",
+          "tailBone": "leftFoot",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            0.011811264,
+            -0.4556101,
+            0.03140243
+          ],
+          "headFraction": 0,
+          "radius": 0.0987112,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 3753,
+            "radialP50": 0.04456605,
+            "radialP95": 0.08535196,
+            "radialMax": 0.0977112,
+            "tBinsWorst": [
+              0.09101304,
+              0.0905469,
+              0.09570126,
+              0.0977112,
+              0.093025476,
+              0.08747634,
+              0.07778078,
+              0.0707384,
+              0.052314203,
+              0.06627783
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.056145146,
+            "overCoverMax": 0.07749499,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightLowerLeg",
+          "region": "lowerLeg",
+          "kind": "capsule",
+          "bone": "rightLowerLeg",
+          "tailBone": "rightFoot",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -0.011812285,
+            -0.45561016,
+            0.031402774
+          ],
+          "headFraction": 0,
+          "radius": 0.0987112,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 3753,
+            "radialP50": 0.04456606,
+            "radialP95": 0.08535195,
+            "radialMax": 0.0977112,
+            "tBinsWorst": [
+              0.09101304,
+              0.090546906,
+              0.09570127,
+              0.0977112,
+              0.093025476,
+              0.08747635,
+              0.07778079,
+              0.070738375,
+              0.05231419,
+              0.06627781
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.056145135,
+            "overCoverMax": 0.07749497,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftUpperArm",
+          "region": "upperArm",
+          "kind": "capsule",
+          "bone": "leftUpperArm",
+          "tailBone": "leftLowerArm",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -0.21954057,
+            -0.010163546,
+            -0.0015501752
+          ],
+          "headFraction": 0,
+          "radius": 0.085333385,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 2637,
+            "radialP50": 0.052560035,
+            "radialP95": 0.07292644,
+            "radialMax": 0.08433338,
+            "tBinsWorst": [
+              0.08007552,
+              0.08433338,
+              0.080430605,
+              0.07721028,
+              0.07320104,
+              0.073104866,
+              0.05863446,
+              0.044438798,
+              0.028577223,
+              0.037055366
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.034773346,
+            "overCoverMax": 0.06547285,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.92); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightUpperArm",
+          "region": "upperArm",
+          "kind": "capsule",
+          "bone": "rightUpperArm",
+          "tailBone": "rightLowerArm",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            0.21954066,
+            -0.010163426,
+            -0.0015499308
+          ],
+          "headFraction": 0,
+          "radius": 0.08533071,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 2637,
+            "radialP50": 0.052559998,
+            "radialP95": 0.07294249,
+            "radialMax": 0.08433071,
+            "tBinsWorst": [
+              0.080075376,
+              0.08433071,
+              0.08043093,
+              0.077219166,
+              0.073208064,
+              0.07311966,
+              0.058641963,
+              0.044438835,
+              0.028577382,
+              0.03705526
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.03477071,
+            "overCoverMax": 0.06546808,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..0.92); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "leftLowerArm",
+          "region": "lowerArm",
+          "kind": "capsule",
+          "bone": "leftLowerArm",
+          "tailBone": "leftHand",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            -0.24808794,
+            -0.0006223917,
+            -0.020583056
+          ],
+          "headFraction": 0,
+          "radius": 0.04644413,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 1728,
+            "radialP50": 0.028160516,
+            "radialP95": 0.041434113,
+            "radialMax": 0.04544413,
+            "tBinsWorst": [
+              0.04544413,
+              0.041434113,
+              0.04359052,
+              0.042189233,
+              0.03858909,
+              0,
+              0.03170299,
+              0.028678617,
+              0,
+              0.03218786
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.020283613,
+            "overCoverMax": 0.035130784,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "rightLowerArm",
+          "region": "lowerArm",
+          "kind": "capsule",
+          "bone": "rightLowerArm",
+          "tailBone": "rightHand",
+          "head": [
+            0,
+            0,
+            0
+          ],
+          "tail": [
+            0.24808788,
+            -0.00062191486,
+            -0.020582354
+          ],
+          "headFraction": 0,
+          "radius": 0.046444178,
+          "localCenter": null,
+          "localHalfExtents": null,
+          "localRotation": null,
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 1728,
+            "radialP50": 0.028160578,
+            "radialP95": 0.04143421,
+            "radialMax": 0.04544418,
+            "tBinsWorst": [
+              0.04544418,
+              0.04143421,
+              0.04359061,
+              0.042189308,
+              0.03858916,
+              0,
+              0.031703047,
+              0.028678656,
+              0,
+              0.03218696
+            ],
+            "coverRadius": 1,
+            "coverEffective": 1,
+            "overCoverMedian": 0.0202836,
+            "overCoverMax": 0.035130627,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 1,
+            "marginM": 0.003,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 0,
+            "falseCollisionShare": 0,
+            "note": "radial distance to the full bone segment (t 0.00..1.00); radius sized on the capsule segments after headFraction"
+          }
+        },
+        {
+          "id": "hips_box",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            2.6608577E-05,
+            -0.011077466,
+            -0.01113629
+          ],
+          "localHalfExtents": [
+            0.1196318,
+            0.13223997,
+            0.07724115
+          ],
+          "localRotation": [
+            -0.089045495,
+            0.7011591,
+            0.089105904,
+            0.7017884
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 2044,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.8551859,
+            "coverEffective": 0.88258314,
+            "overCoverMedian": 0.026154097,
+            "overCoverMax": 0.069583304,
+            "fitErrorM": 0.040208343,
+            "underCoverMaxM": 0.040208343,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 2725,
+            "falseCollisionShare": 0.06965747,
+            "note": "pelvis band: Hips-dominant skin vertices within half the hip-joint separation (0.170 m) of the midline; 4599 band vertices in the whole body mesh (2044 skin), hip-joint separation 0.170 m"
+          }
+        },
+        {
+          "id": "hips_lateral_left",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            -0.116618626,
+            0.03800436,
+            -0.018419001
+          ],
+          "localHalfExtents": [
+            0.100765795,
+            0.09892484,
+            0.03208185
+          ],
+          "localRotation": [
+            0.18840675,
+            0.6932641,
+            -0.14686634,
+            0.67993975
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 568,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.7253521,
+            "coverEffective": 0.73239434,
+            "overCoverMedian": 0.019085743,
+            "overCoverMax": 0.034016285,
+            "fitErrorM": 0.040826622,
+            "underCoverMaxM": 0.040826622,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 640,
+            "falseCollisionShare": 0.016359918,
+            "note": "lateral pelvis lobe on the left side of the midline (Hips-dominant skin vertices outside the central band) (568 vertices)"
+          }
+        },
+        {
+          "id": "hips_lateral_right",
+          "region": "pelvis",
+          "kind": "box",
+          "bone": "hips",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            0.11698879,
+            0.0348618,
+            -0.020656912
+          ],
+          "localHalfExtents": [
+            0.0989916,
+            0.10066816,
+            0.03177801
+          ],
+          "localRotation": [
+            0.16746107,
+            0.6733966,
+            -0.20868781,
+            0.68916124
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 564,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.5531915,
+            "coverEffective": 0.5673759,
+            "overCoverMedian": 0.01564157,
+            "overCoverMax": 0.033310443,
+            "fitErrorM": 0.03842731,
+            "underCoverMaxM": 0.03842731,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 465,
+            "falseCollisionShare": 0.011886503,
+            "note": "lateral pelvis lobe on the right side of the midline (Hips-dominant skin vertices outside the central band) (564 vertices)"
+          }
+        },
+        {
+          "id": "spine_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "spine",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            0.000526181,
+            0.016203662,
+            -0.011370218
+          ],
+          "localHalfExtents": [
+            0.1008549,
+            0.11183413,
+            0.06176276
+          ],
+          "localRotation": [
+            0.4872861,
+            0.46837693,
+            0.50056577,
+            0.5409337
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 616,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.64935064,
+            "coverEffective": 0.65584415,
+            "overCoverMedian": 0.023141164,
+            "overCoverMax": 0.053564016,
+            "fitErrorM": 0.06478841,
+            "underCoverMaxM": 0.06478841,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 1120,
+            "falseCollisionShare": 0.028629856,
+            "note": "spine dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        },
+        {
+          "id": "chest_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "chest",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            2.9461216E-08,
+            0.033975586,
+            0.025683058
+          ],
+          "localHalfExtents": [
+            0.14582863,
+            0.060909256,
+            0.041346945
+          ],
+          "localRotation": [
+            -2.7864813E-08,
+            0.4583338,
+            0.8887801,
+            1.14117974E-07
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 120,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.93333334,
+            "coverEffective": 1,
+            "overCoverMedian": 0.013909783,
+            "overCoverMax": 0.034796074,
+            "fitErrorM": 0,
+            "underCoverMaxM": 0,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 695,
+            "falseCollisionShare": 0.017765848,
+            "note": "chest dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        },
+        {
+          "id": "upper_chest_box",
+          "region": "torso",
+          "kind": "box",
+          "bone": "upperChest",
+          "tailBone": null,
+          "head": null,
+          "tail": null,
+          "headFraction": 0,
+          "radius": 0,
+          "localCenter": [
+            -0.00010023633,
+            0.06310669,
+            -0.025294293
+          ],
+          "localHalfExtents": [
+            0.15056543,
+            0.11476171,
+            0.09416814
+          ],
+          "localRotation": [
+            -0.0007812626,
+            0.9992194,
+            -0.039493185,
+            0.0005599057
+          ],
+          "thickness": 0.002,
+          "derivation": {
+            "dominantVertices": 3368,
+            "radialP50": 0,
+            "radialP95": 0,
+            "radialMax": 0,
+            "tBinsWorst": [],
+            "coverRadius": 0.8456057,
+            "coverEffective": 0.8990499,
+            "overCoverMedian": 0.018374678,
+            "overCoverMax": 0.06259134,
+            "fitErrorM": 0.033622894,
+            "underCoverMaxM": 0.033622894,
+            "percentile": 0.95,
+            "marginM": 0,
+            "thicknessM": 0.002,
+            "falseCollisionVertices": 5635,
+            "falseCollisionShare": 0.14404397,
+            "note": "upper chest dominant body-skin vertices (non-skin cloth and hair excluded)"
+          }
+        }
+      ]
+    }
+  ]
+}

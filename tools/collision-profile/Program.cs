@@ -59,7 +59,7 @@ internal static class Program
             var profilePath = Path.Combine(options.BatchRoot!, "fixtures", fixture.Name, fixture.Name + ".collision-profile.json");
             var result = Generate(vrmPath, fixture.Name, options.FitOptions, options.EmitHull, options.BatchRoot);
             result.Document.Save(profilePath);
-            result.OutputPath = profilePath;
+            result.OutputPath = "fixtures/" + fixture.Name + "/" + fixture.Name + ".collision-profile.json";
             results.Add(result);
             Console.WriteLine(result.Summary);
         }
