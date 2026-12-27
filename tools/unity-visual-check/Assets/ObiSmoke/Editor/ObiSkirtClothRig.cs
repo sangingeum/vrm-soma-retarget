@@ -984,6 +984,12 @@ namespace UnityVisualCheck.Editor
             // tolerance (Obi's defaults 8 / 0.005 m; only read when surfaceCollisions is on).
             _solver.parameters.surfaceCollisionIterations = SkirtCloth.SurfaceCollisionIterations;
             _solver.parameters.surfaceCollisionTolerance = SkirtCloth.SurfaceCollisionTolerance;
+            // Depenetration and collision-margin sweep (T-001286): the solver's one-step
+            // depenetration velocity cap and contact-generation margin (the rig's defaults
+            // 10 m/s / 0.02 m = Obi's defaults; set explicitly so the reported values come from
+            // the path that runs).
+            _solver.parameters.maxDepenetration = SkirtCloth.MaxDepenetration;
+            _solver.parameters.collisionMargin = SkirtCloth.CollisionMargin;
 
             // The cloth object sits at the solver's origin (identity transform): the blueprint's
             // particles and the default skin map's particle bind poses are in the skirt mesh's

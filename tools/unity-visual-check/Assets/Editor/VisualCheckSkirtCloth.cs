@@ -209,6 +209,21 @@ namespace UnityVisualCheck.Editor
         /// <summary>Surface-collision solver tolerance for the T-001285 sweep
         /// (-vcClothSurfaceTolerance, metres, default 0.005 = Obi's default).</summary>
         public static float SurfaceCollisionTolerance = 0.005f;
+
+        /// <summary>Max depenetration for the T-001286 sweep (-vcMaxDepenetration), metres per
+        /// second: the solver's velocity cap on one-step depenetration of a particle that starts
+        /// a step inside a collider. Obi's default is 10 m/s and the collider path applies it
+        /// with the full step time (10 x 1/30 s = 0.333 m/step at the rig's 30 fps); the rig
+        /// sets it explicitly so the reported value and the sweep value come from the same
+        /// path. The rig's deepest measured penetration (0.037 m proxy, 0.063 m body mesh) is
+        /// far below that cap.</summary>
+        public static float MaxDepenetration = 10f;
+
+        /// <summary>Collision margin for the T-001286 sweep (-vcCollisionMargin), metres: the
+        /// solver's contact-generation band (broadphase box expansion and narrowphase contact
+        /// distance) around each particle sphere. Obi's default is 0.02 m; the rig sets it
+        /// explicitly so the reported value and the sweep value come from the same path.</summary>
+        public static float CollisionMargin = 0.02f;
     }
 
     /// <summary>

@@ -372,6 +372,39 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.SurfaceCollisionTolerance = surfaceTolerance;
             }
 
+            // Depenetration and collision-margin sweep options (T-001286): the solver's max
+            // depenetration speed and collision margin. Defaults are the compiled-in values
+            // (10 m/s and 0.02 m = Obi's defaults).
+            SkirtCloth.MaxDepenetration = 10f;
+            if (options.TryGetValue("-vcMaxDepenetration", out var maxDepenetrationOption))
+            {
+                if (!float.TryParse(maxDepenetrationOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var maxDepenetration)
+                    || float.IsNaN(maxDepenetration)
+                    || float.IsInfinity(maxDepenetration)
+                    || maxDepenetration <= 0f)
+                {
+                    Console.WriteLine("invalid -vcMaxDepenetration '" + maxDepenetrationOption + "'; expected a speed > 0 m/s");
+                    return 2;
+                }
+
+                SkirtCloth.MaxDepenetration = maxDepenetration;
+            }
+
+            SkirtCloth.CollisionMargin = 0.02f;
+            if (options.TryGetValue("-vcCollisionMargin", out var collisionMarginOption))
+            {
+                if (!float.TryParse(collisionMarginOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var collisionMargin)
+                    || float.IsNaN(collisionMargin)
+                    || float.IsInfinity(collisionMargin)
+                    || collisionMargin <= 0f)
+                {
+                    Console.WriteLine("invalid -vcCollisionMargin '" + collisionMarginOption + "'; expected a margin > 0 m");
+                    return 2;
+                }
+
+                SkirtCloth.CollisionMargin = collisionMargin;
+            }
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
@@ -447,6 +480,9 @@ namespace UnityVisualCheck.Editor
             Console.WriteLine("skirt cloth surface collisions: " + (surfaceCollisions ? "on" : "off")
                 + " (iterations " + SkirtCloth.SurfaceCollisionIterations.ToString(CultureInfo.InvariantCulture)
                 + ", tolerance " + SkirtCloth.SurfaceCollisionTolerance.ToString("0.000", CultureInfo.InvariantCulture) + " m)");
+            Console.WriteLine("skirt cloth depenetration: max depenetration "
+                + SkirtCloth.MaxDepenetration.ToString("0.###", CultureInfo.InvariantCulture) + " m/s, collision margin "
+                + SkirtCloth.CollisionMargin.ToString("0.###", CultureInfo.InvariantCulture) + " m");
             Console.WriteLine("cloth debug visualisation: " + (debugCloth ? "on" : "off"));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
