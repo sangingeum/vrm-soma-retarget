@@ -349,6 +349,37 @@ namespace UnityVisualCheck.Editor
             public float Length;
         }
 
+        /// <summary>
+        /// One primitive of the loaded character collision profile (T-001287): a capsule or
+        /// oriented box expressed in the local rest frame of its humanoid bone. The local
+        /// geometry is converted once from the glTF bone-local profile coordinates; every frame
+        /// the collider transform is set from the bone (never from a hardcoded world position).
+        /// </summary>
+        private sealed class ProfileCollider
+        {
+            public string Id;
+            public string Region;
+            public string Kind;
+            public string BoneKey;
+            public Transform Bone;
+            public CollisionProfilePrimitiveData Data;
+            public Vector3 LocalHead;
+            public Vector3 LocalTail;
+            public Vector3 LocalCenter;
+            public Quaternion LocalRotation = Quaternion.identity;
+            public Vector3 LocalHalfExtents;
+            public float Radius;
+            public float Thickness;
+            public GameObject Object;
+            public CapsuleCollider Capsule;
+            public BoxCollider Box;
+            public ObiCollider Collider;
+            public Vector3 HeadWorld;
+            public Vector3 TailWorld;
+            public Vector3 CenterWorld;
+            public bool Valid;
+        }
+
         private sealed class HandProbe
         {
             public string Name;
@@ -694,6 +725,41 @@ namespace UnityVisualCheck.Editor
         private float _proxyMaxAdjacentGap = float.NegativeInfinity;
         private int _proxyMaxAdjacentGapFrame = -1;
         private string _proxyMaxAdjacentGapPair = string.Empty;
+
+        // --- T-001287: character collision profile prototype (bone-local primitives added on top of the base capsules) ---
+        private CollisionProfileFile _collisionProfile;
+        private string _collisionProfileError = string.Empty;
+        private readonly List<ProfileCollider> _profileColliders = new List<ProfileCollider>();
+        private long _profileCoverageVertices;
+        private long _profileCoverageInsideRadius;
+        private long _profileCoverageInsideEffective;
+        private string _profileCoverageByPrimitive = string.Empty;
+        private string _profileCoverageByRegion = string.Empty;
+        private long _profileSurfaceInside;
+        private long _profileSurfaceInsidePinned;
+        private long _profileSurfaceInsideFree;
+        private long _profileSurfaceDeeperThan1cm;
+        private long _profileSurfaceSqueezed;
+        private float _profileSurfaceWorstDepth;
+        private int _profileSurfaceWorstFrame = -1;
+        private string _profileSurfaceWorstPrimitive = string.Empty;
+        private int _profileSurfaceOverlapFrames;
+        private bool _profileFrameAny;
+        private long[] _profileSurfaceByPrimitive = new long[0];
+        private float[] _profileSurfaceMaxByPrimitive = new float[0];
+        private float _profileBaseMinGap = float.PositiveInfinity;
+        private int _profileBaseMinGapFrame = -1;
+        private string _profileBaseMinGapPair = string.Empty;
+        private int _profileBaseOverlapFrames;
+        private bool _profileFrameBaseOverlap;
+        private int _profileSyncChecks;
+        private int _profileSyncStaleReads;
+        private float _profileSyncMaxColliderToBone;
+        private float _profileSyncMaxPhysicsBoundsToBone;
+        private float _profileSyncMaxObiWorldToBone;
+        private float _profileSyncMaxObiAabbToBone;
+        private Vector3[] _profilePrevCentre = new Vector3[0];
+        private bool _profileSyncPrevValid;
 
         // --- T-001273: animation -> physics synchronisation proof ---
         private int _syncFrames;
@@ -1292,6 +1358,11 @@ namespace UnityVisualCheck.Editor
             ApplyPinCollisionFilter();
             _baseColliderCount = _colliders.Count;
             AddJointProxies(humanoid);
+            AddCollisionProfile(humanoid);
+            _profileSurfaceByPrimitive = new long[_profileColliders.Count];
+            _profileSurfaceMaxByPrimitive = new float[_profileColliders.Count];
+            _profilePrevCentre = new Vector3[_profileColliders.Count];
+            MeasureProfileCoverage(humanoid);
             _overlapsByCollider = new int[_colliders.Count];
             _armLimbOfCollider = new int[_colliders.Count];
             _syncPrevCentre = new Vector3[_colliders.Count];
@@ -1554,6 +1625,357 @@ namespace UnityVisualCheck.Editor
             }
 
             AddCollider("torso", spine, chest, radius, 0f);
+        }
+
+        private static Transform ProfileBone(Humanoid humanoid, string key)
+        {
+            if (humanoid == null || !CollisionProfileUnity.TryBone(key, out var bone))
+            {
+                return null;
+            }
+
+            return humanoid.GetBoneTransform(bone);
+        }
+
+        private void MeasureProfileCoverage(Humanoid humanoid)
+        {
+            _profileCoverageVertices = 0;
+            _profileCoverageInsideRadius = 0;
+            _profileCoverageInsideEffective = 0;
+            _profileCoverageByPrimitive = string.Empty;
+            _profileCoverageByRegion = string.Empty;
+            if (_profileColliders.Count == 0 || _restWorldVertices == null || _restDominantBone == null || humanoid == null)
+            {
+                return;
+            }
+
+            var insideRadius = new int[_profileColliders.Count];
+            var insideEffective = new int[_profileColliders.Count];
+            var regionTransforms = new Dictionary<Transform, string>();
+            void AddRegion(string region, params HumanBodyBones[] bones)
+            {
+                foreach (var bone in bones)
+                {
+                    var transform = humanoid.GetBoneTransform(bone);
+                    if (transform != null)
+                    {
+                        regionTransforms[transform] = region;
+                    }
+                }
+            }
+
+            AddRegion("pelvis", HumanBodyBones.Hips);
+            AddRegion("torso", HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest);
+            AddRegion("upperArm", HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm);
+            AddRegion("lowerArm", HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm);
+            AddRegion("upperLeg", HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg);
+            AddRegion("lowerLeg", HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg);
+            var regions = new Dictionary<string, long[]>();
+            for (var v = 0; v < _restWorldVertices.Length; v++)
+            {
+                var world = _restWorldVertices[v];
+                var anyRadius = false;
+                var anyEffective = false;
+                for (var i = 0; i < _profileColliders.Count; i++)
+                {
+                    var primitive = _profileColliders[i];
+                    if (!primitive.Valid) continue;
+                    var dRadius = ProfileSignedDistance(primitive, world, false);
+                    var dEffective = ProfileSignedDistance(primitive, world, true);
+                    if (dRadius <= 0f)
+                    {
+                        anyRadius = true;
+                        insideRadius[i]++;
+                    }
+
+                    if (dEffective <= 0f)
+                    {
+                        anyEffective = true;
+                        insideEffective[i]++;
+                    }
+                }
+
+                _profileCoverageVertices++;
+                if (anyRadius) _profileCoverageInsideRadius++;
+                if (anyEffective) _profileCoverageInsideEffective++;
+                var dominant = _restDominantBone[v];
+                if (dominant >= 0 && dominant < _skinBones.Length && _skinBones[dominant] != null
+                    && regionTransforms.TryGetValue(_skinBones[dominant], out var region))
+                {
+                    if (!regions.TryGetValue(region, out var counts))
+                    {
+                        counts = new long[3];
+                        regions[region] = counts;
+                    }
+
+                    counts[0]++;
+                    if (anyRadius) counts[1]++;
+                    if (anyEffective) counts[2]++;
+                }
+            }
+
+            var primitiveParts = new List<string>();
+            for (var i = 0; i < _profileColliders.Count; i++)
+            {
+                primitiveParts.Add(_profileColliders[i].Id + " " + insideRadius[i] + "/" + insideEffective[i]);
+            }
+
+            _profileCoverageByPrimitive = string.Join(", ", primitiveParts);
+            var regionParts = new List<string>();
+            foreach (var pair in regions)
+            {
+                regionParts.Add(pair.Key + " " + pair.Value[1] + " radius / " + pair.Value[2] + " effective of " + pair.Value[0]);
+            }
+
+            _profileCoverageByRegion = string.Join(", ", regionParts);
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH collision profile coverage: {0} body vertices at rest, {1} inside the profile geometric surface, {2} inside the effective surface; by region: {3}; by primitive: {4}",
+                _profileCoverageVertices,
+                _profileCoverageInsideRadius,
+                _profileCoverageInsideEffective,
+                _profileCoverageByRegion,
+                _profileCoverageByPrimitive));
+        }
+
+        private void MeasureProfileBaseOverlap(int frame)
+        {
+            if (_profileColliders.Count == 0)
+            {
+                return;
+            }
+
+            _profileFrameBaseOverlap = false;
+            for (var i = 0; i < _profileColliders.Count; i++)
+            {
+                var p = _profileColliders[i];
+                if (!p.Valid) continue;
+                for (var c = 0; c < _colliders.Count; c++)
+                {
+                    var baseCollider = _colliders[c];
+                    if (baseCollider.Length < 1e-5f) continue;
+                    float gap;
+                    if (p.Kind == "capsule")
+                    {
+                        var axis = SegmentSegmentDistance(p.HeadWorld, p.TailWorld, baseCollider.HeadWorld, baseCollider.TailWorld);
+                        gap = axis - (p.Radius + p.Thickness) - (baseCollider.Radius + baseCollider.Thickness);
+                    }
+                    else
+                    {
+                        var best = float.PositiveInfinity;
+                        const int samples = 16;
+                        for (var s = 0; s <= samples; s++)
+                        {
+                            var point = Vector3.Lerp(baseCollider.HeadWorld, baseCollider.TailWorld, (float)s / samples);
+                            var d = ProfileSignedDistance(p, point, true);
+                            if (d < best) best = d;
+                        }
+
+                        gap = best - (baseCollider.Radius + baseCollider.Thickness);
+                    }
+
+                    if (gap < _profileBaseMinGap)
+                    {
+                        _profileBaseMinGap = gap;
+                        _profileBaseMinGapFrame = frame;
+                        _profileBaseMinGapPair = p.Id + "/" + baseCollider.Name;
+                    }
+
+                    if (gap < 0f)
+                    {
+                        _profileFrameBaseOverlap = true;
+                    }
+                }
+            }
+
+            if (_profileFrameBaseOverlap)
+            {
+                _profileBaseOverlapFrames++;
+            }
+        }
+
+        private void AddCollisionProfile(Humanoid humanoid)
+        {
+            _collisionProfile = null;
+            _collisionProfileError = string.Empty;
+            var path = SkirtCloth.CollisionProfilePath;
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            _collisionProfile = CollisionProfileUnity.Load(path, out _collisionProfileError);
+            if (_collisionProfile == null)
+            {
+                Console.WriteLine("SKIRT-CLOTH collision profile: " + _collisionProfileError);
+                return;
+            }
+
+            var selection = SkirtCloth.CollisionProfileSelection;
+            var geometry = new List<string>();
+            var loaded = _collisionProfile.primitives != null ? _collisionProfile.primitives.Length : 0;
+            if (_collisionProfile.primitives != null)
+            {
+                foreach (var primitive in _collisionProfile.primitives)
+                {
+                    if (!CollisionProfileUnity.IsSelected(primitive, selection))
+                    {
+                        continue;
+                    }
+
+                    if (primitive.kind != "capsule" && primitive.kind != "box")
+                    {
+                        Console.WriteLine("SKIRT-CLOTH collision profile: primitive " + primitive.id + " skipped: kind '" + primitive.kind + "' is not supported by the local Obi adapter (" + CollisionProfileUnity.SupportedKinds + ")");
+                        continue;
+                    }
+
+                    var bone = ProfileBone(humanoid, primitive.bone);
+                    if (bone == null)
+                    {
+                        Console.WriteLine("SKIRT-CLOTH collision profile: primitive " + primitive.id + " skipped: bone '" + primitive.bone + "' was not found");
+                        continue;
+                    }
+
+                    var go = new GameObject("SkirtProfileCollider_" + primitive.id);
+                    go.transform.SetParent(_solverGo.transform, false);
+                    var profile = new ProfileCollider
+                    {
+                        Id = primitive.id,
+                        Region = primitive.region,
+                        Kind = primitive.kind,
+                        BoneKey = primitive.bone,
+                        Bone = bone,
+                        Data = primitive,
+                        Thickness = primitive.thickness,
+                        Object = go,
+                        Valid = true,
+                    };
+                    if (primitive.kind == "capsule")
+                    {
+                        if (!CollisionProfileUnity.GetCapsuleLocal(primitive, out profile.LocalHead, out profile.LocalTail, out profile.Radius, out _))
+                        {
+                            UnityEngine.Object.DestroyImmediate(go);
+                            continue;
+                        }
+
+                        profile.Capsule = go.AddComponent<CapsuleCollider>();
+                        profile.Capsule.direction = 1;
+                        profile.Capsule.radius = profile.Radius;
+                        profile.Capsule.height = 2f * profile.Radius;
+                        profile.Capsule.isTrigger = false;
+                    }
+                    else
+                    {
+                        if (!CollisionProfileUnity.GetBoxLocal(primitive, out profile.LocalCenter, out profile.LocalRotation, out profile.LocalHalfExtents, out _))
+                        {
+                            UnityEngine.Object.DestroyImmediate(go);
+                            continue;
+                        }
+
+                        profile.Box = go.AddComponent<BoxCollider>();
+                        profile.Box.center = Vector3.zero;
+                        profile.Box.size = profile.LocalHalfExtents * 2f;
+                        profile.Box.isTrigger = false;
+                    }
+
+                    profile.Collider = go.AddComponent<ObiCollider>();
+                    if (profile.Thickness > 0f)
+                    {
+                        profile.Collider.Thickness = profile.Thickness;
+                    }
+
+                    var handle = profile.Collider.Handle;
+                    profile.Collider.ForceUpdate();
+                    _profileColliders.Add(profile);
+                    geometry.Add(CollisionProfileUnity.PrimitiveText(primitive));
+                }
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH collision profile: {0} ({1}), schema {2}, {3} loaded, {4} enabled by '{5}': {6}",
+                path,
+                _collisionProfile.character != null ? _collisionProfile.character.fixture : "unknown",
+                _collisionProfile.schema,
+                loaded,
+                _profileColliders.Count,
+                selection,
+                geometry.Count > 0 ? string.Join("; ", geometry) : "none"));
+        }
+
+        private void UpdateProfileColliders()
+        {
+            for (var i = 0; i < _profileColliders.Count; i++)
+            {
+                var p = _profileColliders[i];
+                if (!p.Valid || p.Object == null || p.Bone == null)
+                {
+                    continue;
+                }
+
+                if (p.Kind == "capsule")
+                {
+                    var head = p.Bone.TransformPoint(p.LocalHead);
+                    var tail = p.Bone.TransformPoint(p.LocalTail);
+                    p.HeadWorld = head;
+                    p.TailWorld = tail;
+                    p.CenterWorld = (head + tail) * 0.5f;
+                    var direction = tail - head;
+                    var length = direction.magnitude;
+                    if (p.Capsule != null)
+                    {
+                        p.Capsule.height = length + 2f * p.Radius;
+                    }
+
+                    p.Object.transform.SetPositionAndRotation(p.CenterWorld, length > 1e-5f ? Quaternion.FromToRotation(Vector3.up, direction / length) : Quaternion.identity);
+                }
+                else
+                {
+                    p.CenterWorld = p.Bone.TransformPoint(p.LocalCenter);
+                    var rotation = p.Bone.rotation * p.LocalRotation;
+                    p.HeadWorld = p.CenterWorld;
+                    p.TailWorld = p.CenterWorld;
+                    if (p.Box != null)
+                    {
+                        p.Box.size = p.LocalHalfExtents * 2f;
+                    }
+
+                    p.Object.transform.SetPositionAndRotation(p.CenterWorld, rotation);
+                }
+            }
+        }
+
+        private static float BoxSignedDistanceLocal(Vector3 point, Vector3 halfExtents)
+        {
+            var qx = Mathf.Abs(point.x) - halfExtents.x;
+            var qy = Mathf.Abs(point.y) - halfExtents.y;
+            var qz = Mathf.Abs(point.z) - halfExtents.z;
+            var outside = new Vector3(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f), Mathf.Max(qz, 0f)).magnitude;
+            var inside = Mathf.Min(Mathf.Max(qx, Mathf.Max(qy, qz)), 0f);
+            return outside + inside;
+        }
+
+        private float ProfileSignedDistance(ProfileCollider p, Vector3 worldPoint, bool effective)
+        {
+            if (p.Bone == null)
+            {
+                return float.PositiveInfinity;
+            }
+
+            var local = p.Bone.InverseTransformPoint(worldPoint);
+            var thickness = effective ? p.Thickness : 0f;
+            if (p.Kind == "capsule")
+            {
+                return CollisionProfileUnity.PointSegmentDistance(local, p.LocalHead, p.LocalTail) - (p.Radius + thickness);
+            }
+
+            if (p.Kind == "box")
+            {
+                var boxLocal = Quaternion.Inverse(p.LocalRotation) * (local - p.LocalCenter);
+                return BoxSignedDistanceLocal(boxLocal, p.LocalHalfExtents) - thickness;
+            }
+
+            return float.PositiveInfinity;
         }
 
         private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM)
@@ -2336,6 +2758,8 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
+            UpdateProfileColliders();
+
             // Unity's physics engine does not tick in a batch-mode edit-mode session, so the
             // CapsuleCollider bounds the shape tracker reads are stale (they stayed at the
             // creation pose, centred on the origin) unless the transform changes are synced to
@@ -2356,6 +2780,7 @@ namespace UnityVisualCheck.Editor
             colliderWorld.UpdateWorld(StepSeconds);
 
             MeasureColliderSync(frame, colliderWorld);
+            MeasureProfileBaseOverlap(frame);
         }
 
         /// <summary>
@@ -2497,6 +2922,102 @@ namespace UnityVisualCheck.Editor
                 _syncPrevCentre[i] = centre;
             }
 
+            for (var i = 0; i < _profileColliders.Count; i++)
+            {
+                var p = _profileColliders[i];
+                if (!p.Valid || p.Object == null || p.Collider == null || p.Bone == null)
+                {
+                    continue;
+                }
+
+                Vector3 centre;
+                if (p.Kind == "capsule")
+                {
+                    var head = p.Bone.TransformPoint(p.LocalHead);
+                    var tail = p.Bone.TransformPoint(p.LocalTail);
+                    if (Vector3.Distance(head, tail) < 1e-5f)
+                    {
+                        continue;
+                    }
+
+                    centre = (head + tail) * 0.5f;
+                }
+                else
+                {
+                    centre = p.Bone.TransformPoint(p.LocalCenter);
+                }
+
+                _syncChecks++;
+                _profileSyncChecks++;
+                var dTransform = Vector3.Distance(p.Object.transform.position, centre);
+                if (dTransform > _syncMaxColliderToBone)
+                {
+                    _syncMaxColliderToBone = dTransform;
+                    _syncMaxColliderToBoneFrame = frame;
+                }
+
+                if (dTransform > _profileSyncMaxColliderToBone) _profileSyncMaxColliderToBone = dTransform;
+                var boundsCentre = p.Kind == "capsule" ? p.Capsule.bounds.center : p.Box.bounds.center;
+                var dBounds = Vector3.Distance(boundsCentre, centre);
+                if (dBounds > _syncMaxPhysicsBoundsToBone)
+                {
+                    _syncMaxPhysicsBoundsToBone = dBounds;
+                    _syncMaxPhysicsBoundsToBoneFrame = frame;
+                }
+
+                if (dBounds > _profileSyncMaxPhysicsBoundsToBone) _profileSyncMaxPhysicsBoundsToBone = dBounds;
+                var handle = p.Collider.Handle;
+                var obiCentre = Vector3.zero;
+                if (handle != null && handle.index >= 0 && world.colliderTransforms != null && world.colliderAabbs != null)
+                {
+                    var translation = world.colliderTransforms[handle.index].translation;
+                    obiCentre = new Vector3(translation.x, translation.y, translation.z);
+                    var aabb = world.colliderAabbs[handle.index].center;
+                    var obiAabbCentre = new Vector3(aabb.x, aabb.y, aabb.z);
+                    var dObi = Vector3.Distance(obiCentre, centre);
+                    if (dObi > _syncMaxObiWorldToBone)
+                    {
+                        _syncMaxObiWorldToBone = dObi;
+                        _syncMaxObiWorldToBoneFrame = frame;
+                    }
+
+                    if (dObi > _profileSyncMaxObiWorldToBone) _profileSyncMaxObiWorldToBone = dObi;
+                    var dAabb = Vector3.Distance(obiAabbCentre, centre);
+                    if (dAabb > _syncMaxObiAabbToBone)
+                    {
+                        _syncMaxObiAabbToBone = dAabb;
+                        _syncMaxObiAabbToBoneFrame = frame;
+                    }
+
+                    if (dAabb > _profileSyncMaxObiAabbToBone) _profileSyncMaxObiAabbToBone = dAabb;
+                }
+
+                if (_profileSyncPrevValid)
+                {
+                    var previous = _profilePrevCentre[i];
+                    var boneMove = Vector3.Distance(centre, previous);
+                    if (boneMove > SyncMoveEpsilonM)
+                    {
+                        _syncMovedChecks++;
+                        if (boneMove > _syncMaxMove)
+                        {
+                            _syncMaxMove = boneMove;
+                            _syncMaxMoveFrame = frame;
+                        }
+
+                        if (Vector3.Distance(obiCentre, previous) < SyncStaleEpsilonM
+                            || Vector3.Distance(boundsCentre, previous) < SyncStaleEpsilonM)
+                        {
+                            _syncStaleReads++;
+                            _profileSyncStaleReads++;
+                        }
+                    }
+                }
+
+                _profilePrevCentre[i] = centre;
+            }
+
+            _profileSyncPrevValid = true;
             _syncPrevValid = true;
         }
 
@@ -4134,6 +4655,7 @@ namespace UnityVisualCheck.Editor
             _frameProxyPinnedSamples = 0;
             _frameProxyDeepestDepth = 0f;
             _frameProxyDeepestCollider = -1;
+            _profileFrameAny = false;
             _frameSqueezedSamples = 0;
             _frameSqueezedPinnedSamples = 0;
             if (_debugCloth)
@@ -4309,6 +4831,41 @@ namespace UnityVisualCheck.Editor
                     frameOverlap = true;
                 }
 
+                if (_profileColliders.Count > 0)
+                {
+                    for (var pc = 0; pc < _profileColliders.Count; pc++)
+                    {
+                        var pcollider = _profileColliders[pc];
+                        if (!pcollider.Valid)
+                        {
+                            continue;
+                        }
+
+                        var clearance = ProfileSignedDistance(pcollider, p, true);
+                        if (clearance >= 0f)
+                        {
+                            continue;
+                        }
+
+                        var depth = -clearance;
+                        _profileSurfaceInside++;
+                        if (pinned) _profileSurfaceInsidePinned++;
+                        else _profileSurfaceInsideFree++;
+                        _profileSurfaceByPrimitive[pc]++;
+                        if (depth > _profileSurfaceMaxByPrimitive[pc]) _profileSurfaceMaxByPrimitive[pc] = depth;
+                        if (depth > 0.01f) _profileSurfaceDeeperThan1cm++;
+                        if (depth > _profileSurfaceWorstDepth)
+                        {
+                            _profileSurfaceWorstDepth = depth;
+                            _profileSurfaceWorstFrame = frame;
+                            _profileSurfaceWorstPrimitive = pcollider.Id;
+                        }
+
+                        if (insideCount > 0) _profileSurfaceSqueezed++;
+                        _profileFrameAny = true;
+                    }
+                }
+
                 if (sampleDepth > 0f)
                 {
                     _frameProxyOverlapSamples++;
@@ -4350,6 +4907,11 @@ namespace UnityVisualCheck.Editor
                         }
                     }
                 }
+            }
+
+            if (_profileFrameAny)
+            {
+                _profileSurfaceOverlapFrames++;
             }
 
             // Arm-end contact run (T-001274): a frame where any arm-end capsule comes within
@@ -6205,6 +6767,68 @@ namespace UnityVisualCheck.Editor
         /// <summary>The debug geometry of the frame OfferDebugFrame last accepted (see ISkirtClothRig.DebugFrame).</summary>
         public SkirtClothDebugFrame DebugFrame => _debugFrame;
 
+        private SequenceCollisionProfileReport BuildProfileReport()
+        {
+            var report = new SequenceCollisionProfileReport();
+            if (_collisionProfile == null || _profileColliders.Count == 0)
+            {
+                report.enabled = false;
+                report.note = _collisionProfile == null
+                    ? (string.IsNullOrEmpty(_collisionProfileError) ? "off (-vcCollisionProfile off)" : _collisionProfileError)
+                    : "no primitives selected";
+                return report;
+            }
+
+            report.enabled = true;
+            report.note = string.Empty;
+            report.source = SkirtCloth.CollisionProfilePath;
+            report.schema = _collisionProfile.schema;
+            report.selection = SkirtCloth.CollisionProfileSelection;
+            report.primitivesLoaded = _collisionProfile.primitives != null ? _collisionProfile.primitives.Length : 0;
+            report.primitivesEnabled = _profileColliders.Count;
+            var geometry = new List<string>();
+            var overlaps = new List<string>();
+            for (var i = 0; i < _profileColliders.Count; i++)
+            {
+                geometry.Add(CollisionProfileUnity.PrimitiveText(_profileColliders[i].Data));
+                overlaps.Add(_profileColliders[i].Id + " " + _profileSurfaceByPrimitive[i] + " samples max " + _profileSurfaceMaxByPrimitive[i].ToString("0.000", CultureInfo.InvariantCulture) + " m");
+            }
+
+            report.primitiveGeometry = string.Join("; ", geometry);
+            report.coverageVertices = _profileCoverageVertices;
+            report.coverageInsideRadius = _profileCoverageInsideRadius;
+            report.coverageInsideEffective = _profileCoverageInsideEffective;
+            report.coverageByPrimitive = _profileCoverageByPrimitive;
+            report.coverageByRegion = _profileCoverageByRegion;
+            report.clothSurfaceInsideSamples = _profileSurfaceInside;
+            report.clothSurfaceInsidePinnedSamples = _profileSurfaceInsidePinned;
+            report.clothSurfaceInsideFreeSamples = _profileSurfaceInsideFree;
+            report.clothSurfaceInsideSamplesDeeperThan1cm = _profileSurfaceDeeperThan1cm;
+            report.clothSurfaceWorstDepthM = _profileSurfaceWorstDepth;
+            report.clothSurfaceWorstDepthFrame = _profileSurfaceWorstFrame;
+            report.clothSurfaceWorstDepthPrimitive = _profileSurfaceWorstPrimitive;
+            report.clothSurfaceOverlapFrames = _profileSurfaceOverlapFrames;
+            report.clothSurfaceOverlapsByPrimitive = string.Join("; ", overlaps);
+            report.clothSurfaceSqueezedSamples = _profileSurfaceSqueezed;
+            report.minOverlapGapWithBaseM = float.IsInfinity(_profileBaseMinGap) ? 0f : _profileBaseMinGap;
+            report.minOverlapGapWithBaseFrame = _profileBaseMinGapFrame;
+            report.minOverlapGapWithBasePair = _profileBaseMinGapPair;
+            report.overlapWithBaseFrames = _profileBaseOverlapFrames;
+            report.syncChecks = _profileSyncChecks;
+            report.syncStaleReads = _profileSyncStaleReads;
+            report.syncMaxColliderToBoneM = _profileSyncMaxColliderToBone;
+            report.syncMaxPhysicsBoundsToBoneM = _profileSyncMaxPhysicsBoundsToBone;
+            report.syncMaxObiWorldToBoneM = _profileSyncMaxObiWorldToBone;
+            report.syncMaxObiAabbToBoneM = _profileSyncMaxObiAabbToBone;
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH collision profile result: {0} primitives, cloth surface inside {1} samples ({2} deeper than 1 cm, worst {3:0.000} m @ frame {4} {5}), overlap with base capsules {6} frames (min gap {7:0.000} m @ frame {8} {9}), sync {10} checks, {11} stale reads, max collider-to-bone {12:0.000000} m",
+                _profileColliders.Count, _profileSurfaceInside, _profileSurfaceDeeperThan1cm, _profileSurfaceWorstDepth, _profileSurfaceWorstFrame, _profileSurfaceWorstPrimitive,
+                _profileBaseOverlapFrames, float.IsInfinity(_profileBaseMinGap) ? 0f : _profileBaseMinGap, _profileBaseMinGapFrame, _profileBaseMinGapPair,
+                _profileSyncChecks, _profileSyncStaleReads, _profileSyncMaxColliderToBone));
+            return report;
+        }
+
         public SequenceSkirtClothReport ToReport()
         {
             if (!_gravityProbe.ok && string.IsNullOrEmpty(_gravityProbe.note))
@@ -6256,6 +6880,7 @@ namespace UnityVisualCheck.Editor
                 colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} x the forearm length along the forearm){9}; joint, palm and pelvis proxies measured from the mesh: {8}", HipsColliderRadius, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthFraction, ProxyRadiiText(), TorsoColliderText()),
                 colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}; joint, palm and pelvis proxies {6:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM, ColliderThicknessM),
                 jointProxies = _jointProxies.Count,
+                collisionProfile = BuildProfileReport(),
                 jointProxyColliders = JointProxyCreatedCount(),
                 jointProxySpans = ProxySpanText(),
                 jointProxyRadiiM = ProxyRadiiText(),
@@ -7164,6 +7789,15 @@ namespace UnityVisualCheck.Editor
             }
 
             _colliders.Clear();
+            for (var i = 0; i < _profileColliders.Count; i++)
+            {
+                if (_profileColliders[i].Object != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(_profileColliders[i].Object);
+                }
+            }
+
+            _profileColliders.Clear();
 
             if (_pinTargetGo != null)
             {

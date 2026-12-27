@@ -224,6 +224,16 @@ namespace UnityVisualCheck.Editor
         /// distance) around each particle sphere. Obi's default is 0.02 m; the rig sets it
         /// explicitly so the reported value and the sweep value come from the same path.</summary>
         public static float CollisionMargin = 0.02f;
+
+        /// <summary>Character collision profile for the T-001287 prototype (-vcCollisionProfile),
+        /// path to a character-collision-profile/1 JSON file; empty keeps the eleven capsules.
+        /// The profile primitives are added on top of the base capsules (never replace them)
+        /// and follow their humanoid bones through the local Obi collider adapter.</summary>
+        public static string CollisionProfilePath = string.Empty;
+
+        /// <summary>Primitive selection for the loaded profile (-vcCollisionProfilePrimitives):
+        /// comma-separated primitive ids or region names (pelvis, torso, ...) or "all".</summary>
+        public static string CollisionProfileSelection = string.Empty;
     }
 
     /// <summary>
@@ -675,6 +685,7 @@ namespace UnityVisualCheck.Editor
         public int armSweepCrossings;
         public int armSweepFirstCrossingFrame;
         public string armSweepFirstCrossingCollider;
+        public SequenceCollisionProfileReport collisionProfile;
 
         [Serializable]
         public class MeshSurfaceArmFrame
@@ -715,5 +726,50 @@ namespace UnityVisualCheck.Editor
             public float minEffectiveGapM;
             public string minEffectiveGapPair;
         }
+    }
+
+    /// <summary>
+    /// The character collision profile prototype numbers of one skirt-cloth run (T-001287): the
+    /// loaded profile, the selected primitives and their bone-local geometry, the rest-pose
+    /// body-mesh coverage of the profile primitives, the cloth surface penetration into them,
+    /// and their overlap with the eleven base capsules. Report-only: the default run without
+    /// -vcCollisionProfile leaves every field at its disabled default.
+    /// </summary>
+    [Serializable]
+    public class SequenceCollisionProfileReport
+    {
+        public bool enabled;
+        public string note;
+        public string source;
+        public string schema;
+        public string selection;
+        public int primitivesLoaded;
+        public int primitivesEnabled;
+        public string primitiveGeometry;
+        public long coverageVertices;
+        public long coverageInsideRadius;
+        public long coverageInsideEffective;
+        public string coverageByPrimitive;
+        public string coverageByRegion;
+        public long clothSurfaceInsideSamples;
+        public long clothSurfaceInsidePinnedSamples;
+        public long clothSurfaceInsideFreeSamples;
+        public long clothSurfaceInsideSamplesDeeperThan1cm;
+        public float clothSurfaceWorstDepthM;
+        public int clothSurfaceWorstDepthFrame;
+        public string clothSurfaceWorstDepthPrimitive;
+        public int clothSurfaceOverlapFrames;
+        public string clothSurfaceOverlapsByPrimitive;
+        public long clothSurfaceSqueezedSamples;
+        public float minOverlapGapWithBaseM;
+        public int minOverlapGapWithBaseFrame;
+        public string minOverlapGapWithBasePair;
+        public int overlapWithBaseFrames;
+        public int syncChecks;
+        public int syncStaleReads;
+        public float syncMaxColliderToBoneM;
+        public float syncMaxPhysicsBoundsToBoneM;
+        public float syncMaxObiWorldToBoneM;
+        public float syncMaxObiAabbToBoneM;
     }
 }

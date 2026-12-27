@@ -405,6 +405,50 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.CollisionMargin = collisionMargin;
             }
 
+
+            // Character collision profile prototype options (T-001287): a character-specific
+            // bone-local primitive profile loaded into the local Obi rig on top of its eleven
+            // base capsules. Default off: the production collider configuration is unchanged.
+            SkirtCloth.CollisionProfilePath = string.Empty;
+            SkirtCloth.CollisionProfileSelection = string.Empty;
+            if (options.TryGetValue("-vcCollisionProfile", out var collisionProfileOption))
+            {
+                var trimmedProfile = collisionProfileOption.Trim();
+                if (!string.Equals(trimmedProfile, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    var profilePath = Path.GetFullPath(trimmedProfile);
+                    var loadedProfile = CollisionProfileUnity.Load(profilePath, out var profileError);
+                    if (loadedProfile == null)
+                    {
+                        Console.WriteLine(profileError);
+                        return 2;
+                    }
+
+                    if (!skirtClothOn)
+                    {
+                        Console.WriteLine("-vcCollisionProfile needs -vcSkirtCloth obi: the profile primitives are created by the local Obi collider adapter");
+                        return 2;
+                    }
+
+                    SkirtCloth.CollisionProfilePath = profilePath;
+                    SkirtCloth.CollisionProfileSelection = "all";
+                    if (options.TryGetValue("-vcCollisionProfilePrimitives", out var profileSelection))
+                    {
+                        SkirtCloth.CollisionProfileSelection = profileSelection.Trim().ToLowerInvariant();
+                    }
+
+                    var enabledCount = 0;
+                    foreach (var primitive in loadedProfile.primitives)
+                    {
+                        if (CollisionProfileUnity.IsSelected(primitive, SkirtCloth.CollisionProfileSelection))
+                        {
+                            enabledCount++;
+                        }
+                    }
+
+                    Console.WriteLine("collision profile: " + profilePath + " (" + (loadedProfile.character != null ? loadedProfile.character.fixture : "unknown") + "), " + loadedProfile.primitives.Length + " primitives, " + enabledCount + " selected by '" + SkirtCloth.CollisionProfileSelection + "'");
+                }
+            }
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
