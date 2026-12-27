@@ -673,6 +673,10 @@ VRM spring-bone skirt (`-vcSkirtCloth off` is the default, and `obi` exits 2 wit
 without the package), and the previous round's spring-bone media stay in git history for that
 path.
 
+The collision model, the rig's settings against Obi 7.2's defaults, the collision, depenetration
+and waistband-pin behaviour and the prioritised experiment list are in
+[docs/research/obi-collision-architecture.md](../research/obi-collision-architecture.md).
+
 **Fine cloth mesh and measured hand colliders (T-001272).** The owner reported that humanis-default's hand was still inside the skirt and stayed there a long time. Measured per frame on
 the T-001271 rig (the arm-end frames of the four hand and forearm capsules, printed per frame)
 the sustained overlaps were: moving_chair 34 frames in 5 runs (longest run 14 frames, 81..94), 718
