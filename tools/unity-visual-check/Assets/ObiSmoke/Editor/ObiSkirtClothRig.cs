@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UniVRM10;
@@ -327,6 +328,17 @@ namespace UnityVisualCheck.Editor
         // --- cloth mesh subdivision ---
         /// <summary>Uniform barycentric subdivision order of the skirt cloth mesh: every source triangle becomes order^2 = 16 fine triangles with edges 4x shorter (rest edges at most 0.026 m instead of 0.102 m). The coarse 0.102 m edges stretched to 0.11-0.16 m in collision and spanned the hand and forearm capsules while every particle sat at the collider standoff; the rendered triangle surface was up to 0.038 m inside the hand capsule. A fine mesh keeps the rendered surface on the particles.</summary>
         public const int ClothMeshSubdivision = 4;
+
+        // --- T-001289: skin-penetration diagnostic regions ---
+        private const int PenetrationRegionCount = 7;
+        private const int PenetrationRegionPelvis = 0;
+        private const int PenetrationRegionAbdomen = 1;
+        private const int PenetrationRegionChest = 2;
+        private const int PenetrationRegionUpperLegs = 3;
+        private const int PenetrationRegionLowerLegs = 4;
+        private const int PenetrationRegionArms = 5;
+        private const int PenetrationRegionOther = 6;
+        private static readonly string[] PenetrationRegionNames = { "pelvis", "abdomen", "chest", "upper legs", "lower legs", "arms", "other/unclassified" };
 
         private sealed class BodyCollider
         {
@@ -867,6 +879,65 @@ namespace UnityVisualCheck.Editor
         private float _debugBestMaxDepth = -1f;
         private float _debugBestMinClearance = float.PositiveInfinity;
 
+        // --- T-001289: skin-penetration spatial and temporal diagnostics ---
+        private bool _penetrationDiagnostics;
+        private string _characterName = string.Empty;
+        private Transform[] _humanoidJointTransforms = new Transform[0];
+        private string[] _humanoidJointNames = new string[0];
+        private Vector3[] _humanoidJointWorld = new Vector3[0];
+        private Dictionary<Transform, int> _humanoidRegionByTransform = new Dictionary<Transform, int>();
+        private float[] _bodyVertexRegionWeights = new float[0];
+        private int[] _bodyVertexInfluenceCount = new int[0];
+        private float[] _bodyVertexDominantWeight = new float[0];
+        private int[] _skinTriangleRegion = new int[0];
+        private int[] _skinTriangleInfluenceCount = new int[0];
+        private float[] _skinTriangleDominantWeight = new float[0];
+        private int[] _skinBoundaryEdges = new int[0];
+        private int[] _clothBoundaryEdges = new int[0];
+        private readonly List<SkinPenetrationSample> _penetrationSamples = new List<SkinPenetrationSample>();
+        private readonly List<PenetrationFrameRecord> _penetrationFrameRecords = new List<PenetrationFrameRecord>();
+        private readonly List<Vector3> _frameSkinMarkerPositions = new List<Vector3>();
+        private readonly List<float> _frameSkinMarkerDepths = new List<float>();
+        private readonly List<bool> _frameSkinMarkerPinned = new List<bool>();
+        private readonly List<int> _frameSkinMarkerRegions = new List<int>();
+        private readonly List<bool> _frameSkinMarkerOutside = new List<bool>();
+        private readonly List<Vector3> _frameClothMarkerPositions = new List<Vector3>();
+        private readonly List<float> _frameClothMarkerDepths = new List<float>();
+        private readonly List<bool> _frameClothMarkerPinned = new List<bool>();
+        private float _frameDiagWorstSkinDepth;
+        private int _frameDiagWorstSkinSample = -1;
+        private int _frameDiagWorstSkinTriangle = -1;
+
+        private struct SkinPenetrationSample
+        {
+            public int Frame;
+            public int Sample;
+            public bool Pinned;
+            public int Region;
+            public int Triangle;
+            public float Depth;
+            public Vector3 Position;
+            public int Capsule;
+            public float CapsuleSignedDistance;
+            public bool OutsideAllCapsules;
+            public int InfluenceCount;
+            public float DominantWeight;
+            public int Joint;
+            public float JointDistance;
+        }
+
+        private sealed class PenetrationFrameRecord
+        {
+            public int Frame;
+            public int SkinSamples;
+            public int SkinPinnedSamples;
+            public int Both;
+            public int Neither;
+            public int LayerOnly;
+            public int WholeSamples;
+            public int ClothSamples;
+        }
+
         // --- T-001277: actual body-mesh penetration (separate from the capsule proxy metric) ---
         // The body mesh is the renderer the skirt was cut from (Body: 4 sub-meshes, 10994 triangles)
         // minus the skirt's own 220 triangles: 10774 triangles. Every frame the renderer is baked
@@ -1064,10 +1135,13 @@ namespace UnityVisualCheck.Editor
             }
         }
 
-        private SkirtClothRig(Vrm10Instance instance, SkirtLookup.SkirtInfo skirt, IReadOnlyList<ClothObstacle> obstacles)
+        private SkirtClothRig(Vrm10Instance instance, SkirtLookup.SkirtInfo skirt, string characterName, IReadOnlyList<ClothObstacle> obstacles)
         {
             _skirt = skirt;
+            _characterName = characterName ?? string.Empty;
+            _penetrationDiagnostics = SkirtCloth.PenetrationDiagnostics;
             _skinBones = skirt.renderer.bones;
+            InitialiseHumanoidDiagnostics(instance.Humanoid);
             InitialiseBodyMesh();
             _sourceSkirtMesh = SkirtLookup.BuildSkirtMesh(skirt.renderer, skirt);
             _sourceVertexCount = _sourceSkirtMesh.vertexCount;
@@ -1565,7 +1639,7 @@ namespace UnityVisualCheck.Editor
                 return null;
             }
 
-            return new SkirtClothRig(instance, skirt, obstacles);
+            return new SkirtClothRig(instance, skirt, characterName, obstacles);
         }
 
         private float HipsWeight(int boneIndex, float weight)
@@ -5302,6 +5376,209 @@ namespace UnityVisualCheck.Editor
         /// skirt was cut from, minus the skirt's 220 triangles), its rest-pose welded-components /
         /// open-edge statistics and the sign of Cross(ab, ac) against the mesh's own normals.
         /// </summary>
+        /// <summary>
+        /// T-001289: the humanoid joint list for the penetration diagnostics - every humanoid bone
+        /// origin the VRM humanoid returns (including finger joints), with its anatomical region:
+        /// pelvis = Hips; abdomen = Spine; chest = Chest/UpperChest; upper legs = Left/RightUpperLeg;
+        /// lower legs = Left/RightLowerLeg; arms = shoulders, upper/lower arms, hands and fingers;
+        /// other/unclassified = neck, head, eyes, jaw, feet, toes and any non-humanoid bone.
+        /// </summary>
+        private void InitialiseHumanoidDiagnostics(Humanoid humanoid)
+        {
+            var transforms = new List<Transform>();
+            var names = new List<string>();
+            var regions = new Dictionary<Transform, int>();
+            if (humanoid != null)
+            {
+                for (var bone = HumanBodyBones.Hips; bone < HumanBodyBones.LastBone; bone++)
+                {
+                    var transform = humanoid.GetBoneTransform(bone);
+                    if (transform == null)
+                    {
+                        continue;
+                    }
+
+                    transforms.Add(transform);
+                    names.Add(bone.ToString());
+                    if (!regions.ContainsKey(transform))
+                    {
+                        regions[transform] = PenetrationRegionOf(bone);
+                    }
+                }
+            }
+
+            _humanoidJointTransforms = transforms.ToArray();
+            _humanoidJointNames = names.ToArray();
+            _humanoidJointWorld = new Vector3[_humanoidJointTransforms.Length];
+            _humanoidRegionByTransform = regions;
+        }
+
+        /// <summary>The anatomical region of one humanoid bone (T-001289 region rule).</summary>
+        private static int PenetrationRegionOf(HumanBodyBones bone)
+        {
+            switch (bone)
+            {
+                case HumanBodyBones.Hips:
+                    return PenetrationRegionPelvis;
+                case HumanBodyBones.Spine:
+                    return PenetrationRegionAbdomen;
+                case HumanBodyBones.Chest:
+                case HumanBodyBones.UpperChest:
+                    return PenetrationRegionChest;
+                case HumanBodyBones.LeftUpperLeg:
+                case HumanBodyBones.RightUpperLeg:
+                    return PenetrationRegionUpperLegs;
+                case HumanBodyBones.LeftLowerLeg:
+                case HumanBodyBones.RightLowerLeg:
+                    return PenetrationRegionLowerLegs;
+                case HumanBodyBones.LeftShoulder:
+                case HumanBodyBones.RightShoulder:
+                case HumanBodyBones.LeftUpperArm:
+                case HumanBodyBones.RightUpperArm:
+                case HumanBodyBones.LeftLowerArm:
+                case HumanBodyBones.RightLowerArm:
+                case HumanBodyBones.LeftHand:
+                case HumanBodyBones.RightHand:
+                    return PenetrationRegionArms;
+                default:
+                    if (bone >= HumanBodyBones.LeftThumbProximal && bone <= HumanBodyBones.RightLittleDistal)
+                    {
+                        return PenetrationRegionArms;
+                    }
+
+                    return PenetrationRegionOther;
+            }
+        }
+
+        /// <summary>
+        /// T-001289: per-vertex skin-weight evidence and per-skin-triangle region for the body
+        /// skin layer. A vertex's influence count is its bone-weight entries above zero and its
+        /// dominant weight the largest single entry; weights are summed per anatomical region
+        /// over its humanoid bones (weights on non-humanoid bones count toward
+        /// other/unclassified). A skin triangle's region is the region with the largest summed
+        /// weight over its three vertices (ties in the listed region order; no weight at all is
+        /// other/unclassified); its influence count is the largest of its three vertices' and
+        /// its dominant weight the largest single-bone weight of its three vertices.
+        /// </summary>
+        private void BuildPenetrationSkinning(Mesh mesh)
+        {
+            var weights = mesh.boneWeights;
+            var bones = _bodyRenderer.bones;
+            _bodyVertexRegionWeights = new float[_bodyVertexCount * PenetrationRegionCount];
+            _bodyVertexInfluenceCount = new int[_bodyVertexCount];
+            _bodyVertexDominantWeight = new float[_bodyVertexCount];
+            if (weights != null && weights.Length == _bodyVertexCount)
+            {
+                for (var v = 0; v < _bodyVertexCount; v++)
+                {
+                    var w = weights[v];
+                    var boneIndices = new[] { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+                    var boneWeights = new[] { w.weight0, w.weight1, w.weight2, w.weight3 };
+                    var influences = 0;
+                    var dominant = 0f;
+                    var regionOffset = v * PenetrationRegionCount;
+                    for (var k = 0; k < 4; k++)
+                    {
+                        var weight = boneWeights[k];
+                        if (weight <= 0f)
+                        {
+                            continue;
+                        }
+
+                        influences++;
+                        if (weight > dominant)
+                        {
+                            dominant = weight;
+                        }
+
+                        var boneIndex = boneIndices[k];
+                        var region = PenetrationRegionOther;
+                        if (boneIndex >= 0 && boneIndex < bones.Length && bones[boneIndex] != null
+                            && _humanoidRegionByTransform.TryGetValue(bones[boneIndex], out var mapped))
+                        {
+                            region = mapped;
+                        }
+
+                        _bodyVertexRegionWeights[regionOffset + region] += weight;
+                    }
+
+                    _bodyVertexInfluenceCount[v] = influences;
+                    _bodyVertexDominantWeight[v] = dominant;
+                }
+            }
+
+            _skinTriangleRegion = new int[_bodySkinTriangleCount];
+            _skinTriangleInfluenceCount = new int[_bodySkinTriangleCount];
+            _skinTriangleDominantWeight = new float[_bodySkinTriangleCount];
+            var triangleWeights = new float[PenetrationRegionCount];
+            for (var t = 0; t < _bodySkinTriangleCount; t++)
+            {
+                Array.Clear(triangleWeights, 0, triangleWeights.Length);
+                var influences = 0;
+                var dominant = 0f;
+                for (var k = 0; k < 3; k++)
+                {
+                    var v = _bodyTriangleVertices[t * 3 + k];
+                    if (v < 0 || v >= _bodyVertexCount)
+                    {
+                        continue;
+                    }
+
+                    for (var r = 0; r < PenetrationRegionCount; r++)
+                    {
+                        triangleWeights[r] += _bodyVertexRegionWeights[v * PenetrationRegionCount + r];
+                    }
+
+                    if (_bodyVertexInfluenceCount[v] > influences)
+                    {
+                        influences = _bodyVertexInfluenceCount[v];
+                    }
+
+                    if (_bodyVertexDominantWeight[v] > dominant)
+                    {
+                        dominant = _bodyVertexDominantWeight[v];
+                    }
+                }
+
+                var bestRegion = PenetrationRegionOther;
+                var bestWeight = 0f;
+                for (var r = 0; r < PenetrationRegionCount; r++)
+                {
+                    if (triangleWeights[r] > bestWeight)
+                    {
+                        bestWeight = triangleWeights[r];
+                        bestRegion = r;
+                    }
+                }
+
+                _skinTriangleRegion[t] = bestWeight > 0f ? bestRegion : PenetrationRegionOther;
+                _skinTriangleInfluenceCount[t] = influences;
+                _skinTriangleDominantWeight[t] = dominant;
+            }
+
+            if (_penetrationDiagnostics)
+            {
+                var regionCounts = new int[PenetrationRegionCount];
+                for (var t = 0; t < _bodySkinTriangleCount; t++)
+                {
+                    regionCounts[_skinTriangleRegion[t]]++;
+                }
+
+                Console.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SKIRT-CLOTH penetration diagnostics: {0} humanoid joints for the nearest-joint distance; {1} skin triangles by region: pelvis {2}, abdomen {3}, chest {4}, upper legs {5}, lower legs {6}, arms {7}, other/unclassified {8}",
+                    _humanoidJointTransforms.Length,
+                    _bodySkinTriangleCount,
+                    regionCounts[PenetrationRegionPelvis],
+                    regionCounts[PenetrationRegionAbdomen],
+                    regionCounts[PenetrationRegionChest],
+                    regionCounts[PenetrationRegionUpperLegs],
+                    regionCounts[PenetrationRegionLowerLegs],
+                    regionCounts[PenetrationRegionArms],
+                    regionCounts[PenetrationRegionOther]));
+            }
+        }
+
         private void InitialiseBodyMesh()
         {
             _bodyRenderer = _skirt.renderer;
@@ -5422,6 +5699,7 @@ namespace UnityVisualCheck.Editor
             }
 
             BuildBodyMeshTopology(positions);
+            BuildPenetrationSkinning(mesh);
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
                 "SKIRT-CLOTH body mesh: {0} triangles, {1} vertices (the {2} renderer without the {3} skirt triangles); rest pose welded at {4:0.0000} m: {5} welded vertices in {6} components, {7} boundary edges and {8} non-manifold edges (not watertight), face-normal sign {9:0}",
@@ -5545,6 +5823,52 @@ namespace UnityVisualCheck.Editor
                     _bodyMeshNonManifoldEdges++;
                 }
             }
+
+            // T-001289: the boundary edges of the skin layer and of the clothing layer
+            // separately, so the diagnostic overlay can draw the two geometries in distinct
+            // colours. The edges are keyed on the welded vertex ids and emitted as original
+            // vertex-index pairs.
+            var skinEdges = new Dictionary<long, int>();
+            var clothEdges = new Dictionary<long, int>();
+            for (var t = 0; t + 2 < _bodyTriangleVertices.Length; t += 3)
+            {
+                var target = t / 3 < _bodySkinTriangleCount ? skinEdges : clothEdges;
+                var a = remap[_bodyTriangleVertices[t]];
+                var b = remap[_bodyTriangleVertices[t + 1]];
+                var c = remap[_bodyTriangleVertices[t + 2]];
+                BodyAddEdge(target, a, b);
+                BodyAddEdge(target, b, c);
+                BodyAddEdge(target, c, a);
+            }
+
+            _skinBoundaryEdges = BoundaryEdgeVertices(remap, skinEdges);
+            _clothBoundaryEdges = BoundaryEdgeVertices(remap, clothEdges);
+        }
+
+        private int[] BoundaryEdgeVertices(int[] remap, Dictionary<long, int> edges)
+        {
+            var result = new List<int>();
+            var emitted = new HashSet<long>();
+            for (var t = 0; t + 2 < _bodyTriangleVertices.Length; t += 3)
+            {
+                for (var k = 0; k < 3; k++)
+                {
+                    var first = _bodyTriangleVertices[t + k];
+                    var second = _bodyTriangleVertices[t + (k + 1) % 3];
+                    var a = remap[first];
+                    var b = remap[second];
+                    var key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                    if (!edges.TryGetValue(key, out var count) || count != 1 || !emitted.Add(key))
+                    {
+                        continue;
+                    }
+
+                    result.Add(first);
+                    result.Add(second);
+                }
+            }
+
+            return result.ToArray();
         }
 
         private static int BodyFind(int[] parent, int x)
@@ -6000,6 +6324,26 @@ namespace UnityVisualCheck.Editor
 
             BuildBodyBvh();
 
+            if (_penetrationDiagnostics)
+            {
+                for (var j = 0; j < _humanoidJointTransforms.Length; j++)
+                {
+                    _humanoidJointWorld[j] = _humanoidJointTransforms[j].position;
+                }
+
+                _frameSkinMarkerPositions.Clear();
+                _frameSkinMarkerDepths.Clear();
+                _frameSkinMarkerPinned.Clear();
+                _frameSkinMarkerRegions.Clear();
+                _frameSkinMarkerOutside.Clear();
+                _frameClothMarkerPositions.Clear();
+                _frameClothMarkerDepths.Clear();
+                _frameClothMarkerPinned.Clear();
+                _frameDiagWorstSkinDepth = 0f;
+                _frameDiagWorstSkinSample = -1;
+                _frameDiagWorstSkinTriangle = -1;
+            }
+
             // T-001284 skin-relative pin offset against the posed skinned waist: the rest ring (the
             // pin target carried rigidly by the Hips bone) against the character's own posed body
             // mesh. The inside vote and the nearest-triangle distance are the same tests the
@@ -6149,7 +6493,12 @@ namespace UnityVisualCheck.Editor
 
                 if (skinVote > 0.5f)
                 {
-                    var skinDepth = BodyMeshNearestDistanceRange(p, 0, _bodySkinTriangleCount, out _);
+                    var skinDepth = BodyMeshNearestDistanceRange(p, 0, _bodySkinTriangleCount, out var skinTriangle);
+                    if (_penetrationDiagnostics)
+                    {
+                        RecordSkinPenetration(frame, s, pinned, p, skinDepth, skinTriangle);
+                    }
+
                     frameSkin++;
                     _bodySkinInsideSamples++;
                     if (pinned)
@@ -6212,6 +6561,13 @@ namespace UnityVisualCheck.Editor
                 if (clothVote > 0.5f)
                 {
                     var clothDepth = BodyMeshNearestDistanceRange(p, _bodySkinTriangleCount, _bodyTriangleCount, out _);
+                    if (_penetrationDiagnostics)
+                    {
+                        _frameClothMarkerPositions.Add(p);
+                        _frameClothMarkerDepths.Add(clothDepth);
+                        _frameClothMarkerPinned.Add(pinned);
+                    }
+
                     frameCloth++;
                     _bodyClothInsideSamples++;
                     if (pinned)
@@ -6391,6 +6747,103 @@ namespace UnityVisualCheck.Editor
                     SqueezedParticles = _frameSqueezedParticles,
                     SqueezedPinnedParticles = _frameSqueezedPinnedParticles,
                 });
+            }
+
+            if (_penetrationDiagnostics && frameSkin > 0)
+            {
+                _penetrationFrameRecords.Add(new PenetrationFrameRecord
+                {
+                    Frame = frame,
+                    SkinSamples = frameSkin,
+                    SkinPinnedSamples = frameSkinPinned,
+                    Both = frameBoth,
+                    Neither = frameNeither,
+                    LayerOnly = frameLayerOnly,
+                    WholeSamples = frameInside,
+                    ClothSamples = frameCloth,
+                });
+            }
+        }
+
+        /// <summary>
+        /// T-001289: records one skin-penetration sample - anatomical region of its nearest skin
+        /// triangle, nearest existing capsule and signed distance to that capsule's surface
+        /// (distance to the axis minus the capsule radius, negative inside; matching the
+        /// capsule proxy metric's radius), the coverage cause (outside all capsules = missing
+        /// coverage; inside a capsule but still penetrated = solver / contact-resolution
+        /// failure), the skinning evidence of the nearest skin triangle and the nearest humanoid
+        /// joint distance from the sample.
+        /// </summary>
+        private void RecordSkinPenetration(int frame, int sample, bool pinned, Vector3 p, float depth, int skinTriangle)
+        {
+            var region = skinTriangle >= 0 && skinTriangle < _skinTriangleRegion.Length
+                ? _skinTriangleRegion[skinTriangle]
+                : PenetrationRegionOther;
+            var capsule = -1;
+            var nearestSigned = float.PositiveInfinity;
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                var collider = _colliders[c];
+                if (collider.Length < 1e-5f)
+                {
+                    continue;
+                }
+
+                var signed = DistanceToSegment(p, collider.HeadWorld, collider.TailWorld) - collider.Radius;
+                if (signed < nearestSigned)
+                {
+                    nearestSigned = signed;
+                    capsule = c;
+                }
+            }
+
+            var joint = -1;
+            var nearestJoint = float.PositiveInfinity;
+            for (var j = 0; j < _humanoidJointWorld.Length; j++)
+            {
+                var d = Vector3.Distance(p, _humanoidJointWorld[j]);
+                if (d < nearestJoint)
+                {
+                    nearestJoint = d;
+                    joint = j;
+                }
+            }
+
+            var influences = skinTriangle >= 0 && skinTriangle < _skinTriangleInfluenceCount.Length
+                ? _skinTriangleInfluenceCount[skinTriangle]
+                : 0;
+            var dominant = skinTriangle >= 0 && skinTriangle < _skinTriangleDominantWeight.Length
+                ? _skinTriangleDominantWeight[skinTriangle]
+                : 0f;
+            var outsideAllCapsules = capsule < 0 || nearestSigned > 0f;
+            _penetrationSamples.Add(new SkinPenetrationSample
+            {
+                Frame = frame,
+                Sample = sample,
+                Pinned = pinned,
+                Region = region,
+                Triangle = skinTriangle,
+                Depth = depth,
+                Position = p,
+                Capsule = capsule,
+                CapsuleSignedDistance = nearestSigned,
+                OutsideAllCapsules = outsideAllCapsules,
+                InfluenceCount = influences,
+                DominantWeight = dominant,
+                Joint = joint,
+                JointDistance = nearestJoint,
+            });
+
+            _frameSkinMarkerPositions.Add(p);
+            _frameSkinMarkerDepths.Add(depth);
+            _frameSkinMarkerPinned.Add(pinned);
+            _frameSkinMarkerRegions.Add(region);
+            _frameSkinMarkerOutside.Add(outsideAllCapsules);
+            if (depth > _frameDiagWorstSkinDepth)
+            {
+                _frameDiagWorstSkinDepth = depth;
+                _frameDiagWorstSkinSample = sample;
+                _frameDiagWorstSkinTriangle = skinTriangle;
             }
         }
 
@@ -7113,6 +7566,18 @@ namespace UnityVisualCheck.Editor
             _debugBestMaxDepth = _frameDebugMaxDepth;
             _debugBestMinClearance = _frameDebugMinClearance;
 
+            _debugFrame = BuildDebugFrame(frame);
+            return true;
+        }
+
+        /// <summary>The diagnostic debug frame of the frame just stepped (T-001289); null without diagnostics.</summary>
+        public SkirtClothDebugFrame CaptureDiagnosticFrame(int frame)
+        {
+            return _penetrationDiagnostics ? BuildDebugFrame(frame) : null;
+        }
+
+        private SkirtClothDebugFrame BuildDebugFrame(int frame)
+        {
             var colliderCount = 0;
             for (var c = 0; c < _colliders.Count; c++)
             {
@@ -7166,12 +7631,604 @@ namespace UnityVisualCheck.Editor
                 index++;
             }
 
-            _debugFrame = debugFrame;
-            return true;
+            if (_penetrationDiagnostics)
+            {
+                var skinRegions = new string[_frameSkinMarkerRegions.Count];
+                for (var i = 0; i < skinRegions.Length; i++)
+                {
+                    skinRegions[i] = PenetrationRegionNames[_frameSkinMarkerRegions[i]];
+                }
+
+                debugFrame.SkinMarkerPositions = _frameSkinMarkerPositions.ToArray();
+                debugFrame.SkinMarkerDepths = _frameSkinMarkerDepths.ToArray();
+                debugFrame.SkinMarkerPinned = _frameSkinMarkerPinned.ToArray();
+                debugFrame.SkinMarkerRegions = skinRegions;
+                debugFrame.SkinMarkerOutsideAllCapsules = _frameSkinMarkerOutside.ToArray();
+                debugFrame.ClothMarkerPositions = _frameClothMarkerPositions.ToArray();
+                debugFrame.ClothMarkerDepths = _frameClothMarkerDepths.ToArray();
+                debugFrame.ClothMarkerPinned = _frameClothMarkerPinned.ToArray();
+                debugFrame.SkinBoundarySegments = BoundarySegments(_skinBoundaryEdges);
+                debugFrame.ClothBoundarySegments = BoundarySegments(_clothBoundaryEdges);
+                debugFrame.SkinWorstSample = _frameDiagWorstSkinSample;
+                debugFrame.SkinWorstDepthM = _frameDiagWorstSkinDepth;
+                if (_frameDiagWorstSkinTriangle >= 0 && _frameDiagWorstSkinTriangle < _bodySkinTriangleCount)
+                {
+                    var tri = _frameDiagWorstSkinTriangle;
+                    debugFrame.SkinWorstTriangle = new[]
+                    {
+                        _bodyWorld[_bodyTriangleVertices[tri * 3]],
+                        _bodyWorld[_bodyTriangleVertices[tri * 3 + 1]],
+                        _bodyWorld[_bodyTriangleVertices[tri * 3 + 2]],
+                    };
+                    debugFrame.SkinWorstRegion = PenetrationRegionNames[_skinTriangleRegion[tri]];
+                    debugFrame.SkinWorstInfluenceCount = _skinTriangleInfluenceCount[tri];
+                    debugFrame.SkinWorstDominantWeight = _skinTriangleDominantWeight[tri];
+                }
+
+                for (var i = _penetrationSamples.Count - 1; i >= 0; i--)
+                {
+                    var sample = _penetrationSamples[i];
+                    if (sample.Frame != frame)
+                    {
+                        break;
+                    }
+
+                    if (sample.Sample != _frameDiagWorstSkinSample)
+                    {
+                        continue;
+                    }
+
+                    debugFrame.SkinWorstCapsule = sample.Capsule >= 0 && sample.Capsule < _colliders.Count ? _colliders[sample.Capsule].Name : string.Empty;
+                    debugFrame.SkinWorstCapsuleSignedDistanceM = sample.CapsuleSignedDistance;
+                    debugFrame.SkinWorstJoint = sample.Joint >= 0 && sample.Joint < _humanoidJointNames.Length ? _humanoidJointNames[sample.Joint] : string.Empty;
+                    debugFrame.SkinWorstJointDistanceM = sample.JointDistance;
+                    break;
+                }
+            }
+
+            return debugFrame;
+        }
+
+        private Vector3[] BoundarySegments(int[] edges)
+        {
+            if (edges == null || edges.Length == 0)
+            {
+                return new Vector3[0];
+            }
+
+            var segments = new Vector3[edges.Length];
+            for (var i = 0; i < edges.Length; i++)
+            {
+                var vertex = edges[i];
+                segments[i] = vertex >= 0 && vertex < _bodyWorld.Length ? _bodyWorld[vertex] : Vector3.zero;
+            }
+
+            return segments;
         }
 
         /// <summary>The debug geometry of the frame OfferDebugFrame last accepted (see ISkirtClothRig.DebugFrame).</summary>
         public SkirtClothDebugFrame DebugFrame => _debugFrame;
+
+        /// <summary>T-001289: nearest-rank 95th percentile (sorted ascending, index ceil(0.95 n) - 1); 0 for an empty list.</summary>
+        private static float NearestRankPercentile95(List<float> values)
+        {
+            if (values == null || values.Count == 0)
+            {
+                return 0f;
+            }
+
+            var sorted = new List<float>(values);
+            sorted.Sort();
+            var index = (int)Math.Ceiling(0.95 * sorted.Count) - 1;
+            if (index < 0)
+            {
+                index = 0;
+            }
+
+            if (index >= sorted.Count)
+            {
+                index = sorted.Count - 1;
+            }
+
+            return sorted[index];
+        }
+
+        /// <summary>T-001289: median of a list (mean of the two middle values for an even count); 0 for an empty list.</summary>
+        private static float MedianValue(List<float> values)
+        {
+            if (values == null || values.Count == 0)
+            {
+                return 0f;
+            }
+
+            var sorted = new List<float>(values);
+            sorted.Sort();
+            var middle = sorted.Count / 2;
+            return sorted.Count % 2 == 0 ? 0.5f * (sorted[middle - 1] + sorted[middle]) : sorted[middle];
+        }
+
+        private static float MaxValue(List<float> values)
+        {
+            var best = 0f;
+            if (values == null)
+            {
+                return best;
+            }
+
+            for (var i = 0; i < values.Count; i++)
+            {
+                if (values[i] > best)
+                {
+                    best = values[i];
+                }
+            }
+
+            return best;
+        }
+
+        private string CapsuleName(int index)
+        {
+            return index >= 0 && index < _colliders.Count ? _colliders[index].Name : string.Empty;
+        }
+
+        private string JointName(int index)
+        {
+            return index >= 0 && index < _humanoidJointNames.Length ? _humanoidJointNames[index] : string.Empty;
+        }
+
+        private string WritePenetrationSampleCsv()
+        {
+            if (string.IsNullOrEmpty(SkirtCloth.OutputDirectory))
+            {
+                return string.Empty;
+            }
+
+            var safe = string.IsNullOrEmpty(_characterName) ? "character" : _characterName;
+            var fileName = "penetration-samples-" + safe + ".csv";
+            try
+            {
+                Directory.CreateDirectory(SkirtCloth.OutputDirectory);
+                using (var writer = new StreamWriter(Path.Combine(SkirtCloth.OutputDirectory, fileName)))
+                {
+                    writer.WriteLine("frame,sample,pinned,region,skin_triangle,skin_depth_m,x,y,z,outside_all_capsules,nearest_capsule,capsule_signed_distance_m,influence_count,dominant_weight,nearest_joint,nearest_joint_distance_m");
+                    for (var i = 0; i < _penetrationSamples.Count; i++)
+                    {
+                        var s = _penetrationSamples[i];
+                        writer.WriteLine(string.Format(
+                            CultureInfo.InvariantCulture,
+                            "{0},{1},{2},{3},{4},{5:0.000000},{6:0.000000},{7:0.000000},{8:0.000000},{9},{10},{11:0.000000},{12},{13:0.000000},{14},{15:0.000000}",
+                            s.Frame,
+                            s.Sample,
+                            s.Pinned ? 1 : 0,
+                            PenetrationRegionNames[s.Region],
+                            s.Triangle,
+                            s.Depth,
+                            s.Position.x,
+                            s.Position.y,
+                            s.Position.z,
+                            s.OutsideAllCapsules ? 1 : 0,
+                            CapsuleName(s.Capsule),
+                            s.CapsuleSignedDistance,
+                            s.InfluenceCount,
+                            s.DominantWeight,
+                            JointName(s.Joint),
+                            s.JointDistance));
+                    }
+                }
+
+                return fileName;
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine("SKIRT-CLOTH penetration diagnostics CSV failed: " + exception.Message);
+                return string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// T-001289: builds the spatial and temporal skin-penetration report from the samples
+        /// recorded during the run: per-region and per-capsule totals, the coverage cause split
+        /// (outside all capsules = missing coverage; inside a capsule but still penetrated =
+        /// solver / contact-resolution failure), the skinning evidence, and one row per frame
+        /// with skin penetration. Also writes the per-sample CSV into the output directory.
+        /// </summary>
+        private SequencePenetrationDiagnosticsReport BuildPenetrationDiagnosticsReport()
+        {
+            var report = new SequencePenetrationDiagnosticsReport();
+            if (!_penetrationDiagnostics)
+            {
+                report.enabled = false;
+                report.note = "off (-vcPenetrationDiagnostics off)";
+                return report;
+            }
+
+            report.enabled = true;
+            report.method = "every skirt-surface sample of the body-mesh metric (9,900 samples per frame: 45 per skirt triangle at 8 subdivisions) whose skin-layer 24-direction algebraic crossing vote is above 0.5; the sample position is the same barycentric point on the deformed cloth surface the skin-layer metric measures; each sample's depth is the distance to the nearest skin-layer triangle";
+            report.regionRule = "region of the sample's nearest skin-layer triangle: the anatomical region of the humanoid bones carrying the largest summed skin weight over the triangle's three vertices (weights on non-humanoid bones count toward other/unclassified); pelvis = Hips, abdomen = Spine, chest = Chest/UpperChest, upper legs = Left/RightUpperLeg, lower legs = Left/RightLowerLeg, arms = shoulders, upper/lower arms, hands and fingers, other/unclassified = neck, head, eyes, jaw, feet, toes, non-humanoid bones or no weight; ties resolve in the listed region order; all seven regions are reported including other/unclassified";
+            report.coverageRule = "nearest existing capsule = the production capsule with the smallest signed distance to its surface (distance to the capsule axis segment minus the capsule radius; negative inside, the same radius the capsule proxy metric uses; the 2 mm solver contact thickness is not added); outside all capsules = missing coverage (signed distance > 0 to every capsule); inside a capsule but still penetrated = solver / contact-resolution failure (at least one capsule surface contains the sample)";
+            report.skinningRule = "nearest skin triangle evidence: influence count = the largest number of non-zero bone-weight entries over its three vertices; dominant weight = the largest single-bone weight over its three vertices; blendedShare = share of samples whose triangle influence count is at least 2; dominantWeightBelowHalfShare = share with dominant weight below 0.5; nearest humanoid joint = nearest bone origin among the VRM humanoid's bones (finger joints included) to the sample position; jointDistanceMedianM is the median and jointDistanceWithin3cmShare the share within 0.03 m";
+            report.percentileRule = "p95 = nearest-rank 95th percentile of the sample depths (sorted ascending, index ceil(0.95 n) - 1); median = the middle value (mean of the two middle values for an even count)";
+            report.regionOrder = string.Join(", ", PenetrationRegionNames);
+
+            var total = _penetrationSamples.Count;
+            var capsuleCount = _colliders.Count;
+            var regionDepths = new List<float>[PenetrationRegionCount];
+            var regionJointDepths = new List<float>[PenetrationRegionCount];
+            var regionPinned = new int[PenetrationRegionCount];
+            var regionOutside = new int[PenetrationRegionCount];
+            var regionBlended = new int[PenetrationRegionCount];
+            var regionLowDominant = new int[PenetrationRegionCount];
+            var regionNearJoint = new int[PenetrationRegionCount];
+            var regionDeep1 = new int[PenetrationRegionCount];
+            var regionDeep2 = new int[PenetrationRegionCount];
+            var regionDominantSum = new double[PenetrationRegionCount];
+            for (var r = 0; r < PenetrationRegionCount; r++)
+            {
+                regionDepths[r] = new List<float>();
+                regionJointDepths[r] = new List<float>();
+            }
+
+            var capsuleSamples = new int[capsuleCount];
+            var capsuleOutside = new int[capsuleCount];
+            var capsuleInside = new int[capsuleCount];
+            var capsuleDeep1 = new int[capsuleCount];
+            var capsuleDepths = new List<float>[capsuleCount];
+            var capsuleSignedSum = new double[capsuleCount];
+            for (var c = 0; c < capsuleCount; c++)
+            {
+                capsuleDepths[c] = new List<float>();
+            }
+
+            var allDepths = new List<float>(total);
+            var outsideTotal = 0;
+            var insideTotal = 0;
+            var pinnedTotal = 0;
+            var deeper1 = 0;
+            var deeper2 = 0;
+
+            var frameCount = _penetrationFrameRecords.Count;
+            var frameReports = new PenetrationDiagnosticFrame[frameCount];
+            var sampleIndex = 0;
+            for (var f = 0; f < frameCount; f++)
+            {
+                var record = _penetrationFrameRecords[f];
+                var frameDepths = new List<float>();
+                var frameRegionDepths = new List<float>[PenetrationRegionCount];
+                var frameRegionCount = new int[PenetrationRegionCount];
+                var frameRegionMax = new float[PenetrationRegionCount];
+                for (var r = 0; r < PenetrationRegionCount; r++)
+                {
+                    frameRegionDepths[r] = new List<float>();
+                }
+
+                var frameOutside = 0;
+                var frameInside = 0;
+                var frameDeep1 = 0;
+                var frameDeep2 = 0;
+                var worstFound = false;
+                var worst = default(SkinPenetrationSample);
+                while (sampleIndex < total && _penetrationSamples[sampleIndex].Frame == record.Frame)
+                {
+                    var s = _penetrationSamples[sampleIndex];
+                    sampleIndex++;
+                    var region = s.Region >= 0 && s.Region < PenetrationRegionCount ? s.Region : PenetrationRegionOther;
+                    frameDepths.Add(s.Depth);
+                    frameRegionDepths[region].Add(s.Depth);
+                    frameRegionCount[region]++;
+                    if (s.Depth > frameRegionMax[region])
+                    {
+                        frameRegionMax[region] = s.Depth;
+                    }
+
+                    if (s.Depth > 0.01f)
+                    {
+                        frameDeep1++;
+                    }
+
+                    if (s.Depth > 0.02f)
+                    {
+                        frameDeep2++;
+                    }
+
+                    if (s.OutsideAllCapsules)
+                    {
+                        frameOutside++;
+                    }
+                    else
+                    {
+                        frameInside++;
+                    }
+
+                    if (!worstFound || s.Depth > worst.Depth)
+                    {
+                        worst = s;
+                        worstFound = true;
+                    }
+
+                    allDepths.Add(s.Depth);
+                    regionDepths[region].Add(s.Depth);
+                    regionJointDepths[region].Add(s.JointDistance);
+                    if (s.Pinned)
+                    {
+                        pinnedTotal++;
+                        regionPinned[region]++;
+                    }
+
+                    if (s.OutsideAllCapsules)
+                    {
+                        outsideTotal++;
+                        regionOutside[region]++;
+                    }
+                    else
+                    {
+                        insideTotal++;
+                    }
+
+                    if (s.Depth > 0.01f)
+                    {
+                        deeper1++;
+                        regionDeep1[region]++;
+                    }
+
+                    if (s.Depth > 0.02f)
+                    {
+                        deeper2++;
+                        regionDeep2[region]++;
+                    }
+
+                    if (s.InfluenceCount >= 2)
+                    {
+                        regionBlended[region]++;
+                    }
+
+                    if (s.DominantWeight < 0.5f)
+                    {
+                        regionLowDominant[region]++;
+                    }
+
+                    regionDominantSum[region] += s.DominantWeight;
+                    if (s.JointDistance <= 0.03f)
+                    {
+                        regionNearJoint[region]++;
+                    }
+
+                    if (s.Capsule >= 0 && s.Capsule < capsuleCount)
+                    {
+                        capsuleSamples[s.Capsule]++;
+                        capsuleDepths[s.Capsule].Add(s.Depth);
+                        capsuleSignedSum[s.Capsule] += s.CapsuleSignedDistance;
+                        if (s.OutsideAllCapsules)
+                        {
+                            capsuleOutside[s.Capsule]++;
+                        }
+                        else
+                        {
+                            capsuleInside[s.Capsule]++;
+                        }
+
+                        if (s.Depth > 0.01f)
+                        {
+                            capsuleDeep1[s.Capsule]++;
+                        }
+                    }
+                }
+
+                var frameReport = new PenetrationDiagnosticFrame
+                {
+                    frame = record.Frame,
+                    samples = record.SkinSamples,
+                    pinnedSamples = record.SkinPinnedSamples,
+                    freeSamples = record.SkinSamples - record.SkinPinnedSamples,
+                    maxDepthM = MaxValue(frameDepths),
+                    p95DepthM = NearestRankPercentile95(frameDepths),
+                    deeperThan1cm = frameDeep1,
+                    deeperThan2cm = frameDeep2,
+                    outsideAllCapsules = frameOutside,
+                    insideCapsule = frameInside,
+                    wholeSamples = record.WholeSamples,
+                    bothLayers = record.Both,
+                    neitherLayer = record.Neither,
+                    layerOnly = record.LayerOnly,
+                    clothSamples = record.ClothSamples,
+                    pelvisSamples = frameRegionCount[PenetrationRegionPelvis],
+                    pelvisMaxDepthM = frameRegionMax[PenetrationRegionPelvis],
+                    pelvisP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionPelvis]),
+                    abdomenSamples = frameRegionCount[PenetrationRegionAbdomen],
+                    abdomenMaxDepthM = frameRegionMax[PenetrationRegionAbdomen],
+                    abdomenP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionAbdomen]),
+                    chestSamples = frameRegionCount[PenetrationRegionChest],
+                    chestMaxDepthM = frameRegionMax[PenetrationRegionChest],
+                    chestP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionChest]),
+                    upperLegSamples = frameRegionCount[PenetrationRegionUpperLegs],
+                    upperLegsMaxDepthM = frameRegionMax[PenetrationRegionUpperLegs],
+                    upperLegsP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionUpperLegs]),
+                    lowerLegSamples = frameRegionCount[PenetrationRegionLowerLegs],
+                    lowerLegsMaxDepthM = frameRegionMax[PenetrationRegionLowerLegs],
+                    lowerLegsP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionLowerLegs]),
+                    armSamples = frameRegionCount[PenetrationRegionArms],
+                    armsMaxDepthM = frameRegionMax[PenetrationRegionArms],
+                    armsP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionArms]),
+                    otherSamples = frameRegionCount[PenetrationRegionOther],
+                    otherMaxDepthM = frameRegionMax[PenetrationRegionOther],
+                    otherP95DepthM = NearestRankPercentile95(frameRegionDepths[PenetrationRegionOther]),
+                };
+                if (worstFound)
+                {
+                    var worstRegion = worst.Region >= 0 && worst.Region < PenetrationRegionCount ? worst.Region : PenetrationRegionOther;
+                    frameReport.worstSample = worst.Sample;
+                    frameReport.worstRegion = PenetrationRegionNames[worstRegion];
+                    frameReport.worstCapsule = CapsuleName(worst.Capsule);
+                    frameReport.worstCapsuleSignedDistanceM = worst.CapsuleSignedDistance;
+                    frameReport.worstOutsideAllCapsules = worst.OutsideAllCapsules;
+                    frameReport.worstJoint = JointName(worst.Joint);
+                    frameReport.worstJointDistanceM = worst.JointDistance;
+                    frameReport.worstInfluenceCount = worst.InfluenceCount;
+                    frameReport.worstDominantWeight = worst.DominantWeight;
+                }
+
+                frameReports[f] = frameReport;
+            }
+
+            var regions = new PenetrationRegionReport[PenetrationRegionCount];
+            for (var r = 0; r < PenetrationRegionCount; r++)
+            {
+                var n = regionDepths[r].Count;
+                regions[r] = new PenetrationRegionReport
+                {
+                    region = PenetrationRegionNames[r],
+                    samples = n,
+                    shareOfSkinPenetration = total > 0 ? n / (float)total : 0f,
+                    maxDepthM = MaxValue(regionDepths[r]),
+                    p95DepthM = NearestRankPercentile95(regionDepths[r]),
+                    deeperThan1cm = regionDeep1[r],
+                    deeperThan2cm = regionDeep2[r],
+                    pinnedSamples = regionPinned[r],
+                    freeSamples = n - regionPinned[r],
+                    outsideAllCapsules = regionOutside[r],
+                    insideCapsule = n - regionOutside[r],
+                    blendedShare = n > 0 ? regionBlended[r] / (float)n : 0f,
+                    dominantWeightMean = n > 0 ? (float)(regionDominantSum[r] / n) : 0f,
+                    dominantWeightBelowHalfShare = n > 0 ? regionLowDominant[r] / (float)n : 0f,
+                    jointDistanceMedianM = MedianValue(regionJointDepths[r]),
+                    jointDistanceWithin3cmShare = n > 0 ? regionNearJoint[r] / (float)n : 0f,
+                };
+            }
+
+            var capsules = new PenetrationCapsuleReport[capsuleCount];
+            for (var c = 0; c < capsuleCount; c++)
+            {
+                var n = capsuleSamples[c];
+                capsules[c] = new PenetrationCapsuleReport
+                {
+                    capsule = CapsuleName(c),
+                    samples = n,
+                    outsideSamples = capsuleOutside[c],
+                    insideSamples = capsuleInside[c],
+                    maxDepthM = MaxValue(capsuleDepths[c]),
+                    p95DepthM = NearestRankPercentile95(capsuleDepths[c]),
+                    deeperThan1cm = capsuleDeep1[c],
+                    meanSignedDistanceToSurfaceM = n > 0 ? (float)(capsuleSignedSum[c] / n) : 0f,
+                };
+            }
+
+            var sorted = new List<SkinPenetrationSample>(_penetrationSamples);
+            sorted.Sort((a, b) =>
+            {
+                var depthOrder = b.Depth.CompareTo(a.Depth);
+                if (depthOrder != 0)
+                {
+                    return depthOrder;
+                }
+
+                var frameOrder = a.Frame.CompareTo(b.Frame);
+                return frameOrder != 0 ? frameOrder : a.Sample.CompareTo(b.Sample);
+            });
+            var worstCount = Math.Min(10, sorted.Count);
+            var worstSamples = new PenetrationWorstSampleReport[worstCount];
+            for (var i = 0; i < worstCount; i++)
+            {
+                var s = sorted[i];
+                var region = s.Region >= 0 && s.Region < PenetrationRegionCount ? s.Region : PenetrationRegionOther;
+                worstSamples[i] = new PenetrationWorstSampleReport
+                {
+                    frame = s.Frame,
+                    sample = s.Sample,
+                    pinned = s.Pinned,
+                    region = PenetrationRegionNames[region],
+                    depthM = s.Depth,
+                    skinTriangle = s.Triangle,
+                    nearestCapsule = CapsuleName(s.Capsule),
+                    nearestCapsuleSignedDistanceM = s.CapsuleSignedDistance,
+                    outsideAllCapsules = s.OutsideAllCapsules,
+                    influenceCount = s.InfluenceCount,
+                    dominantWeight = s.DominantWeight,
+                    nearestJoint = JointName(s.Joint),
+                    nearestJointDistanceM = s.JointDistance,
+                    x = s.Position.x,
+                    y = s.Position.y,
+                    z = s.Position.z,
+                };
+            }
+
+            var worstCountFrame = -1;
+            var worstCountSamples = -1;
+            for (var f = 0; f < frameReports.Length; f++)
+            {
+                if (frameReports[f].samples > worstCountSamples)
+                {
+                    worstCountSamples = frameReports[f].samples;
+                    worstCountFrame = frameReports[f].frame;
+                }
+            }
+
+            report.skinInsideSamples = _bodySkinInsideSamples;
+            report.samplesClassified = total;
+            report.samplesOutsideAllCapsules = outsideTotal;
+            report.samplesInsideCapsuleButPenetrated = insideTotal;
+            report.framesWithSkinPenetration = frameCount;
+            report.firstFrame = frameCount > 0 ? _penetrationFrameRecords[0].Frame : -1;
+            report.lastFrame = frameCount > 0 ? _penetrationFrameRecords[frameCount - 1].Frame : -1;
+            report.maxDepthM = _bodySkinWorstDepth;
+            report.maxDepthFrame = _bodySkinWorstDepthFrame;
+            report.p95DepthM = NearestRankPercentile95(allDepths);
+            report.deeperThan1cm = deeper1;
+            report.deeperThan2cm = deeper2;
+            report.pinnedSamples = pinnedTotal;
+            report.freeSamples = total - pinnedTotal;
+            report.bothLayerSamples = (int)_bodyMeshInsideBothLayersSamples;
+            report.neitherLayerSamples = (int)_bodyMeshInsideNeitherLayerSamples;
+            report.layerOnlySamples = (int)_bodyMeshLayerOnlySamples;
+            report.worstFrameByDepth = _bodySkinWorstDepthFrame;
+            report.worstFrameByCount = worstCountFrame;
+            report.worstFrameByCountSamples = worstCountSamples;
+            report.regions = regions;
+            report.capsules = capsules;
+            report.frames = frameReports;
+            report.worstSamples = worstSamples;
+            report.sampleDataFile = WritePenetrationSampleCsv();
+            report.sampleDataRows = total;
+            var accountingConsistent = _bodyMeshInsideSamples
+                == _bodySkinInsideSamples + _bodyClothInsideSamples - _bodyMeshInsideBothLayersSamples + _bodyMeshInsideNeitherLayerSamples - _bodyMeshLayerOnlySamples;
+            report.note = string.Format(
+                CultureInfo.InvariantCulture,
+                "cross-check: classified {0} skin-penetration samples, the skin-layer metric counted {1} ({2}); clip layer accounting whole {3} = skin {4} + clothing {5} - both {6} + neither {7} - layerOnly {8} ({9})",
+                total,
+                _bodySkinInsideSamples,
+                total == _bodySkinInsideSamples ? "equal" : "MISMATCH",
+                _bodyMeshInsideSamples,
+                _bodySkinInsideSamples,
+                _bodyClothInsideSamples,
+                _bodyMeshInsideBothLayersSamples,
+                _bodyMeshInsideNeitherLayerSamples,
+                _bodyMeshLayerOnlySamples,
+                accountingConsistent ? "consistent" : "INCONSISTENT");
+
+            var regionText = new List<string>();
+            for (var r = 0; r < PenetrationRegionCount; r++)
+            {
+                regionText.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1} ({2:0.0}%)", regions[r].region, regions[r].samples, regions[r].shareOfSkinPenetration * 100f));
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH penetration diagnostics: {0} skin samples classified ({1} outside all capsules, {2} inside a capsule but penetrated); regions: {3}; {4} frames ({5}..{6}); max {7:0.0000} m @ frame {8}; p95 {9:0.0000} m; worst frame by count {10} with {11} samples; CSV {12} ({13} rows); {14}",
+                total,
+                outsideTotal,
+                insideTotal,
+                string.Join(", ", regionText.ToArray()),
+                frameCount,
+                report.firstFrame,
+                report.lastFrame,
+                report.maxDepthM,
+                report.maxDepthFrame,
+                report.p95DepthM,
+                report.worstFrameByCount,
+                report.worstFrameByCountSamples,
+                report.sampleDataFile,
+                report.sampleDataRows,
+                report.note));
+            return report;
+        }
 
         private SequenceCollisionProfileReport BuildProfileReport()
         {
@@ -7287,6 +8344,7 @@ namespace UnityVisualCheck.Editor
                 colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}; joint, palm and pelvis proxies {6:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM, ColliderThicknessM),
                 jointProxies = _jointProxies.Count,
                 collisionProfile = BuildProfileReport(),
+                penetrationDiagnostics = BuildPenetrationDiagnosticsReport(),
                 jointProxyColliders = JointProxyCreatedCount(),
                 jointProxySpans = ProxySpanText(),
                 jointProxyRadiiM = ProxyRadiiText(),

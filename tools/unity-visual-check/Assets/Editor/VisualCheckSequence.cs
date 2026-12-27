@@ -55,6 +55,10 @@ namespace UnityVisualCheck.Editor
         public const float BorderMargin = 0.02f;
         public const float StripePitchTarget = 0.35f;
 
+        // T-001289: penetration diagnostics state (set once from the options before the clips).
+        private static bool PenetrationDiagnosticsOn;
+        private static HashSet<int> DiagnosticFrames = new HashSet<int>();
+
         /// <summary>Deepest dip of the skinned mesh below the ground plane (y = 0) a rendered sequence frame may show, metres.</summary>
         public const float MeshPenetrationLimit = 0.02f;
 
@@ -205,6 +209,54 @@ namespace UnityVisualCheck.Editor
             }
 
             SkirtCloth.DebugCloth = debugCloth;
+
+            // T-001289 penetration diagnostics: -vcPenetrationDiagnostics on enables the rig's
+            // skin-penetration spatial/temporal diagnostics (read-only), and -vcDiagnosticFrames
+            // lists clip frames rendered in addition to the -vcEvery stride with a diagnostic
+            // overlay image (penetration-<clip>-f<frame>.png).
+            var penetrationDiagnostics = false;
+            if (options.TryGetValue("-vcPenetrationDiagnostics", out var penetrationDiagnosticsOption))
+            {
+                if (string.Equals(penetrationDiagnosticsOption, "on", StringComparison.OrdinalIgnoreCase))
+                {
+                    penetrationDiagnostics = true;
+                }
+                else if (!string.Equals(penetrationDiagnosticsOption, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("unknown -vcPenetrationDiagnostics '" + penetrationDiagnosticsOption + "'; expected on or off");
+                    return 2;
+                }
+            }
+
+            if (penetrationDiagnostics && !skirtClothOn)
+            {
+                Console.WriteLine("-vcPenetrationDiagnostics on needs -vcSkirtCloth obi: the diagnostics classify the skirt-cloth rig's skin-penetration samples");
+                return 2;
+            }
+
+            SkirtCloth.PenetrationDiagnostics = penetrationDiagnostics;
+            SkirtCloth.OutputDirectory = penetrationDiagnostics ? outputDirectory : string.Empty;
+            PenetrationDiagnosticsOn = penetrationDiagnostics;
+            DiagnosticFrames = new HashSet<int>();
+            if (options.TryGetValue("-vcDiagnosticFrames", out var diagnosticFramesOption))
+            {
+                foreach (var token in diagnosticFramesOption.Split(','))
+                {
+                    var trimmed = token.Trim();
+                    if (trimmed.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var diagnosticFrame) || diagnosticFrame < 0)
+                    {
+                        Console.WriteLine("invalid -vcDiagnosticFrames '" + diagnosticFramesOption + "'; expected comma-separated frame indices >= 0");
+                        return 2;
+                    }
+
+                    DiagnosticFrames.Add(diagnosticFrame);
+                }
+            }
 
             // Collision-coverage sweep options (T-001283): the hips capsule radius, the pelvis
             // proxy and the torso capsule. Each defaults to the rig's compiled-in value; the
@@ -528,6 +580,7 @@ namespace UnityVisualCheck.Editor
                 + SkirtCloth.MaxDepenetration.ToString("0.###", CultureInfo.InvariantCulture) + " m/s, collision margin "
                 + SkirtCloth.CollisionMargin.ToString("0.###", CultureInfo.InvariantCulture) + " m");
             Console.WriteLine("cloth debug visualisation: " + (debugCloth ? "on" : "off"));
+            Console.WriteLine("penetration diagnostics: " + (penetrationDiagnostics ? "on" : "off"));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -984,6 +1037,8 @@ namespace UnityVisualCheck.Editor
 
                         simulation.Step(frame);
                         var debugThisFrame = false;
+                        var diagnosticRenderFrame = PenetrationDiagnosticsOn && DiagnosticFrames.Contains(frame);
+                        SkirtClothDebugFrame diagnosticFrame = null;
                         if (skirtRig != null)
                         {
                             skirtRig.Step(frame);
@@ -991,9 +1046,14 @@ namespace UnityVisualCheck.Editor
                             {
                                 debugThisFrame = skirtRig.OfferDebugFrame(frame);
                             }
+
+                            if (diagnosticRenderFrame)
+                            {
+                                diagnosticFrame = skirtRig.CaptureDiagnosticFrame(frame);
+                            }
                         }
 
-                        if (frame % every != 0)
+                        if (frame % every != 0 && !diagnosticRenderFrame)
                         {
                             continue;
                         }
@@ -1184,6 +1244,28 @@ namespace UnityVisualCheck.Editor
                                 debugReport.redPixels,
                                 debugReport.worstPenetrationM,
                                 debugReport.minClearanceM));
+                        }
+
+                        if (diagnosticFrame != null)
+                        {
+                            var diagnosticFile = ClothDebugOverlay.DrawDiagnostic(pixels, stage.Width, stage.Height, stage.Camera, diagnosticFrame, outputDirectory, expected.clipName, frame);
+                            Console.WriteLine(string.Format(
+                                CultureInfo.InvariantCulture,
+                                "{0}: penetration diagnostic frame {1} -> {2} ({3} skin markers, {4} clothing markers, worst skin {5:0.0000} m {6}, capsule {7} ({8:0.0000} m), outside all capsules {9}, influence count {10}, dominant weight {11:0.0000}, nearest joint {12} at {13:0.0000} m)",
+                                characterName,
+                                frame,
+                                diagnosticFile,
+                                diagnosticFrame.SkinMarkerPositions != null ? diagnosticFrame.SkinMarkerPositions.Length : 0,
+                                diagnosticFrame.ClothMarkerPositions != null ? diagnosticFrame.ClothMarkerPositions.Length : 0,
+                                diagnosticFrame.SkinWorstDepthM,
+                                diagnosticFrame.SkinWorstRegion ?? string.Empty,
+                                diagnosticFrame.SkinWorstCapsule ?? string.Empty,
+                                diagnosticFrame.SkinWorstCapsuleSignedDistanceM,
+                                diagnosticFrame.SkinMarkerOutsideAllCapsules != null ? System.Array.FindAll(diagnosticFrame.SkinMarkerOutsideAllCapsules, flag => flag).Length : 0,
+                                diagnosticFrame.SkinWorstInfluenceCount,
+                                diagnosticFrame.SkinWorstDominantWeight,
+                                diagnosticFrame.SkinWorstJoint ?? string.Empty,
+                                diagnosticFrame.SkinWorstJointDistanceM));
                         }
 
                         if (frame == 0)

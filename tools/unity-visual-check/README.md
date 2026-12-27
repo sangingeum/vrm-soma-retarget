@@ -141,7 +141,11 @@ in a build without Obi the option exits 2 with a message), `-vcClothContactPasse
 self-collision" below), `-vcDebugCloth on|off` (default off: needs `-vcSkirtCloth obi`; annotates
 the clip's worst mesh-surface penetration frame with the body capsule wireframes, cloth
 particles, pin points and red penetration markers to `<out>/debug-<clip>.png`; see "Cloth debug
-visualisation" below), `-vcHipsRadius <m>` (collision-coverage sweep: overrides the Hips capsule
+visualisation" below), `-vcPenetrationDiagnostics on|off` (default off: needs `-vcSkirtCloth obi`;
+read-only skin-penetration spatial and temporal diagnostics, per-frame report fields and a
+per-sample CSV, see "Skin penetration diagnostics" below), `-vcDiagnosticFrames a,b,c` (clip
+frames rendered in addition to the `-vcEvery` stride with the penetration diagnostic overlay
+`penetration-<clip>-f<frame>.png`; needs `-vcPenetrationDiagnostics on`), `-vcHipsRadius <m>` (collision-coverage sweep: overrides the Hips capsule
 radius, default 0.095 m), `-vcPelvisProxy default|off|p95|<m>` (collision-coverage sweep: the
 pelvis capsule between the Hips bone and the crotch; `p95` sizes it from the mesh-measured p95
 radial extent of the pelvis band, a number is a radius in metres, `off` disables it; default is
@@ -1024,11 +1028,13 @@ fields: `bodyMeshSkinSurface*` and `bodyMeshClothSurface*` - the whole-body fiel
 `…InsideLastFrame`, `…WorstDepthM`, `…WorstDepthFrame`, `…WorstDepthSample`, `…WorstDepthPinned`,
 `…WorstFreeDepthM`, `…WorstFreeFrame`, `…WorstFreeSample`, `…WorstPinnedDepthM`,
 `…WorstPinnedFrame`, `…WorstPinnedSample`, `…WorstWinding`, `…WorstWindingFrame`;
-`bodyMeshLayerMethod` (the classification in words); `bodyMeshSurfaceInsideBothLayersSamples` and
-`bodyMeshSurfaceInsideNeitherLayerSamples`; and each `bodyMeshSurfaceFrames` entry gains
+`bodyMeshLayerMethod` (the classification in words); `bodyMeshSurfaceInsideBothLayersSamples`,
+`bodyMeshSurfaceInsideNeitherLayerSamples` and `bodyMeshSurfaceLayerOnlySamples` (T-001289); and
+each `bodyMeshSurfaceFrames` entry gains
 `skinSamples`, `skinPinnedSamples`, `skinFreeSamples`, `skinMaxDepthM`, `skinWorstSample`,
 `skinWorstWinding`, `clothSamples`, `clothPinnedSamples`, `clothFreeSamples`, `clothMaxDepthM`,
-`clothWorstSample`, `clothWorstWinding`. A sample is inside a layer when that layer's own
+`clothWorstSample`, `clothWorstWinding`, plus the T-001289 per-frame accounting
+`skinClothBothSamples`, `skinClothNeitherSamples` and `layerOnlySamples`. A sample is inside a layer when that layer's own
 24-direction vote is above 0.5; the layer depth is the distance to the nearest triangle of the
 same layer; the layer winding is the exact generalised winding number of that layer alone at the
 layer's worst sample of the frame. The counts account as
@@ -1170,6 +1176,70 @@ has 46 markers with the deepest 1.45 cm inside the right hand (the hand on the l
 frame 284 has 17 markers with the deepest 3.7 cm inside the right hand (the clip's own
 forearm-through-thigh and vault-box squeeze). The overlay is opt-in and local (it needs the Obi
 rig); a clean checkout prints the exit-2 message.
+
+### Skin penetration diagnostics (`-vcPenetrationDiagnostics on`)
+
+`-vcPenetrationDiagnostics on` (default off; needs `-vcSkirtCloth obi` and exits 2 otherwise)
+is a read-only diagnostic layer on top of the skin-layer body-mesh metric (T-001289). It does
+not change a collider, the solver, the metric or any acceptance guard; with the default off the
+report's `penetrationDiagnostics` object reports `enabled: false` and nothing else changes.
+
+For every skirt-surface sample whose skin-layer 24-direction vote is above 0.5 (9,900 samples
+per frame) the rig records:
+
+- **anatomical region** of its nearest skin-layer triangle: the region of the humanoid bones
+  carrying the largest summed skin weight over the triangle's three vertices (weights on
+  non-humanoid bones count toward `other/unclassified`): `pelvis` (Hips), `abdomen` (Spine),
+  `chest` (Chest/UpperChest), `upper legs` (Left/RightUpperLeg), `lower legs`
+  (Left/RightLowerLeg), `arms` (shoulders, upper/lower arms, hands, fingers) and the explicit
+  `other/unclassified` bucket (neck, head, eyes, jaw, feet, toes, non-humanoid bones or no
+  weight). All seven rows are always reported.
+- **nearest existing capsule** among the eleven production capsules and the signed distance to
+  its surface (axis-segment distance minus the capsule radius, negative inside, the radius the
+  capsule proxy metric uses; the 2 mm solver contact thickness is not added). A sample whose
+  nearest signed distance is positive is `outside all capsules` (missing coverage); a sample
+  its nearest capsule surface contains is `inside a capsule but still penetrated` (solver /
+  contact-resolution failure).
+- **skinning evidence** of that nearest skin triangle: influence count (largest count of
+  non-zero bone-weight entries over its three vertices), dominant weight (largest single-bone
+  weight over its three vertices), and the distance from the sample to the nearest humanoid
+  joint (bone origin; finger joints included) with the joint's name.
+- **temporal records**: one `frames` row per frame with skin penetration (overall count,
+  pinned/free, max depth, p95 depth, > 1 cm, > 2 cm, coverage split, the per-frame
+  layer-accounting fields `wholeSamples`, `bothLayers`, `neitherLayer`, `layerOnly`, and the
+  per-region counts, max depth and p95 depth).
+
+Report fields under `skirtCloth.penetrationDiagnostics`: `enabled`, `note`, `method`,
+`regionRule`, `coverageRule`, `skinningRule`, `percentileRule` (p95 is the nearest-rank 95th
+percentile; median is the middle value), `regionOrder`, `sampleDataFile`, `sampleDataRows`,
+`skinInsideSamples`, `samplesClassified`, `samplesOutsideAllCapsules`,
+`samplesInsideCapsuleButPenetrated`, `framesWithSkinPenetration`, `firstFrame`, `lastFrame`,
+`maxDepthM`, `maxDepthFrame`, `p95DepthM`, `deeperThan1cm`, `deeperThan2cm`, `pinnedSamples`,
+`freeSamples`, `bothLayerSamples`, `neitherLayerSamples`, `layerOnlySamples`,
+`worstFrameByDepth`, `worstFrameByCount`, `worstFrameByCountSamples`, `regions[]` (region,
+samples, share, max / p95 depth, > 1 cm, > 2 cm, pinned / free, coverage split, blended share,
+dominant weight mean and below-half share, joint-distance median and within-3 cm share),
+`capsules[]` (capsule, samples, outside / inside, max / p95 depth, > 1 cm, mean signed
+distance), `frames[]` (`PenetrationDiagnosticFrame`: per-frame overall and per-region counts /
+max / p95, coverage split, the accounting fields, the worst sample's region, capsule, joint
+and skinning evidence) and `worstSamples[]` (the ten deepest samples with position and full
+classification).
+
+The rig also writes `penetration-samples-<character>.csv` into `-vcOut` when diagnostics are
+on: one row per skin-penetration sample with frame, sample index, pinned flag, region, nearest
+skin triangle, depth, world position, coverage flag, nearest capsule and signed distance,
+influence count, dominant weight, nearest joint and joint distance.
+
+`-vcDiagnosticFrames a,b,c` renders the listed clip frames in addition to the `-vcEvery`
+stride and writes a diagnostic overlay `penetration-<clip>-f<frame>.png` into `-vcOut`:
+capsules cyan (the worst skin sample's nearest capsule white), cloth particles, the body-mesh
+boundary edges of the skin layer (blue) and of the clothing layer (magenta), clothing
+penetration markers as magenta rings, skin-penetration markers as region-coloured filled
+discs with a white ring when the sample is outside all capsules, the worst skin sample's
+nearest skin triangle and marker in white, and text with the clip name, frame, counts and
+the region legend. The existing `-vcDebugCloth` overlay path is unchanged. The measured
+spatial and temporal results and the prioritised collision-geometry candidates are in
+[docs/validation/penetration-diagnostics.md](../../docs/validation/penetration-diagnostics.md).
 
 ### Collision coverage sweep and collision instrumentation (T-001283)
 

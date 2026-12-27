@@ -76,6 +76,12 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>The debug geometry of the frame <see cref="OfferDebugFrame"/> just accepted, in world space.</summary>
         SkirtClothDebugFrame DebugFrame { get; }
+
+        /// <summary>T-001289: the diagnostic debug geometry of the frame just stepped (skin and
+        /// clothing penetration markers separately, the worst skin sample's nearest skin triangle
+        /// and capsule, the body-mesh layer boundary edges) when -vcPenetrationDiagnostics is on;
+        /// null otherwise.</summary>
+        SkirtClothDebugFrame CaptureDiagnosticFrame(int frame);
     }
 
     /// <summary>
@@ -104,6 +110,34 @@ namespace UnityVisualCheck.Editor
         public Vector3[] BodyMarkerPositions;
         public float[] BodyMarkerDepths;
         public bool[] BodyMarkerPinned;
+
+        // T-001289 penetration diagnostics overlay data (null in a run without
+        // -vcPenetrationDiagnostics on, so the existing overlay path is unchanged):
+        // skin markers are the samples whose skin-layer vote is above 0.5 (region name and
+        // coverage cause per marker), clothing markers the samples whose clothing-layer vote
+        // is above 0.5, layer boundary segments are the body-mesh skin and clothing boundary
+        // edges in world space, and the worst skin sample fields describe the frame's deepest
+        // skin sample and its nearest skin triangle.
+        public Vector3[] SkinMarkerPositions;
+        public float[] SkinMarkerDepths;
+        public bool[] SkinMarkerPinned;
+        public string[] SkinMarkerRegions;
+        public bool[] SkinMarkerOutsideAllCapsules;
+        public Vector3[] ClothMarkerPositions;
+        public float[] ClothMarkerDepths;
+        public bool[] ClothMarkerPinned;
+        public Vector3[] SkinBoundarySegments;
+        public Vector3[] ClothBoundarySegments;
+        public Vector3[] SkinWorstTriangle;
+        public int SkinWorstSample = -1;
+        public float SkinWorstDepthM;
+        public string SkinWorstRegion;
+        public string SkinWorstCapsule;
+        public string SkinWorstJoint;
+        public float SkinWorstJointDistanceM;
+        public float SkinWorstCapsuleSignedDistanceM;
+        public int SkinWorstInfluenceCount;
+        public float SkinWorstDominantWeight;
     }
 
     /// <summary>
@@ -234,6 +268,18 @@ namespace UnityVisualCheck.Editor
         /// <summary>Primitive selection for the loaded profile (-vcCollisionProfilePrimitives):
         /// comma-separated primitive ids or region names (pelvis, torso, ...) or "all".</summary>
         public static string CollisionProfileSelection = string.Empty;
+
+        /// <summary>Skin-penetration spatial and temporal diagnostics (-vcPenetrationDiagnostics on|off,
+        /// off by default, T-001289): classifies every skin-layer penetration sample by anatomical
+        /// region, nearest existing capsule and coverage cause, skinning evidence and frame, and
+        /// writes the per-frame report plus a per-sample CSV into the output directory. Read-only:
+        /// it never changes a collider, the solver or the metric. False leaves the rig and the report
+        /// path untouched.</summary>
+        public static bool PenetrationDiagnostics = false;
+
+        /// <summary>Absolute output directory for the penetration diagnostics artefacts, set by the
+        /// sequence renderer from -vcOut when -vcPenetrationDiagnostics is on.</summary>
+        public static string OutputDirectory = string.Empty;
     }
 
     /// <summary>
@@ -780,6 +826,7 @@ namespace UnityVisualCheck.Editor
         public int armSweepFirstCrossingFrame;
         public string armSweepFirstCrossingCollider;
         public SequenceCollisionProfileReport collisionProfile;
+        public SequencePenetrationDiagnosticsReport penetrationDiagnostics;
 
         [Serializable]
         public class MeshSurfaceArmFrame
@@ -820,6 +867,163 @@ namespace UnityVisualCheck.Editor
             public float minEffectiveGapM;
             public string minEffectiveGapPair;
         }
+    }
+
+    /// <summary>
+    /// T-001289: spatial and temporal diagnostics of the skin-layer penetration under the
+    /// production collision configuration (the eleven capsules, no collision profile). Every
+    /// skirt-surface sample whose skin-layer vote is above 0.5 is classified by the anatomical
+    /// region of its nearest skin triangle, by its nearest existing capsule and coverage cause
+    /// (outside all capsules = missing coverage; inside a capsule but still penetrated = solver /
+    /// contact-resolution failure), and by the skinning evidence of that triangle. Written only
+    /// when -vcPenetrationDiagnostics is on; the default run reports enabled false.
+    /// </summary>
+    [Serializable]
+    public class SequencePenetrationDiagnosticsReport
+    {
+        public bool enabled;
+        public string note;
+        public string method;
+        public string regionRule;
+        public string coverageRule;
+        public string skinningRule;
+        public string percentileRule;
+        public string regionOrder;
+        public string sampleDataFile;
+        public long sampleDataRows;
+        public long skinInsideSamples;
+        public long samplesClassified;
+        public long samplesOutsideAllCapsules;
+        public long samplesInsideCapsuleButPenetrated;
+        public int framesWithSkinPenetration;
+        public int firstFrame;
+        public int lastFrame;
+        public float maxDepthM;
+        public int maxDepthFrame;
+        public float p95DepthM;
+        public int deeperThan1cm;
+        public int deeperThan2cm;
+        public int pinnedSamples;
+        public int freeSamples;
+        public int bothLayerSamples;
+        public int neitherLayerSamples;
+        public int layerOnlySamples;
+        public int worstFrameByDepth;
+        public int worstFrameByCount;
+        public int worstFrameByCountSamples;
+        public PenetrationRegionReport[] regions;
+        public PenetrationCapsuleReport[] capsules;
+        public PenetrationDiagnosticFrame[] frames;
+        public PenetrationWorstSampleReport[] worstSamples;
+    }
+
+    /// <summary>One anatomical region's skin-penetration totals (T-001289); all seven regions are always present, including the explicit other/unclassified bucket.</summary>
+    [Serializable]
+    public class PenetrationRegionReport
+    {
+        public string region;
+        public int samples;
+        public float shareOfSkinPenetration;
+        public float maxDepthM;
+        public float p95DepthM;
+        public int deeperThan1cm;
+        public int deeperThan2cm;
+        public int pinnedSamples;
+        public int freeSamples;
+        public int outsideAllCapsules;
+        public int insideCapsule;
+        public float blendedShare;
+        public float dominantWeightMean;
+        public float dominantWeightBelowHalfShare;
+        public float jointDistanceMedianM;
+        public float jointDistanceWithin3cmShare;
+    }
+
+    /// <summary>One existing capsule's share of the skin-penetration samples whose nearest capsule it is (T-001289).</summary>
+    [Serializable]
+    public class PenetrationCapsuleReport
+    {
+        public string capsule;
+        public int samples;
+        public int outsideSamples;
+        public int insideSamples;
+        public float maxDepthM;
+        public float p95DepthM;
+        public int deeperThan1cm;
+        public float meanSignedDistanceToSurfaceM;
+    }
+
+    /// <summary>One frame's skin-penetration distribution by region and coverage cause (T-001289).</summary>
+    [Serializable]
+    public class PenetrationDiagnosticFrame
+    {
+        public int frame;
+        public int samples;
+        public int pinnedSamples;
+        public int freeSamples;
+        public float maxDepthM;
+        public float p95DepthM;
+        public int deeperThan1cm;
+        public int deeperThan2cm;
+        public int outsideAllCapsules;
+        public int insideCapsule;
+        public int wholeSamples;
+        public int bothLayers;
+        public int neitherLayer;
+        public int layerOnly;
+        public int clothSamples;
+        public int pelvisSamples;
+        public float pelvisMaxDepthM;
+        public float pelvisP95DepthM;
+        public int abdomenSamples;
+        public float abdomenMaxDepthM;
+        public float abdomenP95DepthM;
+        public int chestSamples;
+        public float chestMaxDepthM;
+        public float chestP95DepthM;
+        public int upperLegSamples;
+        public float upperLegsMaxDepthM;
+        public float upperLegsP95DepthM;
+        public int lowerLegSamples;
+        public float lowerLegsMaxDepthM;
+        public float lowerLegsP95DepthM;
+        public int armSamples;
+        public float armsMaxDepthM;
+        public float armsP95DepthM;
+        public int otherSamples;
+        public float otherMaxDepthM;
+        public float otherP95DepthM;
+        public int worstSample;
+        public string worstRegion;
+        public string worstCapsule;
+        public float worstCapsuleSignedDistanceM;
+        public bool worstOutsideAllCapsules;
+        public string worstJoint;
+        public float worstJointDistanceM;
+        public int worstInfluenceCount;
+        public float worstDominantWeight;
+    }
+
+    /// <summary>One of the deepest skin-penetration samples of a clip (T-001289).</summary>
+    [Serializable]
+    public class PenetrationWorstSampleReport
+    {
+        public int frame;
+        public int sample;
+        public bool pinned;
+        public string region;
+        public float depthM;
+        public int skinTriangle;
+        public string nearestCapsule;
+        public float nearestCapsuleSignedDistanceM;
+        public bool outsideAllCapsules;
+        public int influenceCount;
+        public float dominantWeight;
+        public string nearestJoint;
+        public float nearestJointDistanceM;
+        public float x;
+        public float y;
+        public float z;
     }
 
     /// <summary>
