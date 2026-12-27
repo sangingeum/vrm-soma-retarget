@@ -106,6 +106,20 @@ namespace UnityVisualCheck.Editor
         public bool[] BodyMarkerPinned;
     }
 
+    /// <summary>
+    /// Which body capsules the pinned waistband particles are filtered out of (T-001284,
+    /// <c>-vcPinCollisionFilter</c>): the pinned particles carry their own Obi collision category
+    /// and the named colliders' masks drop it, so those colliders generate no contacts with the
+    /// pin ring. <see cref="Off"/> keeps the compiled-in behaviour (no filter).
+    /// </summary>
+    public enum PinCollisionFilter
+    {
+        Off = 0,
+        Hips = 1,
+        HipsThighs = 2,
+        All = 3,
+    }
+
     /// <summary>Skirt cloth option values and the factory the local Obi rig registers.</summary>
     public static class SkirtCloth
     {
@@ -168,6 +182,18 @@ namespace UnityVisualCheck.Editor
         /// NaN keeps the rig's default, 0 disables the capsule, a positive value is the radius of
         /// the Spine -> Chest capsule.</summary>
         public static float TorsoProxyRadius = float.NaN;
+
+        /// <summary>Waistband pin compliance override for the T-001284 sweep (-vcWaistbandPinCompliance),
+        /// metres/newton: NaN keeps the rig's compiled-in value (2.0). The pin constraints are the
+        /// dynamic ObiPinConstraintsBatch the rig adds on the Hips bone; a larger compliance is a
+        /// softer hold (the ring yields further to a collision before the pin pulls it back).</summary>
+        public static float WaistbandPinComplianceOverride = float.NaN;
+
+        /// <summary>Pin collision filter for the T-001284 sweep (-vcPinCollisionFilter): which body
+        /// capsules skip contacts with the pinned waistband particles. The pinned particles get
+        /// their own Obi collision category and the named colliders' masks drop it; Off keeps the
+        /// compiled-in behaviour (no filter, every pinned particle collides with every capsule).</summary>
+        public static PinCollisionFilter PinCollisionFilterMode = PinCollisionFilter.Off;
     }
 
     /// <summary>
@@ -362,6 +388,37 @@ namespace UnityVisualCheck.Editor
         public float waistbandMaxDisplacementM;
         public float waistbandMeanDisplacementM;
         public long waistbandDisplacementSamples;
+
+        // Pin collision filter (T-001284): the pinned particles' Obi collision category and mask,
+        // and the body capsules whose masks exclude that category (pinned collisions skipped -
+        // those colliders generate no contacts with the pin ring).
+        public string pinCollisionFilter;
+        public int pinCollisionCategory;
+        public string pinCollisionMask;
+        public string pinnedCollisionsSkipped;
+
+        // Skin-relative pin offset (T-001284): per pinned particle and frame, the distance between
+        // the pin target (the rest ring carried rigidly by the Hips bone) and the posed skinned
+        // (rigid) skirt position of the same particle - the rest ring's offset from the posed
+        // skinned waist. Measured, not changed: the pin target still holds the rest offset.
+        public float pinSkinOffsetMaxM;
+        public int pinSkinOffsetWorstFrame;
+        public int pinSkinOffsetWorstParticle;
+        public float pinSkinOffsetMeanM;
+        public long pinSkinOffsetSamples;
+
+        // The rest ring (pin target) against the posed skinned body waist: the body-mesh inside
+        // vote and nearest-triangle distance at the 212 pin target positions, every frame (the
+        // same tests the skirt surface samples use). inside samples = pin target samples inside
+        // the body mesh (in the waist skin), worst depth = their depth in the skin.
+        public long pinRingToBodySamples;
+        public long pinRingToBodyInsideSamples;
+        public float pinRingToBodyWorstInsideDepthM;
+        public int pinRingToBodyWorstInsideFrame;
+        public int pinRingToBodyWorstInsideParticle;
+        public float pinRingToBodyMeanDistanceM;
+        public float pinRingToBodyMaxDistanceM;
+        public int pinRingToBodyMaxDistanceFrame;
 
         // Limb mesh extents at rest (dominant-weight vertices, radial distance to the bone
         // segment) and the waistband ring radius around the hips capsule axis.

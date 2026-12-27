@@ -527,7 +527,30 @@ simplex counts, `maxDepenetration`, `collisionMargin`, `colliderCCD`, `particleC
 `surfaceCollisionIterations`, `surfaceCollisionTolerance`, constraint-group orders and
 iterations); the values are unchanged. The sweep matrix is in
 [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Collision coverage
-sweep and collision instrumentation (T-001283)". Experiments 2-6 remain open.
+sweep and collision instrumentation (T-001283)". Experiments 3-6 remain open.
+
+**Status (T-001284).** Experiment 2 was swept on humanis-default (`-vcEvery 1000`): waistband pin
+compliance 1.0 / 4.0 / 8.0 (against 2.0) and a pin collision category/mask
+(`-vcPinCollisionFilter off|hips|hips-thighs|all`: the pinned particles move to category 2, mask
+0xffff, and the named colliders' mask drops that category, 0xffff -> 0xfffb). No change was
+accepted. Compliance 1.0 raises `walk` worst pinned depth 0.0056 -> 0.0249 m and its proxy deeper
+than 1 cm 0 -> 23, `parkour` body-mesh 56,595 -> 61,408 and proxy > 1 cm 555 -> 771, and drops
+the `pose_puppet` drape lap to 34.26 % (bar 35 %). Compliance 4.0 and 8.0 let the skirt below
+the ring sink into the skin (`walk` body-mesh 1,894 / 26,490, `pose_puppet` 474,889 / 532,570)
+and drift the waistband up to 0.580 / 1.249 m. Filter `hips` cuts `pose_puppet` (449,968 ->
+444,412, lap 37.38 %) but raises the `parkour` proxy > 1 cm 555 -> 2,662, the collider-overlap
+pinned samples 236 -> 1,002 and the arm-end longest run 29 -> 42 frames; `hips-thighs` and `all`
+raise the proxy > 1 cm to 48,173 / 30,865 on parkour and `pose_puppet` and to 50,726 / 34,583.
+The pin stays at linear compliance 2.000 with the unfiltered masks. The rest ring against the
+posed skinned skirt waistband (the skin-relative pin offset): `arms_crossing` 0.000001 m;
+`walk` max 0.060 m / mean 0.011 m; `parkour` 0.294 / 0.027 m; `pose_puppet` 0.285 / 0.049 m -
+the skirt's front and back chains hang from the upper-leg bones, so the skinned waistband follows
+the legs while the Hips-rigid pin target does not. Ring against the posed body mesh: `walk` 287
+of 19,292 samples inside (worst 0.0080 m), `parkour` 8,808 of 87,132 (0.0588 m), `pose_puppet`
+9,333 of 48,548 (0.0574 m). A skin-relative pin target would move the pin by those amounts; it
+is measured here and not changed. The pin sweep matrix is in
+[docs/validation/unity-visual.md](../validation/unity-visual.md), section "Waistband pin sweep:
+compliance, pin collision filter and skin-relative pin offset (T-001284)".
 
 1. **Pelvis and torso coverage (highest priority: largest measured real penetration).**
    *What to change:* sweep the hips capsule radius (0.095 → 0.11 / 0.12 / 0.13 m) and test a

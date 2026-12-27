@@ -1507,3 +1507,143 @@ report now carries the new fields (`surfaceCollisions` false, `simplexCount` 1,8
 0 edge / 0 triangle, `maxDepenetration` 10, `collisionMargin` 0.02, `colliderCCD` 1,
 `particleCCD` 0, `surfaceCollisionIterations` 8, `surfaceCollisionTolerance` 0.005, and the
 constraint-group fields listed above).
+
+
+## Waistband pin sweep: compliance, pin collision filter and skin-relative pin offset (T-001284)
+
+Experiment 2 of the research notes ([`obi-collision-architecture.md`](../research/obi-collision-architecture.md)
+§2.4 and §4) was swept on humanis-default: `-vcCharacter humanis-default -vcEvery 1000
+-vcSkirtCloth obi -vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`, no debug
+overlay, log and report per configuration under `artifacts/unity-visual-t1284/sweep/`. Two sweep
+options were added, each defaulting to the rig's compiled-in value (`ObiSkirtClothRig.cs`):
+`-vcWaistbandPinCompliance <m>` (override the linear compliance of the 212 dynamic waistband pin
+constraints, compiled-in 2.000, rotational compliance off) and `-vcPinCollisionFilter
+off|hips|hips-thighs|all` (the pinned waistband particles move to their own Obi collision
+category, category 2 with mask 0xffff, and the named body capsules lose that category from their
+mask, 0xffff -> 0xfffb with category 0, so they generate no contacts with the pin ring; `hips` =
+the Hips capsule, `hips-thighs` = Hips and both upper-leg capsules, `all` = all eleven body
+capsules; `off` keeps the compiled-in behaviour).
+
+The sweep matrix (coarse runs; body = actual body-mesh inside samples, pinned = the pinned share
+of them, proxy = mesh-surface samples inside a body capsule):
+
+| Config | walk body (free / pinned) | walk worst pinned | walk proxy / > 1 cm | waistband max / mean displacement | stretch | solve ms |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| baseline (2.0, no filter) | 734 (0 / 734) | 0.0056 m @ 7 | 245 / 0 | 0.201 / 0.070 m | 1.57 | 37.5 |
+| compliance 1.0 | 691 (33 / 658) | 0.0249 m @ 34 | 112 / 23 | 0.124 / 0.040 m | 1.70 | 37.1 |
+| compliance 4.0 | 1,894 (1,853 / 41) | 0.0038 m @ 6 | 880 / 229 | 0.302 / 0.136 m | 1.45 | 39.5 |
+| compliance 8.0 | 26,490 (22,779 / 3,711) | 0.0237 m @ 51 | 51 / 0 | 0.447 / 0.268 m | 1.32 | 40.6 |
+| filter hips | 731 (0 / 731) | 0.0058 m @ 32 | 235 / 1 | 0.201 / 0.070 m | 1.57 | 36.8 |
+| filter hips-thighs | 736 (0 / 736) | 0.0060 m @ 32 | 273 / 32 | 0.201 / 0.070 m | 1.57 | 36.6 |
+| filter all | 1,058 (0 / 1,058) | 0.0089 m @ 34 | 2,191 / 778 | 0.197 / 0.068 m | 1.56 | 36.7 |
+
+| Config | parkour body (free / pinned) | parkour worst pinned | parkour proxy / > 1 cm (collider-overlap pinned) | waistband max / mean displacement | stretch | solve ms | arm-end longest run |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| baseline (2.0, no filter) | 56,595 (30,519 / 26,076) | 0.0625 m @ 313 | 1,906 / 555 (236) | 0.388 / 0.091 m | 14.17 | 38.9 | 29 |
+| compliance 1.0 | 61,408 (32,155 / 29,253) | 0.0707 m @ 321 | 2,450 / 771 (242) | 0.312 / 0.065 m | 13.75 | 38.6 | 22 |
+| compliance 4.0 | 44,573 (28,435 / 16,138) | 0.0453 m @ 204 | 3,647 / 891 (189) | 0.580 / 0.162 m | 17.02 | 40.5 | 25 |
+| compliance 8.0 | 94,961 (71,509 / 23,452) | 0.0381 m @ 227 | 8,265 / 4,725 (387) | 1.249 / 0.345 m | 11.93 | 40.8 | 0 |
+| filter hips | 54,673 (28,417 / 26,256) | 0.0696 m @ 312 | 5,691 / 2,662 (1,002) | 0.364 / 0.091 m | 14.33 | 38.8 | 42 |
+| filter hips-thighs | 93,135 (42,976 / 50,159) | 0.0698 m @ 312 | 77,205 / 48,173 (15,055) | 0.422 / 0.090 m | 14.34 | 38.5 | 43 |
+| filter all | 88,044 (33,407 / 54,637) | 0.0722 m @ 320 | 87,537 / 50,726 (18,539) | 0.387 / 0.089 m | 14.43 | 38.0 | 52 |
+
+| Config | pose_puppet body (free / pinned) | pose_puppet worst pinned | pose_puppet proxy / > 1 cm | drape lap / floor | waistband max / mean displacement | stretch | solve ms |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| baseline (2.0, no filter) | 449,968 (365,951 / 84,017) | 0.0385 m @ 45 | 0 / 0 | 37.19 / 59.67 % | 0.218 / 0.051 m | 7.63 | 47.6 |
+| compliance 1.0 | 424,712 (341,610 / 83,102) | 0.0360 m @ 114 | 0 / 0 | 34.26 / 58.79 % | 0.222 / 0.046 m | 3.63 | 46.6 |
+| compliance 4.0 | 474,889 (387,467 / 87,422) | 0.0468 m @ 115 | 3 / 0 | 35.71 / 61.52 % | 0.299 / 0.066 m | 3.40 | 48.1 |
+| compliance 8.0 | 532,570 (412,267 / 120,303) | 0.0504 m @ 116 | 0 / 0 | 35.23 / 63.40 % | 0.418 / 0.093 m | 3.90 | 48.9 |
+| filter hips | 444,412 (361,241 / 83,171) | 0.0384 m @ 45 | 296 / 0 | 37.38 / 59.69 % | 0.216 / 0.051 m | 6.54 | 46.9 |
+| filter hips-thighs | 439,964 (348,921 / 91,043) | 0.0396 m @ 43 | 55,066 / 30,865 | 35.55 / 59.97 % | 0.217 / 0.053 m | 3.47 | 46.5 |
+| filter all | 434,798 (345,909 / 88,889) | 0.0370 m @ 114 | 65,609 / 34,583 | 36.05 / 60.26 % | 0.217 / 0.053 m | 3.40 | 45.9 |
+
+**Decision: no change accepted; the pin stays at linear compliance 2.000 with no collision
+filter.** Every candidate fails at least one stated guard:
+
+- **Compliance 1.0 (stiffer)** holds the ring closer to its target (waistband max displacement
+  0.201 -> 0.124 m on walk) and lowers `pose_puppet` (449,968 -> 424,712; pinned 84,017 ->
+  83,102; worst pinned 0.0385 -> 0.0360 m), but `walk` worst pinned depth rises 0.0056 ->
+  0.0249 m and its proxy deeper than 1 cm goes 0 -> 23 (guard: 0); `parkour` body-mesh rises
+  56,595 -> 61,408 (pinned 26,076 -> 29,253), worst pinned 0.0625 -> 0.0707 m, proxy > 1 cm
+  555 -> 771; and the `pose_puppet` drape lap drops to 34.26 % (below the 35 % bar, baseline
+  37.19 %).
+- **Compliance 4.0** lets the skirt below the ring sink into the body skin: `walk` body-mesh
+  734 -> 1,894 (free 0 -> 1,853), proxy > 1 cm 0 -> 229; `parkour` proxy > 1 cm 555 -> 891,
+  waistband drift 0.388 -> 0.580 m, stretch 14.17 -> 17.02; `pose_puppet` body-mesh 449,968 ->
+  474,889, worst pinned 0.0385 -> 0.0468 m.
+- **Compliance 8.0** is too soft to hold the ring: `walk` body-mesh 26,490 (pinned 3,711),
+  `parkour` 94,961, `pose_puppet` 532,570, waistband drift up to 1.249 m on parkour.
+- **Filter hips** improves `pose_puppet` (body 449,968 -> 444,412, pinned 84,017 -> 83,171,
+  drape lap 37.38 %, floor 59.69 %) and lowers `parkour` body-mesh (54,673), but `parkour` proxy
+  deeper than 1 cm goes 555 -> 2,662, collider-overlap pinned samples 236 -> 1,002, worst
+  pinned 0.0625 -> 0.0696 m, arm-end longest run 29 -> 42 frames, and `walk` proxy > 1 cm
+  0 -> 1: without the contact the ring sits inside the Hips capsule and drags the cloth beside
+  it inside the capsule surface.
+- **Filter hips-thighs**: `walk` proxy > 1 cm 0 -> 32; `parkour` body-mesh 56,595 -> 93,135
+  (pinned 26,076 -> 50,159), proxy > 1 cm 555 -> 48,173; `pose_puppet` proxy > 1 cm 0 -> 30,865.
+- **Filter all**: `walk` proxy > 1 cm 0 -> 778; `parkour` 555 -> 50,726; `pose_puppet`
+  0 -> 34,583.
+
+The decision keeps the compiled-in pin and the unfiltered collision masks, so every physics
+number stays at the T-001277 baseline (`walk` 734, `moving_chair` 8,663, `parkour` 56,595,
+`pose_puppet` 449,968 body-mesh samples; drape lap 37.19 % / floor 59.67 %; arm-end runs
+19 / 29 frames; failures 0 / 2 / 15 / 3).
+
+**Skin-relative pin offset (measured; the pin target is unchanged).** The pin target ring against
+the posed skinned skirt waistband: `arms_crossing` max 0.000001 m (no leg motion, so the
+skinning puts the ring exactly on the skinned waistband); `walk` max 0.060 m, mean 0.011 m;
+`parkour` max 0.294 m, mean 0.027 m; `pose_puppet` max 0.285 m, mean 0.049 m. The offset exists
+because the skirt's front and back chains hang from the upper-leg bones: the skinned waistband
+follows the legs while the pin target stays rigid on the Hips bone. Against the posed body mesh
+(the rest ring against the waist skin, the same inside vote and nearest-triangle distance the
+surface samples use): `walk` 287 of 19,292 ring samples inside the body (worst 0.0080 m @ 89),
+`parkour` 8,808 of 87,132 (worst 0.0588 m @ 303), `pose_puppet` 9,333 of 48,548 (worst
+0.0574 m @ 181). A skin-relative pin target (pinning the ring to the posed skinned waistband
+instead of the Hips-rigid rest offset) would move the pin by these amounts; it needs its own
+sweep and is not changed in this round.
+
+**Instrumentation added (read only, values unchanged).** Every skirt-cloth report now carries
+`pinCollisionFilter`, `pinCollisionCategory`, `pinCollisionMask`, `pinnedCollisionsSkipped`
+(the colliders whose mask excludes the pinned category), `pinSkinOffsetMaxM`,
+`pinSkinOffsetMeanM`, `pinSkinOffsetWorstFrame`, `pinSkinOffsetWorstParticle`,
+`pinSkinOffsetSamples`, and `pinRingToBodySamples`, `pinRingToBodyInsideSamples`,
+`pinRingToBodyWorstInsideDepthM`, `pinRingToBodyWorstInsideFrame`,
+`pinRingToBodyWorstInsideParticle`, `pinRingToBodyMeanDistanceM`, `pinRingToBodyMaxDistanceM`,
+`pinRingToBodyMaxDistanceFrame`; the rig prints a `SKIRT-CLOTH pin sweep:` line and a
+`SKIRT-CLOTH pin rest ring vs posed skinned waist:` line per report. The instrumentation-only
+baseline reproduces the T-001277 numbers exactly (the `sanity_base` coarse `arms_crossing` run:
+198 body-mesh / 0.00495 m @ 55 / waistband 0.169 / 0.066 m / stretch 1.52 / contact run 9
+frames).
+
+**Refresh of the eight clips (no pin change).** The eight clips were re-rendered with the
+unchanged rig and the new report fields (`-vcSkirtCloth obi -vcSpringGravity 0.3
+-job-worker-count 1`, the D-4 cameras, the seated scenarios with `-vcDistance 5.8
+-vcClothContactPasses 2`, `-vcDebugCloth on`, `-vcClothSelfCollisions off`), and the seven
+committed reports (`motionbricks-{moving-chair,parkour,pose-puppet}.sequence-report.json` and
+`scenario-*.sequence-report.json`) were refreshed (`debug-walk.png` is the walk run's
+`debug-soma_walk_demo.png`). Every field the T-001283 report already had reproduces it exactly
+(0 value diffs across the seven reports, solve timings excepted): `walk` 734 body-mesh /
+0.0056 m @ 7 / proxy 245 / 0 deeper than 1 cm, failures 0; `moving_chair` 8,663 / 0.035 m @ 265 /
+> 1 cm 2,552 / proxy 1,045 / 52, failures 2, arm-end longest run 19 frames; `parkour` 56,595 /
+0.063 m @ 312 (winding 1.89) / > 1 cm 24,693 / > 2 cm 5,164 / proxy 1,906 / 555, failures 15,
+arm-end longest run 29 frames; `pose_puppet` 449,968 (84,017 pinned / 365,951 free) / 0.046 m
+@ 110 winding 1.70 / > 1 cm 221,802 / > 2 cm 43,716 / proxy 0 / drape lap 37.19 % and floor
+59.67 %, failures 3; `arms_crossing` 198, `hand_on_thigh` 172, `sit_on_floor` 1,377,
+`stand_up` 1,972, failures 0. All eight debug images are byte-identical to the committed files
+(MD5). The refreshed solve means are 37.4 / 41.2 / 39.3 / 47.3 ms per frame on walk /
+moving_chair / parkour / pose_puppet and 35.1 / 36.0 / 41.6 / 41.6 on the four scenarios, all
+below the 50 ms bar; the contact runs are 9 / 9 / 5 / 5 frames on arms_crossing / hand_on_thigh /
+sit_on_floor / stand_up. Every report carries the new pin fields (`pinCollisionFilter` `off`,
+`pinCollisionCategory` -1, `pinCollisionMask` `none`, `pinnedCollisionsSkipped` `none`) and the
+per-clip skin-relative pin offset:
+
+| Clip | pinSkinOffset max / mean | pin ring inside the body mesh (of samples) | worst inside depth |
+| --- | ---: | ---: | --- |
+| walk | 0.060 / 0.011 m | 287 / 19,292 | 0.0080 m @ 89 |
+| moving_chair | 0.259 / 0.041 m | 9,116 / 59,360 | 0.0577 m @ 107 |
+| parkour | 0.294 / 0.027 m | 8,808 / 87,132 | 0.0588 m @ 303 |
+| pose_puppet | 0.285 / 0.049 m | 9,333 / 48,548 | 0.0574 m @ 181 |
+| arms_crossing | 0.000001 / 0.000001 m | 1,299 / 12,932 | 0.0114 m @ 12 |
+| hand_on_thigh | 0.003 / 0.001 m | 604 / 12,932 | 0.0118 m @ 29 |
+| sit_on_floor | 0.251 / 0.055 m | 2,419 / 12,932 | 0.0579 m @ 40 |
+| stand_up | 0.251 / 0.055 m | 2,410 / 12,932 | 0.0579 m @ 20 |

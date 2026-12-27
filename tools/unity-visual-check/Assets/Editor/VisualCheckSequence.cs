@@ -280,6 +280,50 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
+            // Waistband pin sweep options (T-001284): the pin compliance and the pinned
+            // particles' collision filter. Both default to the rig's compiled-in values.
+            SkirtCloth.WaistbandPinComplianceOverride = float.NaN;
+            if (options.TryGetValue("-vcWaistbandPinCompliance", out var pinComplianceOption))
+            {
+                if (!float.TryParse(pinComplianceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var pinCompliance)
+                    || float.IsNaN(pinCompliance)
+                    || float.IsInfinity(pinCompliance)
+                    || pinCompliance < 0f)
+                {
+                    Console.WriteLine("invalid -vcWaistbandPinCompliance '" + pinComplianceOption + "'; expected a compliance >= 0");
+                    return 2;
+                }
+
+                SkirtCloth.WaistbandPinComplianceOverride = pinCompliance;
+            }
+
+            SkirtCloth.PinCollisionFilterMode = PinCollisionFilter.Off;
+            if (options.TryGetValue("-vcPinCollisionFilter", out var pinFilterOption))
+            {
+                var trimmedPinFilter = pinFilterOption.Trim().ToLowerInvariant();
+                if (trimmedPinFilter == "off")
+                {
+                    SkirtCloth.PinCollisionFilterMode = PinCollisionFilter.Off;
+                }
+                else if (trimmedPinFilter == "hips")
+                {
+                    SkirtCloth.PinCollisionFilterMode = PinCollisionFilter.Hips;
+                }
+                else if (trimmedPinFilter == "hips-thighs")
+                {
+                    SkirtCloth.PinCollisionFilterMode = PinCollisionFilter.HipsThighs;
+                }
+                else if (trimmedPinFilter == "all")
+                {
+                    SkirtCloth.PinCollisionFilterMode = PinCollisionFilter.All;
+                }
+                else
+                {
+                    Console.WriteLine("unknown -vcPinCollisionFilter '" + pinFilterOption + "'; expected off, hips, hips-thighs or all");
+                    return 2;
+                }
+            }
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;

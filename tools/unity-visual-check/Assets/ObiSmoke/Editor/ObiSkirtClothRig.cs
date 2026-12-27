@@ -425,6 +425,24 @@ namespace UnityVisualCheck.Editor
         private readonly int[] _pinParticles;
         private readonly bool[] _isPinned;
         private readonly Vector3[] _pinOffsets;
+        private readonly int[] _pinIndex;
+        private const int PinCollisionCategory = 2;
+        private string _pinnedCollisionsSkipped = "none";
+        private int _pinCollisionCategory = -1;
+        private string _pinCollisionMask = "none";
+        private float _pinSkinOffsetMax;
+        private int _pinSkinOffsetWorstFrame = -1;
+        private int _pinSkinOffsetWorstParticle = -1;
+        private double _pinSkinOffsetSum;
+        private long _pinSkinOffsetSamples;
+        private long _pinRingToBodySamples;
+        private long _pinRingToBodyInsideSamples;
+        private float _pinRingToBodyWorstInsideDepth;
+        private int _pinRingToBodyWorstInsideFrame = -1;
+        private int _pinRingToBodyWorstInsideParticle = -1;
+        private double _pinRingToBodyDistanceSum;
+        private float _pinRingToBodyMaxDistance;
+        private int _pinRingToBodyMaxDistanceFrame = -1;
         private GameObject _pinTargetGo;
         private ObiCollider _pinTargetCollider;
         private ObiPinConstraintsBatch _pinBatch;
@@ -1205,9 +1223,16 @@ namespace UnityVisualCheck.Editor
 
             _pinParticles = pinned.ToArray();
             _isPinned = new bool[_particleCount];
+            _pinIndex = new int[_particleCount];
+            for (var i = 0; i < _particleCount; i++)
+            {
+                _pinIndex[i] = -1;
+            }
+
             for (var k = 0; k < _pinParticles.Length; k++)
             {
                 _isPinned[_pinParticles[k]] = true;
+                _pinIndex[_pinParticles[k]] = k;
             }
 
             _pinOffsets = new Vector3[_pinParticles.Length];
@@ -1236,6 +1261,7 @@ namespace UnityVisualCheck.Editor
             AddHandCollider("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandCollider("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
             AddTorsoCollider(humanoid);
+            ApplyPinCollisionFilter();
             _baseColliderCount = _colliders.Count;
             AddJointProxies(humanoid);
             _overlapsByCollider = new int[_colliders.Count];
@@ -1370,6 +1396,100 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>Hips capsule radius: the sweep override (-vcHipsRadius) when set, else HipsRadiusM.</summary>
         private float HipsColliderRadius => SkirtCloth.HipsRadiusOverride > 0f ? SkirtCloth.HipsRadiusOverride : HipsRadiusM;
+
+        /// <summary>Linear pin compliance: the sweep override (-vcWaistbandPinCompliance) when set, else WaistbandPinCompliance.</summary>
+        private static float PinCompliance => float.IsNaN(SkirtCloth.WaistbandPinComplianceOverride) ? WaistbandPinCompliance : SkirtCloth.WaistbandPinComplianceOverride;
+
+        /// <summary>The name of a PinCollisionFilter mode, as the report and the log print it.</summary>
+        private static string PinCollisionFilterText(PinCollisionFilter mode)
+        {
+            switch (mode)
+            {
+                case PinCollisionFilter.Hips: return "hips";
+                case PinCollisionFilter.HipsThighs: return "hips-thighs";
+                case PinCollisionFilter.All: return "all";
+                default: return "off";
+            }
+        }
+
+        /// <summary>True when the pin collision filter mode excludes the collider named from contacts with the pinned waistband particles.</summary>
+        private static bool PinCollisionFilterApplies(PinCollisionFilter mode, string name)
+        {
+            if (mode == PinCollisionFilter.Off)
+            {
+                return false;
+            }
+
+            if (mode == PinCollisionFilter.All || name == "hips")
+            {
+                return true;
+            }
+
+            return mode == PinCollisionFilter.HipsThighs && (name == "leftUpperLeg" || name == "rightUpperLeg");
+        }
+
+        /// <summary>
+        /// T-001284 pin collision filter (-vcPinCollisionFilter): gives the pinned waistband particles
+        /// their own Obi collision category and drops that category from the masks of the body
+        /// capsules the mode names, so those colliders generate no contacts with the pin ring (the
+        /// manual's advice for an attachment inside a collider). Obi tests a category/mask pair per
+        /// simplex and per collider: a contact is created only when (simplex category &amp; collider
+        /// mask) and (simplex mask &amp; collider category) are both non-zero (BurstColliderWorld).
+        /// The cloth's particles are category 1 and its colliders category 0 by default; the pinned
+        /// particles move to category 2 (mask 0xffff unchanged) and the named colliders lose bit 2
+        /// from their mask (0xffff -> 0xfffb, category 0 unchanged). The measurement is geometric
+        /// and still reports the pinned overlaps; what changes is whether the solver creates a
+        /// contact for them.
+        /// </summary>
+        private void ApplyPinCollisionFilter()
+        {
+            var mode = SkirtCloth.PinCollisionFilterMode;
+            if (mode == PinCollisionFilter.Off)
+            {
+                return;
+            }
+
+            var colliderMask = ObiUtils.CollideWithEverything & ~(1 << PinCollisionCategory);
+            _pinCollisionCategory = PinCollisionCategory;
+            for (var k = 0; k < _pinParticles.Length; k++)
+            {
+                var solverIndex = _solverIndex[_pinParticles[k]];
+                _solver.filters[solverIndex] = ObiUtils.MakeFilter(ObiUtils.CollideWithEverything, PinCollisionCategory);
+            }
+
+            var skipped = new List<string>();
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                var collider = _colliders[c];
+                if (!PinCollisionFilterApplies(mode, collider.Name))
+                {
+                    continue;
+                }
+
+                collider.Collider.Filter = ObiUtils.MakeFilter(colliderMask, 0);
+                skipped.Add(collider.Name);
+            }
+
+            _pinnedCollisionsSkipped = skipped.Count > 0 ? string.Join(", ", skipped) : "none";
+            _pinCollisionMask = string.Format(
+                CultureInfo.InvariantCulture,
+                "pinned particles: category {0} (bit {1}), mask 0x{2:x4}; skipped colliders: mask 0x{3:x4}, category {4} (bit {5})",
+                PinCollisionCategory,
+                PinCollisionCategory,
+                ObiUtils.CollideWithEverything,
+                colliderMask,
+                0,
+                0);
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH pin collision filter: {0}; {1} pinned particles moved to collision category {2}; pinned collisions skipped against {3} ({4} colliders); {5}",
+                PinCollisionFilterText(mode),
+                _pinParticles.Length,
+                PinCollisionCategory,
+                _pinnedCollisionsSkipped,
+                skipped.Count,
+                _pinCollisionMask));
+        }
 
         /// <summary>Torso capsule radius: the sweep override (-vcTorsoProxy) when set, else the compiled-in default (0 when off).</summary>
         private float TorsoColliderRadius => float.IsNaN(SkirtCloth.TorsoProxyRadius) ? (ProxyTorso ? TorsoRadiusM : 0f) : SkirtCloth.TorsoProxyRadius;
@@ -2579,6 +2699,25 @@ namespace UnityVisualCheck.Editor
                     {
                         _waistbandMaxDisplacement = displacement;
                     }
+
+                    // T-001284 skin-relative pin offset: the pin target (the rest ring carried
+                    // rigidly by the Hips bone) against the posed skinned (rigid) skirt position
+                    // of the same particle, measured every frame. Measured, not changed: the pin
+                    // still holds the Hips-relative rest offset.
+                    var pinIndex = _pinIndex[i];
+                    if (pinIndex >= 0 && _pinTargetGo != null)
+                    {
+                        var pinTarget = _pinTargetGo.transform.TransformPoint(_pinOffsets[pinIndex]);
+                        var pinSkinOffset = Vector3.Distance(pinTarget, rigid);
+                        _pinSkinOffsetSamples++;
+                        _pinSkinOffsetSum += pinSkinOffset;
+                        if (pinSkinOffset > _pinSkinOffsetMax)
+                        {
+                            _pinSkinOffsetMax = pinSkinOffset;
+                            _pinSkinOffsetWorstFrame = frame;
+                            _pinSkinOffsetWorstParticle = i;
+                        }
+                    }
                 }
 
                 var overlapColliders = 0;
@@ -3004,12 +3143,14 @@ namespace UnityVisualCheck.Editor
             {
                 var particle = _pinParticles[k];
                 var offset = targetToLocal.MultiplyPoint3x4(_restPosition[particle]);
+                // the same offset the measurement reads back (T-001284 skin-relative pin offset)
+                _pinOffsets[k] = offset;
                 _pinBatch.AddConstraint(
                     _solverIndex[particle],
                     _pinTargetCollider,
                     offset,
                     Quaternion.identity,
-                    WaistbandPinCompliance,
+                    PinCompliance,
                     WaistbandPinRotationalCompliance,
                     false);
                 _pinBatch.activeConstraintCount++;
@@ -3022,7 +3163,7 @@ namespace UnityVisualCheck.Editor
                 CultureInfo.InvariantCulture,
                 "SKIRT-CLOTH waistband hold: {0} dynamic pin constraints on the Hips bone, linear compliance {1:0.000}, rotational compliance {2:0.0} (off), particles keep their inverse mass (mean {3:0.0})",
                 _pinBatch.activeConstraintCount,
-                WaistbandPinCompliance,
+                PinCompliance,
                 WaistbandPinRotationalCompliance,
                 MeanWaistbandInverseMass()));
         }
@@ -5080,6 +5221,39 @@ namespace UnityVisualCheck.Editor
 
             BuildBodyBvh();
 
+            // T-001284 skin-relative pin offset against the posed skinned waist: the rest ring (the
+            // pin target carried rigidly by the Hips bone) against the character's own posed body
+            // mesh. The inside vote and the nearest-triangle distance are the same tests the
+            // surface samples use: an inside target is inside the waist skin, the distance its
+            // depth in the skin; an outside target reports how far it is from the skin.
+            if (_pinTargetGo != null)
+            {
+                for (var k = 0; k < _pinParticles.Length; k++)
+                {
+                    var target = _pinTargetGo.transform.TransformPoint(_pinOffsets[k]);
+                    var targetVote = BodyMeshInsideVote(target);
+                    var targetDistance = BodyMeshNearestDistance(target, out _);
+                    _pinRingToBodySamples++;
+                    _pinRingToBodyDistanceSum += targetDistance;
+                    if (targetDistance > _pinRingToBodyMaxDistance)
+                    {
+                        _pinRingToBodyMaxDistance = targetDistance;
+                        _pinRingToBodyMaxDistanceFrame = frame;
+                    }
+
+                    if (targetVote > 0.5f)
+                    {
+                        _pinRingToBodyInsideSamples++;
+                        if (targetDistance > _pinRingToBodyWorstInsideDepth)
+                        {
+                            _pinRingToBodyWorstInsideDepth = targetDistance;
+                            _pinRingToBodyWorstInsideFrame = frame;
+                            _pinRingToBodyWorstInsideParticle = _pinParticles[k];
+                        }
+                    }
+                }
+            }
+
             var frameInside = 0;
             var frameInsidePinned = 0;
             var frameMaxDepth = 0f;
@@ -6045,7 +6219,7 @@ namespace UnityVisualCheck.Editor
                 pin = string.Format(
                     CultureInfo.InvariantCulture,
                     "waistband particles (particles of the skirt vertices that carry skin weight on the Hips bone: 33 vertices, about 0.3 of their weight) held on the Hips bone by dynamic pin constraints (the ObiPinConstraintsBatch a dynamic ObiParticleAttachment adds): linear compliance {0:0.000}, rotational compliance {1:0.0} (off); the particles keep their inverse mass, so the collision constraint can push the ring out of a thigh or hand and the pin pulls it back",
-                    WaistbandPinCompliance,
+                    PinCompliance,
                     WaistbandPinRotationalCompliance),
                 skirtVertices = _skirtVertices.Length,
                 skirtTriangles = _fineTriangles.Length / 3,
@@ -6240,10 +6414,27 @@ namespace UnityVisualCheck.Editor
                 drapeLapContactFraction = _drapeSamples > 0 ? _drapeLapContactSamples / (float)_drapeSamples : 0f,
                 drapeFloorContactSamples = _drapeFloorContactSamples,
                 drapeFloorContactFraction = _drapeSamples > 0 ? _drapeFloorContactSamples / (float)_drapeSamples : 0f,
-                waistbandPinCompliance = WaistbandPinCompliance,
+                waistbandPinCompliance = PinCompliance,
                 waistbandMaxDisplacementM = _waistbandMaxDisplacement,
                 waistbandMeanDisplacementM = _waistbandDisplacementSamples > 0 ? (float)(_waistbandSumDisplacement / _waistbandDisplacementSamples) : 0f,
                 waistbandDisplacementSamples = _waistbandDisplacementSamples,
+                pinCollisionFilter = PinCollisionFilterText(SkirtCloth.PinCollisionFilterMode),
+                pinCollisionCategory = _pinCollisionCategory,
+                pinCollisionMask = _pinCollisionMask,
+                pinnedCollisionsSkipped = _pinnedCollisionsSkipped,
+                pinSkinOffsetMaxM = _pinSkinOffsetMax,
+                pinSkinOffsetWorstFrame = _pinSkinOffsetWorstFrame,
+                pinSkinOffsetWorstParticle = _pinSkinOffsetWorstParticle,
+                pinSkinOffsetMeanM = _pinSkinOffsetSamples > 0 ? (float)(_pinSkinOffsetSum / _pinSkinOffsetSamples) : 0f,
+                pinSkinOffsetSamples = _pinSkinOffsetSamples,
+                pinRingToBodySamples = _pinRingToBodySamples,
+                pinRingToBodyInsideSamples = _pinRingToBodyInsideSamples,
+                pinRingToBodyWorstInsideDepthM = _pinRingToBodyWorstInsideDepth,
+                pinRingToBodyWorstInsideFrame = _pinRingToBodyWorstInsideFrame,
+                pinRingToBodyWorstInsideParticle = _pinRingToBodyWorstInsideParticle,
+                pinRingToBodyMeanDistanceM = _pinRingToBodySamples > 0 ? (float)(_pinRingToBodyDistanceSum / _pinRingToBodySamples) : 0f,
+                pinRingToBodyMaxDistanceM = _pinRingToBodyMaxDistance,
+                pinRingToBodyMaxDistanceFrame = _pinRingToBodyMaxDistanceFrame,
                 limbMeshExtents = LimbExtentsText(),
                 thighMeshVertices = _thighMeshVertices,
                 thighMeshRadialMedianM = _thighMeshRadialMedian,
@@ -6736,6 +6927,35 @@ namespace UnityVisualCheck.Editor
                 report.limbMeshExtents,
                 _waistbandThighMin,
                 _waistbandThighMedian));
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH pin sweep: pin compliance {0:0.000}; collision filter {1} (pinned category {2}, {3}); pinned collisions skipped against {4}; skin-relative pin offset max {5:0.000} m @ frame {6} (particle {7}), mean {8:0.000} m ({9} samples)",
+                report.waistbandPinCompliance,
+                report.pinCollisionFilter,
+                report.pinCollisionCategory,
+                report.pinCollisionMask,
+                report.pinnedCollisionsSkipped,
+                report.pinSkinOffsetMaxM,
+                report.pinSkinOffsetWorstFrame,
+                report.pinSkinOffsetWorstParticle,
+                report.pinSkinOffsetMeanM,
+                report.pinSkinOffsetSamples));
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH pin rest ring vs posed skinned waist: pin target to the skinned skirt waistband max {0:0.000000} m, mean {1:0.000000} m ({2} samples); pin target ring against the body mesh: {3} samples inside the waist skin of {4} ({5:0.000} m worst @ frame {6}, particle {7}), mean distance {8:0.000} m, max {9:0.000} m @ frame {10}",
+                report.pinSkinOffsetMaxM,
+                report.pinSkinOffsetMeanM,
+                report.pinSkinOffsetSamples,
+                report.pinRingToBodyInsideSamples,
+                report.pinRingToBodySamples,
+                report.pinRingToBodyWorstInsideDepthM,
+                report.pinRingToBodyWorstInsideFrame,
+                report.pinRingToBodyWorstInsideParticle,
+                report.pinRingToBodyMeanDistanceM,
+                report.pinRingToBodyMaxDistanceM,
+                report.pinRingToBodyMaxDistanceFrame));
 
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
