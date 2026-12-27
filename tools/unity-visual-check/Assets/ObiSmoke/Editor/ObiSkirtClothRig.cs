@@ -763,14 +763,130 @@ namespace UnityVisualCheck.Editor
         private readonly List<Vector3> _frameMarkerPositions = new List<Vector3>();
         private readonly List<float> _frameMarkerDepths = new List<float>();
         private readonly List<bool> _frameMarkerPinned = new List<bool>();
+        private readonly List<Vector3> _frameBodyMarkerPositions = new List<Vector3>();
+        private readonly List<float> _frameBodyMarkerDepths = new List<float>();
+        private readonly List<bool> _frameBodyMarkerPinned = new List<bool>();
         private SkirtClothDebugFrame _debugFrame;
         private float _debugBestMaxDepth = -1f;
         private float _debugBestMinClearance = float.PositiveInfinity;
+
+        // --- T-001277: actual body-mesh penetration (separate from the capsule proxy metric) ---
+        // The body mesh is the renderer the skirt was cut from (Body: 4 sub-meshes, 10994 triangles)
+        // minus the skirt's own 220 triangles: 10774 triangles. Every frame the renderer is baked
+        // (BakeMesh, the same call the renderer's snapshot mesh uses) and a bounding-volume
+        // hierarchy is built over its world-space triangles. A skirt-surface sample is inside the
+        // body mesh when the nearest point on the body mesh has the sample on the inner side of
+        // the surface normal there (angle-weighted vertex normals, interpolated at the closest
+        // point): depth = distance to the nearest body triangle. The mesh is not watertight (open
+        // components: the top's hem 58 boundary edges, the body skin 38), so the sign is a
+        // nearest-surface test and is only meaningful next to the surface, which is where a skirt
+        // sample is measured; the winding number of the whole mesh is recorded for the worst
+        // sample of a frame as an independent check.
+        private const int BodyMeshBvhLeafSize = 8;
+        private const int BodyMeshRayCount = 24;
+        private const float BodyMeshWeldM = 1e-4f;
+        private SkinnedMeshRenderer _bodyRenderer;
+        private Mesh _bodyBakeMesh;
+        private int[] _bodyTriangleVertices;
+        private int _bodyTriangleCount;
+        private int _bodyVertexCount;
+        private float _bodyNormalSign = 1f;
+        private Vector3[] _bodyWorld;
+        private Vector3[] _bodyRayDirections;
+        private Vector3[] _bodyCentroids;
+        private int[] _bodyBvhOrder;
+        private int[] _bodyBvhNodeStart;
+        private int[] _bodyBvhNodeCount;
+        private int[] _bodyBvhNodeLeft;
+        private int[] _bodyBvhNodeRight;
+        private Vector3[] _bodyBvhNodeMin;
+        private Vector3[] _bodyBvhNodeMax;
+        private readonly int[] _bodyBvhStack = new int[64];
+        private BodyBvhAxisComparer[] _bodyBvhAxisComparer;
+        private int _bodyBvhNodeTotal;
+        private int _bodyMeshWeldedVertices;
+        private int _bodyMeshComponents;
+        private int _bodyMeshBoundaryEdges;
+        private int _bodyMeshNonManifoldEdges;
+        private long _bodyMeshSamples;
+        private long _bodyMeshInsideSamples;
+        private long _bodyMeshInsidePinnedSamples;
+        private long _bodyMeshInsideFreeSamples;
+        private long _bodyMeshInsideDeeperThan1cm;
+        private long _bodyMeshInsidePinnedDeeperThan1cm;
+        private long _bodyMeshInsideFreeDeeperThan1cm;
+        private long _bodyMeshInsideDeeperThan2cm;
+        private int _bodyMeshInsideFrames;
+        private int _bodyMeshInsideFirstFrame = -1;
+        private int _bodyMeshInsideLastFrame = -1;
+        private float _bodyMeshWorstDepth;
+        private int _bodyMeshWorstDepthFrame = -1;
+        private int _bodyMeshWorstDepthSample = -1;
+        private bool _bodyMeshWorstDepthPinned;
+        private float _bodyMeshWorstFreeDepth;
+        private int _bodyMeshWorstFreeFrame = -1;
+        private int _bodyMeshWorstFreeSample = -1;
+        private float _bodyMeshWorstPinnedDepth;
+        private int _bodyMeshWorstPinnedFrame = -1;
+        private int _bodyMeshWorstPinnedSample = -1;
+        private float _bodyMeshWorstWinding = float.NaN;
+        private int _bodyMeshWorstWindingFrame = -1;
+        private readonly List<BodyMeshFrameRecord> _bodyMeshFrames = new List<BodyMeshFrameRecord>();
+
+        // Per-frame overlap counters: MeasureMeshSurface fills the proxy ones, Measure fills the
+        // particle squeeze, MeasureBodyMesh consumes them for the frame record.
+        private int _frameProxyOverlapSamples;
+        private int _frameProxyPinnedSamples;
+        private float _frameProxyDeepestDepth;
+        private int _frameProxyDeepestCollider = -1;
+        private int _frameSqueezedSamples;
+        private int _frameSqueezedPinnedSamples;
+        private int _frameSqueezedParticles;
+        private int _frameSqueezedPinnedParticles;
+
+        private sealed class BodyMeshFrameRecord
+        {
+            public int Frame;
+            public int ProxySamples;
+            public int ProxyPinnedSamples;
+            public float ProxyMaxDepth;
+            public int ProxyDeepestCollider = -1;
+            public int BodySamples;
+            public int BodyPinnedSamples;
+            public int BodyFreeSamples;
+            public float BodyMaxDepth;
+            public int BodyWorstSample = -1;
+            public bool BodyWorstPinned;
+            public float Winding;
+            public float CapsuleIntersection;
+            public string CapsuleIntersectionPair = string.Empty;
+            public string CapsuleIntersections = string.Empty;
+            public float MinEffectiveGap = float.PositiveInfinity;
+            public string MinEffectiveGapPair = string.Empty;
+            public int SqueezedSamples;
+            public int SqueezedPinnedSamples;
+            public int SqueezedParticles;
+            public int SqueezedPinnedParticles;
+        }
+
+        private sealed class BodyBvhAxisComparer : IComparer<int>
+        {
+            public Vector3[] Centroids;
+            public int Axis;
+
+            public int Compare(int a, int b)
+            {
+                var ca = Axis == 0 ? Centroids[a].x : (Axis == 1 ? Centroids[a].y : Centroids[a].z);
+                var cb = Axis == 0 ? Centroids[b].x : (Axis == 1 ? Centroids[b].y : Centroids[b].z);
+                return ca.CompareTo(cb);
+            }
+        }
 
         private SkirtClothRig(Vrm10Instance instance, SkirtLookup.SkirtInfo skirt, IReadOnlyList<ClothObstacle> obstacles)
         {
             _skirt = skirt;
             _skinBones = skirt.renderer.bones;
+            InitialiseBodyMesh();
             _sourceSkirtMesh = SkirtLookup.BuildSkirtMesh(skirt.renderer, skirt);
             _sourceVertexCount = _sourceSkirtMesh.vertexCount;
             _sourceTriangles = _sourceSkirtMesh.triangles;
@@ -2357,6 +2473,8 @@ namespace UnityVisualCheck.Editor
             var frameHandOverlap = false;
             var frameFreeHandOverlap = false;
             var framePropOverlap = false;
+            _frameSqueezedParticles = 0;
+            _frameSqueezedPinnedParticles = 0;
             var hipsHeight = _hips.position.y;
             var chestHeight = _chest != null ? _chest.position.y : hipsHeight;
             var lying = hipsHeight < LyingHeightM && chestHeight < LyingHeightM;
@@ -2405,6 +2523,7 @@ namespace UnityVisualCheck.Editor
                     }
                 }
 
+                var overlapColliders = 0;
                 for (var c = 0; c < _colliders.Count; c++)
                 {
                     var collider = _colliders[c];
@@ -2423,6 +2542,7 @@ namespace UnityVisualCheck.Editor
 
                     if (clearance < 0f)
                     {
+                        overlapColliders++;
                         _overlapSamples++;
                         _overlapsByCollider[c]++;
                         if (_isPinned[i])
@@ -2461,6 +2581,15 @@ namespace UnityVisualCheck.Editor
                             _worstOverlapParticle = i;
                             _worstOverlapCollider = c;
                         }
+                    }
+                }
+
+                if (overlapColliders >= 2)
+                {
+                    _frameSqueezedParticles++;
+                    if (_isPinned[i])
+                    {
+                        _frameSqueezedPinnedParticles++;
                     }
                 }
 
@@ -2656,6 +2785,7 @@ namespace UnityVisualCheck.Editor
             }
 
             MeasureMeshSurface(frame);
+            MeasureBodyMesh(frame);
             MeasureAdjacentProxyGaps(frame);
             MeasureArmSweep(frame);
             for (var i = 0; i < _colliders.Count; i++)
@@ -3773,11 +3903,20 @@ namespace UnityVisualCheck.Editor
             var frameArmMinClearance = float.PositiveInfinity;
             _frameDebugMaxDepth = 0f;
             _frameDebugMinClearance = float.PositiveInfinity;
+            _frameProxyOverlapSamples = 0;
+            _frameProxyPinnedSamples = 0;
+            _frameProxyDeepestDepth = 0f;
+            _frameProxyDeepestCollider = -1;
+            _frameSqueezedSamples = 0;
+            _frameSqueezedPinnedSamples = 0;
             if (_debugCloth)
             {
                 _frameMarkerPositions.Clear();
                 _frameMarkerDepths.Clear();
                 _frameMarkerPinned.Clear();
+                _frameBodyMarkerPositions.Clear();
+                _frameBodyMarkerDepths.Clear();
+                _frameBodyMarkerPinned.Clear();
             }
 
             for (var s = 0; s < _surfaceSampleCount; s++)
@@ -3790,7 +3929,8 @@ namespace UnityVisualCheck.Editor
                 var insideCount = 0;
                 var armInside = false;
                 var bodyInside = false;
-                var markerDepth = 0f;
+                var sampleDepth = 0f;
+                var sampleCollider = -1;
                 for (var c = 0; c < _colliders.Count; c++)
                 {
                     var collider = _colliders[c];
@@ -3814,9 +3954,10 @@ namespace UnityVisualCheck.Editor
                             _frameDebugMaxDepth = frameDepth;
                         }
 
-                        if (_debugCloth && frameDepth > markerDepth)
+                        if (frameDepth > sampleDepth)
                         {
-                            markerDepth = frameDepth;
+                            sampleDepth = frameDepth;
+                            sampleCollider = c;
                         }
                     }
 
@@ -3941,16 +4082,37 @@ namespace UnityVisualCheck.Editor
                     frameOverlap = true;
                 }
 
-                if (_debugCloth && markerDepth > 0f)
+                if (sampleDepth > 0f)
                 {
-                    _frameMarkerPositions.Add(p);
-                    _frameMarkerDepths.Add(markerDepth);
-                    _frameMarkerPinned.Add(pinned);
+                    _frameProxyOverlapSamples++;
+                    if (pinned)
+                    {
+                        _frameProxyPinnedSamples++;
+                    }
+
+                    if (sampleDepth > _frameProxyDeepestDepth)
+                    {
+                        _frameProxyDeepestDepth = sampleDepth;
+                        _frameProxyDeepestCollider = sampleCollider;
+                    }
+
+                    if (_debugCloth)
+                    {
+                        _frameMarkerPositions.Add(p);
+                        _frameMarkerDepths.Add(sampleDepth);
+                        _frameMarkerPinned.Add(pinned);
+                    }
                 }
 
                 if (insideCount >= 2)
                 {
                     _surfaceMultiColliderSamples++;
+                    _frameSqueezedSamples++;
+                    if (pinned)
+                    {
+                        _frameSqueezedPinnedSamples++;
+                    }
+
                     if (armInside && bodyInside)
                     {
                         frameSqueezed++;
@@ -4259,6 +4421,814 @@ namespace UnityVisualCheck.Editor
                 _surfaceArmCurrentRunSamples = 0;
                 _surfaceArmCurrentRunMaxDepth = 0f;
             }
+        }
+
+        /// <summary>
+        /// T-001277 actual body-mesh penetration: the topology of the body mesh (the renderer the
+        /// skirt was cut from, minus the skirt's 220 triangles), its rest-pose welded-components /
+        /// open-edge statistics and the sign of Cross(ab, ac) against the mesh's own normals.
+        /// </summary>
+        private void InitialiseBodyMesh()
+        {
+            _bodyRenderer = _skirt.renderer;
+            _bodyBakeMesh = new Mesh();
+            var mesh = _bodyRenderer.sharedMesh;
+            _bodyVertexCount = mesh.vertexCount;
+            var all = mesh.triangles;
+            var isSkirt = new bool[_bodyVertexCount];
+            for (var i = 0; i < _skirt.vertices.Length; i++)
+            {
+                isSkirt[_skirt.vertices[i]] = true;
+            }
+
+            var body = new List<int>(all.Length);
+            for (var sm = 0; sm < mesh.subMeshCount; sm++)
+            {
+                var submeshTris = mesh.GetTriangles(sm);
+                for (var t = 0; t + 2 < submeshTris.Length; t += 3)
+                {
+                    var a = submeshTris[t];
+                    var b = submeshTris[t + 1];
+                    var c = submeshTris[t + 2];
+                    if (isSkirt[a] && isSkirt[b] && isSkirt[c])
+                    {
+                        continue;
+                    }
+
+                    body.Add(a);
+                    body.Add(b);
+                    body.Add(c);
+                }
+            }
+
+            _bodyTriangleVertices = body.ToArray();
+            _bodyTriangleCount = _bodyTriangleVertices.Length / 3;
+            _bodyWorld = new Vector3[_bodyVertexCount];
+            _bodyCentroids = new Vector3[_bodyTriangleCount];
+            _bodyRayDirections = new Vector3[BodyMeshRayCount];
+            for (var r = 0; r < BodyMeshRayCount; r++)
+            {
+                var y = 1f - 2f * (r + 0.5f) / BodyMeshRayCount;
+                var radius = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                var theta = r * 2.39996323f;
+                _bodyRayDirections[r] = new Vector3(Mathf.Cos(theta) * radius, y, Mathf.Sin(theta) * radius);
+            }
+            _bodyBvhOrder = new int[_bodyTriangleCount];
+            var nodeCapacity = _bodyTriangleCount * 2 + 8;
+            _bodyBvhNodeStart = new int[nodeCapacity];
+            _bodyBvhNodeCount = new int[nodeCapacity];
+            _bodyBvhNodeLeft = new int[nodeCapacity];
+            _bodyBvhNodeRight = new int[nodeCapacity];
+            _bodyBvhNodeMin = new Vector3[nodeCapacity];
+            _bodyBvhNodeMax = new Vector3[nodeCapacity];
+            _bodyBvhAxisComparer = new[]
+            {
+                new BodyBvhAxisComparer { Centroids = _bodyCentroids, Axis = 0 },
+                new BodyBvhAxisComparer { Centroids = _bodyCentroids, Axis = 1 },
+                new BodyBvhAxisComparer { Centroids = _bodyCentroids, Axis = 2 },
+            };
+
+            var positions = mesh.vertices;
+            var normals = mesh.normals;
+            if (normals != null && normals.Length == positions.Length)
+            {
+                var sum = 0f;
+                for (var t = 0; t < _bodyTriangleCount; t++)
+                {
+                    var a = _bodyTriangleVertices[t * 3];
+                    var b = _bodyTriangleVertices[t * 3 + 1];
+                    var c = _bodyTriangleVertices[t * 3 + 2];
+                    var face = Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]);
+                    sum += Vector3.Dot(face, normals[a] + normals[b] + normals[c]);
+                }
+
+                _bodyNormalSign = sum < 0f ? -1f : 1f;
+            }
+
+            BuildBodyMeshTopology(positions);
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH body mesh: {0} triangles, {1} vertices (the {2} renderer without the {3} skirt triangles); rest pose welded at {4:0.0000} m: {5} welded vertices in {6} components, {7} boundary edges and {8} non-manifold edges (not watertight), face-normal sign {9:0}",
+                _bodyTriangleCount,
+                _bodyVertexCount,
+                _bodyRenderer.name,
+                _skirt.skirtTriangleCount,
+                BodyMeshWeldM,
+                _bodyMeshWeldedVertices,
+                _bodyMeshComponents,
+                _bodyMeshBoundaryEdges,
+                _bodyMeshNonManifoldEdges,
+                _bodyNormalSign));
+        }
+
+        /// <summary>Rest-pose welding (by position) of the body triangles: components, boundary edges and non-manifold edges.</summary>
+        private void BuildBodyMeshTopology(Vector3[] positions)
+        {
+            var remap = new int[_bodyVertexCount];
+            for (var i = 0; i < remap.Length; i++)
+            {
+                remap[i] = -1;
+            }
+
+            var welded = new List<int>();
+            var cells = new Dictionary<(int, int, int), int>();
+            for (var t = 0; t < _bodyTriangleVertices.Length; t++)
+            {
+                var v = _bodyTriangleVertices[t];
+                if (remap[v] >= 0)
+                {
+                    continue;
+                }
+
+                var p = positions[v];
+                var key = (
+                    Mathf.RoundToInt(p.x / BodyMeshWeldM),
+                    Mathf.RoundToInt(p.y / BodyMeshWeldM),
+                    Mathf.RoundToInt(p.z / BodyMeshWeldM));
+                if (cells.TryGetValue(key, out var existing))
+                {
+                    remap[v] = existing;
+                }
+                else
+                {
+                    remap[v] = welded.Count;
+                    cells[key] = welded.Count;
+                    welded.Add(v);
+                }
+            }
+
+            _bodyMeshWeldedVertices = welded.Count;
+            var parent = new int[welded.Count];
+            for (var i = 0; i < parent.Length; i++)
+            {
+                parent[i] = i;
+            }
+
+            var edges = new Dictionary<long, int>();
+            for (var t = 0; t + 2 < _bodyTriangleVertices.Length; t += 3)
+            {
+                var a = remap[_bodyTriangleVertices[t]];
+                var b = remap[_bodyTriangleVertices[t + 1]];
+                var c = remap[_bodyTriangleVertices[t + 2]];
+                BodyUnion(parent, a, b);
+                BodyUnion(parent, b, c);
+                BodyAddEdge(edges, a, b);
+                BodyAddEdge(edges, b, c);
+                BodyAddEdge(edges, c, a);
+            }
+
+            var roots = new HashSet<int>();
+            for (var i = 0; i < welded.Count; i++)
+            {
+                roots.Add(BodyFind(parent, i));
+            }
+
+            _bodyMeshComponents = roots.Count;
+            _bodyMeshBoundaryEdges = 0;
+            _bodyMeshNonManifoldEdges = 0;
+            foreach (var pair in edges)
+            {
+                if (pair.Value == 1)
+                {
+                    _bodyMeshBoundaryEdges++;
+                }
+                else if (pair.Value > 2)
+                {
+                    _bodyMeshNonManifoldEdges++;
+                }
+            }
+        }
+
+        private static int BodyFind(int[] parent, int x)
+        {
+            while (parent[x] != x)
+            {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+
+            return x;
+        }
+
+        private static void BodyUnion(int[] parent, int a, int b)
+        {
+            a = BodyFind(parent, a);
+            b = BodyFind(parent, b);
+            if (a != b)
+            {
+                parent[a] = b;
+            }
+        }
+
+        private static void BodyAddEdge(Dictionary<long, int> edges, int a, int b)
+        {
+            if (a > b)
+            {
+                var swap = a;
+                a = b;
+                b = swap;
+            }
+
+            var key = ((long)a << 32) | (uint)b;
+            edges.TryGetValue(key, out var n);
+            edges[key] = n + 1;
+        }
+
+        /// <summary>Rebuilds the body-mesh bounding-volume hierarchy over the current frame's world-space triangles (median split on the longest centroid axis, leaves of BodyMeshBvhLeafSize triangles).</summary>
+        private void BuildBodyBvh()
+        {
+            _bodyBvhNodeTotal = 0;
+            for (var t = 0; t < _bodyTriangleCount; t++)
+            {
+                _bodyBvhOrder[t] = t;
+                var a = _bodyWorld[_bodyTriangleVertices[t * 3]];
+                var b = _bodyWorld[_bodyTriangleVertices[t * 3 + 1]];
+                var c = _bodyWorld[_bodyTriangleVertices[t * 3 + 2]];
+                _bodyCentroids[t] = (a + b + c) * (1f / 3f);
+            }
+
+            BuildBodyBvhNode(0, _bodyTriangleCount);
+        }
+
+        private int BuildBodyBvhNode(int start, int count)
+        {
+            var node = _bodyBvhNodeTotal++;
+            var min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            var max = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            for (var i = start; i < start + count; i++)
+            {
+                var t = _bodyBvhOrder[i];
+                var a = _bodyWorld[_bodyTriangleVertices[t * 3]];
+                var b = _bodyWorld[_bodyTriangleVertices[t * 3 + 1]];
+                var c = _bodyWorld[_bodyTriangleVertices[t * 3 + 2]];
+                min = Vector3.Min(min, Vector3.Min(a, Vector3.Min(b, c)));
+                max = Vector3.Max(max, Vector3.Max(a, Vector3.Max(b, c)));
+            }
+
+            _bodyBvhNodeMin[node] = min;
+            _bodyBvhNodeMax[node] = max;
+            _bodyBvhNodeStart[node] = start;
+            _bodyBvhNodeLeft[node] = -1;
+            _bodyBvhNodeRight[node] = -1;
+            if (count <= BodyMeshBvhLeafSize)
+            {
+                _bodyBvhNodeCount[node] = count;
+                return node;
+            }
+
+            _bodyBvhNodeCount[node] = 0;
+            var extent = max - min;
+            var axis = extent.x >= extent.y && extent.x >= extent.z ? 0 : (extent.y >= extent.z ? 1 : 2);
+            Array.Sort(_bodyBvhOrder, start, count, _bodyBvhAxisComparer[axis]);
+            var half = count / 2;
+            _bodyBvhNodeLeft[node] = BuildBodyBvhNode(start, half);
+            _bodyBvhNodeRight[node] = BuildBodyBvhNode(start + half, count - half);
+            return node;
+        }
+
+        /// <summary>Closest point on a triangle (Ericson): returns the point and its barycentric weights for (a, b, c).</summary>
+        private static Vector3 ClosestPointOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out float wa, out float wb, out float wc)
+        {
+            var ab = b - a;
+            var ac = c - a;
+            var ap = p - a;
+            var d1 = Vector3.Dot(ab, ap);
+            var d2 = Vector3.Dot(ac, ap);
+            if (d1 <= 0f && d2 <= 0f)
+            {
+                wa = 1f;
+                wb = 0f;
+                wc = 0f;
+                return a;
+            }
+
+            var bp = p - b;
+            var d3 = Vector3.Dot(ab, bp);
+            var d4 = Vector3.Dot(ac, bp);
+            if (d3 >= 0f && d4 <= d3)
+            {
+                wa = 0f;
+                wb = 1f;
+                wc = 0f;
+                return b;
+            }
+
+            var vc = d1 * d4 - d3 * d2;
+            if (vc <= 0f && d1 >= 0f && d3 <= 0f)
+            {
+                var v = d1 / (d1 - d3);
+                wa = 1f - v;
+                wb = v;
+                wc = 0f;
+                return a + ab * v;
+            }
+
+            var cp = p - c;
+            var d5 = Vector3.Dot(ab, cp);
+            var d6 = Vector3.Dot(ac, cp);
+            if (d6 >= 0f && d5 <= d6)
+            {
+                wa = 0f;
+                wb = 0f;
+                wc = 1f;
+                return c;
+            }
+
+            var vb = d5 * d2 - d1 * d6;
+            if (vb <= 0f && d2 >= 0f && d6 <= 0f)
+            {
+                var w = d2 / (d2 - d6);
+                wa = 1f - w;
+                wb = 0f;
+                wc = w;
+                return a + ac * w;
+            }
+
+            var va = d3 * d6 - d5 * d4;
+            if (va <= 0f && (d4 - d3) >= 0f && (d5 - d6) >= 0f)
+            {
+                var w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+                wa = 0f;
+                wb = 1f - w;
+                wc = w;
+                return b + (c - b) * w;
+            }
+
+            var denom = 1f / (va + vb + vc);
+            var vv = vb * denom;
+            var ww = vc * denom;
+            wa = 1f - vv - ww;
+            wb = vv;
+            wc = ww;
+            return a + ab * vv + ac * ww;
+        }
+
+        private static float BodyBoxDistanceSquared(Vector3 p, Vector3 min, Vector3 max)
+        {
+            var dx = Mathf.Max(Mathf.Max(min.x - p.x, 0f), p.x - max.x);
+            var dy = Mathf.Max(Mathf.Max(min.y - p.y, 0f), p.y - max.y);
+            var dz = Mathf.Max(Mathf.Max(min.z - p.z, 0f), p.z - max.z);
+            return dx * dx + dy * dy + dz * dz;
+        }
+
+        /// <summary>Body-mesh inside vote (T-001277): the algebraic ray-crossing count averaged over twenty-four fixed directions. For a closed, consistently oriented mesh this is the winding number (+1 inside per shell, so a point inside the body skin and inside the top reads 2); for the mesh's open components it is the mean over the directions (a skirt sample under the top's open hem reads about 0.1). A sample is inside the body mesh when the mean is above 0.5.</summary>
+        private float BodyMeshInsideVote(Vector3 p)
+        {
+            var sum = 0f;
+            for (var r = 0; r < _bodyRayDirections.Length; r++)
+            {
+                sum += BodyMeshRayCrossings(p, _bodyRayDirections[r]);
+            }
+
+            return sum / _bodyRayDirections.Length;
+        }
+
+        /// <summary>Algebraic crossing count of one ray with the body mesh: +1 per leaving crossing (ray along the outward normal), -1 per entering one (Moller-Trumbore, no back-face culling).</summary>
+        private int BodyMeshRayCrossings(Vector3 p, Vector3 dir)
+        {
+            var count = 0;
+            var stack = _bodyBvhStack;
+            var sp = 0;
+            stack[sp++] = 0;
+            while (sp > 0)
+            {
+                var node = stack[--sp];
+                if (!BodyRayBox(p, dir, _bodyBvhNodeMin[node], _bodyBvhNodeMax[node]))
+                {
+                    continue;
+                }
+
+                var leaf = _bodyBvhNodeCount[node];
+                if (leaf > 0)
+                {
+                    var start = _bodyBvhNodeStart[node];
+                    for (var i = start; i < start + leaf; i++)
+                    {
+                        var t = _bodyBvhOrder[i];
+                        var a = _bodyWorld[_bodyTriangleVertices[t * 3]];
+                        var e1 = _bodyWorld[_bodyTriangleVertices[t * 3 + 1]] - a;
+                        var e2 = _bodyWorld[_bodyTriangleVertices[t * 3 + 2]] - a;
+                        var h = Vector3.Cross(dir, e2);
+                        var det = Vector3.Dot(e1, h);
+                        if (Mathf.Abs(det) < 1e-12f)
+                        {
+                            continue;
+                        }
+
+                        var inv = 1f / det;
+                        var s = p - a;
+                        var u = inv * Vector3.Dot(s, h);
+                        if (u < 0f || u > 1f)
+                        {
+                            continue;
+                        }
+
+                        var q = Vector3.Cross(s, e1);
+                        var v = inv * Vector3.Dot(dir, q);
+                        if (v < 0f || u + v > 1f)
+                        {
+                            continue;
+                        }
+
+                        var distance = inv * Vector3.Dot(e2, q);
+                        if (distance <= 1e-7f)
+                        {
+                            continue;
+                        }
+
+                        count += Vector3.Dot(dir, Vector3.Cross(e1, e2)) > 0f ? 1 : -1;
+                    }
+
+                    continue;
+                }
+
+                stack[sp++] = _bodyBvhNodeLeft[node];
+                stack[sp++] = _bodyBvhNodeRight[node];
+            }
+
+            return count;
+        }
+
+        /// <summary>Ray / axis-aligned box overlap (slab test, t in [0, infinity)).</summary>
+        private static bool BodyRayBox(Vector3 p, Vector3 dir, Vector3 min, Vector3 max)
+        {
+            var tMin = 0f;
+            var tMax = float.PositiveInfinity;
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var origin = axis == 0 ? p.x : (axis == 1 ? p.y : p.z);
+                var direction = axis == 0 ? dir.x : (axis == 1 ? dir.y : dir.z);
+                var low = axis == 0 ? min.x : (axis == 1 ? min.y : min.z);
+                var high = axis == 0 ? max.x : (axis == 1 ? max.y : max.z);
+                if (Mathf.Abs(direction) < 1e-12f)
+                {
+                    if (origin < low || origin > high)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                var t1 = (low - origin) / direction;
+                var t2 = (high - origin) / direction;
+                if (t1 > t2)
+                {
+                    var swap = t1;
+                    t1 = t2;
+                    t2 = swap;
+                }
+
+                if (t1 > tMin)
+                {
+                    tMin = t1;
+                }
+
+                if (t2 < tMax)
+                {
+                    tMax = t2;
+                }
+
+                if (tMin > tMax)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Distance from a point to the nearest body-mesh triangle (the depth of an inside sample), with the triangle index.</summary>
+        private float BodyMeshNearestDistance(Vector3 p, out int triangle)
+        {
+            var best = float.PositiveInfinity;
+            var bestTriangle = -1;
+            var stack = _bodyBvhStack;
+            var sp = 0;
+            stack[sp++] = 0;
+            while (sp > 0)
+            {
+                var node = stack[--sp];
+                var count = _bodyBvhNodeCount[node];
+                var start = _bodyBvhNodeStart[node];
+                if (count > 0)
+                {
+                    for (var i = start; i < start + count; i++)
+                    {
+                        var t = _bodyBvhOrder[i];
+                        var ia = _bodyTriangleVertices[t * 3];
+                        var ib = _bodyTriangleVertices[t * 3 + 1];
+                        var ic = _bodyTriangleVertices[t * 3 + 2];
+                        var q = ClosestPointOnTriangle(p, _bodyWorld[ia], _bodyWorld[ib], _bodyWorld[ic], out _, out _, out _);
+                        var dx = p.x - q.x;
+                        var dy = p.y - q.y;
+                        var dz = p.z - q.z;
+                        var d2 = dx * dx + dy * dy + dz * dz;
+                        if (d2 < best)
+                        {
+                            best = d2;
+                            bestTriangle = t;
+                        }
+                    }
+
+                    continue;
+                }
+
+                var left = _bodyBvhNodeLeft[node];
+                var right = _bodyBvhNodeRight[node];
+                var dl = BodyBoxDistanceSquared(p, _bodyBvhNodeMin[left], _bodyBvhNodeMax[left]);
+                var dr = BodyBoxDistanceSquared(p, _bodyBvhNodeMin[right], _bodyBvhNodeMax[right]);
+                if (dl < dr)
+                {
+                    if (dr < best)
+                    {
+                        stack[sp++] = right;
+                    }
+
+                    if (dl < best)
+                    {
+                        stack[sp++] = left;
+                    }
+                }
+                else
+                {
+                    if (dl < best)
+                    {
+                        stack[sp++] = left;
+                    }
+
+                    if (dr < best)
+                    {
+                        stack[sp++] = right;
+                    }
+                }
+            }
+
+            triangle = bestTriangle;
+            return bestTriangle < 0 ? float.PositiveInfinity : Mathf.Sqrt(best);
+        }
+
+        /// <summary>Generalized winding number of the body mesh at a point (the independent inside check): about +1 inside the body skin, 0 outside, fractional near open components.</summary>
+        private float BodyMeshWinding(Vector3 p)
+        {
+            return BodyMeshWindingRange(p, 0, _bodyTriangleCount);
+        }
+
+        /// <summary>Winding number of a triangle range of the body mesh (the submeshes are stored in order: body skin, top, shoes, hair back).</summary>
+        private float BodyMeshWindingRange(Vector3 p, int fromTriangle, int toTriangle)
+        {
+            var sum = 0.0;
+            for (var t = fromTriangle; t < toTriangle && t < _bodyTriangleCount; t++)
+            {
+                var a = _bodyWorld[_bodyTriangleVertices[t * 3]] - p;
+                var b = _bodyWorld[_bodyTriangleVertices[t * 3 + 1]] - p;
+                var c = _bodyWorld[_bodyTriangleVertices[t * 3 + 2]] - p;
+                var la = a.magnitude;
+                var lb = b.magnitude;
+                var lc = c.magnitude;
+                var numerator = (double)Vector3.Dot(a, Vector3.Cross(b, c));
+                var denominator = (double)la * lb * lc
+                                  + (double)Vector3.Dot(a, b) * lc
+                                  + (double)Vector3.Dot(a, c) * lb
+                                  + (double)Vector3.Dot(b, c) * la;
+                sum += 2.0 * Math.Atan2(numerator, denominator);
+            }
+
+            return (float)(sum / (4.0 * Math.PI));
+        }
+
+        /// <summary>
+        /// T-001277: the same 9900 skirt-surface samples measured against the actual (baked,
+        /// skinned) body mesh. A sample is inside when the signed distance is negative; depth is
+        /// the distance to the nearest body triangle. Also records the frame's capsule-pair
+        /// geometry (largest capsule-capsule surface intersection, smallest effective exclusion
+        /// gap, squeezed samples and particles) for the residual-frame classification.
+        /// </summary>
+        private void MeasureBodyMesh(int frame)
+        {
+            if (_bodyTriangleCount == 0 || _surfaceSampleCount == 0)
+            {
+                return;
+            }
+
+            _bodyRenderer.BakeMesh(_bodyBakeMesh, false);
+            var baked = _bodyBakeMesh.vertices;
+            var matrix = _bodyRenderer.transform.localToWorldMatrix;
+            var count = Mathf.Min(_bodyVertexCount, baked.Length);
+            for (var v = 0; v < count; v++)
+            {
+                _bodyWorld[v] = matrix.MultiplyPoint3x4(baked[v]);
+            }
+
+            BuildBodyBvh();
+
+            var frameInside = 0;
+            var frameInsidePinned = 0;
+            var frameMaxDepth = 0f;
+            var frameWorstSample = -1;
+            var frameWorstPinned = false;
+
+            for (var s = 0; s < _surfaceSampleCount; s++)
+            {
+                var bary = _surfaceBary[s];
+                var p = _skirtDeformed[_surfaceTriV0[s]] * bary.x
+                        + _skirtDeformed[_surfaceTriV1[s]] * bary.y
+                        + _skirtDeformed[_surfaceTriV2[s]] * bary.z;
+                _bodyMeshSamples++;
+                var vote = BodyMeshInsideVote(p);
+                if (vote <= 0.5f)
+                {
+                    continue;
+                }
+
+                var depth = BodyMeshNearestDistance(p, out _);
+                var pinned = _surfacePinned[s];
+                if (_debugCloth)
+                {
+                    _frameBodyMarkerPositions.Add(p);
+                    _frameBodyMarkerDepths.Add(depth);
+                    _frameBodyMarkerPinned.Add(pinned);
+                }
+
+                frameInside++;
+                _bodyMeshInsideSamples++;
+                if (pinned)
+                {
+                    frameInsidePinned++;
+                    _bodyMeshInsidePinnedSamples++;
+                    if (depth > 0.01f)
+                    {
+                        _bodyMeshInsidePinnedDeeperThan1cm++;
+                    }
+
+                    if (depth > _bodyMeshWorstPinnedDepth)
+                    {
+                        _bodyMeshWorstPinnedDepth = depth;
+                        _bodyMeshWorstPinnedFrame = frame;
+                        _bodyMeshWorstPinnedSample = s;
+                    }
+                }
+                else
+                {
+                    _bodyMeshInsideFreeSamples++;
+                    if (depth > 0.01f)
+                    {
+                        _bodyMeshInsideFreeDeeperThan1cm++;
+                    }
+
+                    if (depth > _bodyMeshWorstFreeDepth)
+                    {
+                        _bodyMeshWorstFreeDepth = depth;
+                        _bodyMeshWorstFreeFrame = frame;
+                        _bodyMeshWorstFreeSample = s;
+                    }
+                }
+
+                if (depth > 0.01f)
+                {
+                    _bodyMeshInsideDeeperThan1cm++;
+                }
+
+                if (depth > 0.02f)
+                {
+                    _bodyMeshInsideDeeperThan2cm++;
+                }
+
+                if (depth > frameMaxDepth)
+                {
+                    frameMaxDepth = depth;
+                    frameWorstSample = s;
+                    frameWorstPinned = pinned;
+                }
+
+                if (depth > _bodyMeshWorstDepth)
+                {
+                    _bodyMeshWorstDepth = depth;
+                    _bodyMeshWorstDepthFrame = frame;
+                    _bodyMeshWorstDepthSample = s;
+                    _bodyMeshWorstDepthPinned = pinned;
+                }
+            }
+
+            var winding = float.NaN;
+            if (frameInside > 0)
+            {
+                _bodyMeshInsideFrames++;
+                if (_bodyMeshInsideFirstFrame < 0)
+                {
+                    _bodyMeshInsideFirstFrame = frame;
+                }
+
+                _bodyMeshInsideLastFrame = frame;
+
+                // Independent inside check for the frame's worst sample: the generalized winding
+                // number of the whole body mesh (about 1 inside the body skin, 0 outside) - the
+                // exact solid-angle sum, not the eight-ray vote the classification uses.
+                var bary = _surfaceBary[frameWorstSample];
+                var wp = _skirtDeformed[_surfaceTriV0[frameWorstSample]] * bary.x
+                         + _skirtDeformed[_surfaceTriV1[frameWorstSample]] * bary.y
+                         + _skirtDeformed[_surfaceTriV2[frameWorstSample]] * bary.z;
+                winding = BodyMeshWinding(wp);
+                if (_bodyMeshWorstDepthFrame == frame)
+                {
+                    _bodyMeshWorstWinding = winding;
+                    _bodyMeshWorstWindingFrame = frame;
+                }
+            }
+
+            if (_frameProxyOverlapSamples > 0 || frameInside > 0)
+            {
+                BodyFrameCapsulePairs(out var intersection, out var intersectionPair, out var minGap, out var minGapPair, out var intersections);
+                _bodyMeshFrames.Add(new BodyMeshFrameRecord
+                {
+                    Frame = frame,
+                    ProxySamples = _frameProxyOverlapSamples,
+                    ProxyPinnedSamples = _frameProxyPinnedSamples,
+                    ProxyMaxDepth = _frameProxyDeepestDepth,
+                    ProxyDeepestCollider = _frameProxyDeepestCollider,
+                    BodySamples = frameInside,
+                    BodyPinnedSamples = frameInsidePinned,
+                    BodyFreeSamples = frameInside - frameInsidePinned,
+                    BodyMaxDepth = frameMaxDepth,
+                    BodyWorstSample = frameWorstSample,
+                    BodyWorstPinned = frameWorstPinned,
+                    Winding = winding,
+                    CapsuleIntersection = intersection,
+                    CapsuleIntersectionPair = intersectionPair,
+                    CapsuleIntersections = intersections,
+                    MinEffectiveGap = minGap,
+                    MinEffectiveGapPair = minGapPair,
+                    SqueezedSamples = _frameSqueezedSamples,
+                    SqueezedPinnedSamples = _frameSqueezedPinnedSamples,
+                    SqueezedParticles = _frameSqueezedParticles,
+                    SqueezedPinnedParticles = _frameSqueezedPinnedParticles,
+                });
+            }
+        }
+
+        /// <summary>Largest capsule-capsule surface intersection, smallest effective exclusion gap and the intersecting pairs of the eleven body capsules at the current frame (T-001277).</summary>
+        private void BodyFrameCapsulePairs(out float intersection, out string intersectionPair, out float minGap, out string minGapPair, out string intersections)
+        {
+            intersection = 0f;
+            intersectionPair = string.Empty;
+            minGap = float.PositiveInfinity;
+            minGapPair = string.Empty;
+            var parts = new List<string>();
+            var overlaps = new List<float>();
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                var a = _colliders[i];
+                if (a.Length < 1e-5f)
+                {
+                    continue;
+                }
+
+                for (var j = i + 1; j < _colliders.Count; j++)
+                {
+                    var b = _colliders[j];
+                    if (b.Length < 1e-5f)
+                    {
+                        continue;
+                    }
+
+                    var axis = SegmentSegmentDistance(a.HeadWorld, a.TailWorld, b.HeadWorld, b.TailWorld);
+                    var overlap = a.Radius + b.Radius - axis;
+                    if (overlap > 0f)
+                    {
+                        parts.Add(string.Format(CultureInfo.InvariantCulture, "{0}/{1} {2:0.000} m", a.Name, b.Name, overlap));
+                        overlaps.Add(overlap);
+                        if (overlap > intersection)
+                        {
+                            intersection = overlap;
+                            intersectionPair = a.Name + "/" + b.Name;
+                        }
+                    }
+
+                    var gap = axis
+                              - (a.Radius + a.Thickness + ParticleCollisionRadiusM)
+                              - (b.Radius + b.Thickness + ParticleCollisionRadiusM);
+                    if (gap < minGap)
+                    {
+                        minGap = gap;
+                        minGapPair = a.Name + "/" + b.Name;
+                    }
+                }
+            }
+
+            var order = new int[parts.Count];
+            for (var i = 0; i < order.Length; i++)
+            {
+                order[i] = i;
+            }
+
+            Array.Sort(order, (x, y) => overlaps[y].CompareTo(overlaps[x]));
+            var sorted = new List<string>();
+            for (var i = 0; i < order.Length; i++)
+            {
+                sorted.Add(parts[order[i]]);
+            }
+
+            intersections = string.Join(", ", sorted);
         }
 
         private float VertexInfluenceWeight(int vertex)
@@ -4929,6 +5899,9 @@ namespace UnityVisualCheck.Editor
                 MarkerPositions = _frameMarkerPositions.ToArray(),
                 MarkerDepths = _frameMarkerDepths.ToArray(),
                 MarkerPinned = _frameMarkerPinned.ToArray(),
+                BodyMarkerPositions = _frameBodyMarkerPositions.ToArray(),
+                BodyMarkerDepths = _frameBodyMarkerDepths.ToArray(),
+                BodyMarkerPinned = _frameBodyMarkerPinned.ToArray(),
             };
             for (var i = 0; i < _particleCount; i++)
             {
@@ -5223,6 +6196,39 @@ namespace UnityVisualCheck.Editor
                 meshSurfaceMinClearanceM = float.IsInfinity(_surfaceMinClearance) ? float.NaN : _surfaceMinClearance,
                 meshSurfaceMinClearanceFrame = _surfaceMinClearanceFrame,
                 meshSurfaceMinClearanceCollider = _surfaceMinClearanceCollider >= 0 && _surfaceMinClearanceCollider < _colliders.Count ? _colliders[_surfaceMinClearanceCollider].Name : string.Empty,
+                bodyMeshSurfaceTriangles = _bodyTriangleCount,
+                bodyMeshSurfaceVertices = _bodyVertexCount,
+                bodyMeshSurfaceWeldedVertices = _bodyMeshWeldedVertices,
+                bodyMeshSurfaceComponents = _bodyMeshComponents,
+                bodyMeshSurfaceBoundaryEdges = _bodyMeshBoundaryEdges,
+                bodyMeshSurfaceNonManifoldEdges = _bodyMeshNonManifoldEdges,
+                bodyMeshSurfaceSamplesPerFrame = _surfaceSampleCount,
+                bodyMeshSurfaceSamples = _bodyMeshSamples,
+                bodyMeshSurfaceInsideSamples = _bodyMeshInsideSamples,
+                bodyMeshSurfaceInsidePinnedSamples = _bodyMeshInsidePinnedSamples,
+                bodyMeshSurfaceInsideFreeSamples = _bodyMeshInsideFreeSamples,
+                bodyMeshSurfaceInsideSamplesDeeperThan1cm = _bodyMeshInsideDeeperThan1cm,
+                bodyMeshSurfaceInsidePinnedDeeperThan1cm = _bodyMeshInsidePinnedDeeperThan1cm,
+                bodyMeshSurfaceInsideFreeDeeperThan1cm = _bodyMeshInsideFreeDeeperThan1cm,
+                bodyMeshSurfaceInsideSamplesDeeperThan2cm = _bodyMeshInsideDeeperThan2cm,
+                bodyMeshSurfaceInsideFrames = _bodyMeshInsideFrames,
+                bodyMeshSurfaceInsideFirstFrame = _bodyMeshInsideFirstFrame,
+                bodyMeshSurfaceInsideLastFrame = _bodyMeshInsideLastFrame,
+                bodyMeshSurfaceWorstDepthM = _bodyMeshWorstDepth,
+                bodyMeshSurfaceWorstDepthFrame = _bodyMeshWorstDepthFrame,
+                bodyMeshSurfaceWorstDepthSample = _bodyMeshWorstDepthSample,
+                bodyMeshSurfaceWorstDepthPinned = _bodyMeshWorstDepthPinned,
+                bodyMeshSurfaceWorstFreeDepthM = _bodyMeshWorstFreeDepth,
+                bodyMeshSurfaceWorstFreeFrame = _bodyMeshWorstFreeFrame,
+                bodyMeshSurfaceWorstFreeSample = _bodyMeshWorstFreeSample,
+                bodyMeshSurfaceWorstPinnedDepthM = _bodyMeshWorstPinnedDepth,
+                bodyMeshSurfaceWorstPinnedFrame = _bodyMeshWorstPinnedFrame,
+                bodyMeshSurfaceWorstPinnedSample = _bodyMeshWorstPinnedSample,
+                bodyMeshSurfaceWorstWinding = _bodyMeshWorstWinding,
+                bodyMeshSurfaceWorstWindingFrame = _bodyMeshWorstWindingFrame,
+                bodyMeshSurfaceRayCount = BodyMeshRayCount,
+                bodyMeshSurfaceMethod = "the actual animated body mesh: the Body renderer's baked skinned mesh (BakeMesh in the renderer's local space, then localToWorld) without the skirt's 220 triangles (10774 triangles, 6642 vertices); inside = the algebraic ray-crossing count averaged over 24 fixed directions (the Moller-Trumbore algebraic crossing number is the winding number for a closed oriented mesh) above 0.5, which handles the mesh's open components (the top's open hem, the body skin's open edges) as a mean solid angle fraction instead of a half-space sign; depth = distance from the sample to the nearest body triangle; the exact generalized winding number of the whole mesh at the worst sample of each frame is the independent check",
+                bodyMeshSurfaceFrames = BodyMeshSurfaceFrames(),
                 meshSurfaceArmOverlapFrames = _surfaceArmOverlapFrames,
                 meshSurfaceArmOverlapFirstFrame = _surfaceArmOverlapFirstFrame,
                 meshSurfaceArmOverlapLastFrame = _surfaceArmOverlapLastFrame,
@@ -5433,6 +6439,60 @@ namespace UnityVisualCheck.Editor
                 report.meshSurfaceMaxDepthByCollider));
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH body mesh surface: {0} samples/frame, {1} samples; {2} inside the body mesh ({3} pinned, {4} free) in {5} frames ({6}..{7}), deeper than 1 cm {8} (pinned {9}, free {10}), 2 cm {11}; worst {12:0.000} m @ frame {13} sample {14} (pinned {15}); worst free {16:0.000} m @ frame {17} sample {18}; worst pinned {19:0.000} m @ frame {20} sample {21}; exact winding number at the worst sample {22:0.00}",
+                _surfaceSampleCount,
+                _bodyMeshSamples,
+                _bodyMeshInsideSamples,
+                _bodyMeshInsidePinnedSamples,
+                _bodyMeshInsideFreeSamples,
+                _bodyMeshInsideFrames,
+                _bodyMeshInsideFirstFrame,
+                _bodyMeshInsideLastFrame,
+                _bodyMeshInsideDeeperThan1cm,
+                _bodyMeshInsidePinnedDeeperThan1cm,
+                _bodyMeshInsideFreeDeeperThan1cm,
+                _bodyMeshInsideDeeperThan2cm,
+                _bodyMeshWorstDepth,
+                _bodyMeshWorstDepthFrame,
+                _bodyMeshWorstDepthSample,
+                _bodyMeshWorstDepthPinned,
+                _bodyMeshWorstFreeDepth,
+                _bodyMeshWorstFreeFrame,
+                _bodyMeshWorstFreeSample,
+                _bodyMeshWorstPinnedDepth,
+                _bodyMeshWorstPinnedFrame,
+                _bodyMeshWorstPinnedSample,
+                _bodyMeshWorstWinding));
+            foreach (var record in _bodyMeshFrames)
+            {
+                Console.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SKIRT-CLOTH body frame {0}: proxy {1} samples ({2} pinned), max {3:0.000} m {4}; body mesh {5} samples ({6} pinned, {7} free), max {8:0.000} m (sample {9}, pinned {10}), winding {11:0.00}; capsule intersection {12:0.000} m ({13}); capsules {14}; min effective gap {15:0.000} m ({16}); squeezed {17} samples ({18} pinned), {19} particles ({20} pinned)",
+                    record.Frame,
+                    record.ProxySamples,
+                    record.ProxyPinnedSamples,
+                    record.ProxyMaxDepth,
+                    record.ProxyDeepestCollider >= 0 && record.ProxyDeepestCollider < _colliders.Count ? _colliders[record.ProxyDeepestCollider].Name : "-",
+                    record.BodySamples,
+                    record.BodyPinnedSamples,
+                    record.BodyFreeSamples,
+                    record.BodyMaxDepth,
+                    record.BodyWorstSample,
+                    record.BodyWorstPinned,
+                    record.Winding,
+                    record.CapsuleIntersection,
+                    string.IsNullOrEmpty(record.CapsuleIntersectionPair) ? "-" : record.CapsuleIntersectionPair,
+                    string.IsNullOrEmpty(record.CapsuleIntersections) ? "-" : record.CapsuleIntersections,
+                    record.MinEffectiveGap,
+                    record.MinEffectiveGapPair,
+                    record.SqueezedSamples,
+                    record.SqueezedPinnedSamples,
+                    record.SqueezedParticles,
+                    record.SqueezedPinnedParticles));
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
                 "SKIRT-CLOTH cloth edges: max deformed edge {0:0.000} m @ frame {1}, max stretch {2:0.00}x rest @ frame {3}; {4} fine triangles, rest edges at most {5:0.000} m",
                 _maxDeformedEdge,
                 _maxDeformedEdgeFrame,
@@ -5598,6 +6658,41 @@ namespace UnityVisualCheck.Editor
                 _armContactLongestFirst,
                 _armContactLongestLast));
             return report;
+        }
+
+        private SequenceSkirtClothReport.BodyMeshSurfaceFrame[] BodyMeshSurfaceFrames()
+        {
+            var frames = new SequenceSkirtClothReport.BodyMeshSurfaceFrame[_bodyMeshFrames.Count];
+            for (var i = 0; i < frames.Length; i++)
+            {
+                var record = _bodyMeshFrames[i];
+                frames[i] = new SequenceSkirtClothReport.BodyMeshSurfaceFrame
+                {
+                    frame = record.Frame,
+                    proxySamples = record.ProxySamples,
+                    proxyPinnedSamples = record.ProxyPinnedSamples,
+                    proxyMaxDepthM = record.ProxyMaxDepth,
+                    proxyDeepestCollider = record.ProxyDeepestCollider >= 0 && record.ProxyDeepestCollider < _colliders.Count ? _colliders[record.ProxyDeepestCollider].Name : string.Empty,
+                    bodySamples = record.BodySamples,
+                    bodyPinnedSamples = record.BodyPinnedSamples,
+                    bodyFreeSamples = record.BodyFreeSamples,
+                    bodyMaxDepthM = record.BodyMaxDepth,
+                    bodyWorstSample = record.BodyWorstSample,
+                    bodyWorstPinned = record.BodyWorstPinned,
+                    bodyWorstWinding = record.Winding,
+                    capsuleIntersectionM = record.CapsuleIntersection,
+                    capsuleIntersectionPair = record.CapsuleIntersectionPair,
+                    capsuleIntersections = record.CapsuleIntersections,
+                    minEffectiveGapM = float.IsInfinity(record.MinEffectiveGap) ? float.NaN : record.MinEffectiveGap,
+                    minEffectiveGapPair = record.MinEffectiveGapPair,
+                    squeezedSamples = record.SqueezedSamples,
+                    squeezedPinnedSamples = record.SqueezedPinnedSamples,
+                    squeezedParticles = record.SqueezedParticles,
+                    squeezedPinnedParticles = record.SqueezedPinnedParticles,
+                };
+            }
+
+            return frames;
         }
 
         private string OverlapsByCollider()

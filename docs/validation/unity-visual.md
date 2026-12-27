@@ -1188,30 +1188,208 @@ with the frame's own camera and drawn on top of the rendered character (x-ray, n
 
 The character report's `debugCloth` object records `enabled`, `note`, `file`, `frame`,
 `worstPenetrationM`, `minClearanceM`, `surfaceSamples`, `colliders`, `particles`,
-`pinnedParticles`, `markers`, `markersInView`, `redPixels` and `bytes`; the top-level report
-records `clothSelfCollisions` and `debugCloth`. The committed scenario and MotionBricks reports
-were rendered with `-vcDebugCloth on` (the overlay only reads the solved cloth state; the
-rendered frames are byte-identical to a run without it, checked on walk, pose_puppet,
-moving_chair and parkour against the T-001275 frames). The committed images are under
-`docs/validation/unity-visual/`:
+`pinnedParticles`, `markers`, `markersInView`, `bodyMarkers`, `bodyMarkersInView`, `redPixels`
+and `bytes`; the top-level report records `clothSelfCollisions` and `debugCloth`. The committed
+scenario and MotionBricks reports were rendered with `-vcDebugCloth on` (the overlay only reads
+the solved cloth state; the rendered frames are byte-identical to a run without it, checked on
+walk, pose_puppet, moving_chair and parkour against the T-001275 frames). The committed images are
+under `docs/validation/unity-visual/`. The marker table (proxy markers, body-mesh markers, red and
+orange pixels) is under **Debug overlay: orange body-mesh markers** at the end of this document:
+T-001277 re-ran all eight images with the body-mesh markers drawn after the capsule markers. The
+debug option is opt-in: the default runs, the README demo media and the committed GIFs are
+unchanged, and a clean checkout without Obi prints the exit-2 message for `-vcSkirtCloth obi` /
+`-vcDebugCloth on`.
 
-| Clip | Frame | Worst depth | Min clearance | Markers (in view) | Red pixels | File |
+## Actual body-mesh penetration and the residual frames (T-001277)
+
+The earlier sections measured one thing: a skirt-surface sample inside a body *capsule*. A capsule
+is an approximation of a limb — a circular tube on the bone axis — so a sample inside a capsule is
+not necessarily inside the character, and a sample outside every capsule can still be inside the
+body mesh (the torso and the pelvis have no capsule). Round 11 adds the second measure — **actual
+body-mesh penetration** — and classifies the frames the proxy metric still reported.
+
+### The two measures
+
+| Report fields | Asks | Against |
+| --- | --- | --- |
+| `meshSurface*` — **proxy penetration** | is the sample inside one of the 11 body capsules? | the capsule shell (radius 0.050–0.095 m, thickness 0.002–0.036 m) |
+| `bodyMeshSurface*` — **actual body-mesh penetration** | is the sample inside the character's skinned body mesh this frame? | the body mesh itself (10 774 triangles) |
+
+Both use the same 9 900 samples per frame (45 per skirt triangle, 8 subdivisions) and both are
+reported per clip (`bodyMeshSurfaceInsideSamples`, `…InsidePinnedSamples`, `…InsideFreeSamples`,
+`…InsideFrames`, first/last frame, `…InsideSamplesDeeperThan1cm`, `…DeeperThan2cm`,
+`…WorstDepthM`/`Frame`/`Sample`/`Pinned`, `…WorstFreeDepthM`/`Frame`, `…WorstPinnedDepthM`/`Frame`,
+`…WorstWinding`, plus the topology counts `…Triangles`, `…Vertices`, `…WeldedVertices`,
+`…Components`, `…BoundaryEdges`, `…NonManifoldEdges`) and per frame (`bodyMeshSurfaceFrames`:
+proxy and body counts, depths, the frame's capsule-capsule intersections, the smallest effective
+gap, the squeezed samples and the winding at the worst sample). The earlier "penetration" numbers
+in this document and the `mesh surface 9900 samples/frame …` log line are **proxy** penetration;
+the new line is `body mesh surface: 9900 samples/frame … inside the body mesh …`.
+
+### The body mesh
+
+The mesh is the character's `Body` renderer's baked skinned mesh minus the skirt's own 220
+triangles: **10 774 triangles, 6 642 vertices**, four sub-meshes — body skin 7 732 triangles, top
+(the blouse; the skirt is cut from it) 1 902 after the skirt, shoes 760, hair back 380. Welded by
+position at 0.1 mm the rest pose has 5 507 vertices in **20 components, 222 boundary edges and 40
+non-manifold edges**: the mesh is not watertight (before the weld the body skin sub-mesh alone is
+44 pieces with 1 480 boundary edges). The top is an open bowl: its solid angle at the hips is
+0.65 and at the thigh 0.25.
+
+### Method
+
+Every frame, after the cloth step: `BakeMesh` of the `Body` renderer plus `localToWorld` (the same
+two calls the render snapshot mesh uses), the world-space triangle list, a bounding-volume
+hierarchy (median split on the longest centroid axis, 8-triangle leaves) and the 9 900 samples.
+
+- **Inside test — the inside vote.** For a sample the algebraic crossing count of a ray with the
+  body mesh (Möller–Trumbore, no back-face culling: +1 when the ray leaves through a triangle's
+  front face, −1 when it enters) is averaged over **24 fixed Fibonacci-sphere directions**; the
+  sample is inside when the mean is above 0.5. For a closed, consistently oriented mesh the
+  algebraic crossing count is the winding number (+1 per shell: a point inside the body skin and
+  inside the top counts 2), so the mean is the generalised winding number; for the open parts it
+  is the mean solid-angle fraction over the directions.
+- **Depth** — distance from the sample to the nearest body triangle (closest-point query on the
+  same hierarchy), so it is an unsigned depth measured from inside.
+- **Independent check** — `bodyMeshSurfaceWorstWinding` and the per-frame `bodyWorstWinding` are
+  the exact generalised winding number of the whole mesh (the solid-angle sum over every
+  triangle) at the frame's worst inside sample: about 1.2–1.9 inside the body skin, about 0
+  outside, 0.4–0.7 inside the top's open bowl only.
+- **Cost** — the vote adds 0.6–1.2 s per frame (24 rays × 9 900 samples): `walk` (91 frames plus
+  the other two characters) 2 min 43 s, `pose_puppet` (229 frames) 8 min 14 s, `moving_chair`
+  (280) 7 min 54 s, `parkour` (411) 11 min 19 s, scenarios (61 each) 1 min 20–40 s. The cloth,
+  the renders and the proxy numbers are unchanged.
+
+### Why not a signed nearest-surface test (the open-hem lesson)
+
+The obvious approach — the closest body triangle and the sign of `dot(sample − closest,
+interpolated vertex normal)` — fails at the top's open hem: the hem's vertex normals point up and
+out, so a skirt sample 0.118 m below the hem (open air under the blouse) reads inside with depth
+0.118 m while the exact winding number there is 0.13. With that test `walk` reported 43 907
+samples inside the body mesh (38 274 pinned, 5 633 free) in all 91 frames, worst 0.204 m — mostly
+false.
+
+The vote needs enough directions. With 8 the mean at that sample was 0.63 (exact winding 0.11): a
+ray from under the bowl's rim crosses the blouse wall on some directions and escapes through the
+opening on others. With 24 directions the mean falls below 0.5 and the false positives vanish
+(`walk`: 734 inside, all pinned, none deeper than 1 cm).
+
+### Validation on known cases
+
+- **Rest-pose winding numbers** (exact solid angle, whole mesh): hips 1.86, 35 % down the right
+  thigh 1.69, chest + 5 cm 1.95 → inside; 0.5 m to the right of the hips −0.04, 0.2 m in front
+  −0.10 → outside; the top alone at the thigh 0.25.
+- **Agreement where the capsule matches the body** — `walk` frame 14: the proxy reports 192
+  samples inside the left thigh capsule (39 pinned, 153 free, worst 0.0100 m); the body mesh
+  reports 39 inside, all pinned, worst 0.0043 m, winding 1.24. The 39 pinned waistband samples are
+  in both (a real 4 mm penetration of the waist skin); the 153 free samples are **proxy only**: the
+  thigh capsule radius 0.092 m is 2 mm larger than the measured thigh mesh radial maximum 0.090 m
+  and circular where the thigh cross-section is not.
+- **A capsule overlap that is not a body penetration** — `parkour` frame 284: the proxy's worst
+  sample (0.0370 m, right hand capsule) is inside the hand capsule, while the body mesh reports 15
+  samples inside the skin (max 0.012 m, winding 0.97): the hand capsule overlaps the right thigh
+  capsule by 0.093 m (the clip's own forearm through the thigh), so most of the proxy figure is
+  the overlap of two proxy volumes, not body skin.
+- **A body-mesh penetration the proxy almost misses** — `parkour` frame 316: the proxy reports
+  0.033 m in the hips capsule; the body mesh reports 1 370 samples inside (643 pinned, 727 free),
+  the same 0.033 m, winding 1.73 — the hips capsule (0.095 m) is much narrower than the pelvis
+  mesh (0.164 m measured from the mesh), so the pelvis skin has no capsule at all.
+- **The top's open bowl** — in `moving_chair` the vote counts the skirt inside the *top* (blouse)
+  in the seated frames: exact winding 0.49–0.58 with the body skin at 0.00 and the top at
+  0.49–0.58 (the 31 borderline frames visited in `parkour` are the same). Inside the body skin the
+  winding is ≥ 1.05, so the per-frame `bodyWorstWinding` tells the two apart.
+
+### Per-clip numbers: proxy penetration next to actual body-mesh penetration
+
+Humanis-default, the standard invocations of this document, `-vcClothSelfCollisions off`.
+`pinned` = waistband sample (the rig's pinned ring), `free` = simulated sample.
+
+| Clip | Proxy samples (pinned / free) | Proxy frames | Proxy > 1 cm | Proxy worst | Body-mesh samples (pinned / free) | Body frames | Body > 1 cm / > 2 cm | Body worst | Winding at the worst |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| walk | 245 (39 / 206) | 5 (14..84) | 0 | 0.0100 m @ 14 leftUpperLeg (free) | 734 (734 / 0) | 50 (4..84) | 0 / 0 | 0.006 m @ 7 (pinned) | 1.19 |
+| pose_puppet | 0 | 0 | 0 | — | 449 968 (84 017 / 365 951) | 202 (2..210) | 221 802 / 43 716 | 0.046 m @ 110 (free) | 1.70 |
+| moving_chair | 1 045 (645 / 400) | 36 (63..265) | 52 | 0.0145 m @ 112 rightHand (free) | 8 663 (6 307 / 2 356) | 175 (1..279) | 2 552 / 682 | 0.035 m @ 265 (pinned) | 0.49 |
+| parkour | 1 906 (1 136 / 770) | 61 (45..330) | 555 | 0.0370 m @ 284 rightHand (pinned) | 56 595 (26 076 / 30 519) | 260 (1..390) | 24 693 / 5 164 | 0.063 m @ 312 (free) | 1.89 |
+| arms_crossing | 0 | 0 | 0 | — | 198 (198 / 0) | 18 (5..57) | 0 / 0 | 0.005 m @ 55 (pinned) | 1.22 |
+| hand_on_thigh | 0 | 0 | 0 | — | 172 (169 / 3) | 23 (5..60) | 0 / 0 | 0.005 m @ 58 (pinned) | 1.20 |
+| sit_on_floor | 0 | 0 | 0 | — | 1 377 (48 / 1 329) | 11 (0..60) | 5 / 0 | 0.020 m @ 0 (pinned) | 0.44 |
+| stand_up | 0 | 0 | 0 | — | 1 972 (202 / 1 770) | 24 (0..59) | 60 / 1 | 0.021 m @ 57 (pinned) | 0.44 |
+
+Reading the two measures together:
+
+- **The proxy over-counts where the capsules are wider than the limb** (walk: 245 proxy samples,
+  0 free body-mesh samples; the free overlaps are the thigh capsule's circular shell).
+- **The proxy under-counts where the body has no capsule.** `pose_puppet` has 0 proxy samples and
+  449 968 body-mesh samples (46 mm at frame 110, winding 1.70): the skirt is pinned at the hips
+  and drapes to the floor while the body lies on the floor — the clip's own skinned mesh dips
+  0.408 m below the floor at frame 51 — so the skirt is trapped under the lying body, and the
+  torso, the back and the pelvis have no capsule. `sit_on_floor` / `stand_up` (0 proxy samples)
+  show the same at a smaller scale; their deepest samples wind at 0.44 (the top's bowl, not the
+  skin, as in `moving_chair`).
+- **The waistband ring is the one real penetration all clips share**: the pinned samples inside
+  the waist skin (walk 734 in 50 frames, at most 6 mm; arms_crossing 198; hand_on_thigh 169) —
+  the pinned ring is the cloth's anchor, not a simulation result.
+
+### The residual frames, classified
+
+`effective gap` = axis distance − (r₁ + r₂ + t₁ + t₂ + 2 × 0.004 m particle radius), i.e.
+`−overlap − (t₁ + t₂ + 0.008)`; a negative gap means no particle fits between the two colliders.
+The pairs shown are the frame's capsule-capsule intersections other than the intentional joint
+overlaps (knee `upperLeg/lowerLeg` 0.142 m — effective gap −0.158 m — in every frame).
+
+| Frame | Proxy | Body mesh | Capsule pairs that matter | Effective gap | Pinned / squeeze | Class |
+| --- | --- | --- | --- | --- | --- | --- |
+| walk 14 | 192 (39 pinned, 153 free), 0.0100 m leftUpperLeg | 39 (39 pinned), 0.0043 m, winding 1.24 | rightUpperLeg/rightHand 0.011, leftUpperLeg/rightLowerLeg 0.008, rightUpperLeg/leftLowerLeg 0.002; hips/leftUpperLeg 0.073; thighs 0.044 | −0.085 (hips/thigh), −0.056 (thighs), −0.023 (thigh/hand) | 39 pinned; squeezed 0 | **proxy-only** for the 153 free samples (thigh capsule 0.092 over the 0.090 thigh mesh); the 39 pinned are a shallow **real** waistband penetration (4.3 mm, skin, winding 1.24) |
+| moving_chair 112 | 46 (25 pinned, 21 free), 0.0145 m rightHand | 216 (50 pinned, 166 free), 0.0306 m, winding 0.50 (skin 0.00, top 0.50) | rightUpperLeg/rightHand 0.010; hips/leftUpperLeg 0.085, hips/rightUpperLeg 0.083; thighs 0.026 | −0.097 (hips/thigh), −0.038 (thighs), −0.022 (thigh/hand) | 50 pinned; squeezed 1 sample (1 pinned) | **over-overlap squeeze** — the hand capsule sits 10 mm inside the thigh capsule (no room for a particle); the body mesh's 216 samples are inside the **top's open bowl** (blouse), not the body skin; the 14.5 mm proxy overlap does not reach the skin |
+| parkour 284 | 17 (11 pinned), 0.0370 m rightHand | 15 (9 pinned, 6 free), 0.012 m, winding 0.97 | rightUpperLeg/rightHand 0.093, rightUpperLeg/rightForearm 0.045, rightLowerLeg/rightHand 0.013; hips/rightUpperLeg 0.083; thighs 0.021 | −0.105 (thigh/hand), −0.091 (thigh/forearm), −0.029 (shin/hand) | 11 pinned; squeezed 7 samples (4 pinned) | **over-overlap squeeze from the clip's own arm-through-thigh pose**: the hand capsule is 93 mm inside the thigh capsule and the forearm 45 mm; the skirt is squeezed between them (7 samples). The 37 mm proxy figure is mostly the two proxy volumes overlapping; the real body-mesh penetration is 15 samples, 12 mm (winding 0.97) |
+| parkour 316 | 127 (124 pinned), 0.033 m hips | 1 370 (643 pinned, 727 free), 0.033 m, winding 1.73 | hips/leftUpperLeg 0.086, hips/rightUpperLeg 0.071; thighs 0.022 | −0.098 (hips/left thigh), −0.083 (hips/right thigh) | 643 pinned; squeezed 0 | **insufficient coverage** — the hips capsule (0.095 m) is narrower than the pelvis mesh (0.164 m measured); the skirt (the pinned waistband and 727 free samples) sinks 33 mm into the pelvis/waist skin (winding 1.73, inside the skin) |
+
+The deepest body-mesh frames are next to 316: `parkour` 310–313 report 63 mm at frame 312 (free,
+winding 1.89) with the body about 3 000 samples inside — the same insufficient pelvis coverage
+during the vault, where the measured pelvis (0.164 m) is not covered by the 0.095 m hips capsule.
+
+### No fix attempted in this round
+
+The classification names the two calibration items the review reserves for a later round: the hips
+capsule radius (0.095 m against the 0.164 m pelvis measured from the mesh) and the hand/thigh
+collider overlap (the clip's own forearm through the thigh: 45–93 mm, which no radius or offset can
+undo). No radius or offset was changed here — a change to the hips capsule changes the whole skirt
+drape and has to be measured against all eight clips; the numbers above are the input to that
+calibration.
+
+### Limits of the metric
+
+- The mesh is not watertight: the inside test is a vote (mean solid-angle fraction over 24
+  directions), not an exact winding number; the exact value is recorded for the worst sample of
+  each frame as the check. Samples within ±0.05 of 0.5 are borderline (the top's open hem).
+- The body mesh includes the top sub-mesh (the blouse); a sample inside the blouse's bowl counts as
+  inside the body mesh — the winding number separates it (0.4–0.7) from the body skin (≥ 1.05).
+- Depth is the distance to the nearest triangle, measured only for samples the vote places inside.
+- The vote costs 0.6–1.2 s per frame; the metric is on for every run that has the skirt rig (it is
+  not a separate switch).
+
+### Debug overlay: orange body-mesh markers
+
+With `-vcDebugCloth on` the frame also draws **orange** (255, 140, 0) markers for the skirt-surface
+samples the body-mesh vote places inside the body mesh — the red capsule markers are drawn first
+and the orange ones after them, so a capsule overlap that is not a body penetration stays red. The
+report's `debugCloth` gains `bodyMarkers` and `bodyMarkersInView`. The committed images were
+re-run with the new overlay (all eight clips, the same commands as before):
+
+| Clip | Frame | Proxy markers (in view) | Body-mesh markers (in view) | Red pixels | Orange pixels | File |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| walk | 14 | 0.0100 m @ leftUpperLeg | −0.0100 m | 192 (192) | 986 | `debug-walk.png` |
-| pose_puppet | 80 | none | 0.0029 m | 0 (0) | 0 | `debug-pose_puppet.png` |
-| moving_chair | 112 | 0.0145 m @ rightHand | −0.0145 m | 46 (46) | 348 | `debug-moving_chair.png` |
-| parkour | 284 | 0.0370 m @ rightHand | −0.0370 m | 17 (17) | 436 | `debug-parkour.png` |
-| arms_crossing | 21 | none | 0.0045 m | 0 (0) | 0 | `debug-arms_crossing.png` |
-| hand_on_thigh | 18 | none | 0.0036 m | 0 (0) | 0 | `debug-hand_on_thigh.png` |
-| sit_on_floor | 0 | none | 0.0043 m | 0 (0) | 0 | `debug-sit_on_floor.png` |
-| stand_up | 40 | none | 0.0045 m | 0 (0) | 0 | `debug-stand_up.png` |
+| walk | 14 | 192 (192) | 39 (39) | 986 | 340 | `debug-walk.png` |
+| pose_puppet | 80 | 0 (0) | 1 520 (1 520) | 0 | 2 616 | `debug-pose_puppet.png` |
+| moving_chair | 112 | 46 (46) | 216 (216) | 163 | 887 | `debug-moving_chair.png` |
+| parkour | 284 | 17 (17) | 15 (15) | 193 | 305 | `debug-parkour.png` |
+| arms_crossing | 21 | 0 (0) | 0 (0) | 0 | 0 | `debug-arms_crossing.png` |
+| hand_on_thigh | 18 | 0 (0) | 12 (12) | 0 | 129 | `debug-hand_on_thigh.png` |
+| sit_on_floor | 0 | 0 (0) | 15 (15) | 0 | 190 | `debug-sit_on_floor.png` |
+| stand_up | 40 | 0 (0) | 0 (0) | 0 | 0 | `debug-stand_up.png` |
 
-The red-pixel column is the count of pixels of the overlay's exact red (255, 32, 32) in the saved
-PNG, i.e. the drawn marker area; a clip with 0 markers has 0 red pixels and its frame is the
-closest approach. The three clips with markers are the same ones whose reports count overlaps:
-walk frame 14 (192 markers, deepest 1.0 cm in the left thigh capsule), moving_chair frame 112
-(46 markers, deepest 1.45 cm in the right hand capsule where the hand rests on the lap) and
-parkour frame 284 (17 markers, deepest 3.7 cm in the right hand capsule during the clip's own
-forearm-through-thigh and vault-box squeeze). The debug option is opt-in: the default runs, the
-README demo media and the committed GIFs are unchanged, and a clean checkout without Obi prints
-the exit-2 message for `-vcSkirtCloth obi` / `-vcDebugCloth on`.
+The pixel columns count exact colours (255, 32, 32) and (255, 140, 0) in the saved PNG; the frame
+is the one the report's `debugCloth.frame` names (the frame of the proxy's worst depth, or the
+closest approach when there is no overlap). The debug option stays opt-in: the default runs, the
+README demo media and the committed GIFs are unchanged, and a clean checkout without Obi still
+prints the exit-2 message for `-vcSkirtCloth obi` / `-vcDebugCloth on`.
+

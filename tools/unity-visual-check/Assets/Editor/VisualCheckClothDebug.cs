@@ -24,6 +24,7 @@ namespace UnityVisualCheck.Editor
         public static readonly Color32 FreeParticleColor = new Color32(150, 255, 150, 255);
         public static readonly Color32 PinnedParticleColor = new Color32(255, 224, 0, 255);
         public static readonly Color32 PenetrationColor = new Color32(255, 32, 32, 255);
+        public static readonly Color32 BodyPenetrationColor = new Color32(255, 140, 0, 255);
 
         private const int CapsuleSides = 12;
 
@@ -53,6 +54,7 @@ namespace UnityVisualCheck.Editor
                 colliders = frame.ColliderHeads != null ? frame.ColliderHeads.Length : 0,
                 particles = frame.ParticlePositions != null ? frame.ParticlePositions.Length : 0,
                 markers = frame.MarkerPositions != null ? frame.MarkerPositions.Length : 0,
+                bodyMarkers = frame.BodyMarkerPositions != null ? frame.BodyMarkerPositions.Length : 0,
             };
 
             var annotated = new Color32[pixels.Length];
@@ -125,6 +127,33 @@ namespace UnityVisualCheck.Editor
             }
 
             report.markersInView = markersInView;
+
+            // 4. Actual body-mesh penetration markers: orange, one per skirt-surface sample the
+            //    body-mesh inside vote places inside the actual body mesh (T-001277), drawn after
+            //    the red capsule markers so a capsule overlap that is not a real body penetration
+            //    stays red only.
+            var bodyMarkersInView = 0;
+            if (frame.BodyMarkerPositions != null)
+            {
+                for (var m = 0; m < frame.BodyMarkerPositions.Length; m++)
+                {
+                    if (!Project(camera, frame.BodyMarkerPositions[m], width, height, out var px, out var py))
+                    {
+                        continue;
+                    }
+
+                    if (!Inside(px, py, width, height))
+                    {
+                        continue;
+                    }
+
+                    bodyMarkersInView++;
+                    var depth = frame.BodyMarkerDepths != null && m < frame.BodyMarkerDepths.Length ? frame.BodyMarkerDepths[m] : 0f;
+                    DrawDisc(annotated, width, height, px, py, depth > 0.01f ? 4 : 3, BodyPenetrationColor);
+                }
+            }
+
+            report.bodyMarkersInView = bodyMarkersInView;
             var redPixels = 0;
             for (var i = 0; i < annotated.Length; i++)
             {

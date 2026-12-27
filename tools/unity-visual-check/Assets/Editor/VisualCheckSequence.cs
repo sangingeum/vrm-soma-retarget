@@ -1430,6 +1430,8 @@ namespace UnityVisualCheck.Editor
         public int pinnedParticles;
         public int markers;
         public int markersInView;
+        public int bodyMarkers;
+        public int bodyMarkersInView;
         public int redPixels;
         public int bytes;
     }

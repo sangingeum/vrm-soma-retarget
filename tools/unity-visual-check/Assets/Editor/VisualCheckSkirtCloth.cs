@@ -101,6 +101,9 @@ namespace UnityVisualCheck.Editor
         public Vector3[] MarkerPositions;
         public float[] MarkerDepths;
         public bool[] MarkerPinned;
+        public Vector3[] BodyMarkerPositions;
+        public float[] BodyMarkerDepths;
+        public bool[] BodyMarkerPinned;
     }
 
     /// <summary>Skirt cloth option values and the factory the local Obi rig registers.</summary>
@@ -369,6 +372,77 @@ namespace UnityVisualCheck.Editor
         public float meshSurfaceMinClearanceM;
         public int meshSurfaceMinClearanceFrame;
         public string meshSurfaceMinClearanceCollider;
+
+        // Actual body-mesh penetration (T-001277): the same 9900 skirt-surface samples measured
+        // against the actual animated body mesh - the Body renderer's baked skinned mesh without
+        // its 220 skirt triangles (10774 triangles, 6642 vertices) - instead of the capsule
+        // proxies. A sample is inside when the algebraic ray-crossing count averaged over 24 fixed
+        // directions is above 0.5 (for a closed oriented mesh that count is the winding number, so
+        // it reads 1 in the body skin and 2 in skin plus top; the open top and body-skin edges
+        // are a mean solid-angle fraction instead of a half-space sign - the nearest-surface
+        // normal sign fails at the top's open hem); depth = distance to the nearest body triangle.
+        // bodyMeshSurfaceWorstWinding is the exact generalized winding number of the whole mesh at
+        // the worst sample of each frame, the independent check of the vote.
+        public int bodyMeshSurfaceTriangles;
+        public int bodyMeshSurfaceVertices;
+        public int bodyMeshSurfaceWeldedVertices;
+        public int bodyMeshSurfaceComponents;
+        public int bodyMeshSurfaceBoundaryEdges;
+        public int bodyMeshSurfaceNonManifoldEdges;
+        public int bodyMeshSurfaceSamplesPerFrame;
+        public long bodyMeshSurfaceSamples;
+        public long bodyMeshSurfaceInsideSamples;
+        public long bodyMeshSurfaceInsidePinnedSamples;
+        public long bodyMeshSurfaceInsideFreeSamples;
+        public long bodyMeshSurfaceInsideSamplesDeeperThan1cm;
+        public long bodyMeshSurfaceInsidePinnedDeeperThan1cm;
+        public long bodyMeshSurfaceInsideFreeDeeperThan1cm;
+        public long bodyMeshSurfaceInsideSamplesDeeperThan2cm;
+        public int bodyMeshSurfaceInsideFrames;
+        public int bodyMeshSurfaceInsideFirstFrame;
+        public int bodyMeshSurfaceInsideLastFrame;
+        public float bodyMeshSurfaceWorstDepthM;
+        public int bodyMeshSurfaceWorstDepthFrame;
+        public int bodyMeshSurfaceWorstDepthSample;
+        public bool bodyMeshSurfaceWorstDepthPinned;
+        public float bodyMeshSurfaceWorstFreeDepthM;
+        public int bodyMeshSurfaceWorstFreeFrame;
+        public int bodyMeshSurfaceWorstFreeSample;
+        public float bodyMeshSurfaceWorstPinnedDepthM;
+        public int bodyMeshSurfaceWorstPinnedFrame;
+        public int bodyMeshSurfaceWorstPinnedSample;
+        public float bodyMeshSurfaceWorstWinding;
+        public int bodyMeshSurfaceWorstWindingFrame;
+        public int bodyMeshSurfaceRayCount;
+        public string bodyMeshSurfaceMethod;
+        public BodyMeshSurfaceFrame[] bodyMeshSurfaceFrames;
+
+        /// <summary>One frame with a proxy capsule overlap or a body-mesh penetration (T-001277): the proxy sample count and depth, the actual body-mesh count and depth, the frame's capsule-pair geometry and the squeezed samples / particles.</summary>
+        [Serializable]
+        public class BodyMeshSurfaceFrame
+        {
+            public int frame;
+            public int proxySamples;
+            public int proxyPinnedSamples;
+            public float proxyMaxDepthM;
+            public string proxyDeepestCollider;
+            public int bodySamples;
+            public int bodyPinnedSamples;
+            public int bodyFreeSamples;
+            public float bodyMaxDepthM;
+            public int bodyWorstSample;
+            public bool bodyWorstPinned;
+            public float bodyWorstWinding;
+            public float capsuleIntersectionM;
+            public string capsuleIntersectionPair;
+            public string capsuleIntersections;
+            public float minEffectiveGapM;
+            public string minEffectiveGapPair;
+            public int squeezedSamples;
+            public int squeezedPinnedSamples;
+            public int squeezedParticles;
+            public int squeezedPinnedParticles;
+        }
 
         // Per-frame mesh-surface overlaps of the four arm-end capsules (left and right hand and
         // forearm): the frames in which any skirt-surface sample lies inside a hand or forearm

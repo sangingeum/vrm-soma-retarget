@@ -936,8 +936,43 @@ and 0 when off; `particleCollisionIterations` = 1; `particleContacts` — partic
 of the last step; `particleContactFrames`; `particleContactsMax`), and each character report gains
 the `debugCloth` object (`enabled`, `note`, `file`, `frame`, `worstPenetrationM`, `minClearanceM`,
 `surfaceSamples`, `colliders`, `particles`, `pinnedParticles`, `markers`, `markersInView`,
-`redPixels`, `bytes`). The top-level report records `clothSelfCollisions` and `debugCloth`
-(booleans).
+`bodyMarkers`, `bodyMarkersInView`, `redPixels`, `bytes`). The top-level report records
+`clothSelfCollisions` and `debugCloth` (booleans).
+
+T-001277 fields: the actual body-mesh penetration metric (`bodyMeshSurface*`) — the second
+measure next to the capsule-proxy `meshSurface*` one (the earlier fields keep their meaning and
+are the proxy measure). The mesh topology is reported once: `bodyMeshSurfaceTriangles` 10774,
+`bodyMeshSurfaceVertices` 6642, `bodyMeshSurfaceWeldedVertices` 5507, `bodyMeshSurfaceComponents`
+20, `bodyMeshSurfaceBoundaryEdges` 222, `bodyMeshSurfaceNonManifoldEdges` 40,
+`bodyMeshSurfaceSamplesPerFrame` 9900, `bodyMeshSurfaceRayCount` 24, `bodyMeshSurfaceMethod`.
+Per clip, on the same 9900 samples/frame: `bodyMeshSurfaceSamples`,
+`bodyMeshSurfaceInsideSamples`, `bodyMeshSurfaceInsidePinnedSamples`,
+`bodyMeshSurfaceInsideFreeSamples`, `bodyMeshSurfaceInsideFrames` (with
+`bodyMeshSurfaceInsideFirstFrame` / `bodyMeshSurfaceInsideLastFrame`),
+`bodyMeshSurfaceInsideSamplesDeeperThan1cm`, `bodyMeshSurfaceInsidePinnedDeeperThan1cm`,
+`bodyMeshSurfaceInsideFreeDeeperThan1cm`, `bodyMeshSurfaceInsideSamplesDeeperThan2cm`,
+`bodyMeshSurfaceWorstDepthM` / `…WorstDepthFrame` / `…WorstDepthSample` / `…WorstDepthPinned`,
+`bodyMeshSurfaceWorstFreeDepthM` / `…WorstFreeFrame` / `…WorstFreeSample`,
+`bodyMeshSurfaceWorstPinnedDepthM` / `…WorstPinnedFrame` / `…WorstPinnedSample`,
+`bodyMeshSurfaceWorstWinding` / `bodyMeshSurfaceWorstWindingFrame` (the exact generalised winding
+number of the body mesh at the worst inside sample: about 1.2–1.9 inside the body skin, 0.4–0.7
+inside the top's open bowl only, about 0 outside). `bodyMeshSurfaceFrames` is one entry per frame
+with a proxy overlap or a body-mesh penetration: `frame`, `proxySamples` / `proxyPinnedSamples` /
+`proxyMaxDepthM` / `proxyDeepestCollider`, `bodySamples` / `bodyPinnedSamples` / `bodyFreeSamples`
+/ `bodyMaxDepthM` / `bodyWorstSample` / `bodyWorstPinned` / `bodyWorstWinding`,
+`capsuleIntersections` (the frame's capsule-capsule pairs and overlaps) / `capsuleIntersectionPair`
+/ `capsuleIntersectionM` (the largest one), `minEffectiveGapM` / `minEffectiveGapPair` (axis
+distance − radius − contact offset − particle radius of both colliders, most negative pair),
+`squeezedSamples` / `squeezedPinnedSamples` / `squeezedParticles` / `squeezedPinnedParticles`.
+Method: every frame `BakeMesh` + `localToWorld` of the `Body` renderer minus the skirt's 220
+triangles (10774 triangles) into a world BVH; inside = the algebraic ray-crossing count
+(Möller–Trumbore, no back-face culling) averaged over 24 fixed directions above 0.5; depth =
+distance to the nearest body triangle. The `SKIRT-CLOTH body mesh surface:` log line prints the
+same numbers; the metric adds 0.6–1.2 s per frame. `debugCloth` gains `bodyMarkers` and
+`bodyMarkersInView`; the overlay draws orange (255, 140, 0) body-mesh markers after the red
+capsule markers. The two-measure tables and the per-frame classification of the residual frames
+are in [docs/validation/unity-visual.md](../../docs/validation/unity-visual.md), section
+"Actual body-mesh penetration and the residual frames (T-001277)".
 
 The measured numbers (humanis-default, reports in
 [docs/validation/unity-visual/](../../docs/validation/unity-visual/) as `scenario-*.sequence-report.json`):
