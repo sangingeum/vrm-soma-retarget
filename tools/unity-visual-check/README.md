@@ -151,7 +151,12 @@ setting, currently `off`), `-vcWaistbandPinCompliance <m>` (waistband pin sweep:
 linear compliance of the 212 waistband pin constraints; default is the rig's compiled-in
 2.000), `-vcPinCollisionFilter off|hips|hips-thighs|all` (waistband pin sweep: the body
 capsules that skip contacts with the pinned particles through the Obi collision category/mask;
-default `off`), `-vcFollow z|xz|fixed` (camera target
+default `off`), `-vcClothSurfaceCollisions on|off` (surface-collision sweep: default `off`; `on`
+sets `ObiActor.surfaceCollisions = true` on the skinned cloth, so the solver tests 3,520 triangle
+simplices instead of 1,848 particle points; see "Surface collision sweep with the fine mesh"
+below), `-vcClothSurfaceIterations <1..32>` (default 8: the solver's
+`surfaceCollisionIterations`), `-vcClothSurfaceTolerance <m>` (default 0.005: the solver's
+`surfaceCollisionTolerance`), `-vcFollow z|xz|fixed` (camera target
 follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
@@ -1330,6 +1335,95 @@ debug images are byte-identical, and each report now carries the new pin fields
 walk 287 of 19,292 samples, moving_chair 9,116 of 59,360, parkour 8,808 of 87,132, pose_puppet
 9,333 of 48,548, arms_crossing 1,299 of 12,932, hand_on_thigh 604 of 12,932, sit_on_floor 2,419
 of 12,932, stand_up 2,410 of 12,932).
+
+### Surface collision sweep with the fine mesh (T-001285)
+
+Experiment 3 of the research notes (surface collisions with the fine mesh) was swept on
+humanis-default: `-vcData <clip> -vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
+-vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`, no debug overlay. Three
+options were added, each defaulting to the compiled-in behaviour (`ObiSkirtClothRig.cs`):
+
+- `-vcClothSurfaceCollisions on|off` — sets `ObiActor.surfaceCollisions` on the local Obi skirt
+  cloth after the actor is loaded (the setter marks `solver.dirtySimplices |= simplexTypes` and
+  the first `StartSimulation`'s `PushSimplices` rebuilds the simplex list and
+  `solver.simplexCounts`); `off` (the default) leaves the blueprint and solver untouched;
+- `-vcClothSurfaceIterations <1..32>` — the solver's `surfaceCollisionIterations` (default 8);
+- `-vcClothSurfaceTolerance <m>` — the solver's `surfaceCollisionTolerance` (default 0.005 m).
+
+`ObiSkinnedClothBlueprint.Initialize` generates `deformableTriangles` but does not call
+`CreateSimplices` (the plain `ObiClothBlueprint` does), so `blueprint.triangles` stays null in
+7.2 and `PushSimplices` would build zero simplices with `surfaceCollisions` on; the rig copies
+`deformableTriangles` into `blueprint.triangles` when the switch is on. Measured simplex counts:
+surface off 1,848 point simplices (0 edge, 0 triangle); surface on 3,520 triangle simplices
+(0 point, 0 edge), 1.90× the broadphase.
+
+The sweep matrix (coarse runs; body = actual body-mesh inside samples, proxy = mesh-surface
+samples inside a body capsule; `on` configs show iterations / tolerance):
+
+| Config | walk body (free / pinned) | walk body > 1 cm / > 2 cm | walk body worst (frame) | walk proxy / > 1 cm | stretch | solve ms |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| off (baseline) | 734 (0 / 734) | 0 / 0 | 0.0056 m @ 7 (1.19) | 245 / 0 | 1.57 | 37.7 |
+| on 8 / 0.005 | 740 (0 / 740) | 0 / 0 | 0.0058 m @ 9 (1.18) | 141 / 0 | 1.57 | 92.7 |
+| on 4 / 0.005 | 749 (0 / 749) | 0 / 0 | 0.0059 m @ 14 (1.20) | 164 / 0 | 1.57 | 92.3 |
+| on 8 / 0.01 | 739 (0 / 739) | 0 / 0 | 0.0059 m @ 52 (1.20) | 84 / 0 | 1.57 | 93.4 |
+
+| Config | moving_chair body (free / pinned) | moving_chair body > 1 cm / > 2 cm | moving_chair body worst (frame) | moving_chair proxy / > 1 cm | stretch | solve ms | arm-end run |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| off (baseline) | 8,663 (2,356 / 6,307) | 2,552 / 682 | 0.035 m @ 265 (0.49) | 1,045 / 52 | 5.92 | 40.8 | 19 |
+| on 8 / 0.005 | 8,948 (2,480 / 6,468) | 2,712 / 705 | 0.032 m @ 72 (0.46) | 3,392 / 803 | 6.53 | 105.7 | 21 |
+| on 4 / 0.005 | 8,935 (2,488 / 6,447) | 2,725 / 655 | 0.036 m @ 264 (0.46) | 2,958 / 717 | 6.86 | 105.8 | 21 |
+| on 8 / 0.01 | 8,247 (2,256 / 5,991) | 2,638 / 700 | 0.036 m @ 264 (0.46) | 1,918 / 460 | 7.96 | 105.7 | 19 |
+
+| Config | parkour body (free / pinned) | parkour body > 1 cm / > 2 cm | parkour body worst (frame) | parkour proxy / > 1 cm | stretch | solve ms | arm-end run |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| off (baseline) | 56,595 (30,519 / 26,076) | 24,693 / 5,164 | 0.063 m @ 312 (1.89) | 1,906 / 555 | 14.17 | 38.9 | 29 |
+| on 8 / 0.005 | 132,937 (64,023 / 68,914) | 53,834 / 10,929 | 0.067 m @ 388 (1.62) | 2,620 / 871 | 28.66 | 107.4 | 21 |
+| on 4 / 0.005 | 71,752 (40,841 / 30,911) | 34,265 / 6,850 | 0.063 m @ 310 (1.89) | 2,350 / 724 | 25.50 | 104.7 | 14 |
+| on 8 / 0.01 | 163,362 (96,238 / 67,124) | 74,378 / 10,915 | 0.082 m @ 349 (1.66) | 2,625 / 840 | 27.15 | 107.8 | 12 |
+
+| Config | pose_puppet body (free / pinned) | pose_puppet body > 1 cm / > 2 cm | pose_puppet body worst (frame) | pose_puppet proxy / > 1 cm | drape lap / floor | stretch | solve ms |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| off (baseline) | 449,968 (365,951 / 84,017) | 221,802 / 43,716 | 0.046 m @ 110 (1.70) | 0 / 0 | 37.19 / 59.67 % | 7.63 | 47.2 |
+| on 8 / 0.005 | 449,447 (358,338 / 91,109) | 215,567 / 40,780 | 0.045 m @ 119 (1.70) | 2,139 / 51 | 37.66 / 58.93 % | 8.29 | 141.2 |
+| on 4 / 0.005 | 453,236 (362,523 / 90,713) | 222,141 / 42,157 | 0.045 m @ 109 (1.70) | 2,134 / 46 | 37.40 / 59.09 % | 8.40 | 141.8 |
+| on 8 / 0.01 | 432,252 (343,456 / 88,796) | 211,383 / 41,486 | 0.046 m @ 104 (1.70) | 93 / 0 | 36.52 / 57.58 % | 9.04 | 141.8 |
+
+**Decision: no change accepted; surface collisions stay off.** The switch is kept (default `off`)
+so the experiment can be re-run, but the rig's default path is unchanged:
+
+- **The 50 ms mean solve bar breaks on all four clips and all three `on` configs.** Mean solve is
+  92.7 / 105.7 / 107.4 / 141.2 ms on walk / moving_chair / parkour / pose_puppet at 8 / 0.005
+  against 37.7 / 40.8 / 38.9 / 47.2 ms baseline (2.3-3.0×); iterations 4 does not recover it
+  (92.3 / 105.8 / 104.7 / 141.8 ms) and tolerance 0.01 does not either (93.4 / 105.7 / 107.8 /
+  141.8 ms). `colliderContacts` in the last step rise 1,118 → 2,343 (walk), 3,496 → 7,202
+  (moving_chair), 1,330 → 5,431 (parkour), 844 → 1,955 (pose_puppet) at 8 / 0.005. A single-clip
+  sanity check on `arms_crossing` (61 frames, coarse) with 8 / 0.005 confirmed the switch (3,520
+  triangle simplices) and the same cost jump: solve mean 82.7 ms against 35.1 ms.
+- **Body-mesh / worst depth do not improve.** parkour body-mesh 56,595 → 132,937 / 71,752 /
+  163,362 (2.35× / 1.27× / 2.89×) and stretch 14.17× → 28.66× / 25.50× / 27.15×, breaking the
+  20× stretch bar; walk 734 → 740 / 749 / 739 with worst 0.0056 → 0.0058 / 0.0059 / 0.0059 m;
+  moving_chair 8,663 → 8,948 / 8,935 / 8,247 (only 8 / 0.01 improves the total) with worst 0.035
+  → 0.032 / 0.036 / 0.036 m; pose_puppet improves mildly at 8 / 0.005 and 8 / 0.01 (449,968 →
+  449,447 / 432,252, worst 0.046 → 0.045 / 0.046 m) but its drape floor falls 59.67 → 58.93 /
+  57.58 % (lap 37.66 / 36.52 %, baseline 37.19 %).
+- **The targeted stretched-edge frames do not improve either**: moving_chair 112 body mesh 216 →
+  214 samples but proxy 46 → 172 samples (stretch max 5.92× → 6.53×); parkour 284 body mesh 15 →
+  22 samples with worst 0.012 → 0.041 m and proxy 17 → 41 samples with worst 0.037 → 0.072 m.
+- **The proxy guard breaks**: moving_chair proxy deeper than 1 cm 52 → 803 / 717 / 460 (8 /
+  0.005, 4, 8 / 0.01), parkour 555 → 871 / 724 / 840; pose_puppet proxy 0 → 2,139 / 2,134 / 93
+  samples (51 / 46 / 0 deeper than 1 cm).
+- **No new physics failure and no non-finite sample**: the coarse sweep's physics failure list is
+  empty for every run (the per-run failures are the same render-stride entries, plus the parkour
+  prop frame-margin entries); the arm-end per-substep move and its ratio to the minimum rest edge
+  are unchanged, and the parkour `armSweepCrossings` rises 58 → 83 / 69 / 122.
+
+The off runs reproduce the T-001277 / T-001284 baseline exactly (walk 734 / 0.0056 m @ 7 / 245 /
+0; moving_chair 8,663 / 0.035 m @ 265 / 2,552 / 1,045 / 52; parkour 56,595 / 0.063 m @ 312 /
+24,693 / 1,906 / 555; pose_puppet 449,968 / 0.046 m @ 110 / 221,802 / proxy 0 / drape 37.19 % /
+59.67 %). Because the change is rejected, the committed seven sequence reports and eight debug
+images are unchanged and the eight-clip refresh was not run; the reports already carry the same
+`surfaceCollisions` (false), `simplexCount` (1,848), `surfaceCollisionIterations` (8) and
+`surfaceCollisionTolerance` (0.005) fields.
 
 ### Shader variants (`-vcShader`)
 

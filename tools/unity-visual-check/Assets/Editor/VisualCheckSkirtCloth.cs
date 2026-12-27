@@ -194,6 +194,21 @@ namespace UnityVisualCheck.Editor
         /// their own Obi collision category and the named colliders' masks drop it; Off keeps the
         /// compiled-in behaviour (no filter, every pinned particle collides with every capsule).</summary>
         public static PinCollisionFilter PinCollisionFilterMode = PinCollisionFilter.Off;
+
+        /// <summary>Surface-collision switch for the T-001285 sweep (-vcClothSurfaceCollisions
+        /// on|off, off by default): sets ObiActor.surfaceCollisions on the local Obi skirt cloth,
+        /// so the solver tests the skirt's 3,520 triangles instead of its 1,848 particle points.
+        /// The property marks solver.dirtySimplices; the solver rebuilds its simplex list and
+        /// simplexCounts in PushSimplices on the next StartSimulation.</summary>
+        public static bool SurfaceCollisions = false;
+
+        /// <summary>Surface-collision solver iterations for the T-001285 sweep
+        /// (-vcClothSurfaceIterations, 1..32, default 8 = Obi's default).</summary>
+        public static int SurfaceCollisionIterations = 8;
+
+        /// <summary>Surface-collision solver tolerance for the T-001285 sweep
+        /// (-vcClothSurfaceTolerance, metres, default 0.005 = Obi's default).</summary>
+        public static float SurfaceCollisionTolerance = 0.005f;
     }
 
     /// <summary>

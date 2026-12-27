@@ -324,6 +324,54 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
+            // Surface-collision sweep options (T-001285): the ObiActor surface-collision switch
+            // and the solver's surface-collision iterations / tolerance. Defaults are the
+            // compiled-in values (off, 8, 0.005 m = Obi's defaults).
+            var surfaceCollisions = false;
+            if (options.TryGetValue("-vcClothSurfaceCollisions", out var surfaceCollisionOption))
+            {
+                if (string.Equals(surfaceCollisionOption, "on", StringComparison.OrdinalIgnoreCase))
+                {
+                    surfaceCollisions = true;
+                }
+                else if (!string.Equals(surfaceCollisionOption, "off", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("unknown -vcClothSurfaceCollisions '" + surfaceCollisionOption + "'; expected on or off");
+                    return 2;
+                }
+            }
+
+            SkirtCloth.SurfaceCollisions = surfaceCollisions;
+
+            SkirtCloth.SurfaceCollisionIterations = 8;
+            if (options.TryGetValue("-vcClothSurfaceIterations", out var surfaceIterationsOption))
+            {
+                if (!int.TryParse(surfaceIterationsOption, NumberStyles.Integer, CultureInfo.InvariantCulture, out var surfaceIterations)
+                    || surfaceIterations < 1
+                    || surfaceIterations > 32)
+                {
+                    Console.WriteLine("invalid -vcClothSurfaceIterations '" + surfaceIterationsOption + "'; expected 1..32");
+                    return 2;
+                }
+
+                SkirtCloth.SurfaceCollisionIterations = surfaceIterations;
+            }
+
+            SkirtCloth.SurfaceCollisionTolerance = 0.005f;
+            if (options.TryGetValue("-vcClothSurfaceTolerance", out var surfaceToleranceOption))
+            {
+                if (!float.TryParse(surfaceToleranceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var surfaceTolerance)
+                    || float.IsNaN(surfaceTolerance)
+                    || float.IsInfinity(surfaceTolerance)
+                    || surfaceTolerance <= 0f)
+                {
+                    Console.WriteLine("invalid -vcClothSurfaceTolerance '" + surfaceToleranceOption + "'; expected a tolerance > 0 m");
+                    return 2;
+                }
+
+                SkirtCloth.SurfaceCollisionTolerance = surfaceTolerance;
+            }
+
             var shaderVariant = options.TryGetValue("-vcShader", out var shaderOption)
                 ? shaderOption.Trim().ToLowerInvariant()
                 : ShaderVariants.MToon;
@@ -396,6 +444,9 @@ namespace UnityVisualCheck.Editor
                 : SpringBoneSimulation.GravityOffDescription));
             Console.WriteLine("skirt cloth: " + (skirtClothOn ? SkirtCloth.ObiDescription : SkirtCloth.OffDescription));
             Console.WriteLine("skirt cloth self collisions: " + (selfCollisions ? "on" : "off"));
+            Console.WriteLine("skirt cloth surface collisions: " + (surfaceCollisions ? "on" : "off")
+                + " (iterations " + SkirtCloth.SurfaceCollisionIterations.ToString(CultureInfo.InvariantCulture)
+                + ", tolerance " + SkirtCloth.SurfaceCollisionTolerance.ToString("0.000", CultureInfo.InvariantCulture) + " m)");
             Console.WriteLine("cloth debug visualisation: " + (debugCloth ? "on" : "off"));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");

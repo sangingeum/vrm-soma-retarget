@@ -527,7 +527,8 @@ simplex counts, `maxDepenetration`, `collisionMargin`, `colliderCCD`, `particleC
 `surfaceCollisionIterations`, `surfaceCollisionTolerance`, constraint-group orders and
 iterations); the values are unchanged. The sweep matrix is in
 [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Collision coverage
-sweep and collision instrumentation (T-001283)". Experiments 3-6 remain open.
+sweep and collision instrumentation (T-001283)". Experiments 4-6 remain open. After the
+T-001285 experiment (surface collisions, below) the open list is experiments 4-6.
 
 **Status (T-001284).** Experiment 2 was swept on humanis-default (`-vcEvery 1000`): waistband pin
 compliance 1.0 / 4.0 / 8.0 (against 2.0) and a pin collision category/mask
@@ -551,6 +552,25 @@ of 19,292 samples inside (worst 0.0080 m), `parkour` 8,808 of 87,132 (0.0588 m),
 is measured here and not changed. The pin sweep matrix is in
 [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Waistband pin sweep:
 compliance, pin collision filter and skin-relative pin offset (T-001284)".
+
+**Status (T-001285).** Experiment 3 (surface collisions with the fine mesh) was swept on
+humanis-default (`-vcEvery 1000`): surface off, on with iterations 8 / tolerance 0.005, on with
+iterations 4, on with tolerance 0.01. No change was accepted. The 50 ms mean solve bar breaks on
+all four clips for all three `on` configs (92.7 / 105.7 / 107.4 / 141.2 ms on walk / moving_chair
+/ parkour / pose_puppet against 37.7 / 40.8 / 38.9 / 47.2 ms baseline; iterations 4 gives 92.3 /
+105.8 / 104.7 / 141.8 ms and tolerance 0.01 gives 93.4 / 105.7 / 107.8 / 141.8 ms). Body-mesh
+and worst depth do not improve: `parkour` 56,595 -> 132,937 / 71,752 / 163,362 with stretch
+14.17 -> 28.66 / 25.50 / 27.15 (over the 20x bar), `walk` 734 -> 740 / 749 / 739, `moving_chair`
+8,663 -> 8,948 / 8,935 / 8,247 (proxy > 1 cm 52 -> 803 / 717 / 460), and the targeted frames
+`moving_chair` 112 and `parkour` 284 do not improve (proxy 46 -> 172 and 17 -> 41 samples; body
+mesh 216 -> 214 and 15 -> 22). `pose_puppet` improves only mildly at 8 / 0.005 and 8 / 0.01
+(449,968 -> 449,447 / 432,252, drape floor 59.67 -> 58.93 / 57.58 %). The switch is kept
+(`-vcClothSurfaceCollisions on|off`, default off; `-vcClothSurfaceIterations`,
+`-vcClothSurfaceTolerance`): `ObiSkinnedClothBlueprint` never calls `CreateSimplices`, so the rig
+copies `deformableTriangles` into `blueprint.triangles` when the switch is on; surface on gives
+3,520 triangle simplices (0 point / 0 edge) against 1,848 point simplices. The sweep matrix is
+in [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Surface collision
+sweep with the fine mesh (T-001285)". Experiments 4-6 remain open.
 
 1. **Pelvis and torso coverage (highest priority: largest measured real penetration).**
    *What to change:* sweep the hips capsule radius (0.095 → 0.11 / 0.12 / 0.13 m) and test a

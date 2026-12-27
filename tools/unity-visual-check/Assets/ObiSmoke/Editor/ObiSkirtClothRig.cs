@@ -980,6 +980,10 @@ namespace UnityVisualCheck.Editor
             _solver.bendingConstraintParameters.iterations = BendingIterations;
             _solver.skinConstraintParameters.iterations = SkinIterations;
             _solver.collisionConstraintParameters.iterations = CollisionIterations;
+            // Surface-collision sweep (T-001285): the solver's Frank-Wolfe iteration count and
+            // tolerance (Obi's defaults 8 / 0.005 m; only read when surfaceCollisions is on).
+            _solver.parameters.surfaceCollisionIterations = SkirtCloth.SurfaceCollisionIterations;
+            _solver.parameters.surfaceCollisionTolerance = SkirtCloth.SurfaceCollisionTolerance;
 
             // The cloth object sits at the solver's origin (identity transform): the blueprint's
             // particles and the default skin map's particle bind poses are in the skirt mesh's
@@ -1035,6 +1039,17 @@ namespace UnityVisualCheck.Editor
                 _fineTriangles.Length / 3,
                 _skirtVertices.Length));
 
+            // Surface-collision sweep (T-001285): ObiSkinnedClothBlueprint.Initialize generates
+            // deformableTriangles but never calls CreateSimplices (the plain ObiClothBlueprint
+            // does), so blueprint.triangles stays null and PushSimplices would add zero
+            // simplices even with surfaceCollisions on. The topology is the same, so the
+            // simplex list is exactly the deformable triangle list; set it before the actor is
+            // attached to the blueprint. Off leaves the blueprint untouched (triangles null).
+            if (SkirtCloth.SurfaceCollisions && _blueprint.triangles == null)
+            {
+                _blueprint.triangles = (int[])_blueprint.deformableTriangles.Clone();
+            }
+
             _cloth.skinnedClothBlueprint = _blueprint;
 
             // Batch-mode edit-mode workaround (as ObiSkirtSmoke): the Burst solver creates the
@@ -1079,6 +1094,13 @@ namespace UnityVisualCheck.Editor
             // Application.isPlaying, so in this batch-mode edit-mode session the SelfCollide flag
             // is set on the particles' phases by hand further down (after _solverIndex is built).
             _cloth.selfCollisions = SkirtCloth.SelfCollisions;
+            // Surface-collision sweep (T-001285): set once the actor is loaded (isLoaded is
+            // checked above), so ObiActor.surfaceCollisions marks solver.dirtySimplices with the
+            // blueprint's simplex types (point + triangle for cloth); the first StartSimulation's
+            // PushSimplices then rebuilds the simplex list and solver.simplexCounts (1,848 point
+            // simplices -> 3,520 triangle simplices). The property is the only way to enable it
+            // for skinned cloth in 7.2 (no inspector checkbox).
+            _cloth.surfaceCollisions = SkirtCloth.SurfaceCollisions;
             _solver.particleCollisionConstraintParameters.iterations = ParticleCollisionIterations;
 
             var skinConstraints = _blueprint.GetConstraintsByType(Oni.ConstraintType.Skin) as ObiConstraints<ObiSkinConstraintsBatch>;
