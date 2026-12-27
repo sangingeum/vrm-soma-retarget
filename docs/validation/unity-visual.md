@@ -1982,3 +1982,81 @@ Compile checks: Unity batchmode without Obi (`csc.rsp` hidden) and with `OBI_PRE
 compiled with no `error CS`; no Obi file committed. Production integration recommendation:
 keep the default off; revisit only after the body-mesh metric separates the blouse-bowl
 winding band and a primitive can be placed without overlapping the existing capsules.
+
+## Body-mesh layer split and collision-profile re-test (T-001288)
+
+The body-mesh metric (`bodyMeshSurface*`, T-001277) is now split by layer: the `Body`
+renderer's four sub-meshes are classified by material name - a material name containing `SKIN`
+is the **skin layer** (`F00_002_02_Body_00_SKIN`, 7,732 triangles, 4,648 vertices), every other
+sub-mesh of the same renderer is the **clothing layer** (the blouse top
+`F00_002_01_Tops_01_CLOTH`, 1,902 triangles after the skirt cut, 1,251 vertices; the shoes
+`F00_002_01_Shoes_01_CLOTH`, 760 / 524; the hair back `F00_000_HairBack_00_HAIR`, 380 / 219:
+3,042 triangles, 1,879 vertices) - and the T-001287 collision-profile candidates are re-tested
+against the skin-only numbers. **Decision: no candidate passes every guard; the production
+eleven capsules and the `-vcCollisionProfile off` default are unchanged, no threshold was
+relaxed, and the committed reports and debug images are untouched.**
+
+The skin triangles are stored first in the metric's triangle list, so the whole-mesh 24-ray
+vote is the exact sum of the two layer votes and the whole-mesh winding the sum of the two layer
+windings: every existing `bodyMeshSurface*` number is unchanged. A sample is inside a layer
+when that layer's own vote is above 0.5; its layer depth is the distance to the nearest triangle
+of the same layer, and the exact winding of the layer alone is recorded at the layer's worst
+sample of each frame. New report fields: `bodyMeshSkinSurface*` and `bodyMeshClothSurface*`
+mirror the whole-body set (`Triangles`, `Vertices`, `Materials`, `InsideSamples`,
+`InsidePinned/FreeSamples`, `InsideSamplesDeeperThan1cm` with the pinned / free split,
+`InsideSamplesDeeperThan2cm`, `InsideFrames`, `InsideFirst/LastFrame`,
+`WorstDepthM/Frame/Sample/Pinned`, `WorstFreeDepthM/Frame/Sample`,
+`WorstPinnedDepthM/Frame/Sample`, `WorstWinding/WorstWindingFrame`); `bodyMeshLayerMethod`;
+`bodyMeshSurfaceInsideBothLayersSamples` and `bodyMeshSurfaceInsideNeitherLayerSamples`; and each
+`bodyMeshSurfaceFrames` entry gains `skinSamples`, `skinPinnedSamples`, `skinFreeSamples`,
+`skinMaxDepthM`, `skinWorstSample`, `skinWorstWinding` and the same `cloth*` fields. The counts
+account as `whole = skin + clothing - both + neither - layerOnly` (`layerOnly` 0-39 samples per
+run: a single layer vote above 0.5 with the other layer's vote negative).
+
+Validation on the known cases (rest pose, humanis-default):
+
+- the open hem sample 0.118 m below the lowest hem vertex reads whole winding 0.121 (the
+  recorded 0.13), skin 0.001 and clothing 0.119; the 24-ray vote calls it outside on both
+  layers (whole 0.042, skin 0.000) - the signed nearest-surface false positive is gone and the
+  residue is entirely the blouse;
+- in-skin probes (hips 1.662, thigh 1.251, chest + 5 cm 1.927, spine + 5 cm 1.841, upperChest
+  1.951) read skin winding 1.000-1.002 and skin vote 1.000 (inside), agreeing with the whole
+  vote; the outside probes (hips + 0.5 m right -0.005, hips - 0.2 m front -0.125) are outside
+  on both;
+- over the 9,900-point rest skirt lattice the exact whole winding is -0.327 ... 0.696 (26
+  points above 0.5, none above 0.75) and the 24-ray vote counts 0 inside on the whole mesh and
+  on each layer.
+
+The eight base clips (coarse runs, profile off; skin/clothing next to the unchanged whole
+number):
+
+| Clip | Whole | Skin | Skin > 1 cm / > 2 cm | Skin worst @ frame (winding) | Clothing | Clothing > 1 cm | Clothing worst @ frame (winding) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| walk | 734 | 734 | 0 / 0 | 0.0056 m @ 7 (1.0001) | 0 | 0 | - |
+| pose_puppet | 449,968 | 137,814 | 60,802 / 23,060 | 0.0456 m @ 110 (1.0011) | 433,396 | 365,843 | 0.0940 m @ 134 (0.4780) |
+| moving_chair | 8,663 | 3,229 | 0 / 0 | 0.0096 m @ 114 (1.0024) | 5,432 | 2,552 | 0.0488 m @ 250 (0.4269) |
+| parkour | 56,595 | 26,071 | 11,436 / 3,035 | 0.0631 m @ 312 (0.9996) | 50,730 | 41,148 | 0.1008 m @ 320 (0.5027) |
+| arms_crossing | 198 | 198 | 0 / 0 | 0.0050 m @ 55 (1.0007) | 0 | 0 | - |
+| hand_on_thigh | 172 | 172 | 0 / 0 | 0.0051 m @ 58 (1.0012) | 0 | 0 | - |
+| sit_on_floor | 1,377 | 17 | 0 / 0 | 0.0047 m @ 0 (1.0007) | 1,360 | 5 | 0.0426 m @ 0 (0.4348) |
+| stand_up | 1,972 | 7 | 0 / 0 | 0.0012 m @ 0 (1.0128) | 1,972 | 67 | 0.0379 m @ 57 (0.4365) |
+
+Where the old whole-body samples were in the skin the skin layer reproduces them exactly (walk,
+arms_crossing, hand_on_thigh, with the same worst depths); where the old count was the blouse
+bowl the skin count collapses (moving_chair 8,663 -> 3,229 skin / 5,432 clothing, sit_on_floor
+1,377 -> 17 / 1,360, stand_up 1,972 -> 7 / 1,972).
+
+Re-test of the T-001287 candidates (`parkour`, `pose_puppet`; `-vcEvery 1000`, the T-001286
+setup; configs `base`, `pelvis`, `hips_box`, `lateral`, `torso`): the whole-body numbers
+reproduce T-001287 exactly (one `pose_puppet` `torso` run differed by 26 samples out of 410,459
+and reproduced on a repeat, a run-to-run cloth-solver difference in frames 194-208). On the skin
+layer the parkour base reads 26,071 / 11,436 / 3,035 / 0.0631 m @ 312 and pose_puppet 137,814 /
+60,802 / 23,060 / 0.0456 m @ 110. Two T-001287 body-mesh verdicts change: the torso boxes' and
+`hips_box`' parkour skin numbers are at or below the base (`hips_box` passes the skin guard on
+both clips; its previously failing whole-mesh > 2 cm 5,164 -> 5,406 was blouse bowl). But every
+candidate still fails other guards - `pelvis` and `lateral` parkour free > 1 cm, arm run and
+skin > 2 cm; `hips_box` parkour proxy > 1 cm 686, free 326, arm run 42, pose_puppet drape floor
+57.14 % and solve 50.2 ms; `torso` parkour proxy 1,026, free 727, sweep crossings 70, skin worst
+depth 0.0711 m and pose_puppet drape lap 35.92 % - so the baseline stays. Full matrix, guard
+values and the layer-split definition: [`collision-profile.md`](collision-profile.md), section
+"Layer-split body-mesh metric and candidate re-test (T-001288)".

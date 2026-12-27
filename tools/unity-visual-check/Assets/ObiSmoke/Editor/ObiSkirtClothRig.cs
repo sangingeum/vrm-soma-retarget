@@ -930,6 +930,75 @@ namespace UnityVisualCheck.Editor
         private int _bodyMeshWorstWindingFrame = -1;
         private readonly List<BodyMeshFrameRecord> _bodyMeshFrames = new List<BodyMeshFrameRecord>();
 
+        // --- T-001288: the body-mesh metric split by layer ---
+        // The Body renderer's sub-meshes are classified by material name: the skin layer is every
+        // sub-mesh whose material name contains SKIN (the body skin), the clothing layer is every
+        // other sub-mesh of the same renderer (the blouse top Tops_01_CLOTH, the shoes
+        // Shoes_01_CLOTH and the hair back HairBack_00_HAIR). Skin triangles are stored first in
+        // the triangle list, so the whole-mesh vote and winding are the exact sum of the two
+        // layer votes and windings and every whole-mesh number above is unchanged. A sample is
+        // inside a layer when that layer's own 24-direction vote is above 0.5; depth is the
+        // distance to the nearest triangle of the same layer.
+        private int _bodySkinTriangleCount;
+        private int _bodyClothTriangleCount;
+        private int _bodySkinVertexCount;
+        private int _bodyClothVertexCount;
+        private string _bodySkinMaterialNames = string.Empty;
+        private string _bodyClothMaterialNames = string.Empty;
+        private long _bodySkinInsideSamples;
+        private long _bodySkinInsidePinnedSamples;
+        private long _bodySkinInsideFreeSamples;
+        private long _bodySkinInsideDeeperThan1cm;
+        private long _bodySkinInsidePinnedDeeperThan1cm;
+        private long _bodySkinInsideFreeDeeperThan1cm;
+        private long _bodySkinInsideDeeperThan2cm;
+        private int _bodySkinInsideFrames;
+        private int _bodySkinInsideFirstFrame = -1;
+        private int _bodySkinInsideLastFrame = -1;
+        private float _bodySkinWorstDepth;
+        private int _bodySkinWorstDepthFrame = -1;
+        private int _bodySkinWorstDepthSample = -1;
+        private bool _bodySkinWorstDepthPinned;
+        private float _bodySkinWorstFreeDepth;
+        private int _bodySkinWorstFreeFrame = -1;
+        private int _bodySkinWorstFreeSample = -1;
+        private float _bodySkinWorstPinnedDepth;
+        private int _bodySkinWorstPinnedFrame = -1;
+        private int _bodySkinWorstPinnedSample = -1;
+        private float _bodySkinWorstWinding = float.NaN;
+        private int _bodySkinWorstWindingFrame = -1;
+        private long _bodyClothInsideSamples;
+        private long _bodyClothInsidePinnedSamples;
+        private long _bodyClothInsideFreeSamples;
+        private long _bodyClothInsideDeeperThan1cm;
+        private long _bodyClothInsidePinnedDeeperThan1cm;
+        private long _bodyClothInsideFreeDeeperThan1cm;
+        private long _bodyClothInsideDeeperThan2cm;
+        private int _bodyClothInsideFrames;
+        private int _bodyClothInsideFirstFrame = -1;
+        private int _bodyClothInsideLastFrame = -1;
+        private float _bodyClothWorstDepth;
+        private int _bodyClothWorstDepthFrame = -1;
+        private int _bodyClothWorstDepthSample = -1;
+        private bool _bodyClothWorstDepthPinned;
+        private float _bodyClothWorstFreeDepth;
+        private int _bodyClothWorstFreeFrame = -1;
+        private int _bodyClothWorstFreeSample = -1;
+        private float _bodyClothWorstPinnedDepth;
+        private int _bodyClothWorstPinnedFrame = -1;
+        private int _bodyClothWorstPinnedSample = -1;
+        private float _bodyClothWorstWinding = float.NaN;
+        private int _bodyClothWorstWindingFrame = -1;
+        // Samples inside both layer votes (above 0.5 each: inside the body skin and inside the
+        // blouse), and whole-mesh-inside samples that neither layer vote counts inside (a
+        // fractional sum across the two open layers). The reported counts give the accounting
+        // whole = skin + clothing - both + neither - layerOnly, where the residual
+        // layerOnly = skin + clothing - both + neither - whole is the samples whose one layer
+        // vote is above 0.5 while the whole-mesh sum is not (the other layer's vote is negative:
+        // the open blouse bowl seen from outside).
+        private long _bodyMeshInsideBothLayersSamples;
+        private long _bodyMeshInsideNeitherLayerSamples;
+
         // Per-frame overlap counters: MeasureMeshSurface fills the proxy ones, Measure fills the
         // particle squeeze, MeasureBodyMesh consumes them for the frame record.
         private int _frameProxyOverlapSamples;
@@ -964,6 +1033,18 @@ namespace UnityVisualCheck.Editor
             public int SqueezedPinnedSamples;
             public int SqueezedParticles;
             public int SqueezedPinnedParticles;
+            public int SkinSamples;
+            public int SkinPinnedSamples;
+            public int SkinFreeSamples;
+            public float SkinMaxDepth;
+            public int SkinWorstSample = -1;
+            public float SkinWorstWinding = float.NaN;
+            public int ClothSamples;
+            public int ClothPinnedSamples;
+            public int ClothFreeSamples;
+            public float ClothMaxDepth;
+            public int ClothWorstSample = -1;
+            public float ClothWorstWinding = float.NaN;
         }
 
         private sealed class BodyBvhAxisComparer : IComparer<int>
@@ -5230,9 +5311,43 @@ namespace UnityVisualCheck.Editor
                 isSkirt[_skirt.vertices[i]] = true;
             }
 
+            // T-001288 layer split: every sub-mesh is classified by its material name (the same rule
+            // the offline profile fitter uses: a material name containing SKIN is the body skin,
+            // every other sub-mesh of the renderer is the clothing layer - the blouse top
+            // Tops_01_CLOTH, the shoes Shoes_01_CLOTH and the hair back HairBack_00_HAIR). The skin
+            // triangles are stored first and the clothing triangles after them, so the two layers
+            // partition the triangle list: the whole-mesh vote and winding are the exact sum of
+            // the two layer votes and windings.
             var body = new List<int>(all.Length);
+            var skinTriangles = new List<int>(all.Length);
+            var clothTriangles = new List<int>(all.Length);
+            var skinMaterials = new List<string>();
+            var clothMaterials = new List<string>();
+            var skinSubmeshes = 0;
+            var clothSubmeshes = 0;
+            var materials = _bodyRenderer.sharedMaterials;
             for (var sm = 0; sm < mesh.subMeshCount; sm++)
             {
+                var materialName = sm < materials.Length && materials[sm] != null ? materials[sm].name : string.Empty;
+                var isSkinMaterial = materialName.Length > 0
+                    ? materialName.IndexOf("SKIN", StringComparison.OrdinalIgnoreCase) >= 0
+                    : sm == 0;
+                var target = isSkinMaterial ? skinTriangles : clothTriangles;
+                var layers = isSkinMaterial ? skinMaterials : clothMaterials;
+                if (isSkinMaterial)
+                {
+                    skinSubmeshes++;
+                }
+                else
+                {
+                    clothSubmeshes++;
+                }
+
+                if (!layers.Contains(materialName))
+                {
+                    layers.Add(materialName);
+                }
+
                 var submeshTris = mesh.GetTriangles(sm);
                 for (var t = 0; t + 2 < submeshTris.Length; t += 3)
                 {
@@ -5244,14 +5359,22 @@ namespace UnityVisualCheck.Editor
                         continue;
                     }
 
-                    body.Add(a);
-                    body.Add(b);
-                    body.Add(c);
+                    target.Add(a);
+                    target.Add(b);
+                    target.Add(c);
                 }
             }
 
+            body.AddRange(skinTriangles);
+            body.AddRange(clothTriangles);
+            _bodySkinTriangleCount = skinTriangles.Count / 3;
+            _bodyClothTriangleCount = clothTriangles.Count / 3;
+            _bodySkinMaterialNames = string.Join(", ", skinMaterials);
+            _bodyClothMaterialNames = string.Join(", ", clothMaterials);
             _bodyTriangleVertices = body.ToArray();
             _bodyTriangleCount = _bodyTriangleVertices.Length / 3;
+            _bodySkinVertexCount = BodyLayerVertexCount(0, _bodySkinTriangleCount);
+            _bodyClothVertexCount = BodyLayerVertexCount(_bodySkinTriangleCount, _bodyTriangleCount);
             _bodyWorld = new Vector3[_bodyVertexCount];
             _bodyCentroids = new Vector3[_bodyTriangleCount];
             _bodyRayDirections = new Vector3[BodyMeshRayCount];
@@ -5308,6 +5431,38 @@ namespace UnityVisualCheck.Editor
                 _bodyMeshBoundaryEdges,
                 _bodyMeshNonManifoldEdges,
                 _bodyNormalSign));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH body mesh layers (T-001288): skin [{0}] {1} sub-meshes, {2} triangles, {3} vertices; clothing [{4}] {5} sub-meshes, {6} triangles, {7} vertices; classified by material name (a name containing SKIN is skin, every other sub-mesh is clothing); skin triangles are stored first, so the whole-mesh vote is the exact sum of the two layer votes",
+                _bodySkinMaterialNames,
+                skinSubmeshes,
+                _bodySkinTriangleCount,
+                _bodySkinVertexCount,
+                _bodyClothMaterialNames,
+                clothSubmeshes,
+                _bodyClothTriangleCount,
+                _bodyClothVertexCount));
+        }
+
+        /// <summary>Number of distinct vertices used by the body triangles [fromTriangle, toTriangle) - one layer of the T-001288 split.</summary>
+        private int BodyLayerVertexCount(int fromTriangle, int toTriangle)
+        {
+            var used = new bool[_bodyVertexCount];
+            var count = 0;
+            for (var t = fromTriangle; t < toTriangle; t++)
+            {
+                for (var k = 0; k < 3; k++)
+                {
+                    var v = _bodyTriangleVertices[t * 3 + k];
+                    if (!used[v])
+                    {
+                        used[v] = true;
+                        count++;
+                    }
+                }
+            }
+
+            return count;
         }
 
         /// <summary>Rest-pose welding (by position) of the body triangles: components, boundary edges and non-manifold edges.</summary>
@@ -5563,19 +5718,32 @@ namespace UnityVisualCheck.Editor
         /// <summary>Body-mesh inside vote (T-001277): the algebraic ray-crossing count averaged over twenty-four fixed directions. For a closed, consistently oriented mesh this is the winding number (+1 inside per shell, so a point inside the body skin and inside the top reads 2); for the mesh's open components it is the mean over the directions (a skirt sample under the top's open hem reads about 0.1). A sample is inside the body mesh when the mean is above 0.5.</summary>
         private float BodyMeshInsideVote(Vector3 p)
         {
-            var sum = 0f;
-            for (var r = 0; r < _bodyRayDirections.Length; r++)
-            {
-                sum += BodyMeshRayCrossings(p, _bodyRayDirections[r]);
-            }
-
-            return sum / _bodyRayDirections.Length;
+            BodyMeshLayerVotes(p, out var whole, out _, out _);
+            return whole;
         }
 
-        /// <summary>Algebraic crossing count of one ray with the body mesh: +1 per leaving crossing (ray along the outward normal), -1 per entering one (Moller-Trumbore, no back-face culling).</summary>
-        private int BodyMeshRayCrossings(Vector3 p, Vector3 dir)
+        /// <summary>T-001288 body-mesh layer split: the same 24-direction algebraic crossing vote counted over the skin layer and the clothing layer separately, next to the whole-mesh vote. The triangle list is the skin layer followed by the clothing layer, so wholeVote is the exact sum of the two layer crossing counts and is the T-001277 number unchanged.</summary>
+        private void BodyMeshLayerVotes(Vector3 p, out float wholeVote, out float skinVote, out float clothVote)
         {
-            var count = 0;
+            var skinCrossings = 0;
+            var clothCrossings = 0;
+            for (var r = 0; r < _bodyRayDirections.Length; r++)
+            {
+                BodyMeshRayCrossingsLayer(p, _bodyRayDirections[r], out var skin, out var cloth);
+                skinCrossings += skin;
+                clothCrossings += cloth;
+            }
+
+            wholeVote = (skinCrossings + clothCrossings) / (float)_bodyRayDirections.Length;
+            skinVote = skinCrossings / (float)_bodyRayDirections.Length;
+            clothVote = clothCrossings / (float)_bodyRayDirections.Length;
+        }
+
+        /// <summary>Algebraic crossing count of one ray with the body mesh, split by layer (T-001288): +1 per leaving crossing (ray along the outward normal), -1 per entering one (Moller-Trumbore, no back-face culling). Triangles [0, _bodySkinTriangleCount) are the skin layer, the rest the clothing layer.</summary>
+        private void BodyMeshRayCrossingsLayer(Vector3 p, Vector3 dir, out int skinCount, out int clothCount)
+        {
+            skinCount = 0;
+            clothCount = 0;
             var stack = _bodyBvhStack;
             var sp = 0;
             stack[sp++] = 0;
@@ -5625,7 +5793,15 @@ namespace UnityVisualCheck.Editor
                             continue;
                         }
 
-                        count += Vector3.Dot(dir, Vector3.Cross(e1, e2)) > 0f ? 1 : -1;
+                        var crossing = Vector3.Dot(dir, Vector3.Cross(e1, e2)) > 0f ? 1 : -1;
+                        if (t < _bodySkinTriangleCount)
+                        {
+                            skinCount += crossing;
+                        }
+                        else
+                        {
+                            clothCount += crossing;
+                        }
                     }
 
                     continue;
@@ -5634,8 +5810,6 @@ namespace UnityVisualCheck.Editor
                 stack[sp++] = _bodyBvhNodeLeft[node];
                 stack[sp++] = _bodyBvhNodeRight[node];
             }
-
-            return count;
         }
 
         /// <summary>Ray / axis-aligned box overlap (slab test, t in [0, infinity)).</summary>
@@ -5690,6 +5864,12 @@ namespace UnityVisualCheck.Editor
         /// <summary>Distance from a point to the nearest body-mesh triangle (the depth of an inside sample), with the triangle index.</summary>
         private float BodyMeshNearestDistance(Vector3 p, out int triangle)
         {
+            return BodyMeshNearestDistanceRange(p, 0, _bodyTriangleCount, out triangle);
+        }
+
+        /// <summary>Distance from a point to the nearest triangle of one body-mesh layer (T-001288): the triangles [fromTriangle, toTriangle) of the stored list (the skin layer [0, _bodySkinTriangleCount) first, the clothing layer after it). The whole-mesh distance above is the same query over [0, _bodyTriangleCount).</summary>
+        private float BodyMeshNearestDistanceRange(Vector3 p, int fromTriangle, int toTriangle, out int triangle)
+        {
             var best = float.PositiveInfinity;
             var bestTriangle = -1;
             var stack = _bodyBvhStack;
@@ -5705,6 +5885,11 @@ namespace UnityVisualCheck.Editor
                     for (var i = start; i < start + count; i++)
                     {
                         var t = _bodyBvhOrder[i];
+                        if (t < fromTriangle || t >= toTriangle)
+                        {
+                            continue;
+                        }
+
                         var ia = _bodyTriangleVertices[t * 3];
                         var ib = _bodyTriangleVertices[t * 3 + 1];
                         var ic = _bodyTriangleVertices[t * 3 + 2];
@@ -5849,6 +6034,14 @@ namespace UnityVisualCheck.Editor
             var frameMaxDepth = 0f;
             var frameWorstSample = -1;
             var frameWorstPinned = false;
+            var frameSkin = 0;
+            var frameSkinPinned = 0;
+            var frameSkinMaxDepth = 0f;
+            var frameSkinWorstSample = -1;
+            var frameCloth = 0;
+            var frameClothPinned = 0;
+            var frameClothMaxDepth = 0f;
+            var frameClothWorstSample = -1;
 
             for (var s = 0; s < _surfaceSampleCount; s++)
             {
@@ -5857,82 +6050,216 @@ namespace UnityVisualCheck.Editor
                         + _skirtDeformed[_surfaceTriV1[s]] * bary.y
                         + _skirtDeformed[_surfaceTriV2[s]] * bary.z;
                 _bodyMeshSamples++;
-                var vote = BodyMeshInsideVote(p);
-                if (vote <= 0.5f)
-                {
-                    continue;
-                }
-
-                var depth = BodyMeshNearestDistance(p, out _);
+                BodyMeshLayerVotes(p, out var vote, out var skinVote, out var clothVote);
                 var pinned = _surfacePinned[s];
-                if (_debugCloth)
+                if (skinVote > 0.5f && clothVote > 0.5f)
                 {
-                    _frameBodyMarkerPositions.Add(p);
-                    _frameBodyMarkerDepths.Add(depth);
-                    _frameBodyMarkerPinned.Add(pinned);
+                    _bodyMeshInsideBothLayersSamples++;
                 }
 
-                frameInside++;
-                _bodyMeshInsideSamples++;
-                if (pinned)
+                if (vote > 0.5f)
                 {
-                    frameInsidePinned++;
-                    _bodyMeshInsidePinnedSamples++;
+                    if (skinVote <= 0.5f && clothVote <= 0.5f)
+                    {
+                        _bodyMeshInsideNeitherLayerSamples++;
+                    }
+
+                    var depth = BodyMeshNearestDistance(p, out _);
+                    if (_debugCloth)
+                    {
+                        _frameBodyMarkerPositions.Add(p);
+                        _frameBodyMarkerDepths.Add(depth);
+                        _frameBodyMarkerPinned.Add(pinned);
+                    }
+
+                    frameInside++;
+                    _bodyMeshInsideSamples++;
+                    if (pinned)
+                    {
+                        frameInsidePinned++;
+                        _bodyMeshInsidePinnedSamples++;
+                        if (depth > 0.01f)
+                        {
+                            _bodyMeshInsidePinnedDeeperThan1cm++;
+                        }
+
+                        if (depth > _bodyMeshWorstPinnedDepth)
+                        {
+                            _bodyMeshWorstPinnedDepth = depth;
+                            _bodyMeshWorstPinnedFrame = frame;
+                            _bodyMeshWorstPinnedSample = s;
+                        }
+                    }
+                    else
+                    {
+                        _bodyMeshInsideFreeSamples++;
+                        if (depth > 0.01f)
+                        {
+                            _bodyMeshInsideFreeDeeperThan1cm++;
+                        }
+
+                        if (depth > _bodyMeshWorstFreeDepth)
+                        {
+                            _bodyMeshWorstFreeDepth = depth;
+                            _bodyMeshWorstFreeFrame = frame;
+                            _bodyMeshWorstFreeSample = s;
+                        }
+                    }
+
                     if (depth > 0.01f)
                     {
-                        _bodyMeshInsidePinnedDeeperThan1cm++;
+                        _bodyMeshInsideDeeperThan1cm++;
                     }
 
-                    if (depth > _bodyMeshWorstPinnedDepth)
+                    if (depth > 0.02f)
                     {
-                        _bodyMeshWorstPinnedDepth = depth;
-                        _bodyMeshWorstPinnedFrame = frame;
-                        _bodyMeshWorstPinnedSample = s;
+                        _bodyMeshInsideDeeperThan2cm++;
                     }
-                }
-                else
-                {
-                    _bodyMeshInsideFreeSamples++;
-                    if (depth > 0.01f)
+
+                    if (depth > frameMaxDepth)
                     {
-                        _bodyMeshInsideFreeDeeperThan1cm++;
+                        frameMaxDepth = depth;
+                        frameWorstSample = s;
+                        frameWorstPinned = pinned;
                     }
 
-                    if (depth > _bodyMeshWorstFreeDepth)
+                    if (depth > _bodyMeshWorstDepth)
                     {
-                        _bodyMeshWorstFreeDepth = depth;
-                        _bodyMeshWorstFreeFrame = frame;
-                        _bodyMeshWorstFreeSample = s;
+                        _bodyMeshWorstDepth = depth;
+                        _bodyMeshWorstDepthFrame = frame;
+                        _bodyMeshWorstDepthSample = s;
+                        _bodyMeshWorstDepthPinned = pinned;
                     }
                 }
 
-                if (depth > 0.01f)
+                if (skinVote > 0.5f)
                 {
-                    _bodyMeshInsideDeeperThan1cm++;
+                    var skinDepth = BodyMeshNearestDistanceRange(p, 0, _bodySkinTriangleCount, out _);
+                    frameSkin++;
+                    _bodySkinInsideSamples++;
+                    if (pinned)
+                    {
+                        frameSkinPinned++;
+                        _bodySkinInsidePinnedSamples++;
+                        if (skinDepth > 0.01f)
+                        {
+                            _bodySkinInsidePinnedDeeperThan1cm++;
+                        }
+
+                        if (skinDepth > _bodySkinWorstPinnedDepth)
+                        {
+                            _bodySkinWorstPinnedDepth = skinDepth;
+                            _bodySkinWorstPinnedFrame = frame;
+                            _bodySkinWorstPinnedSample = s;
+                        }
+                    }
+                    else
+                    {
+                        _bodySkinInsideFreeSamples++;
+                        if (skinDepth > 0.01f)
+                        {
+                            _bodySkinInsideFreeDeeperThan1cm++;
+                        }
+
+                        if (skinDepth > _bodySkinWorstFreeDepth)
+                        {
+                            _bodySkinWorstFreeDepth = skinDepth;
+                            _bodySkinWorstFreeFrame = frame;
+                            _bodySkinWorstFreeSample = s;
+                        }
+                    }
+
+                    if (skinDepth > 0.01f)
+                    {
+                        _bodySkinInsideDeeperThan1cm++;
+                    }
+
+                    if (skinDepth > 0.02f)
+                    {
+                        _bodySkinInsideDeeperThan2cm++;
+                    }
+
+                    if (skinDepth > frameSkinMaxDepth)
+                    {
+                        frameSkinMaxDepth = skinDepth;
+                        frameSkinWorstSample = s;
+                    }
+
+                    if (skinDepth > _bodySkinWorstDepth)
+                    {
+                        _bodySkinWorstDepth = skinDepth;
+                        _bodySkinWorstDepthFrame = frame;
+                        _bodySkinWorstDepthSample = s;
+                        _bodySkinWorstDepthPinned = pinned;
+                    }
                 }
 
-                if (depth > 0.02f)
+                if (clothVote > 0.5f)
                 {
-                    _bodyMeshInsideDeeperThan2cm++;
-                }
+                    var clothDepth = BodyMeshNearestDistanceRange(p, _bodySkinTriangleCount, _bodyTriangleCount, out _);
+                    frameCloth++;
+                    _bodyClothInsideSamples++;
+                    if (pinned)
+                    {
+                        frameClothPinned++;
+                        _bodyClothInsidePinnedSamples++;
+                        if (clothDepth > 0.01f)
+                        {
+                            _bodyClothInsidePinnedDeeperThan1cm++;
+                        }
 
-                if (depth > frameMaxDepth)
-                {
-                    frameMaxDepth = depth;
-                    frameWorstSample = s;
-                    frameWorstPinned = pinned;
-                }
+                        if (clothDepth > _bodyClothWorstPinnedDepth)
+                        {
+                            _bodyClothWorstPinnedDepth = clothDepth;
+                            _bodyClothWorstPinnedFrame = frame;
+                            _bodyClothWorstPinnedSample = s;
+                        }
+                    }
+                    else
+                    {
+                        _bodyClothInsideFreeSamples++;
+                        if (clothDepth > 0.01f)
+                        {
+                            _bodyClothInsideFreeDeeperThan1cm++;
+                        }
 
-                if (depth > _bodyMeshWorstDepth)
-                {
-                    _bodyMeshWorstDepth = depth;
-                    _bodyMeshWorstDepthFrame = frame;
-                    _bodyMeshWorstDepthSample = s;
-                    _bodyMeshWorstDepthPinned = pinned;
+                        if (clothDepth > _bodyClothWorstFreeDepth)
+                        {
+                            _bodyClothWorstFreeDepth = clothDepth;
+                            _bodyClothWorstFreeFrame = frame;
+                            _bodyClothWorstFreeSample = s;
+                        }
+                    }
+
+                    if (clothDepth > 0.01f)
+                    {
+                        _bodyClothInsideDeeperThan1cm++;
+                    }
+
+                    if (clothDepth > 0.02f)
+                    {
+                        _bodyClothInsideDeeperThan2cm++;
+                    }
+
+                    if (clothDepth > frameClothMaxDepth)
+                    {
+                        frameClothMaxDepth = clothDepth;
+                        frameClothWorstSample = s;
+                    }
+
+                    if (clothDepth > _bodyClothWorstDepth)
+                    {
+                        _bodyClothWorstDepth = clothDepth;
+                        _bodyClothWorstDepthFrame = frame;
+                        _bodyClothWorstDepthSample = s;
+                        _bodyClothWorstDepthPinned = pinned;
+                    }
                 }
             }
 
             var winding = float.NaN;
+            var skinWinding = float.NaN;
+            var clothWinding = float.NaN;
             if (frameInside > 0)
             {
                 _bodyMeshInsideFrames++;
@@ -5958,7 +6285,56 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            if (_frameProxyOverlapSamples > 0 || frameInside > 0)
+            if (frameSkin > 0)
+            {
+                _bodySkinInsideFrames++;
+                if (_bodySkinInsideFirstFrame < 0)
+                {
+                    _bodySkinInsideFirstFrame = frame;
+                }
+
+                _bodySkinInsideLastFrame = frame;
+
+                // Independent inside check for the frame's worst skin sample: the generalized
+                // winding number of the skin layer alone (about 1 inside the body skin, 0 outside).
+                var bary = _surfaceBary[frameSkinWorstSample];
+                var wp = _skirtDeformed[_surfaceTriV0[frameSkinWorstSample]] * bary.x
+                         + _skirtDeformed[_surfaceTriV1[frameSkinWorstSample]] * bary.y
+                         + _skirtDeformed[_surfaceTriV2[frameSkinWorstSample]] * bary.z;
+                skinWinding = BodyMeshWindingRange(wp, 0, _bodySkinTriangleCount);
+                if (_bodySkinWorstDepthFrame == frame)
+                {
+                    _bodySkinWorstWinding = skinWinding;
+                    _bodySkinWorstWindingFrame = frame;
+                }
+            }
+
+            if (frameCloth > 0)
+            {
+                _bodyClothInsideFrames++;
+                if (_bodyClothInsideFirstFrame < 0)
+                {
+                    _bodyClothInsideFirstFrame = frame;
+                }
+
+                _bodyClothInsideLastFrame = frame;
+
+                // Independent inside check for the frame's worst clothing sample: the generalized
+                // winding number of the clothing layer alone (the top's open bowl reads 0.25-0.58,
+                // about 1 inside the closed shoes and the hair back).
+                var bary = _surfaceBary[frameClothWorstSample];
+                var wp = _skirtDeformed[_surfaceTriV0[frameClothWorstSample]] * bary.x
+                         + _skirtDeformed[_surfaceTriV1[frameClothWorstSample]] * bary.y
+                         + _skirtDeformed[_surfaceTriV2[frameClothWorstSample]] * bary.z;
+                clothWinding = BodyMeshWindingRange(wp, _bodySkinTriangleCount, _bodyTriangleCount);
+                if (_bodyClothWorstDepthFrame == frame)
+                {
+                    _bodyClothWorstWinding = clothWinding;
+                    _bodyClothWorstWindingFrame = frame;
+                }
+            }
+
+            if (_frameProxyOverlapSamples > 0 || frameInside > 0 || frameSkin > 0 || frameCloth > 0)
             {
                 BodyFrameCapsulePairs(out var intersection, out var intersectionPair, out var minGap, out var minGapPair, out var intersections);
                 _bodyMeshFrames.Add(new BodyMeshFrameRecord
@@ -5975,6 +6351,18 @@ namespace UnityVisualCheck.Editor
                     BodyWorstSample = frameWorstSample,
                     BodyWorstPinned = frameWorstPinned,
                     Winding = winding,
+                    SkinSamples = frameSkin,
+                    SkinPinnedSamples = frameSkinPinned,
+                    SkinFreeSamples = frameSkin - frameSkinPinned,
+                    SkinMaxDepth = frameSkinMaxDepth,
+                    SkinWorstSample = frameSkinWorstSample,
+                    SkinWorstWinding = skinWinding,
+                    ClothSamples = frameCloth,
+                    ClothPinnedSamples = frameClothPinned,
+                    ClothFreeSamples = frameCloth - frameClothPinned,
+                    ClothMaxDepth = frameClothMaxDepth,
+                    ClothWorstSample = frameClothWorstSample,
+                    ClothWorstWinding = clothWinding,
                     CapsuleIntersection = intersection,
                     CapsuleIntersectionPair = intersectionPair,
                     CapsuleIntersections = intersections,
@@ -7166,6 +7554,67 @@ namespace UnityVisualCheck.Editor
                 bodyMeshSurfaceRayCount = BodyMeshRayCount,
                 bodyMeshSurfaceMethod = "the actual animated body mesh: the Body renderer's baked skinned mesh (BakeMesh in the renderer's local space, then localToWorld) without the skirt's 220 triangles (10774 triangles, 6642 vertices); inside = the algebraic ray-crossing count averaged over 24 fixed directions (the Moller-Trumbore algebraic crossing number is the winding number for a closed oriented mesh) above 0.5, which handles the mesh's open components (the top's open hem, the body skin's open edges) as a mean solid angle fraction instead of a half-space sign; depth = distance from the sample to the nearest body triangle; the exact generalized winding number of the whole mesh at the worst sample of each frame is the independent check",
                 bodyMeshSurfaceFrames = BodyMeshSurfaceFrames(),
+                bodyMeshLayerMethod = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "layer split: the Body renderer's sub-meshes classified by material name - skin layer = every sub-mesh whose material name contains SKIN ({0}: {1} triangles, {2} vertices); clothing layer = every other sub-mesh of the renderer ({3}: {4} triangles, {5} vertices); skin triangles are stored first, so the whole-mesh vote and winding are the exact sum of the two layer votes and windings; a sample is inside a layer when that layer's own 24-direction algebraic crossing vote is above 0.5; depth = distance to the nearest triangle of the same layer; the exact winding number of the layer at the worst sample of each frame is the independent check",
+                    _bodySkinMaterialNames,
+                    _bodySkinTriangleCount,
+                    _bodySkinVertexCount,
+                    _bodyClothMaterialNames,
+                    _bodyClothTriangleCount,
+                    _bodyClothVertexCount),
+                bodyMeshSkinSurfaceTriangles = _bodySkinTriangleCount,
+                bodyMeshSkinSurfaceVertices = _bodySkinVertexCount,
+                bodyMeshSkinSurfaceMaterials = _bodySkinMaterialNames,
+                bodyMeshSkinSurfaceInsideSamples = _bodySkinInsideSamples,
+                bodyMeshSkinSurfaceInsidePinnedSamples = _bodySkinInsidePinnedSamples,
+                bodyMeshSkinSurfaceInsideFreeSamples = _bodySkinInsideFreeSamples,
+                bodyMeshSkinSurfaceInsideSamplesDeeperThan1cm = _bodySkinInsideDeeperThan1cm,
+                bodyMeshSkinSurfaceInsidePinnedDeeperThan1cm = _bodySkinInsidePinnedDeeperThan1cm,
+                bodyMeshSkinSurfaceInsideFreeDeeperThan1cm = _bodySkinInsideFreeDeeperThan1cm,
+                bodyMeshSkinSurfaceInsideSamplesDeeperThan2cm = _bodySkinInsideDeeperThan2cm,
+                bodyMeshSkinSurfaceInsideFrames = _bodySkinInsideFrames,
+                bodyMeshSkinSurfaceInsideFirstFrame = _bodySkinInsideFirstFrame,
+                bodyMeshSkinSurfaceInsideLastFrame = _bodySkinInsideLastFrame,
+                bodyMeshSkinSurfaceWorstDepthM = _bodySkinWorstDepth,
+                bodyMeshSkinSurfaceWorstDepthFrame = _bodySkinWorstDepthFrame,
+                bodyMeshSkinSurfaceWorstDepthSample = _bodySkinWorstDepthSample,
+                bodyMeshSkinSurfaceWorstDepthPinned = _bodySkinWorstDepthPinned,
+                bodyMeshSkinSurfaceWorstFreeDepthM = _bodySkinWorstFreeDepth,
+                bodyMeshSkinSurfaceWorstFreeFrame = _bodySkinWorstFreeFrame,
+                bodyMeshSkinSurfaceWorstFreeSample = _bodySkinWorstFreeSample,
+                bodyMeshSkinSurfaceWorstPinnedDepthM = _bodySkinWorstPinnedDepth,
+                bodyMeshSkinSurfaceWorstPinnedFrame = _bodySkinWorstPinnedFrame,
+                bodyMeshSkinSurfaceWorstPinnedSample = _bodySkinWorstPinnedSample,
+                bodyMeshSkinSurfaceWorstWinding = _bodySkinWorstWinding,
+                bodyMeshSkinSurfaceWorstWindingFrame = _bodySkinWorstWindingFrame,
+                bodyMeshClothSurfaceTriangles = _bodyClothTriangleCount,
+                bodyMeshClothSurfaceVertices = _bodyClothVertexCount,
+                bodyMeshClothSurfaceMaterials = _bodyClothMaterialNames,
+                bodyMeshClothSurfaceInsideSamples = _bodyClothInsideSamples,
+                bodyMeshClothSurfaceInsidePinnedSamples = _bodyClothInsidePinnedSamples,
+                bodyMeshClothSurfaceInsideFreeSamples = _bodyClothInsideFreeSamples,
+                bodyMeshClothSurfaceInsideSamplesDeeperThan1cm = _bodyClothInsideDeeperThan1cm,
+                bodyMeshClothSurfaceInsidePinnedDeeperThan1cm = _bodyClothInsidePinnedDeeperThan1cm,
+                bodyMeshClothSurfaceInsideFreeDeeperThan1cm = _bodyClothInsideFreeDeeperThan1cm,
+                bodyMeshClothSurfaceInsideSamplesDeeperThan2cm = _bodyClothInsideDeeperThan2cm,
+                bodyMeshClothSurfaceInsideFrames = _bodyClothInsideFrames,
+                bodyMeshClothSurfaceInsideFirstFrame = _bodyClothInsideFirstFrame,
+                bodyMeshClothSurfaceInsideLastFrame = _bodyClothInsideLastFrame,
+                bodyMeshClothSurfaceWorstDepthM = _bodyClothWorstDepth,
+                bodyMeshClothSurfaceWorstDepthFrame = _bodyClothWorstDepthFrame,
+                bodyMeshClothSurfaceWorstDepthSample = _bodyClothWorstDepthSample,
+                bodyMeshClothSurfaceWorstDepthPinned = _bodyClothWorstDepthPinned,
+                bodyMeshClothSurfaceWorstFreeDepthM = _bodyClothWorstFreeDepth,
+                bodyMeshClothSurfaceWorstFreeFrame = _bodyClothWorstFreeFrame,
+                bodyMeshClothSurfaceWorstFreeSample = _bodyClothWorstFreeSample,
+                bodyMeshClothSurfaceWorstPinnedDepthM = _bodyClothWorstPinnedDepth,
+                bodyMeshClothSurfaceWorstPinnedFrame = _bodyClothWorstPinnedFrame,
+                bodyMeshClothSurfaceWorstPinnedSample = _bodyClothWorstPinnedSample,
+                bodyMeshClothSurfaceWorstWinding = _bodyClothWorstWinding,
+                bodyMeshClothSurfaceWorstWindingFrame = _bodyClothWorstWindingFrame,
+                bodyMeshSurfaceInsideBothLayersSamples = _bodyMeshInsideBothLayersSamples,
+                bodyMeshSurfaceInsideNeitherLayerSamples = _bodyMeshInsideNeitherLayerSamples,
                 meshSurfaceArmOverlapFrames = _surfaceArmOverlapFrames,
                 meshSurfaceArmOverlapFirstFrame = _surfaceArmOverlapFirstFrame,
                 meshSurfaceArmOverlapLastFrame = _surfaceArmOverlapLastFrame,
@@ -7432,6 +7881,43 @@ namespace UnityVisualCheck.Editor
                 _bodyMeshWorstPinnedFrame,
                 _bodyMeshWorstPinnedSample,
                 _bodyMeshWorstWinding));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH body mesh layers: skin [{0}] {1} triangles, {2} vertices: {3} samples inside ({4} pinned, {5} free) in {6} frames, deeper than 1 cm {7} (pinned {8}, free {9}), 2 cm {10}; worst {11:0.000} m @ frame {12} sample {13} (pinned {14}); worst winding {15:0.00}; clothing [{16}] {17} triangles, {18} vertices: {19} samples inside ({20} pinned, {21} free) in {22} frames, deeper than 1 cm {23} (pinned {24}, free {25}), 2 cm {26}; worst {27:0.000} m @ frame {28} sample {29} (pinned {30}); worst winding {31:0.00}; both layers inside {32}, whole-only (neither layer above 0.5) {33}",
+                _bodySkinMaterialNames,
+                _bodySkinTriangleCount,
+                _bodySkinVertexCount,
+                _bodySkinInsideSamples,
+                _bodySkinInsidePinnedSamples,
+                _bodySkinInsideFreeSamples,
+                _bodySkinInsideFrames,
+                _bodySkinInsideDeeperThan1cm,
+                _bodySkinInsidePinnedDeeperThan1cm,
+                _bodySkinInsideFreeDeeperThan1cm,
+                _bodySkinInsideDeeperThan2cm,
+                _bodySkinWorstDepth,
+                _bodySkinWorstDepthFrame,
+                _bodySkinWorstDepthSample,
+                _bodySkinWorstDepthPinned,
+                _bodySkinWorstWinding,
+                _bodyClothMaterialNames,
+                _bodyClothTriangleCount,
+                _bodyClothVertexCount,
+                _bodyClothInsideSamples,
+                _bodyClothInsidePinnedSamples,
+                _bodyClothInsideFreeSamples,
+                _bodyClothInsideFrames,
+                _bodyClothInsideDeeperThan1cm,
+                _bodyClothInsidePinnedDeeperThan1cm,
+                _bodyClothInsideFreeDeeperThan1cm,
+                _bodyClothInsideDeeperThan2cm,
+                _bodyClothWorstDepth,
+                _bodyClothWorstDepthFrame,
+                _bodyClothWorstDepthSample,
+                _bodyClothWorstDepthPinned,
+                _bodyClothWorstWinding,
+                _bodyMeshInsideBothLayersSamples,
+                _bodyMeshInsideNeitherLayerSamples));
             foreach (var record in _bodyMeshFrames)
             {
                 Console.WriteLine(string.Format(
@@ -7687,6 +8173,18 @@ namespace UnityVisualCheck.Editor
                     squeezedPinnedSamples = record.SqueezedPinnedSamples,
                     squeezedParticles = record.SqueezedParticles,
                     squeezedPinnedParticles = record.SqueezedPinnedParticles,
+                    skinSamples = record.SkinSamples,
+                    skinPinnedSamples = record.SkinPinnedSamples,
+                    skinFreeSamples = record.SkinFreeSamples,
+                    skinMaxDepthM = record.SkinMaxDepth,
+                    skinWorstSample = record.SkinWorstSample,
+                    skinWorstWinding = record.SkinWorstWinding,
+                    clothSamples = record.ClothSamples,
+                    clothPinnedSamples = record.ClothPinnedSamples,
+                    clothFreeSamples = record.ClothFreeSamples,
+                    clothMaxDepthM = record.ClothMaxDepth,
+                    clothWorstSample = record.ClothWorstSample,
+                    clothWorstWinding = record.ClothWorstWinding,
                 };
             }
 

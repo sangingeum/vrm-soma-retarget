@@ -557,6 +557,75 @@ namespace UnityVisualCheck.Editor
         public string bodyMeshSurfaceMethod;
         public BodyMeshSurfaceFrame[] bodyMeshSurfaceFrames;
 
+        // Layer split of the body-mesh metric (T-001288). The Body renderer's sub-meshes are
+        // classified by material name: the skin layer is every sub-mesh whose material name
+        // contains SKIN (the body skin), the clothing layer is every other sub-mesh of the same
+        // renderer (the blouse top Tops_01_CLOTH, the shoes Shoes_01_CLOTH, the hair back
+        // HairBack_00_HAIR). The skin triangles are stored first in the triangle list, so the
+        // whole-mesh vote and winding above are the exact sum of the two layer votes and windings
+        // and every bodyMeshSurface* number is unchanged. A sample is inside a layer when that
+        // layer's own 24-direction vote is above 0.5; depth is the distance to the nearest
+        // triangle of the same layer. The material names and the triangle / vertex counts identify
+        // the layers; bodyMeshLayerMethod states the classification in words.
+        public int bodyMeshSkinSurfaceTriangles;
+        public int bodyMeshSkinSurfaceVertices;
+        public string bodyMeshSkinSurfaceMaterials;
+        public long bodyMeshSkinSurfaceInsideSamples;
+        public long bodyMeshSkinSurfaceInsidePinnedSamples;
+        public long bodyMeshSkinSurfaceInsideFreeSamples;
+        public long bodyMeshSkinSurfaceInsideSamplesDeeperThan1cm;
+        public long bodyMeshSkinSurfaceInsidePinnedDeeperThan1cm;
+        public long bodyMeshSkinSurfaceInsideFreeDeeperThan1cm;
+        public long bodyMeshSkinSurfaceInsideSamplesDeeperThan2cm;
+        public int bodyMeshSkinSurfaceInsideFrames;
+        public int bodyMeshSkinSurfaceInsideFirstFrame;
+        public int bodyMeshSkinSurfaceInsideLastFrame;
+        public float bodyMeshSkinSurfaceWorstDepthM;
+        public int bodyMeshSkinSurfaceWorstDepthFrame;
+        public int bodyMeshSkinSurfaceWorstDepthSample;
+        public bool bodyMeshSkinSurfaceWorstDepthPinned;
+        public float bodyMeshSkinSurfaceWorstFreeDepthM;
+        public int bodyMeshSkinSurfaceWorstFreeFrame;
+        public int bodyMeshSkinSurfaceWorstFreeSample;
+        public float bodyMeshSkinSurfaceWorstPinnedDepthM;
+        public int bodyMeshSkinSurfaceWorstPinnedFrame;
+        public int bodyMeshSkinSurfaceWorstPinnedSample;
+        public float bodyMeshSkinSurfaceWorstWinding;
+        public int bodyMeshSkinSurfaceWorstWindingFrame;
+        public int bodyMeshClothSurfaceTriangles;
+        public int bodyMeshClothSurfaceVertices;
+        public string bodyMeshClothSurfaceMaterials;
+        public long bodyMeshClothSurfaceInsideSamples;
+        public long bodyMeshClothSurfaceInsidePinnedSamples;
+        public long bodyMeshClothSurfaceInsideFreeSamples;
+        public long bodyMeshClothSurfaceInsideSamplesDeeperThan1cm;
+        public long bodyMeshClothSurfaceInsidePinnedDeeperThan1cm;
+        public long bodyMeshClothSurfaceInsideFreeDeeperThan1cm;
+        public long bodyMeshClothSurfaceInsideSamplesDeeperThan2cm;
+        public int bodyMeshClothSurfaceInsideFrames;
+        public int bodyMeshClothSurfaceInsideFirstFrame;
+        public int bodyMeshClothSurfaceInsideLastFrame;
+        public float bodyMeshClothSurfaceWorstDepthM;
+        public int bodyMeshClothSurfaceWorstDepthFrame;
+        public int bodyMeshClothSurfaceWorstDepthSample;
+        public bool bodyMeshClothSurfaceWorstDepthPinned;
+        public float bodyMeshClothSurfaceWorstFreeDepthM;
+        public int bodyMeshClothSurfaceWorstFreeFrame;
+        public int bodyMeshClothSurfaceWorstFreeSample;
+        public float bodyMeshClothSurfaceWorstPinnedDepthM;
+        public int bodyMeshClothSurfaceWorstPinnedFrame;
+        public int bodyMeshClothSurfaceWorstPinnedSample;
+        public float bodyMeshClothSurfaceWorstWinding;
+        public int bodyMeshClothSurfaceWorstWindingFrame;
+        // Whole-mesh inside samples that are inside both layer votes, and whole-mesh inside
+        // samples that neither layer vote counts inside (a fractional sum across the two open
+        // layers): whole = skin + clothing - both + neither - layerOnly, the residual layerOnly
+        // being the samples whose single layer vote is above 0.5 while the whole-mesh sum is not
+        // (the other layer's vote is negative, the open blouse bowl seen from outside).
+        public long bodyMeshSurfaceInsideBothLayersSamples;
+        public long bodyMeshSurfaceInsideNeitherLayerSamples;
+        public string bodyMeshLayerMethod;
+
         /// <summary>One frame with a proxy capsule overlap or a body-mesh penetration (T-001277): the proxy sample count and depth, the actual body-mesh count and depth, the frame's capsule-pair geometry and the squeezed samples / particles.</summary>
         [Serializable]
         public class BodyMeshSurfaceFrame
@@ -582,6 +651,18 @@ namespace UnityVisualCheck.Editor
             public int squeezedPinnedSamples;
             public int squeezedParticles;
             public int squeezedPinnedParticles;
+            public int skinSamples;
+            public int skinPinnedSamples;
+            public int skinFreeSamples;
+            public float skinMaxDepthM;
+            public int skinWorstSample;
+            public float skinWorstWinding;
+            public int clothSamples;
+            public int clothPinnedSamples;
+            public int clothFreeSamples;
+            public float clothMaxDepthM;
+            public int clothWorstSample;
+            public float clothWorstWinding;
         }
 
         // Per-frame mesh-surface overlaps of the four arm-end capsules (left and right hand and

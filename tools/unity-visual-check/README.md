@@ -1009,6 +1009,39 @@ capsule markers. The two-measure tables and the per-frame classification of the 
 are in [docs/validation/unity-visual.md](../../docs/validation/unity-visual.md), section
 "Actual body-mesh penetration and the residual frames (T-001277)".
 
+T-001288 fields: the body-mesh metric is split by layer. The `Body` renderer's sub-meshes are
+classified by material name - a material name containing `SKIN` is the **skin layer**
+(`F00_002_02_Body_00_SKIN`, 7 732 triangles, 4 648 vertices), every other sub-mesh of the same
+renderer is the **clothing layer** (`F00_002_01_Tops_01_CLOTH` blouse top, 1 902 triangles after
+the skirt cut; `F00_002_01_Shoes_01_CLOTH` 760; `F00_000_HairBack_00_HAIR` 380: 3 042 triangles,
+1 879 vertices). The skin triangles are stored first, so the whole-mesh vote is the exact sum of
+the two layer votes and the whole-mesh winding the sum of the two layer windings: every
+`bodyMeshSurface*` field and `bodyMeshSurfaceFrames` entry keeps its meaning and value. New
+fields: `bodyMeshSkinSurface*` and `bodyMeshClothSurface*` - the whole-body field set mirrored:
+`…Triangles`, `…Vertices`, `…Materials`, `…InsideSamples`, `…InsidePinnedSamples`,
+`…InsideFreeSamples`, `…InsideSamplesDeeperThan1cm`, `…InsidePinnedDeeperThan1cm`,
+`…InsideFreeDeeperThan1cm`, `…InsideSamplesDeeperThan2cm`, `…InsideFrames`, `…InsideFirstFrame`,
+`…InsideLastFrame`, `…WorstDepthM`, `…WorstDepthFrame`, `…WorstDepthSample`, `…WorstDepthPinned`,
+`…WorstFreeDepthM`, `…WorstFreeFrame`, `…WorstFreeSample`, `…WorstPinnedDepthM`,
+`…WorstPinnedFrame`, `…WorstPinnedSample`, `…WorstWinding`, `…WorstWindingFrame`;
+`bodyMeshLayerMethod` (the classification in words); `bodyMeshSurfaceInsideBothLayersSamples` and
+`bodyMeshSurfaceInsideNeitherLayerSamples`; and each `bodyMeshSurfaceFrames` entry gains
+`skinSamples`, `skinPinnedSamples`, `skinFreeSamples`, `skinMaxDepthM`, `skinWorstSample`,
+`skinWorstWinding`, `clothSamples`, `clothPinnedSamples`, `clothFreeSamples`, `clothMaxDepthM`,
+`clothWorstSample`, `clothWorstWinding`. A sample is inside a layer when that layer's own
+24-direction vote is above 0.5; the layer depth is the distance to the nearest triangle of the
+same layer; the layer winding is the exact generalised winding number of that layer alone at the
+layer's worst sample of the frame. The counts account as
+`whole = skin + clothing - both + neither - layerOnly` (`layerOnly` = skin + clothing - both +
+neither - whole: samples whose single layer vote is above 0.5 while the whole-mesh sum is not,
+the other layer's vote being negative). The `SKIRT-CLOTH body mesh layers:` log line prints the
+definition and the per-layer totals. The layer split, its validation on the open-hem sample and
+the rest skirt lattice, and the T-001287 candidate re-test are in
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md), section "Body-mesh
+layer split and collision-profile re-test (T-001288)", and
+[docs/validation/collision-profile.md](../../docs/validation/collision-profile.md), section
+"Layer-split body-mesh metric and candidate re-test (T-001288)".
+
 The measured numbers (humanis-default, reports in
 [docs/validation/unity-visual/](../../docs/validation/unity-visual/) as `scenario-*.sequence-report.json`):
 
@@ -1520,6 +1553,14 @@ counters: checks, stale reads, max |collider − bone| for the transform, the Un
 the Obi world transform/AABB). A run without `-vcCollisionProfile` reports `enabled: false`
 and every other field unchanged. Convex-hull primitives are accepted by the schema and used by
 the offline generator but the local Obi adapter logs them as skipped (unsupported kind).
+
+The T-001287 candidates were re-tested against the T-001288 layer-split body-mesh metric (the
+skin-only numbers): no candidate passes every guard, so the prototype stays off by default and
+the eleven capsules are unchanged. The whole-body numbers reproduce T-001287; the skin layer
+flips the body-mesh verdict for `hips_box` and the torso boxes, but the proxy, drape, arm-run,
+solve and sweep-crossings guards still reject every candidate. Details in the `T-001288 fields`
+paragraph above and in
+[docs/validation/collision-profile.md](../../docs/validation/collision-profile.md).
 
 ### Shader variants (`-vcShader`)
 
