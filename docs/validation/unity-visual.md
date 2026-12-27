@@ -1770,3 +1770,151 @@ the T-001283 baseline.
 re-render was not run because the change is rejected. The `ObiSkinnedClothBlueprint` gap (no
 `CreateSimplices` call, so `triangles` stays null in 7.2) is worked around in the rig when the
 switch is on. Experiments 4-6 of the research notes remain open.
+
+## Depenetration and collision margin sweep (T-001286)
+
+Experiment 4 of the research notes ([`obi-collision-architecture.md`](../research/obi-collision-architecture.md)
+§4) was swept on humanis-default: `-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
+-vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`, no debug overlay, log and
+report per configuration under `artifacts/unity-visual-t1286/sweep/`. Two options were added
+(`VisualCheckSequence.cs`, `VisualCheckSkirtCloth.cs`, `ObiSkirtClothRig.cs`), each defaulting
+to the value already in effect:
+
+- `-vcMaxDepenetration <m/s>` (default 10 = Obi's default) — sets
+  `solver.parameters.maxDepenetration`, the one-step depenetration velocity cap of the collider
+  projection (`BurstContact.SolvePenetration` clamps only the depth beyond
+  `maxDepenetration * stepTime`: 10 m/s x 1/30 s = 0.333 m/step);
+- `-vcCollisionMargin <m>` (default 0.02 = Obi's default) — sets
+  `solver.parameters.collisionMargin`, the contact-generation band around each simplex
+  (broadphase box expansion and narrowphase contact distance).
+
+The six solver values are reported per skirt-cloth run (since T-001283): `maxDepenetration`,
+`collisionMargin`, `colliderCCD`, `particleCCD`, `surfaceCollisionIterations`,
+`surfaceCollisionTolerance`. The rig now sets the first two explicitly from the options, so
+the report records the value that ran; the other four stay at Obi's defaults (1, 0, 8,
+0.005 m). The harness log prints `skirt cloth depenetration: max depenetration <x> m/s,
+collision margin <y> m`.
+
+Sweep matrix (coarse runs; body = actual body-mesh inside samples, proxy = mesh-surface samples
+inside a body capsule; the config is `maxDepenetration` / `collisionMargin`; a body cell is
+total (free / pinned), then > 1 cm / > 2 cm, then the worst depth @ frame (winding); a proxy
+cell is total / > 1 cm / worst; `arm run` is the hand/forearm surface-overlap longest run):
+
+| Config | walk body (free / pinned) | walk body > 1 cm / > 2 cm | walk body worst (frame) | walk proxy / > 1 cm / worst | stretch | solve ms | arm run |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| base (10 / 0.02) | 734 (0 / 734) | 0 / 0 | 0.0056 m @ 7 (1.19) | 245 / 0 / 0.0100 m | 1.57 | 37.0 | 0 |
+| repeat (10 / 0.02) | 734 (0 / 734) | 0 / 0 | 0.0056 m @ 7 (1.19) | 245 / 0 / 0.0100 m | 1.57 | 37.4 | 0 |
+| 10 / 0.01 | 737 (0 / 737) | 0 / 0 | 0.0058 m @ 81 (1.20) | 660 / 196 / 0.0201 m | 1.57 | 34.5 | 0 |
+| 1 / 0.02 | 743 (0 / 743) | 0 / 0 | 0.0057 m @ 81 (1.20) | 222 / 4 / 0.0106 m | 1.57 | 37.1 | 0 |
+| 1 / 0.01 | 733 (0 / 733) | 0 / 0 | 0.0057 m @ 81 (1.19) | 648 / 161 / 0.0207 m | 1.57 | 34.5 | 0 |
+| 0.1 / 0.02 | 748 (0 / 748) | 0 / 0 | 0.0053 m @ 81 (1.19) | 246 / 15 / 0.0117 m | 1.57 | 36.9 | 0 |
+| 0.1 / 0.01 | 768 (0 / 768) | 0 / 0 | 0.0058 m @ 81 (1.20) | 695 / 180 / 0.0203 m | 1.57 | 34.7 | 0 |
+
+| Config | moving_chair body (free / pinned) | moving_chair body > 1 cm / > 2 cm | moving_chair body worst (winding) | moving_chair proxy / > 1 cm / worst | stretch | solve ms | arm run |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| base (10 / 0.02) | 8,663 (2,356 / 6,307) | 2,552 / 682 | 0.0350 m @ 265 (0.49) | 1,045 / 52 / 0.0145 m | 5.92 | 41.3 | 19 |
+| repeat (10 / 0.02) | 8,663 (2,356 / 6,307) | 2,552 / 682 | 0.0350 m @ 265 (0.49) | 1,045 / 52 / 0.0145 m | 5.92 | 40.9 | 19 |
+| 10 / 0.01 | 8,671 (2,348 / 6,323) | 2,613 / 629 | 0.0333 m @ 265 (0.50) | 1,404 / 48 / 0.0146 m | 5.81 | 37.5 | 19 |
+| 1 / 0.02 | 8,775 (2,450 / 6,325) | 2,482 / 644 | 0.0344 m @ 265 (0.49) | 1,033 / 33 / 0.0129 m | 5.78 | 40.6 | 19 |
+| 1 / 0.01 | 8,566 (2,271 / 6,295) | 2,623 / 635 | 0.0345 m @ 265 (0.49) | 1,478 / 58 / 0.0138 m | 5.95 | 37.4 | 19 |
+| 0.1 / 0.02 | 8,622 (2,476 / 6,146) | 2,224 / 513 | 0.0319 m @ 109 (0.46) | 4,347 / 717 / 0.0229 m | 1.85 | 40.6 | 18 |
+| 0.1 / 0.01 | 8,591 (2,609 / 5,982) | 2,363 / 576 | 0.0317 m @ 109 (0.46) | 4,705 / 756 / 0.0229 m | 1.85 | 37.8 | 18 |
+
+| Config | parkour body (free / pinned) | parkour body > 1 cm / > 2 cm | parkour body worst (winding) | parkour proxy / > 1 cm / worst | stretch | solve ms | arm run |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| base (10 / 0.02) | 56,595 (30,519 / 26,076) | 24,693 / 5,164 | 0.0631 m @ 312 (1.89) | 1,906 / 555 / 0.0370 m | 14.17 | 39.1 | 29 |
+| repeat (10 / 0.02) | 56,595 (30,519 / 26,076) | 24,693 / 5,164 | 0.0631 m @ 312 (1.89) | 1,906 / 555 / 0.0370 m | 14.17 | 39.1 | 29 |
+| 10 / 0.01 | 54,966 (29,577 / 25,389) | 22,809 / 4,749 | 0.0628 m @ 312 (1.89) | 5,236 / 1,444 / 0.0473 m | 15.79 | 35.9 | 41 |
+| 1 / 0.02 | 56,726 (30,122 / 26,604) | 23,689 / 4,803 | 0.0689 m @ 319 (1.62) | 2,309 / 739 / 0.0525 m | 12.14 | 38.9 | 40 |
+| 1 / 0.01 | 56,913 (29,629 / 27,284) | 23,311 / 4,604 | 0.0732 m @ 319 (1.62) | 5,298 / 1,563 / 0.0595 m | 12.51 | 35.9 | 33 |
+| 0.1 / 0.02 | 85,390 (53,807 / 31,583) | 40,818 / 10,625 | 0.0634 m @ 315 (1.89) | 6,960 / 3,008 / 0.0563 m | 3.03 | 39.1 | 17 |
+| 0.1 / 0.01 | 91,523 (57,564 / 33,959) | 44,646 / 13,009 | 0.0692 m @ 322 (1.63) | 13,637 / 6,074 / 0.0743 m | 3.28 | 35.6 | 16 |
+
+| Config | pose_puppet body (free / pinned) | pose_puppet body > 1 cm / > 2 cm | pose_puppet body worst (winding) | pose_puppet proxy / > 1 cm / worst | drape lap / floor | stretch | solve ms |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| base (10 / 0.02) | 449,968 (365,951 / 84,017) | 221,802 / 43,716 | 0.0456 m @ 110 (1.70) | 0 / 0 / 0 | 37.19 / 59.67 % | 7.63 | 47.2 |
+| repeat (10 / 0.02) | 449,968 (365,951 / 84,017) | 221,802 / 43,716 | 0.0456 m @ 110 (1.70) | 0 / 0 / 0 | 37.19 / 59.67 % | 7.63 | 47.1 |
+| 10 / 0.01 | 457,976 (373,340 / 84,636) | 226,769 / 44,876 | 0.0453 m @ 110 (1.70) | 27 / 0 / 0.0031 m | 37.23 / 60.02 % | 3.48 | 42.7 |
+| 1 / 0.02 | 447,122 (363,950 / 83,172) | 219,522 / 42,836 | 0.0452 m @ 111 (1.70) | 0 / 0 / 0 | 37.68 / 59.90 % | 3.64 | 47.2 |
+| 1 / 0.01 | 455,367 (371,448 / 83,919) | 227,446 / 44,954 | 0.0452 m @ 107 (1.70) | 26 / 0 / 0.0028 m | 37.02 / 60.05 % | 3.65 | 43.0 |
+| 0.1 / 0.02 | 423,230 (344,786 / 78,444) | 213,083 / 41,943 | 0.0452 m @ 111 (1.70) | 1,575 / 0 / 0.0098 m | 36.68 / 60.07 % | 1.61 | 47.3 |
+| 0.1 / 0.01 | 421,972 (343,303 / 78,669) | 213,375 / 42,455 | 0.0454 m @ 111 (1.70) | 1,800 / 0 / 0.0098 m | 35.78 / 60.08 % | 1.60 | 42.8 |
+
+`pose_puppet` has no arm capsule overlap (`arm run` 0) in any config, nor does `walk`.
+
+**Deterministic repeat.** The base configuration was run twice per clip. Every report field is
+identical between the two runs on all four clips (a sorted JSON diff of the whole report after
+deleting the wall-clock solve timings is empty); only the solve timings differ, as expected from
+wall-clock measurement: solve mean 37.0 / 37.4 (walk), 41.3 / 40.9 (moving_chair), 39.1 / 39.1
+(parkour), 47.2 / 47.1 ms (pose_puppet); solve max 42.2 / 45.7, 53.1 / 59.1, 53.8 / 51.8,
+61.2 / 59.7 ms.
+
+**Decision: no change accepted; the rig keeps maxDepenetration 10 m/s and collisionMargin
+0.02 m.** The sweep is **not inert** — every candidate changes measurable numbers on every
+clip (the base-vs-repeat identity above rules out run-to-run noise as the source):
+
+- **Collision margin 0.01 m shrinks the contact band.** Fewer contacts are generated:
+  `colliderContacts` 1,118 → 919 / 920 (walk, the two 0.01 configs at 10 / 1 m/s), 3,496 →
+  2,960 / 2,973 (moving_chair), 1,330 → 1,111 / 1,056 (parkour), 844 → 647 / 648
+  (pose_puppet). The skirt then sinks deeper into the capsules: walk worst proxy 0.0100 →
+  0.0201 / 0.0207 m with 196 / 161 samples deeper than 1 cm (baseline 0); parkour proxy 1,906 /
+  555 → 5,236 / 1,444 and 5,298 / 1,563 with worst 0.0370 → 0.0473 / 0.0595 m; moving_chair
+  proxy 1,045 → 1,404 / 1,478; pose_puppet body-mesh 449,968 → 457,976 / 455,367. The parkour
+  arm-end surface run rises 29 → 41 / 33 frames and its stretch 14.17 → 15.79 / 12.51. It
+  fails the 1 cm worst mesh-surface bar on walk and the proxy guards on parkour, moving_chair
+  and pose_puppet.
+- **maxDepenetration 1 m/s (0.0333 m/step cap) binds where a contact is deeper than 33 mm.**
+  Measured-frame particle clearances bottom out at 0.0383 m on parkour (about 0.040 m in the
+  narrowphase, `worstOverlapClearanceM` -0.0383) and 0.0563 m in the pose_puppet obstacle
+  contact, so parkour and pose_puppet change directly; walk (0.016 m deepest) and moving_chair
+  (0.020 m deepest) have no measured contact deeper than the cap, yet their results also
+  differ from the base run — from the 60-step warm-up, which starts from the rigid-skinned
+  first-frame skirt (the rig's warm-up note records up to 0.21 m of rest-pose mismatch on the
+  walk hem); the rendered frame 0 changes (`characterPixelsFrame0` 110,403 → 110,397 on walk),
+  so the settled state differs from the start of the clip. Result: walk body-mesh 734 → 743
+  and worst proxy 0.0100 → 0.0106 m (over the 1 cm bar) with 4 samples deeper than 1 cm;
+  parkour body-mesh 56,595 → 56,726, worst body 0.0631 → 0.0689 m @ 319, worst proxy 0.0370 →
+  0.0525 m, proxy 1,906 / 555 → 2,309 / 739, arm surface run 29 → 40; moving_chair body-mesh
+  8,663 → 8,775 (its proxy improves: 1,045 / 52 / 0.0145 → 1,033 / 33 / 0.0129 m);
+  pose_puppet improves (449,968 → 447,122, drape lap 37.68 %, stretch 7.63 → 3.64). The walk
+  and parkour regressions reject it.
+
+- **maxDepenetration 0.1 m/s (0.0033 m/step cap) binds on essentially every contact.**
+  parkour body-mesh 56,595 → 85,390 (+51 %) with > 1 cm 24,693 → 40,818, proxy 1,906 / 555 →
+  6,960 / 3,008 and worst proxy 0.0370 → 0.0563 m; moving_chair proxy 1,045 / 52 → 4,347 / 717
+  with worst 0.0145 → 0.0229 m; walk worst proxy 0.0100 → 0.0117 m (> 1 cm) with 15 deeper
+  than 1 cm and body 734 → 748; pose_puppet proxy 0 → 1,575 samples and drape lap 37.19 →
+  36.68 %. Stretch falls everywhere (parkour 14.17 → 3.03, moving_chair 5.92 → 1.85,
+  pose_puppet 7.63 → 1.61): the slower depenetration leaves the cloth softer and less
+  stretched, at much deeper penetration.
+- **Combined configs** (1 / 0.01 and 0.1 / 0.01) fail worse than either change alone: walk
+  worst proxy 0.0203 / 0.0207 m, parkour proxy 5,298 / 13,637 (6,074 deeper than 1 cm),
+  pose_puppet drape lap 35.78 %.
+
+**No new failure, no non-finite sample, solve inside the bar.** All 28 runs have
+`nonFiniteParticleSamples` 0 and the same failure list as the baseline (two render-stride
+entries on walk / moving_chair / pose_puppet, those plus the parkour prop frame-margin entry on
+parkour); the arm-end per-substep move and its ratio to the minimum rest edge are identical in
+every config (0.0039 / 0.0034 / 0.0054 / 0.0028 m; 0.37 / 0.32 / 0.51 / 0.27 x the minimum rest
+edge on walk / moving_chair / parkour / pose_puppet); mean solve is 34.5-47.3 ms in every run
+against the 50 ms bar. Parkour `armSweepCrossings` moves 58 → 52 / 25 / 36 / 27 / 11 across
+(10/0.01, 1/0.02, 1/0.01, 0.1/0.02, 0.1/0.01).
+
+**The base runs reproduce the T-001285 baseline exactly** on all four clips: walk 734 body-mesh
+/ 0.0056 m @ 7 / 245 proxy / 0 deeper than 1 cm; moving_chair 8,663 / 0.0350 m @ 265 (0.49) /
+2,552 / 682 / 1,045 / 52 / 0.0145 m; parkour 56,595 / 0.0631 m @ 312 (1.89) / 24,693 / 5,164 /
+1,906 / 555 / 0.0370 m; pose_puppet 449,968 / 0.0456 m @ 110 (1.70) / 221,802 / 43,716 /
+proxy 0 / drape 37.19 % / 59.67 %. Setting `parameters.maxDepenetration` and
+`parameters.collisionMargin` explicitly to 10 and 0.02 therefore leaves the rig unchanged.
+
+**No refresh of the eight clips.** Because the defaults are kept and their values did not
+change, the committed seven sequence reports and eight debug images are unchanged; those
+reports already carry the six solver values (`maxDepenetration` 10, `collisionMargin` 0.02,
+`colliderCCD` 1, `particleCCD` 0, `surfaceCollisionIterations` 8,
+`surfaceCollisionTolerance` 0.005). The sweep used the four demo clips only; the eight-clip
+full render was not repeated.
+
+**Left for a later round.** Experiments 5 and 6 of the research notes remain open (experiment
+5, collision iterations / contact passes with surface collisions on, is moot while surface
+collisions stay off; experiment 6, a body-mesh collider or per-bone distance field, is
+exploratory).

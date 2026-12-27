@@ -156,7 +156,7 @@ sets `ObiActor.surfaceCollisions = true` on the skinned cloth, so the solver tes
 simplices instead of 1,848 particle points; see "Surface collision sweep with the fine mesh"
 below), `-vcClothSurfaceIterations <1..32>` (default 8: the solver's
 `surfaceCollisionIterations`), `-vcClothSurfaceTolerance <m>` (default 0.005: the solver's
-`surfaceCollisionTolerance`), `-vcFollow z|xz|fixed` (camera target
+`surfaceCollisionTolerance`), `-vcMaxDepenetration <m/s>` (depenetration and collision-margin sweep: the solver's `maxDepenetration` velocity cap, default 10 m/s = Obi's default; see "Depenetration and collision margin sweep" below), `-vcCollisionMargin <m>` (depenetration and collision-margin sweep: the solver's `collisionMargin` contact-generation band, default 0.02 m = Obi's default), `-vcFollow z|xz|fixed` (camera target
 follows the root along +Z only, the default; in X and Z; or `fixed` on the middle of the clip's root path),
 `-vcDirection x,y,z` (offset direction from the look target to the camera; default
 (0.80, 0.10, 0.60)), `-vcDistance <m>` (camera distance from the look target; default 4.4, or 5.1
@@ -1424,6 +1424,58 @@ The off runs reproduce the T-001277 / T-001284 baseline exactly (walk 734 / 0.00
 images are unchanged and the eight-clip refresh was not run; the reports already carry the same
 `surfaceCollisions` (false), `simplexCount` (1,848), `surfaceCollisionIterations` (8) and
 `surfaceCollisionTolerance` (0.005) fields.
+
+### Depenetration and collision margin sweep (T-001286)
+
+Experiment 4 of the research notes (depenetration and collision margin) was swept on
+humanis-default: `-vcData <clip> -vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
+-vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`, no debug overlay. Two
+options were added, each defaulting to the value already in effect (`ObiSkirtClothRig.cs`):
+
+- `-vcMaxDepenetration <m/s>` — sets `solver.parameters.maxDepenetration` (default 10, Obi's
+  default; the collider projection caps only the depth beyond `maxDepenetration * stepTime`,
+  0.333 m/step at 10 m/s);
+- `-vcCollisionMargin <m>` — sets `solver.parameters.collisionMargin` (default 0.02 m, Obi's
+  default; the contact-generation band around each simplex).
+
+The six solver values are already in the report since the collision instrumentation round:
+`maxDepenetration`, `collisionMargin`, `colliderCCD`, `particleCCD`,
+`surfaceCollisionIterations`, `surfaceCollisionTolerance`; the rig now sets the first two
+explicitly, so the report records the value that ran, and the log prints `skirt cloth
+depenetration: max depenetration <x> m/s, collision margin <y> m`.
+
+The sweep matrix (coarse runs; body = actual body-mesh inside samples, proxy = mesh-surface
+samples inside a body capsule; config = maxDepenetration / collisionMargin):
+
+| Config | walk body | walk proxy / > 1 cm / worst | moving_chair body | moving_chair proxy / > 1 cm | parkour body | parkour proxy / > 1 cm | pose_puppet body | pose_puppet proxy | drape lap / floor | stretch walk / mc / pk / pp |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| base 10 / 0.02 | 734 | 245 / 0 / 0.0100 m | 8,663 | 1,045 / 52 | 56,595 | 1,906 / 555 | 449,968 | 0 | 37.19 / 59.67 % | 1.57 / 5.92 / 14.17 / 7.63 |
+| 10 / 0.01 | 737 | 660 / 196 / 0.0201 m | 8,671 | 1,404 / 48 | 54,966 | 5,236 / 1,444 | 457,976 | 27 | 37.23 / 60.02 % | 1.57 / 5.81 / 15.79 / 3.48 |
+| 1 / 0.02 | 743 | 222 / 4 / 0.0106 m | 8,775 | 1,033 / 33 | 56,726 | 2,309 / 739 | 447,122 | 0 | 37.68 / 59.90 % | 1.57 / 5.78 / 12.14 / 3.64 |
+| 1 / 0.01 | 733 | 648 / 161 / 0.0207 m | 8,566 | 1,478 / 58 | 56,913 | 5,298 / 1,563 | 455,367 | 26 | 37.02 / 60.05 % | 1.57 / 5.95 / 12.51 / 3.65 |
+| 0.1 / 0.02 | 748 | 246 / 15 / 0.0117 m | 8,622 | 4,347 / 717 | 85,390 | 6,960 / 3,008 | 423,230 | 1,575 | 36.68 / 60.07 % | 1.57 / 1.85 / 3.03 / 1.61 |
+| 0.1 / 0.01 | 768 | 695 / 180 / 0.0203 m | 8,591 | 4,705 / 756 | 91,523 | 13,637 / 6,074 | 421,972 | 1,800 | 35.78 / 60.08 % | 1.57 / 1.85 / 3.28 / 1.60 |
+
+**Decision: no change accepted; the rig keeps maxDepenetration 10 m/s and collisionMargin
+0.02 m.** The sweep is not inert: every candidate changes measurable numbers on every clip,
+and each breaks a guard. Margin 0.01 shrinks the contact band (walk colliderContacts 1,118 →
+919, pose_puppet 844 → 647) and lets the skirt sink deeper (walk worst proxy 0.0100 → 0.0201 m
+with 196 samples deeper than 1 cm; parkour 555 → 1,444 deeper than 1 cm). maxDepenetration
+1 m/s (0.0333 m/step cap) binds only on contacts deeper than 33 mm — parkour's 0.0383 m and
+pose_puppet's 0.0563 m obstacle contact pass it directly, while walk and moving_chair change
+through the 60-step warm-up that starts from the rigid-skinned first-frame skirt (frame-0
+character pixels 110,403 → 110,397 on walk) — and breaks walk's 1 cm worst-surface bar
+(0.0106 m) and parkour's worst depths (body 0.0631 → 0.0689 m, proxy 0.0370 → 0.0525 m).
+maxDepenetration 0.1 m/s (0.0033 m/step cap) binds on every contact: parkour body-mesh
+56,595 → 85,390 (+51 %) and proxy 1,906 / 555 → 6,960 / 3,008, moving_chair proxy 1,045 →
+4,347. No configuration has a non-finite sample, no new failure, and mean solve stays
+34.5-47.3 ms (bar 50 ms).
+
+The base configuration was run twice per clip: every report field is identical except the
+wall-clock solve timings (a sorted whole-report diff after deleting `solve*Ms` is empty), so
+the sim is deterministic. The base runs reproduce the T-001285 baseline on all four clips, so
+the committed seven sequence reports and eight debug images are unchanged (the default path now
+sets the same 10 / 0.02 explicitly; the reports already carry all six solver values).
 
 ### Shader variants (`-vcShader`)
 
