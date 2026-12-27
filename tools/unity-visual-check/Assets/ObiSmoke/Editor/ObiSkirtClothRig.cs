@@ -998,6 +998,7 @@ namespace UnityVisualCheck.Editor
         // the open blouse bowl seen from outside).
         private long _bodyMeshInsideBothLayersSamples;
         private long _bodyMeshInsideNeitherLayerSamples;
+        private long _bodyMeshLayerOnlySamples;
 
         // Per-frame overlap counters: MeasureMeshSurface fills the proxy ones, Measure fills the
         // particle squeeze, MeasureBodyMesh consumes them for the frame record.
@@ -1045,6 +1046,9 @@ namespace UnityVisualCheck.Editor
             public float ClothMaxDepth;
             public int ClothWorstSample = -1;
             public float ClothWorstWinding = float.NaN;
+            public int SkinClothBothSamples;
+            public int SkinClothNeitherSamples;
+            public int LayerOnlySamples;
         }
 
         private sealed class BodyBvhAxisComparer : IComparer<int>
@@ -6042,6 +6046,9 @@ namespace UnityVisualCheck.Editor
             var frameClothPinned = 0;
             var frameClothMaxDepth = 0f;
             var frameClothWorstSample = -1;
+            var frameBoth = 0;
+            var frameNeither = 0;
+            var frameLayerOnly = 0;
 
             for (var s = 0; s < _surfaceSampleCount; s++)
             {
@@ -6055,6 +6062,13 @@ namespace UnityVisualCheck.Editor
                 if (skinVote > 0.5f && clothVote > 0.5f)
                 {
                     _bodyMeshInsideBothLayersSamples++;
+                    frameBoth++;
+                }
+
+                if (vote <= 0.5f && (skinVote > 0.5f || clothVote > 0.5f))
+                {
+                    _bodyMeshLayerOnlySamples++;
+                    frameLayerOnly++;
                 }
 
                 if (vote > 0.5f)
@@ -6062,6 +6076,7 @@ namespace UnityVisualCheck.Editor
                     if (skinVote <= 0.5f && clothVote <= 0.5f)
                     {
                         _bodyMeshInsideNeitherLayerSamples++;
+                        frameNeither++;
                     }
 
                     var depth = BodyMeshNearestDistance(p, out _);
@@ -6363,6 +6378,9 @@ namespace UnityVisualCheck.Editor
                     ClothMaxDepth = frameClothMaxDepth,
                     ClothWorstSample = frameClothWorstSample,
                     ClothWorstWinding = clothWinding,
+                    SkinClothBothSamples = frameBoth,
+                    SkinClothNeitherSamples = frameNeither,
+                    LayerOnlySamples = frameLayerOnly,
                     CapsuleIntersection = intersection,
                     CapsuleIntersectionPair = intersectionPair,
                     CapsuleIntersections = intersections,
@@ -7556,13 +7574,19 @@ namespace UnityVisualCheck.Editor
                 bodyMeshSurfaceFrames = BodyMeshSurfaceFrames(),
                 bodyMeshLayerMethod = string.Format(
                     CultureInfo.InvariantCulture,
-                    "layer split: the Body renderer's sub-meshes classified by material name - skin layer = every sub-mesh whose material name contains SKIN ({0}: {1} triangles, {2} vertices); clothing layer = every other sub-mesh of the renderer ({3}: {4} triangles, {5} vertices); skin triangles are stored first, so the whole-mesh vote and winding are the exact sum of the two layer votes and windings; a sample is inside a layer when that layer's own 24-direction algebraic crossing vote is above 0.5; depth = distance to the nearest triangle of the same layer; the exact winding number of the layer at the worst sample of each frame is the independent check",
+                    "layer split: the Body renderer's sub-meshes classified by material name - skin layer = every sub-mesh whose material name contains SKIN ({0}: {1} triangles, {2} vertices); clothing layer = every other sub-mesh of the renderer ({3}: {4} triangles, {5} vertices); skin triangles are stored first, so the whole-mesh vote and winding are the exact sum of the two layer votes and windings; a sample is inside a layer when that layer's own 24-direction algebraic crossing vote is above 0.5; depth = distance to the nearest triangle of the same layer; the exact winding number of the layer at the worst sample of each frame is the independent check; the layers are not a partition: a sample can be inside both layer votes or inside neither while the summed whole vote crosses 0.5, and layerOnly counts the samples whose single layer vote is above 0.5 while the summed vote is not, so the clip counts satisfy whole = skin + clothing - both + neither - layerOnly: {6} = {7} + {8} - {9} + {10} - {11}",
                     _bodySkinMaterialNames,
                     _bodySkinTriangleCount,
                     _bodySkinVertexCount,
                     _bodyClothMaterialNames,
                     _bodyClothTriangleCount,
-                    _bodyClothVertexCount),
+                    _bodyClothVertexCount,
+                    _bodyMeshInsideSamples,
+                    _bodySkinInsideSamples,
+                    _bodyClothInsideSamples,
+                    _bodyMeshInsideBothLayersSamples,
+                    _bodyMeshInsideNeitherLayerSamples,
+                    _bodyMeshLayerOnlySamples),
                 bodyMeshSkinSurfaceTriangles = _bodySkinTriangleCount,
                 bodyMeshSkinSurfaceVertices = _bodySkinVertexCount,
                 bodyMeshSkinSurfaceMaterials = _bodySkinMaterialNames,
@@ -7615,6 +7639,7 @@ namespace UnityVisualCheck.Editor
                 bodyMeshClothSurfaceWorstWindingFrame = _bodyClothWorstWindingFrame,
                 bodyMeshSurfaceInsideBothLayersSamples = _bodyMeshInsideBothLayersSamples,
                 bodyMeshSurfaceInsideNeitherLayerSamples = _bodyMeshInsideNeitherLayerSamples,
+                bodyMeshSurfaceLayerOnlySamples = _bodyMeshLayerOnlySamples,
                 meshSurfaceArmOverlapFrames = _surfaceArmOverlapFrames,
                 meshSurfaceArmOverlapFirstFrame = _surfaceArmOverlapFirstFrame,
                 meshSurfaceArmOverlapLastFrame = _surfaceArmOverlapLastFrame,
@@ -7883,7 +7908,7 @@ namespace UnityVisualCheck.Editor
                 _bodyMeshWorstWinding));
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "SKIRT-CLOTH body mesh layers: skin [{0}] {1} triangles, {2} vertices: {3} samples inside ({4} pinned, {5} free) in {6} frames, deeper than 1 cm {7} (pinned {8}, free {9}), 2 cm {10}; worst {11:0.000} m @ frame {12} sample {13} (pinned {14}); worst winding {15:0.00}; clothing [{16}] {17} triangles, {18} vertices: {19} samples inside ({20} pinned, {21} free) in {22} frames, deeper than 1 cm {23} (pinned {24}, free {25}), 2 cm {26}; worst {27:0.000} m @ frame {28} sample {29} (pinned {30}); worst winding {31:0.00}; both layers inside {32}, whole-only (neither layer above 0.5) {33}",
+                "SKIRT-CLOTH body mesh layers: skin [{0}] {1} triangles, {2} vertices: {3} samples inside ({4} pinned, {5} free) in {6} frames, deeper than 1 cm {7} (pinned {8}, free {9}), 2 cm {10}; worst {11:0.000} m @ frame {12} sample {13} (pinned {14}); worst winding {15:0.00}; clothing [{16}] {17} triangles, {18} vertices: {19} samples inside ({20} pinned, {21} free) in {22} frames, deeper than 1 cm {23} (pinned {24}, free {25}), 2 cm {26}; worst {27:0.000} m @ frame {28} sample {29} (pinned {30}); worst winding {31:0.00}; both layers inside {32}, whole-only (neither layer above 0.5) {33}, layerOnly (one layer above 0.5, whole at or below 0.5) {34}",
                 _bodySkinMaterialNames,
                 _bodySkinTriangleCount,
                 _bodySkinVertexCount,
@@ -7917,7 +7942,8 @@ namespace UnityVisualCheck.Editor
                 _bodyClothWorstDepthPinned,
                 _bodyClothWorstWinding,
                 _bodyMeshInsideBothLayersSamples,
-                _bodyMeshInsideNeitherLayerSamples));
+                _bodyMeshInsideNeitherLayerSamples,
+                _bodyMeshLayerOnlySamples));
             foreach (var record in _bodyMeshFrames)
             {
                 Console.WriteLine(string.Format(
@@ -8185,6 +8211,9 @@ namespace UnityVisualCheck.Editor
                     clothMaxDepthM = record.ClothMaxDepth,
                     clothWorstSample = record.ClothWorstSample,
                     clothWorstWinding = record.ClothWorstWinding,
+                    skinClothBothSamples = record.SkinClothBothSamples,
+                    skinClothNeitherSamples = record.SkinClothNeitherSamples,
+                    layerOnlySamples = record.LayerOnlySamples,
                 };
             }
 

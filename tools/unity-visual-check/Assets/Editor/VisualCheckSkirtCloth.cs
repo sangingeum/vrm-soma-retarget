@@ -624,6 +624,11 @@ namespace UnityVisualCheck.Editor
         // (the other layer's vote is negative, the open blouse bowl seen from outside).
         public long bodyMeshSurfaceInsideBothLayersSamples;
         public long bodyMeshSurfaceInsideNeitherLayerSamples;
+        // Explicit count of samples whose single layer vote is above 0.5 while the summed
+        // whole-mesh vote is not (T-001289). The identity whole = skin + clothing - both +
+        // neither - layerOnly holds per frame and per clip; bodyMeshSurfaceLayerOnlySamples is
+        // the clip total and the per-frame entry carries the frame count.
+        public long bodyMeshSurfaceLayerOnlySamples;
         public string bodyMeshLayerMethod;
 
         /// <summary>One frame with a proxy capsule overlap or a body-mesh penetration (T-001277): the proxy sample count and depth, the actual body-mesh count and depth, the frame's capsule-pair geometry and the squeezed samples / particles.</summary>
@@ -663,6 +668,14 @@ namespace UnityVisualCheck.Editor
             public float clothMaxDepthM;
             public int clothWorstSample;
             public float clothWorstWinding;
+            // Per-frame layer accounting (T-001289): both = inside both layer votes, neither =
+            // whole-mesh inside with neither layer vote above 0.5, layerOnly = exactly one
+            // layer vote above 0.5 with the summed whole-mesh vote not above 0.5.
+            // bodySamples = skinSamples + clothSamples - skinClothBothSamples +
+            // skinClothNeitherSamples - layerOnlySamples.
+            public int skinClothBothSamples;
+            public int skinClothNeitherSamples;
+            public int layerOnlySamples;
         }
 
         // Per-frame mesh-surface overlaps of the four arm-end capsules (left and right hand and

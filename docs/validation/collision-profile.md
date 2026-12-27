@@ -237,6 +237,18 @@ outside); it is 0-39 samples per run here. The shoes and the hair back are in th
 so that the two layers partition the mesh; at the 9,900 rest skirt-lattice points their winding
 is at most 0.005 while the blouse reaches 0.696, so the clothing numbers are the blouse.
 
+**The two layers are not a partition.** The skin layer and the clothing layer are separate
+inside tests over the same sample, not two halves of a sample set: a skirt-surface sample can be
+inside both layer votes at once (inside the body skin and inside the blouse, the `both` column
+of the table below), or inside neither layer vote while the summed whole-mesh vote crosses the
+threshold (`neither`), or inside exactly one layer vote while the summed vote does not
+(`layerOnly`, the residual in `whole = skin + clothing - both + neither - layerOnly`). The
+accounting is recorded per clip (`bodyMeshSurfaceInsideBothLayersSamples`,
+`bodyMeshSurfaceInsideNeitherLayerSamples`, `bodyMeshSurfaceLayerOnlySamples`) and per frame
+(`skinClothBothSamples`, `skinClothNeitherSamples`, `layerOnlySamples` in each
+`bodyMeshSurfaceFrames` entry), and the identity helper
+`VrmSomaRetarget.Validation.BodyMeshLayerAccounting` is pinned by `BodyMeshLayerAccountingTests`.
+
 ### Validation on the known cases
 
 Rest pose, humanis-default (the T-001277 research prototype re-run on the layer split):
