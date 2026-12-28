@@ -9,7 +9,8 @@ dotnet run --project tools/visual-clip-generator -c Release
 
 Options: `--clip <path>` (default `source-clip.json` next to this README), `--characters a,b,c`
 (default `Seed-san,humanis-default,Sakurada_Fumiriya`), `--fixtures <dir>` (default `fixtures/`),
-`--out <dir>` (default `tools/unity-visual-check/Assets/VisualCheckData`).
+`--out <dir>` (default `tools/unity-visual-check/Assets/VisualCheckData`), `--contact-ik` (default
+off; apply the opt-in foot-contact solve, see below).
 
 ## What it does
 
@@ -73,7 +74,7 @@ world pitch. The root height of every keyframe is solved from the skeleton's own
 kinematics so that the lowest sole proxy (heel or toe tip of either foot) rests on the ground
 plane, and the root sways ±1.8 cm sideways toward the stance leg.
 
-**There is no foot IK.** As with the check clip the stance foot is only held roughly: the
+**The default demo has no foot IK.** As with the check clip the stance foot is only held roughly: the
 flat-stance ankle slides about 0.04 m/s against the 0.80 m/s root speed on the SOMA skeleton, the
 heel and toe roll over their contact points, and the retargeted stride scales with each
 character's hip height (1.909 m / 2.243 m / 2.753 m of travel over the 3.0 s for Seed-san /
@@ -160,10 +161,25 @@ dotnet run --project tools/visual-clip-generator -c Release -- \
   --characters humanis-default --out artifacts/unity-visual-scenarios/<clip>
 ```
 
+## Foot-contact IK (opt-in)
+
+Pass `--contact-ik` to apply the library's opt-in foot-contact solve
+(`TransferClip.Transfer(clip, target, new ContactIkOptions())`, `docs/MATH.md` section 11.8) to every
+character instead of the IK-off transfer. Without the switch the tool passes no options and its
+`.vrma` and `.expected.json` output is byte-identical to the pre-switch pipeline
+(`VisualClipGeneratorContactIkTests`). With the switch only the two leg chains and the root height
+change — the planted foot is held at its anchor and the root height is corrected; arms, spine,
+head, fingers and toes keep the FK pose.
+
+The measured IK-off vs IK-on numbers for the four demo clips on the three demo characters, the
+four bars and the per-clip recommendation are in
+[`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md).
+
 ## The clip has no foot IK
 
 The arm raise, head nod and knee lift keep the root still, so the feet stay at their rest
 position. The root steps translate the root forward and dip it 2 cm; the feet are not
-re-planted (there is no IK in the library yet), so in that phase the feet slide, and the dip
-pushes the mesh below the ground plane. That is deliberate: it gives the contact and
-penetration measurements a non-trivial signal to report.
+re-planted (the default tool path passes no contact options), so in that phase the feet slide, and
+the dip pushes the mesh below the ground plane. That is deliberate: it gives the contact and
+penetration measurements a non-trivial signal to report. `--contact-ik` applies the opt-in solve
+described above when a contact-preserving clip is wanted.

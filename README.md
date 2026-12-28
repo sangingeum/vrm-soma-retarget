@@ -52,10 +52,13 @@ package and is **not** distributed with this repository:
 a clean checkout renders the model's VRM spring-bone skirt (the repo default, `-vcSkirtCloth off`),
 and the cloth option needs a local Obi install (`-vcSkirtCloth obi`, see
 [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed)).
-What it is not: a quality benchmark, a naturalness score or a contact solver — the library has no
-foot IK, so the stance foot holds its ground only roughly and slides slightly, and the lighting is
-deliberately plain. The measurements stay in
-[docs/validation/unity-visual.md](docs/validation/unity-visual.md).*
+What it is not: a quality benchmark, a naturalness score or a contact solver — the demo clips are
+retargeted without the library's opt-in foot-contact solve (the default), so the stance foot holds
+its ground only roughly and slides slightly, and the lighting is deliberately plain. The solve
+itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
+ContactIkOptions())`) is measured in
+[docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these
+renders stay in [docs/validation/unity-visual.md](docs/validation/unity-visual.md).*
 
 <img src="docs/validation/unity-visual/motionbricks-pose-puppet.gif" width="100%" alt="Pose puppet: the same character stands, sits on the floor, lies on its back, sits up again and rises to a one-leg stand, retargeted onto the three VRM characters">
 
@@ -99,10 +102,11 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
 - **Motion producer readers** — a MotionBricks `pred_global_motions` decoder (366-value frames, the engine's boundary trim, clamped contacts, optional endpoint correction) and a Kimodo NPZ reader (`somaskel77` → SOMA-30 subset by joint name, the T-pose-relative convention). Each turns one producer output into a `SomaClip` and a valid `.vrma` ([docs/validation/producers.md](docs/validation/producers.md)).
 - **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
+- **Foot-contact solve (opt-in)** — a second pass over a transferred clip (`TransferClip.Transfer(clip, target, new ContactIkOptions())`): planted-foot anchors, E32 root-height correction, analytic two-bone leg IK and a 5-frame blend (MATH §11.8; [docs/validation/foot-contact.md](docs/validation/foot-contact.md)).
 - **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
 
-Planned later: two-bone IK and foot/hand contact preservation, automatic and manual bone mapping override, a Unity package/adapter, Mixamo/BVH adapters.
+Planned later: hand contact preservation, automatic and manual bone mapping override, a Unity package/adapter, Mixamo/BVH adapters.
 
 ## Non-goals
 

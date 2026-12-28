@@ -19,6 +19,7 @@
     <ProjectReference Include="../../src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
     <ProjectReference Include="../../tools/retarget-cli/RetargetCli.csproj" />
     <ProjectReference Include="../../tools/demo-clip-checks/DemoClipChecks.csproj" />
+    <ProjectReference Include="../../tools/visual-clip-generator/VisualClipGenerator.csproj" />
   </ItemGroup>
 
   <ItemGroup>

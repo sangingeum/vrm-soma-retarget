@@ -36,6 +36,7 @@ public static class Program
             return 0;
         }
 
+        var contactIk = ContactIkRequested(args);
         var clipPath = Option(args, "--clip") ?? Path.Combine(repoRoot, "tools", "visual-clip-generator", "source-clip.json");
         var fixturesDir = Option(args, "--fixtures") ?? Path.Combine(repoRoot, "fixtures");
         var outDir = Option(args, "--out") ?? Path.Combine(repoRoot, "tools", "unity-visual-check", "Assets", "VisualCheckData");
@@ -54,6 +55,11 @@ public static class Program
 
         Console.WriteLine($"clip {clip.Name}: {clip.FrameCount} frames at {clip.Fps} Hz ({clip.DurationSeconds:0.###} s), {clip.Keyframes.Count} keyframes");
         Console.WriteLine($"output directory: {outDir}");
+        if (contactIk)
+        {
+            Console.WriteLine("foot-contact IK: on (default ContactIkOptions)");
+        }
+
         var failures = 0;
         foreach (var character in characters)
         {
@@ -65,7 +71,7 @@ public static class Program
                 continue;
             }
 
-            failures += ExportCharacter(character, vrmPath, clip, somaClip, outDir, repoRoot);
+            failures += ExportCharacter(character, vrmPath, clip, somaClip, outDir, repoRoot, contactIk);
         }
 
         return failures == 0 ? 0 : 1;
@@ -77,7 +83,8 @@ public static class Program
         SourceClip clip,
         SomaClip somaClip,
         string outDir,
-        string repoRoot)
+        string repoRoot,
+        bool contactIk)
     {
         var model = VrmAdapter.ReadFile(vrmPath);
         if (!model.IsValid || model.Skeleton is null)
@@ -92,7 +99,7 @@ public static class Program
         }
 
         var skeleton = model.Skeleton;
-        var transfer = TransferClip.Transfer(somaClip, skeleton);
+        var transfer = TransferClip.Transfer(somaClip, skeleton, contactIk ? new ContactIkOptions() : null);
         var samples = transfer.Poses;
         var positions = new List<Vector3[]>(samples.Count);
         for (var frame = 0; frame < samples.Count; frame++)
@@ -135,6 +142,15 @@ public static class Program
         Console.WriteLine(
             $"{character}: {skeleton.Count} joints, {model.Version}, height {model.Height:0.0000} m, hip height {skeleton.HipHeight:0.00000} m, root scale {transfer.RootScale:0.00000}, vrma {vrmaBytes.Length} bytes, read-back max {selfCheckMaxM:0.000000} m");
         return selfCheckMaxM <= 1e-4 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Whether the opt-in <c>--contact-ik</c> switch was passed: the default (absent) leaves the
+    /// retargeted poses on the IK-off transfer path.
+    /// </summary>
+    public static bool ContactIkRequested(string[] args)
+    {
+        return Array.IndexOf(args, "--contact-ik") >= 0;
     }
 
     internal static string? Option(string[] args, string name)

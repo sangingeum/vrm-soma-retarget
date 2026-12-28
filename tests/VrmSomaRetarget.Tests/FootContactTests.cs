@@ -26,6 +26,21 @@ public class FootContactTests
         "parkour.json",
     };
 
+    private static readonly string[] ClipNames =
+    {
+        "soma_walk_demo",
+        "pose_puppet",
+        "moving_chair",
+        "parkour",
+    };
+
+    private static readonly string[] DemoFixtures =
+    {
+        "humanis-default",
+        "Seed-san",
+        "Sakurada_Fumiriya",
+    };
+
     private static readonly LimbSegment[] LegSegments =
     {
         new(HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg),
@@ -51,6 +66,10 @@ public class FootContactTests
     /// </summary>
     private static IReadOnlyList<Row> Gated => Measured.Value.Where(row => row.Clip == "soma_walk_demo").ToList();
 
+    /// <summary>The four clips on the three demo characters: 12 rows.</summary>
+    private static IReadOnlyList<Row> DemoRows
+        => Measured.Value.Where(row => DemoFixtures.Contains(row.Fixture)).ToList();
+
     private sealed record Row(
         string Clip,
         string Fixture,
@@ -73,7 +92,18 @@ public class FootContactTests
         double LowestSoleMinOff,
         double LowestSoleMinOn,
         double LowestSoleMaxOff,
-        double LowestSoleMaxOn);
+        double LowestSoleMaxOn,
+        double MaxJointAngleChange,
+        string MaxJointAngleAt,
+        double MaxPositionChange,
+        string MaxPositionAt)
+    {
+        public bool PassesFourBars =>
+            DriftOn <= DriftBarMetres
+            && HeightOn <= HeightBarMetres
+            && SegmentChange <= SegmentChangeBarDegrees
+            && AddedJump <= JumpBarDegrees;
+    }
 
     // ---- Bars --------------------------------------------------------------------------
 
@@ -127,6 +157,28 @@ public class FootContactTests
             Assert.True(
                 row.AddedJump <= JumpBarDegrees,
                 $"{row.Clip} / {row.Fixture}: added frame-to-frame jump {F(row.AddedJump)} deg at {row.AddedJumpAt} (bar 5 deg)");
+        }
+    }
+
+    [Fact]
+    public void DemoCharacters_OnlyTheWalkClipPassesAllFourBars()
+    {
+        var rows = DemoRows;
+        Assert.Equal(12, rows.Count);
+        var walk = rows.Where(row => row.Clip == "soma_walk_demo").ToList();
+        Assert.Equal(3, walk.Count);
+        foreach (var row in walk)
+        {
+            Assert.True(
+                row.PassesFourBars,
+                $"{row.Clip} / {row.Fixture}: drift {Mm(row.DriftOn)} mm, height {Mm(row.HeightOn)} mm, leg change {F(row.SegmentChange)} deg, added jump {F(row.AddedJump)} deg (bars 5 mm, 5 mm, 10 deg, 5 deg)");
+        }
+
+        foreach (var clip in new[] { "pose_puppet", "moving_chair", "parkour" })
+        {
+            var clipRows = rows.Where(row => row.Clip == clip).ToList();
+            Assert.Equal(3, clipRows.Count);
+            Assert.Contains(clipRows, row => !row.PassesFourBars);
         }
     }
 
@@ -394,6 +446,31 @@ public class FootContactTests
                     }
                 }
 
+                double maxJointAngle = 0.0, maxPosition = 0.0;
+                var maxJointAngleAt = "-";
+                var maxPositionAt = "-";
+                for (var frame = 0; frame < clip.FrameCount; frame++)
+                {
+                    var offPositions = target.JointPositions(off.Poses[frame]);
+                    var onPositions = target.JointPositions(on.Poses[frame]);
+                    for (var joint = 0; joint < target.Count; joint++)
+                    {
+                        var angle = QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]);
+                        if (angle > maxJointAngle)
+                        {
+                            maxJointAngle = angle;
+                            maxJointAngleAt = $"frame {frame} {target.SemanticOf(joint)}";
+                        }
+
+                        var distance = (double)Vector3.Distance(offPositions[joint], onPositions[joint]);
+                        if (distance > maxPosition)
+                        {
+                            maxPosition = distance;
+                            maxPositionAt = $"frame {frame} {target.SemanticOf(joint)}";
+                        }
+                    }
+                }
+
                 rows.Add(new Row(
                     clip.Name ?? clipFile,
                     Path.GetFileNameWithoutExtension(fixtureFile),
@@ -416,7 +493,11 @@ public class FootContactTests
                     reportOff.LowestSoleGapMinMetres,
                     reportOn.LowestSoleGapMinMetres,
                     reportOff.LowestSoleGapMaxMetres,
-                    reportOn.LowestSoleGapMaxMetres));
+                    reportOn.LowestSoleGapMaxMetres,
+                    maxJointAngle,
+                    maxJointAngleAt,
+                    maxPosition,
+                    maxPositionAt));
             }
         }
 
@@ -571,6 +652,92 @@ public class FootContactTests
         builder.AppendLine($"- planted-foot drift: {Mm(worstDrift.DriftOn)} mm on {worstDrift.Clip} / {worstDrift.Fixture} (IK off {Mm(worstDrift.DriftOff)} mm, source drift {Mm(worstDrift.SourceDrift)} mm).");
         builder.AppendLine($"- added frame-to-frame jump: {F(worstAdded.AddedJump)} deg on {worstAdded.Clip} / {worstAdded.Fixture} at {worstAdded.AddedJumpAt}.");
         builder.AppendLine($"- source-relative segment direction error: {F(worstSourceSegment.SourceSegmentOn)} deg on {worstSourceSegment.Clip} / {worstSourceSegment.Fixture} (IK off {F(worstSourceSegment.SourceSegmentOff)} deg).");
+        builder.AppendLine();
+        var demoRows = rows.Where(row => DemoFixtures.Contains(row.Fixture)).ToList();
+        builder.AppendLine("### Demo pipeline switch and the three demo characters [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("`tools/visual-clip-generator` takes an opt-in `--contact-ik` switch (default off) that passes");
+        builder.AppendLine("`new ContactIkOptions()` to `TransferClip.Transfer` in place of the IK-off transfer. The switch is");
+        builder.AppendLine("documented in `tools/visual-clip-generator/README.md`; with it absent, the tool's `.vrma` and");
+        builder.AppendLine("`.expected.json` output is byte-identical to the transfer without options");
+        builder.AppendLine("(`VisualClipGeneratorContactIkTests`). The committed demo media and");
+        builder.AppendLine("`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are generated without it.");
+        builder.AppendLine();
+        builder.AppendLine("The table is the same measurement restricted to the three demo characters (`humanis-default`,");
+        builder.AppendLine("`Seed-san`, `Sakurada_Fumiriya`), plus the pose difference between the IK-off and IK-on clips.");
+        builder.AppendLine();
+        builder.AppendLine("| clip | character | frames | height err off (mm) | height err on (mm) | drift off (mm) | drift on (mm) | source drift (mm) | leg segment change (deg) | worst segment | added jump (deg) |");
+        builder.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |");
+        foreach (var row in demoRows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {row.Frames} | {Mm(row.HeightOff)} | {Mm(row.HeightOn)} | "
+                + $"{Mm(row.DriftOff)} | {Mm(row.DriftOn)} | {Mm(row.SourceDrift)} | {F(row.SegmentChange)} | {row.WorstSegment} | {F(row.AddedJump)} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("| clip | character | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) |");
+        builder.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        foreach (var row in demoRows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {row.PlantedFrames} | {row.Intervals} | {F(row.JumpOff)} | {F(row.JumpOn)} | "
+                + $"{F(row.SourceSegmentOff)} | {F(row.SourceSegmentOn)} | {Mm1(row.LowestSoleMinOff)} | {Mm1(row.LowestSoleMinOn)} | "
+                + $"{Mm1(row.LowestSoleMaxOff)} | {Mm1(row.LowestSoleMaxOn)} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("| clip | character | max joint angle change (deg) | worst joint angle | max joint position change (mm) | worst joint position |");
+        builder.AppendLine("| --- | --- | ---: | --- | ---: | --- |");
+        foreach (var row in demoRows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {F(row.MaxJointAngleChange, 2)} | {row.MaxJointAngleAt} | "
+                + $"{Mm(row.MaxPositionChange)} | {row.MaxPositionAt} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("**Pose difference** — the largest local-rotation angle change between the IK-off and IK-on poses");
+        builder.AppendLine("(over every joint and frame) and the largest world joint-position change (after the root-height");
+        builder.AppendLine("correction and the leg IK). The solve changes only the two leg chains and the root height: every");
+        builder.AppendLine("other joint keeps its IK-off local rotation, so its position moves only with the root and the leg.");
+        builder.AppendLine();
+        builder.AppendLine("| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | all four bars | recommendation |");
+        builder.AppendLine("| --- | ---: | ---: | ---: | ---: | --- | --- |");
+        foreach (var clip in ClipNames)
+        {
+            var clipRows = demoRows.Where(row => row.Clip == clip).ToList();
+            var drift = clipRows.Count(row => row.DriftOn <= DriftBarMetres);
+            var height = clipRows.Count(row => row.HeightOn <= HeightBarMetres);
+            var segment = clipRows.Count(row => row.SegmentChange <= SegmentChangeBarDegrees);
+            var jump = clipRows.Count(row => row.AddedJump <= JumpBarDegrees);
+            var all = clipRows.Count > 0 && clipRows.All(row => row.PassesFourBars);
+            builder.AppendLine(
+                $"| {clip} | {drift}/3 | {height}/3 | {segment}/3 | {jump}/3 | {(all ? "yes" : "no")} | "
+                + $"{(all ? "use `--contact-ik`" : "keep IK off")} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("The four bars are the gated bars of `FootContactTests`; the source-relative segment error and the");
+        builder.AppendLine("lowest sole gap are reported above, not gated. The recommendation is `use --contact-ik` only when");
+        builder.AppendLine("all four bars pass on all three demo characters. The visible change is the leg and foot being held");
+        builder.AppendLine("at the planted anchor plus the vertical root correction:");
+        builder.AppendLine();
+        foreach (var clip in ClipNames)
+        {
+            var clipRows = demoRows.Where(row => row.Clip == clip).ToList();
+            var worstAngle = clipRows.MaxBy(row => row.MaxJointAngleChange)!;
+            var worstPosition = clipRows.MaxBy(row => row.MaxPositionChange)!;
+            var all = clipRows.Count > 0 && clipRows.All(row => row.PassesFourBars);
+            builder.AppendLine(
+                $"- **{clip}** — {(all ? "all four bars pass on all three characters" : "at least one bar fails on the three characters")}; "
+                + $"max joint angle change {F(worstAngle.MaxJointAngleChange, 2)} deg at {worstAngle.MaxJointAngleAt} ({worstAngle.Fixture}), "
+                + $"max joint position change {Mm(worstPosition.MaxPositionChange)} mm at {worstPosition.MaxPositionAt} ({worstPosition.Fixture}).");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is");
+        builder.AppendLine("opt-in and the recommendation is left for the owner's decision.");
         builder.AppendLine();
         builder.AppendLine("### Method [SPEC]");
         builder.AppendLine();
