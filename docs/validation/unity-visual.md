@@ -2236,3 +2236,40 @@ The tiered guard model proposed in T-001294 is in
 [`docs/research/acceptance-guard-tiers.md`](../research/acceptance-guard-tiers.md): it re-scores
 the 50 candidate cells of this matrix (21 PASS / 5 WARN / 24 FAIL against the 21 PASS / 29 FAIL
 above, with no candidate accepted) and changes no threshold, configuration or decision.
+
+## Proper-keyframe parkour repair: production-rig re-measure (T-001295)
+
+A repaired variant of the parkour clip
+(`tools/visual-clip-generator/demo-clips/parkour-repaired.json`, same 411 frames and props, the vault
+keyframes frames 268-327 re-authored) was measured on the same production rig as the T-001288 /
+T-001290 base - `-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi -vcSpringGravity 0.3
+-job-worker-count 1 -vcClothSelfCollisions off`, the four parkour props, one rendered frame in 1000 -
+the report under `artifacts/unity-visual-t1295/sweep/parkour-repaired/` (local, not committed):
+
+| Metric | parkour (base) | parkour-repaired |
+| --- | ---: | ---: |
+| skin-layer inside samples | 26,071 | 53,341 |
+| skin > 1 cm / > 2 cm | 11,436 / 3,035 | 15,818 / 3,974 |
+| skin worst depth @ frame | 0.0631 @ 312 | 0.0633 @ 316 |
+| whole-body inside samples | 56,595 | 106,190 |
+| proxy mesh surface > 1 cm (all / free) | 555 / 184 | 335 / 18 |
+| arm-overlap surface frames | 43 | 2 |
+| arm > 1 cm samples | 106 | 0 |
+| arm longest run (frames) | 29 (296-324) | 1 |
+| arm min capsule gap | -0.169 m @ 297 | -0.117 m @ 176 |
+| cloth stretch (max) | 14.17 | 2.27 |
+| solve mean / max ms | 43.4 / 93.1 | 37.1 / 50.6 |
+| arm sweep crossings | 58 | 0 |
+| arm-end substep / particle radius | 1.344 | 1.344 |
+| hand-overlap frames / samples | 5 / 25 | 2 / 8 |
+| prop-overlap samples (frames) | 145 (6) | 289 (10) |
+| worst prop depth @ frame | 0.0275 @ 280 | 0.0302 @ 313 |
+| failures | 3 | 3 (the same three) |
+
+The clip-side interpenetration is removed (the geometric centreline failures go 28 / 25 / 18 / 27 ->
+0 on SOMA and the three characters, arm-overlap frames 43 -> 2, sweep crossings 58 -> 0); the
+skin-layer and whole-body counts rise, because the longer, tighter tuck holds the knees against the
+torso and presses the skirt into it - that is the collision-coverage part (T-001288 / T-001289) and
+is untouched. The keyframe edits, the geometric check table and the decision are in
+[motionbricks-demos.md](motionbricks-demos.md#proper-keyframe-parkour-repair-t-001295-local-obi-72-not-distributed);
+`parkour.json` stays the committed MotionBricks output, no media were re-rendered.

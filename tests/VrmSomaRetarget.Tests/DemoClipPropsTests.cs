@@ -14,7 +14,9 @@ namespace VrmSomaRetarget.Tests;
 /// agree with the clip's own seated roots, and the six geometric checks evaluate for every clip on
 /// SOMA and on the three characters. The bars themselves are enforced by <c>tools/demo-clip-checks</c>:
 /// they fail on the current clips (the note records the numbers) and are not asserted here, so
-/// this class stays green when the regenerated clips pass and the tool goes into CI.
+/// this class stays green when the regenerated clips pass and the tool goes into CI. The repaired
+/// parkour clip is the exception: it was re-authored to pass the vault bars, so its results are
+/// asserted here.
 /// </summary>
 public class DemoClipPropsTests
 {
@@ -27,6 +29,7 @@ public class DemoClipPropsTests
         yield return new object[] { "pose_puppet" };
         yield return new object[] { "moving_chair" };
         yield return new object[] { "parkour" };
+        yield return new object[] { "parkour-repaired" };
     }
 
     [Theory]
@@ -140,6 +143,52 @@ public class DemoClipPropsTests
         Assert.True(vault.GetProperty("size")[0].GetSingle() >= 1.2f, "the vault box must be at least 1.2 m wide");
         Assert.True(FarZ(bar) < NearZ(vault), "the duck bar must come before the vault box");
         Assert.True(NearZ(vault) - FarZ(bar) >= 2.8f, "the run-up from the bar to the box is at least 3 m");
+    }
+
+    [Fact]
+    public void ParkourRepaired_ClearsTheVaultOnEverySubjectAndKeepsTheCourse()
+    {
+        // The repaired parkour clip (T-001295) is the same course as the MotionBricks output —
+        // same frames, frame rate, captures and props — with the vault keyframes re-authored so
+        // the legs clear the vault box and the forearms clear the thighs.
+        var repaired = SourceClip.Load(DemoFile("parkour-repaired.json"));
+        var parkour = SourceClip.Load(DemoFile("parkour.json"));
+        Assert.Equal(parkour.FrameCount, repaired.FrameCount);
+        Assert.Equal(parkour.Fps, repaired.Fps);
+        Assert.Equal(
+            parkour.Captures.Select(capture => (capture.Name, capture.Frame)),
+            repaired.Captures.Select(capture => (capture.Name, capture.Frame)));
+
+        var props = PropSpec.Load(DemoFile("parkour-repaired.props.json"));
+        Assert.All(props.Boxes, box =>
+        {
+            Assert.Equal(0, box.VisibleFrom);
+            Assert.Equal(repaired.FrameCount - 1, box.VisibleTo);
+        });
+
+        var subjects = new List<ClipSubject>
+        {
+            ClipSubjects.ForSoma(repaired, props, ClipSubjects.DemoClipRestReference),
+        };
+        foreach (var character in CharacterNames)
+        {
+            var model = VrmAdapter.ReadFile(TestPaths.Fixture(character + ".vrm"));
+            subjects.Add(ClipSubjects.ForCharacter(character, model.Skeleton!, repaired, props, ClipSubjects.DemoClipRestReference));
+        }
+
+        foreach (var subject in subjects)
+        {
+            var result = ReviewChecks.Evaluate("parkour-repaired", subject, repaired.Captures);
+            Assert.Equal(0, result.Centreline.Frames);
+        }
+
+        // The plant hand stays on the vault box top (the bar is SOMA only).
+        var soma = ReviewChecks.Evaluate("parkour-repaired", subjects[0], repaired.Captures);
+        Assert.True(soma.HandOnBox.Frames >= ReviewBars.HandOnBoxFrames, $"hand on the vault box: {soma.HandOnBox.Frames} frames");
+
+        // The committed MotionBricks output still fails the centreline check the repair removes.
+        var original = ClipSubjects.ForSoma(parkour, PropSpec.Load(DemoFile("parkour.props.json")), ClipSubjects.DemoClipRestReference);
+        Assert.True(ReviewChecks.Evaluate("parkour", original, parkour.Captures).Centreline.Frames > 0);
     }
 
     [Theory]

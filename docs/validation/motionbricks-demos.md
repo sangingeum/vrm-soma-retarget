@@ -77,6 +77,9 @@ character root scale; 1.59 is the highest requirement over the four subjects: th
 5 cm clearance needs 1.16 / 1.58 / 1.46 / 1.13 m of model-space bar height), two posts from the
 floor to that edge, and `vault_box` at (0, 0.4, 5.5) with size (1.2, 0.8, 0.3).
 
+A repaired variant of this clip (`parkour-repaired.json`, same course with the vault keyframes
+re-authored) is described under [Proper-keyframe parkour repair](#proper-keyframe-parkour-repair-t-001295-local-obi-72-not-distributed).
+
 ### `pose_puppet` - stand, sit on the floor, lie, sit on the floor, one-leg stand (229 frames, 4 generations)
 
 | # | Step | Target | Early | Tokens | Valid |
@@ -666,6 +669,109 @@ leftForearm/leftWrist). The same round adds the animation → physics synchronis
 (`syncOrder`, `syncChecks`, `syncStaleReads` 0, max same-frame collider-to-bone distance 3.0e-8 m
 transform / 2.4e-7 m bounds / 3.0e-8 m Obi world / 2.4e-7 m Obi AABB); details in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README.
+
+## Proper-keyframe parkour repair (T-001295, local Obi 7.2, not distributed)
+
+The review asked whether the parkour clip's own interpenetration — the right forearm through the right
+thigh over frames 282-293 and the tucked legs through the vault box over 281-319 — is a keyframe
+problem ("I think granular key frames or proper key frames would fix the issue"). The clip is the
+MotionBricks SOMA ONNX output (10 stitched generations, 411 frames at 30 Hz, one keyframe per frame), so
+there is no interpolation gap to fill; the question tested here is whether the *poses themselves* at the
+vault (frames ~268-327) put the limbs through each other and the box, and whether re-authoring those
+keyframes removes the interpenetration.
+
+**The repaired clip.** `tools/visual-clip-generator/demo-clips/parkour-repaired.json` (411 frames,
+30 Hz, same keyframe schema, same captures, same props; `parkour.json` is untouched). 60 keyframes
+changed, frames 268-327, 11 joints:
+
+- **Legs** — the tuck is reached earlier (frames 267 -> 279 instead of ramping to frame 296), held to
+  frame 314 and released 314 -> 328 (the committed clip releases right after 296): `RightLeg` /
+  `LeftLeg` 100 deg, `RightShin` / `LeftShin` 150 -> 180 deg (knee flexion), `RightFoot` / `LeftFoot`
+  dorsiflexed to 80 deg at the tuck peak so the toes stay above the box top while the leg passes over
+  it. This clears the box: the knees no longer rise through the box front at 281-294 and the extending
+  toes no longer sweep through it at 298-311.
+- **Torso** — `Spine1` +4 deg, `Spine2` +2 deg, `Chest` +1 deg at most (blended in 276 -> 288, out
+  306 -> 318).
+- **Arms** — an extra rotation at each arm joint, computed at frame 296 (right) and 299 (left) to carry
+  the wrist to (+-0.42, 0.81, 5.50) m in model space (the box top is 0.80 m), blended in 268 -> 278 and
+  out 310 -> 322 (largest change 35 deg). This separates the forearms from the thighs.
+- No root motion change (no hip lift); the vault box stays 0.8 m high, 0.3 m deep at z 5.5;
+  `parkour-repaired.props.json` is `parkour.props.json` with the clip name changed.
+
+A stronger first variant — hips lifted 0.12 m over 266-326 with a torso pitch of 12-18 deg — also
+removed the centreline hits, but pitching the torso that far pushed the skirt cloth into the chest
+(production-rig skin-layer count 78,824, against 53,341 for the version above and 26,071 for the
+committed clip) and was dropped.
+
+**Geometric clip checks** (`tools/demo-clip-checks`, review 9.3, SOMA-X v0.2.0 rest reference, SOMA and
+the three characters; before = `parkour.json`, after = `parkour-repaired.json`):
+
+| Subject | Centreline inside a prop | Air / ballistic | Step boundary (worst) | Foot dip | Hips early | Hand on vault box |
+| --- | --- | --- | --- | --- | --- | --- |
+| SOMA | 28 -> 0 | 7.78x -> 6.99x | 85.7 % -> 83.4 % | 2.6 -> 2.6 cm | 0 -> 0 | 11 -> 5 frames |
+| Seed-san | 25 -> 0 | 8.95x -> 7.89x | 73.4 % -> 73.4 % | 1.7 -> 1.7 cm | 0 -> 0 | 0 -> 0 |
+| humanis-default | 18 -> 0 | 8.31x -> 7.28x | 79.7 % -> 79.7 % | 2.6 -> 2.6 cm | 0 -> 0 | 0 -> 0 |
+| Sakurada_Fumiriya | 27 -> 0 | infinity -> infinity | 86.4 % -> 86.4 % | 1.7 -> 1.7 cm | 0 -> 0 | 0 -> 0 |
+
+The check summary goes from 8 pass / 16 fail to 12 pass / 12 fail: the four centreline failures are
+cleared on every subject (first hit was `vault_box` / `RightLowerLeg` at frame 281 on SOMA, 280
+Seed-san, `LeftLowerLeg` at 287 humanis-default, 281 Sakurada), the SOMA hand-on-box bar still passes
+(5 frames within 3 cm of the top, closest 0.020 m at 297; was 11 frames, 0.014 m), the air ratio and
+the SOMA step boundary improve slightly (the tuck is no longer extended into the landing). The foot
+dip (2.63 cm `RightFoot` at 119), the Seed-san step-boundary failure and the infinite Sakurada air
+ratio are unchanged: they belong to the run-in and to the character retarget, not to the vault.
+
+**Production rig** (humanis-default, T-001288/T-001290 setup: `-vcEvery 1000`, `-vcSkirtCloth obi
+-vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`):
+
+| Metric | parkour (base) | parkour-repaired |
+| --- | ---: | ---: |
+| skin-layer inside samples | 26,071 | 53,341 |
+| skin > 1 cm / > 2 cm | 11,436 / 3,035 | 15,818 / 3,974 |
+| skin worst depth @ frame | 0.0631 @ 312 | 0.0633 @ 316 |
+| whole-body inside samples | 56,595 | 106,190 |
+| proxy mesh surface > 1 cm (all / free) | 555 / 184 | 335 / 18 |
+| proxy worst depth @ frame | 0.0370 @ 284 | 0.0510 @ 320 |
+| arm-overlap surface frames | 43 | 2 |
+| arm > 1 cm samples | 106 | 0 |
+| arm longest run (frames) | 29 (296-324) | 1 |
+| arm min capsule gap | -0.169 m @ 297 | -0.117 m @ 176 |
+| arm squeezed samples | 28 | 0 |
+| cloth stretch (max) | 14.17 | 2.27 |
+| solve mean / max ms | 43.4 / 93.1 | 37.1 / 50.6 |
+| arm sweep crossings | 58 | 0 |
+| arm-end substep / particle radius | 1.344 | 1.344 |
+| hand-overlap frames / samples | 5 / 25 | 2 / 8 |
+| prop-overlap samples (frames) | 145 (6) | 289 (10) |
+| worst prop depth @ frame | 0.0275 @ 280 | 0.0302 @ 313 |
+| collider-overlap samples | 634 | 338 |
+| failures | 3 | 3 (the same three) |
+
+Reading:
+
+- **(a) clip-side interpenetration removed.** The geometric centreline failures go 28 / 25 / 18 / 27 ->
+  0 on all four subjects, the arm-overlap surface frames 43 -> 2 (both at 195-197, the crawl under the
+  duck bar), arm > 1 cm samples 106 -> 0, cloth stretch 14.17 -> 2.27 and sweep crossings 58 -> 0. The
+  retargeted forearm/thigh capsule gap over the vault window (frames 270-330, humanis-default) goes
+  from -0.161 m at 297 with 43 negative frames to +0.014 m at 270 with none; the rig's own minimum
+  moves to -0.117 m at 176 leftForearm/leftUpperLeg, the same spot the committed clip already had
+  there (untouched by the repair and outside the vault).
+- **(b) coverage residual unchanged.** The skin-layer and whole-body penetration is the
+  collision-coverage part (T-001288/T-001289; pelvis, chest, lower-leg and arm clusters): the repaired
+  clip does not lower it — it raises it (skin-layer 26,071 -> 53,341, whole-body 56,595 -> 106,190,
+  > 1 cm 11,436 -> 15,818, > 2 cm 3,035 -> 3,974, worst 0.0631 -> 0.0633 m). The extra samples sit in
+  frames 283-310, where the longer, tighter tuck holds the knees against the torso and presses the
+  skirt into it; the prop overlaps also rise (145 -> 289 samples, 6 -> 10 frames, worst 0.0275 ->
+  0.0302 m at 313, the right toe brushing the box top at the release, which starts at 309 instead of
+  280).
+- **Decision.** Proper keyframes do fix the clip's own interpenetration — the centreline failures and
+  the forearm-through-thigh overlap are gone on every subject and the check summary rises from 8/24 to
+  12/24 — but the repaired pose costs skirt-cloth skin penetration, because the skirt hangs from the
+  hips and the tighter tuck squeezes it. The repair is therefore not a replacement for the committed
+  clip: `parkour.json` stays the MotionBricks output, `parkour-repaired.json` is the measured
+  alternative for the review, no media were re-rendered, and the coverage work (b) is untouched either
+  way. What no vault keyframe can fix is the air ratio (6.99x against a 1.2x bar: the vault is a
+  legs-tucked glide, the hips stay at 1.02-1.03 m and the feet are airborne 1.73 s) and the foot dip.
 
 ## Camera pass (T-001266)
 

@@ -101,6 +101,12 @@ only (no contact simulation). `DemoClipPropsTests` checks the specs against the 
 [`tools/demo-clip-checks`](../demo-clip-checks/README.md) checks the clips against the boxes
 geometrically.
 
+`parkour-repaired.json` (411 frames) is a repaired variant of `parkour.json`: the same course,
+captures and props, with the vault keyframes (frames 268-327) re-authored so the tucked legs clear
+the vault box and the forearms clear the thighs (`docs/validation/motionbricks-demos.md`,
+"Proper-keyframe parkour repair"). `parkour.json` is the generated MotionBricks output and stays
+unchanged; `parkour-repaired.props.json` carries the same four boxes as `parkour.props.json`.
+
 ## The validation scenario clips
 
 `scenario-clips/` holds four synthetic validation scenarios authored by `ScenarioClips.cs`
