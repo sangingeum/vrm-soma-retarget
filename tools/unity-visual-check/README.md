@@ -146,7 +146,10 @@ read-only skin-penetration spatial and temporal diagnostics, per-frame report fi
 per-sample CSV, see "Skin penetration diagnostics" below), `-vcDiagnosticFrames a,b,c` (clip
 frames rendered in addition to the `-vcEvery` stride with the penetration diagnostic overlay
 `penetration-<clip>-f<frame>.png`; needs `-vcPenetrationDiagnostics on`), `-vcHipsRadius <m>` (collision-coverage sweep: overrides the Hips capsule
-radius, default 0.095 m), `-vcPelvisProxy default|off|p95|<m>` (collision-coverage sweep: the
+radius, default 0.095 m), `-vcLowerLegRadius <m>` (capsule-refinement sweep: overrides the radius of
+both lower-leg capsules, default 0.050 m), `-vcHandCapsuleExtension <m>` (capsule-refinement sweep:
+moves both hand capsule tails this far past their current end - the middle-finger proximal bone,
+or the fallback length along the forearm; default 0 m keeps the current end), `-vcPelvisProxy default|off|p95|<m>` (collision-coverage sweep: the
 pelvis capsule between the Hips bone and the crotch; `p95` sizes it from the mesh-measured p95
 radial extent of the pelvis band, a number is a radius in metres, `off` disables it; default is
 the rig's compiled-in setting, currently `off`), `-vcTorsoProxy default|off|<m>` (collision-
@@ -1631,6 +1634,31 @@ flips the body-mesh verdict for `hips_box` and the torso boxes, but the proxy, d
 solve and sweep-crossings guards still reject every candidate. Details in the `T-001288 fields`
 paragraph above and in
 [docs/validation/collision-profile.md](../../docs/validation/collision-profile.md).
+
+### Targeted capsule refinements from the skin-penetration diagnostics (T-001290)
+
+Two sweep switches were added to the local Obi rig on top of the existing `-vcHipsRadius`:
+
+- `-vcLowerLegRadius <m>` — radius of both lower-leg capsules (default 0.050 m);
+- `-vcHandCapsuleExtension <m>` — moves the tail of both hand capsules this far past their current end
+  (the middle-finger proximal bone, or the fallback length along the forearm); the hand-capsule
+  overlap probe follows it; default 0 keeps the current end.
+
+The sweep (`-vcEvery 1000`, the T-001288 base setup, humanis-default): lower-leg radius {0.055,
+0.065, 0.075, 0.085} on parkour and moving_chair, hand extension {0.010, 0.020} on moving_chair and
+parkour, hips radius {0.100, 0.105} on pose_puppet, parkour and walk, plus the four scenario clips
+(arms_crossing, hand_on_thigh, sit_on_floor, stand_up) for every candidate cell; 8 base runs and 50
+candidate runs. The base runs reproduce T-001288/T-001289 exactly. No candidate passes every guard
+(skin-layer inside / > 1 cm / > 2 cm / worst depth, whole-body count, proxy and free > 1 cm, arm run,
+stretch, solve, pose_puppet drape lap / floor, sweep crossings, failures and the scenario numbers),
+so the production capsules stay at the compiled-in values. The full matrix and the per-family
+reading are the section "Targeted capsule refinements from the skin-penetration diagnostics
+(T-001290)" in
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md).
+
+The report's `colliderRadiiM` string carries the effective lower-leg radius and appends
+`; hand capsule extended X m past its end` when the extension is non-zero; with the defaults it is
+unchanged.
 
 ### Shader variants (`-vcShader`)
 

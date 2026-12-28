@@ -206,6 +206,15 @@ namespace UnityVisualCheck.Editor
         /// metres: 0 keeps the rig's default radius.</summary>
         public static float HipsRadiusOverride = 0f;
 
+        /// <summary>Lower-leg capsule radius override for the T-001290 sweep (-vcLowerLegRadius),
+        /// metres: 0 keeps the rig's default radius (0.050 m). Both lower-leg capsules use it.</summary>
+        public static float LowerLegRadiusOverride = 0f;
+
+        /// <summary>Hand capsule extension for the T-001290 sweep (-vcHandCapsuleExtension), metres:
+        /// the hand capsule tail moves this far past its current end (the middle-finger proximal
+        /// bone, or the fallback length along the forearm); 0 keeps the current end.</summary>
+        public static float HandCapsuleExtensionM = 0f;
+
         /// <summary>Pelvis proxy override for the collision-coverage sweep (-vcPelvisProxy): NaN keeps
         /// the rig's default, 0 disables the proxy, a negative value sizes the capsule from the
         /// mesh-measured p95 radial extent (the T-001280 pelvis band p95), a positive value is the

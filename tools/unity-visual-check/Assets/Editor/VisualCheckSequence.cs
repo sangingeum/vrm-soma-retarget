@@ -276,6 +276,39 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.HipsRadiusOverride = hipsRadius;
             }
 
+            // T-001290 capsule-refinement sweeps: the lower-leg capsule radius and the hand
+            // capsule extension. Both default to the rig's compiled-in value (0.050 m and 0 m =
+            // the current hand capsule end).
+            SkirtCloth.LowerLegRadiusOverride = 0f;
+            if (options.TryGetValue("-vcLowerLegRadius", out var lowerLegRadiusOption))
+            {
+                if (!float.TryParse(lowerLegRadiusOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var lowerLegRadius)
+                    || float.IsNaN(lowerLegRadius)
+                    || float.IsInfinity(lowerLegRadius)
+                    || lowerLegRadius <= 0f)
+                {
+                    Console.WriteLine("invalid -vcLowerLegRadius '" + lowerLegRadiusOption + "'; expected a radius > 0 m");
+                    return 2;
+                }
+
+                SkirtCloth.LowerLegRadiusOverride = lowerLegRadius;
+            }
+
+            SkirtCloth.HandCapsuleExtensionM = 0f;
+            if (options.TryGetValue("-vcHandCapsuleExtension", out var handExtensionOption))
+            {
+                if (!float.TryParse(handExtensionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var handExtension)
+                    || float.IsNaN(handExtension)
+                    || float.IsInfinity(handExtension)
+                    || handExtension < 0f)
+                {
+                    Console.WriteLine("invalid -vcHandCapsuleExtension '" + handExtensionOption + "'; expected an extension >= 0 m");
+                    return 2;
+                }
+
+                SkirtCloth.HandCapsuleExtensionM = handExtension;
+            }
+
             SkirtCloth.PelvisProxyRadius = float.NaN;
             if (options.TryGetValue("-vcPelvisProxy", out var pelvisProxyOption))
             {

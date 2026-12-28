@@ -347,6 +347,7 @@ namespace UnityVisualCheck.Editor
             public Transform Tail;
             public Transform TailDirection;
             public float FixedTailLength;
+            public float TailExtension;
             public float Radius;
             public float HeadFraction;
             public float Thickness;
@@ -1505,8 +1506,8 @@ namespace UnityVisualCheck.Editor
             AddCollider("hips", humanoid.GetBoneTransform(HumanBodyBones.Hips), humanoid.GetBoneTransform(HumanBodyBones.Spine), HipsColliderRadius, 0f);
             AddCollider("leftUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), UpperLegRadiusM, UpperLegHeadFraction, null, 0f, ThighColliderThicknessM);
             AddCollider("rightUpperLeg", humanoid.GetBoneTransform(HumanBodyBones.RightUpperLeg), humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), UpperLegRadiusM, UpperLegHeadFraction, null, 0f, ThighColliderThicknessM);
-            AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegRadiusM, 0f, null, 0f, LowerLegColliderThicknessM);
-            AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegRadiusM, 0f, null, 0f, LowerLegColliderThicknessM);
+            AddCollider("leftLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.LeftFoot), LowerLegColliderRadius, 0f, null, 0f, LowerLegColliderThicknessM);
+            AddCollider("rightLowerLeg", humanoid.GetBoneTransform(HumanBodyBones.RightLowerLeg), humanoid.GetBoneTransform(HumanBodyBones.RightFoot), LowerLegColliderRadius, 0f, null, 0f, LowerLegColliderThicknessM);
             AddCollider("leftUpperArm", humanoid.GetBoneTransform(HumanBodyBones.LeftUpperArm), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), UpperArmRadiusM, 0f, null, 0f, UpperArmColliderThicknessM);
             AddCollider("rightUpperArm", humanoid.GetBoneTransform(HumanBodyBones.RightUpperArm), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm), UpperArmRadiusM, 0f, null, 0f, UpperArmColliderThicknessM);
             AddCollider("leftForearm", humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm), humanoid.GetBoneTransform(HumanBodyBones.LeftHand), ForearmRadiusM, 0f, null, 0f, ForearmColliderThicknessM);
@@ -1654,6 +1655,12 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>Hips capsule radius: the sweep override (-vcHipsRadius) when set, else HipsRadiusM.</summary>
         private float HipsColliderRadius => SkirtCloth.HipsRadiusOverride > 0f ? SkirtCloth.HipsRadiusOverride : HipsRadiusM;
+
+        /// <summary>Lower-leg capsule radius: the sweep override (-vcLowerLegRadius) when set, else LowerLegRadiusM.</summary>
+        private float LowerLegColliderRadius => SkirtCloth.LowerLegRadiusOverride > 0f ? SkirtCloth.LowerLegRadiusOverride : LowerLegRadiusM;
+
+        /// <summary>Hand capsule extension past its current end: the sweep override (-vcHandCapsuleExtension), metres; 0 keeps the current end.</summary>
+        private static float HandCapsuleExtensionM => SkirtCloth.HandCapsuleExtensionM > 0f ? SkirtCloth.HandCapsuleExtensionM : 0f;
 
         /// <summary>Linear pin compliance: the sweep override (-vcWaistbandPinCompliance) when set, else WaistbandPinCompliance.</summary>
         private static float PinCompliance => float.IsNaN(SkirtCloth.WaistbandPinComplianceOverride) ? WaistbandPinCompliance : SkirtCloth.WaistbandPinComplianceOverride;
@@ -2137,7 +2144,7 @@ namespace UnityVisualCheck.Editor
             return float.PositiveInfinity;
         }
 
-        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM)
+        private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM, float tailExtension = 0f)
         {
             if (head == null || (tail == null && fixedTailLength <= 0f))
             {
@@ -2168,6 +2175,7 @@ namespace UnityVisualCheck.Editor
                 Tail = tail,
                 TailDirection = tailDirection,
                 FixedTailLength = fixedTailLength,
+                TailExtension = tailExtension,
                 Radius = radius,
                 HeadFraction = headFraction,
                 Thickness = thickness,
@@ -2186,7 +2194,7 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
-            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLength(wrist, forearm) : 0f, HandColliderThicknessM);
+            AddCollider(name, wrist, end, HandRadiusM, 0f, forearm, end == null ? HandFallbackLength(wrist, forearm) : 0f, HandColliderThicknessM, HandCapsuleExtensionM);
         }
 
         /// <summary>Hand capsule length when the humanoid has no middle-finger proximal bone: HandFallbackLengthFraction x the forearm bone length (0 when the forearm bone is missing too).</summary>
@@ -2601,6 +2609,11 @@ namespace UnityVisualCheck.Editor
                     tail = head + direction.normalized * HandFallbackLength(probe.Wrist, probe.Forearm);
                 }
 
+                if (HandCapsuleExtensionM > 0f)
+                {
+                    tail += SafeDirection(head, tail, Vector3.up) * HandCapsuleExtensionM;
+                }
+
                 probe.HeadWorld = head;
                 probe.TailWorld = tail;
                 probe.Length = Vector3.Distance(head, tail);
@@ -2977,6 +2990,11 @@ namespace UnityVisualCheck.Editor
                 }
 
                 tail = head + fallbackDirection.normalized * c.FixedTailLength;
+            }
+
+            if (c.TailExtension > 0f)
+            {
+                tail += SafeDirection(head, tail, Vector3.up) * c.TailExtension;
             }
 
             if (c.HeadFraction > 0f)
@@ -8340,7 +8358,8 @@ namespace UnityVisualCheck.Editor
                 skirtTriangles = _fineTriangles.Length / 3,
                 colliders = _colliders.Count,
                 colliderBones = ColliderNames(),
-                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} x the forearm length along the forearm){9}; joint, palm and pelvis proxies measured from the mesh: {8}", HipsColliderRadius, UpperLegRadiusM, UpperLegHeadFraction, LowerLegRadiusM, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthFraction, ProxyRadiiText(), TorsoColliderText()),
+                colliderRadiiM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000} (starts {2:0.00} of the thigh below the hip joint), lowerLeg {3:0.000}, upperArm {4:0.000}, forearm {5:0.000}, hand {6:0.000} (wrist to middle-finger proximal, else {7:0.000} x the forearm length along the forearm){9}; joint, palm and pelvis proxies measured from the mesh: {8}", HipsColliderRadius, UpperLegRadiusM, UpperLegHeadFraction, LowerLegColliderRadius, UpperArmRadiusM, ForearmRadiusM, HandRadiusM, HandFallbackLengthFraction, ProxyRadiiText(), TorsoColliderText())
+                    + (HandCapsuleExtensionM > 0f ? string.Format(CultureInfo.InvariantCulture, "; hand capsule extended {0:0.000} m past its end", HandCapsuleExtensionM) : string.Empty),
                 colliderThicknessesM = string.Format(CultureInfo.InvariantCulture, "hips {0:0.000}, upperLeg {1:0.000}, lowerLeg {2:0.000}, upperArm {3:0.000}, forearm {4:0.000}, hand {5:0.000}; joint, palm and pelvis proxies {6:0.000}", ColliderThicknessM, ThighColliderThicknessM, LowerLegColliderThicknessM, UpperArmColliderThicknessM, ForearmColliderThicknessM, HandColliderThicknessM, ColliderThicknessM),
                 jointProxies = _jointProxies.Count,
                 collisionProfile = BuildProfileReport(),
