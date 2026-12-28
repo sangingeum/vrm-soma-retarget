@@ -216,7 +216,7 @@ what cost. "New" means the metric does not exist and the framework needs it.
 | winding at the worst sample | is that sample in the body skin or in the open top's bowl? | `bodyMeshSurfaceWorstWinding`, per-frame `bodyWorstWinding` | exists; 1.05-1.95 inside the body skin, 0.4-0.7 in the bowl, about 0 outside | 0.6 ms/frame (one exact winding) |
 | tunnelling | can an arm capsule pass a particle or an edge inside one substep? | `armEndMaxFrameMoveM`, `armEndWorstSubstepMoveM`, `armEndSubstepOverParticleRadius`, `armEndSubstepOverRestEdgeMin`, `armEndSubstepOverRestEdgeMedian`, `armSweepCrossings`, `armSweepEdgeTests`, `armSweepNearFrames` | exists; bar: 0 crossings; <= 1x particle radius (4 mm); <= 1x min rest edge (10.6 mm) | 1.3 ms/frame |
 | hand contact and overlap | does the hand touch the cloth, or is cloth inside the hand capsule? | `armEndContactFrames`, `armEndContactLongestRunFrames`, `handOverlapSamples`, `worstHandOverlapDepthM`, `worstFreeHandOverlapDepthM` | exists; bar: contact run >= 5 frames on the two hand scenarios; hand-overlap frames 0 | cheap |
-| profile coverage | do the primitives cover the body? | character profile `coverage` (vertex counts, inside radius, inside effective, by region) | procedure exists offline; the tool is not committed | offline, seconds |
+| profile coverage | do the primitives cover the body? | character profile `coverage` (vertex counts, inside radius, inside effective, by region) | procedure exists offline; the rest-pose fitter is committed as `tools/collision-profile` (T-001287); the posed-clip calibration is not committed | offline, seconds |
 
 Reading rules the record establishes and the framework must keep: the proxy metric
 over-counts where a capsule is wider than the limb and under-counts where the body has no
@@ -312,9 +312,13 @@ number a measurement rather than a stale read, and a matrix cell needs all of th
 The `character-collision-profile/1` format of the proxy-calibration note is the collision
 section, unchanged: primitives in bone-local rest coordinates (glTF right-handed, +Y up, +Z
 forward; Unity world = (-x, y, z)), each with a **derivation record** - the evidence the radius
-came from - and a coverage summary, plus the validation clip list and its guards. The wrapper
-adds what the other layers reference: mesh identity, skeleton proportions, and the fixture's
-own profile (height, limbs). A worked entry and the full format are in
+came from - and a coverage summary, plus the validation clip list and its guards. The implemented
+schema (T-001287, recorded in
+[docs/validation/collision-profile.md](../validation/collision-profile.md)) differs from the
+worked example below in details the [reuse audit](reuse-audit.md) lists: the `validation` block
+was not implemented, `byRegion` is an array, and the box and convex-hull fields were added. The
+wrapper adds what the other layers reference: mesh identity, skeleton proportions, and the
+fixture's own profile (height, limbs). A worked entry and the proposed format are in
 [collision-proxy-calibration.md](collision-proxy-calibration.md) section 3.3.
 
 ```json
@@ -490,10 +494,14 @@ framework step it becomes. It is mesh-driven and copies no number between charac
 
 Step 8 is the expensive step (it needs Unity and the cloth solve). Steps 1-7 are the offline
 part and need no Unity: the calibration note records that they run in a few seconds in a
-compiled language. The record's prototype was scratch and is not committed, and the
-repository's glTF accessor reader reads FLOAT accessors only - skin joints and weights are
-normally normalised integer accessors - so the offline pass is a new tool, not a wrapper
-around an existing one.
+compiled language. The rest-pose fitter is committed as `tools/collision-profile` (T-001287;
+schema and record in
+[docs/validation/collision-profile.md](../validation/collision-profile.md)): it reads the GLB
+with its own reader (including normalised integer `JOINTS_0`/`WEIGHTS_0` accessors), fits
+capsules and boxes from rest-pose dominant-weight vertices and writes
+`character-collision-profile/1`. It does not replay the calibration clips (step 3), check
+primitive overlaps (step 6) or read inverse bind matrices, and the library's own glTF accessor
+reader still accepts `FLOAT` only, so the posed calibration remains a build item.
 
 ### 4.6 Pre-import evaluation of a user's VRM
 
@@ -581,9 +589,12 @@ never ship. The framework can only report this honestly; the fix is measured sol
 X64_SSE2 while the host has AVX2). A per-cell performance number must be a player
 measurement.
 
-**The calibration tool is not committed.** Steps 1-7 exist as a scratch prototype only; the
-repository's accessor reader supports FLOAT accessors only, and no code reads skin joints,
-weights or inverse bind matrices. This is the first build item.
+**The posed calibration is not committed.** A rest-pose fitter is committed as
+`tools/collision-profile` (T-001287): it reads skin joints and weights with its own GLB reader
+and writes the `character-collision-profile/1` collision layer for three fixtures. The
+posed-clip sampling (step 3), the overlap check (step 6), inverse bind matrices and the
+pre-import report are still open, and the library's own accessor reader (`GltfAccessors`)
+supports `FLOAT` accessors only.
 
 **The rig's character constants are hand-set.** Eleven capsule colliders with radii and
 thicknesses, the hand-length fallback and the head fraction are constants in the rig. Loading
@@ -615,9 +626,11 @@ code yet.
 **Phase 1 - the profile spine, one character.**
 
 - Commit the offline profile fit as a tool, and the `character-physics-profile/1` for
-  humanis-default. Regression check: it reproduces the record's fit numbers (11 capsules, 75.1 %
-  proxy coverage, pelvis p95 0.101 m, torso 16.3 %, the capsule-capsule intersections on the
-  recorded frames).
+  humanis-default. The rest-pose fitter and `character-collision-profile/1` are committed
+  (T-001287) for three fixtures; the posed calibration, the wrapper and the humanis-default
+  physics profile remain. Regression check: it reproduces the record's fit numbers (11 capsules,
+  75.1 % proxy coverage, pelvis p95 0.101 m, torso 16.3 %, the capsule-capsule intersections on
+  the recorded frames).
 - Load the profile in the skirt rig instead of the hand-set constants; re-run the eight clips
   and record the before/after against the existing baselines (the profile values are the same
   ones, so the re-run is a regression, not a change).
@@ -702,14 +715,16 @@ code yet.
 
 ## 9. Limits of this note
 
-- It is a proposal: no code was changed and none of the proposed schemas is implemented. Every
-  existing number is quoted from the four research notes, the validation record or the
-  committed reports.
+- It is a proposal: no code was changed by this note and the proposed `character-physics-profile/1`,
+  `garment-profile/1` and `motion-profile/1` schemas are not implemented; the collision layer
+  `character-collision-profile/1` it builds on is implemented (T-001287). Every existing number
+  is quoted from the four research notes, the validation record or the committed reports.
 - The cost arithmetic (section 2.4) uses the measured per-frame wall times and the eight-clip
   average; a different motion set or a different worker count moves it. The 0.9 s/frame
   body-mesh mean sits inside the measured 0.6-1.2 s range and is not itself a measurement.
 - The calibration step counts and the offline run time ("a few seconds") come from the
-  proxy-calibration note's prototype; they were not re-timed as a committed tool.
+  proxy-calibration note's prototype; the committed rest-pose fitter runs in seconds on the
+  three fixtures, while the posed calibration has not been re-timed.
 - The five body types and ten motions are examples; the gaps they expose hold for any set of
   that size.
 - The garment-body coupling (25 cuts versus standalone garments) is unresolved and changes the
@@ -721,6 +736,9 @@ code yet.
 - [Skinned-mesh collision detection](skinned-mesh-collision-detection.md) (T-001279).
 - [Collision proxy calibration](collision-proxy-calibration.md) (T-001280).
 - [Performance evaluation](performance-evaluation.md) (T-001281).
+- [Character collision profile](../validation/collision-profile.md) (T-001287), the committed
+  `fixtures/<character>/<character>.collision-profile.json` files and the fitting report.
+- [Reuse audit](reuse-audit.md) (T-001291).
 - [Unity visual validation](../validation/unity-visual.md) and the committed
   `docs/validation/unity-visual/*.sequence-report.json`.
 - `tools/unity-visual-check/README.md` (the skirt cloth rig, its settings and report fields);
