@@ -2231,3 +2231,8 @@ values (hips 0.095 m, lower legs 0.050 m, hand capsule ending at the middle-fing
 are unchanged, no threshold was relaxed, the eight committed sequence reports and debug images were
 not re-rendered and the T-001289 diagnostics were not re-run.** The two switches stay in the local
 rig for future sweeps with their defaults equal to the production values.
+
+The tiered guard model proposed in T-001294 is in
+[`docs/research/acceptance-guard-tiers.md`](../research/acceptance-guard-tiers.md): it re-scores
+the 50 candidate cells of this matrix (21 PASS / 5 WARN / 24 FAIL against the 21 PASS / 29 FAIL
+above, with no candidate accepted) and changes no threshold, configuration or decision.
