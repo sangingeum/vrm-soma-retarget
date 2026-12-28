@@ -2060,3 +2060,14 @@ skin > 2 cm; `hips_box` parkour proxy > 1 cm 686, free 326, arm run 42, pose_pup
 depth 0.0711 m and pose_puppet drape lap 35.92 % - so the baseline stays. Full matrix, guard
 values and the layer-split definition: [`collision-profile.md`](collision-profile.md), section
 "Layer-split body-mesh metric and candidate re-test (T-001288)".
+
+## Skin penetration spatial and temporal diagnostics (T-001289)
+
+The spatial and temporal distribution of the skin-layer penetration under the production
+configuration - anatomical regions, per-frame spans, existing-capsule coverage (missing
+coverage vs solver-limited), skinning and near-joint evidence, and a prioritised list of
+collision-geometry candidates - is in [`penetration-diagnostics.md`](penetration-diagnostics.md).
+It is produced read-only by `-vcPenetrationDiagnostics on` with the `-vcDiagnosticFrames`
+overlay frames; the per-frame machine-readable data is under `penetration-diagnostics/` and
+the images are `docs/validation/unity-visual/penetration-*.png`. The production eleven capsules
+and `-vcCollisionProfile off` are unchanged.

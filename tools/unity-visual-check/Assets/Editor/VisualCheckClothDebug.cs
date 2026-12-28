@@ -331,8 +331,8 @@ namespace UnityVisualCheck.Editor
             var line4 = "CAPSULES CYAN  SKIN BOUNDARY BLUE  CLOTHING BOUNDARY MAGENTA  CLOTHING MARKERS MAGENTA RINGS  WORST TRIANGLE WHITE";
             const int scale = 2;
             var x0 = 16;
-            var y0 = 16;
             var lineStep = 7 * scale + 6;
+            var y0 = height - 16 - lineStep * 5;
             var textColor = new Color32(235, 235, 235, 255);
             DrawText(annotated, width, height, x0, y0, scale, title, SkinWorstColor);
             DrawText(annotated, width, height, x0, y0 + lineStep, scale, line1, textColor);
@@ -522,8 +522,8 @@ namespace UnityVisualCheck.Editor
                             continue;
                         }
 
-                        DrawTextPixel(pixels, width, height, cursor + col * scale + 1, y + row * scale + 1, scale, shadow);
-                        DrawTextPixel(pixels, width, height, cursor + col * scale, y + row * scale, scale, color);
+                        DrawTextPixel(pixels, width, height, cursor + col * scale + 1, y + (rows.Length - 1 - row) * scale + 1, scale, shadow);
+                        DrawTextPixel(pixels, width, height, cursor + col * scale, y + (rows.Length - 1 - row) * scale, scale, color);
                     }
                 }
 

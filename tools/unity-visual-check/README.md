@@ -1901,7 +1901,7 @@ Assets/Editor/VisualCheckStage.cs    camera, lights, ground plane, PNG render an
 Assets/Editor/VisualCheckReport.cs   the report shape
 Assets/Editor/VisualCheckSkirt.cs    skirt lookup: weight-based skirt triangles, counts, bone influences, cloth mesh cut-out
 Assets/Editor/VisualCheckSkirtCloth.cs  the Obi-free seam for -vcSkirtCloth: ISkirtClothRig, SkirtCloth.Factory, the report shape
-Assets/Editor/VisualCheckClothDebug.cs  the cloth debug overlay (-vcDebugCloth): capsule wireframes, particles, pins, red penetration markers
+Assets/Editor/VisualCheckClothDebug.cs  the cloth debug overlay (-vcDebugCloth) and the penetration diagnostic overlay (-vcPenetrationDiagnostics): capsule wireframes, particles, pins, red penetration markers; skin/clothing boundary geometry, region-coloured skin markers, clothing rings, worst triangle and text
 Assets/ObiSmoke/Editor/ObiSkirtSmoke.cs local-only Obi cloth smoke (`#if OBI_PRESENT`: compiles to nothing without Obi)
 Assets/ObiSmoke/Editor/ObiSkirtClothRig.cs local-only Obi skirt cloth rig for -vcSkirtCloth obi (`#if OBI_PRESENT`: compiles to nothing without Obi)
 Assets/VisualCheckData/           generated: <character>.vrma and <character>.expected.json (check clip)

@@ -205,7 +205,7 @@ def main():
             )
         print()
 
-        spans = contiguous_spans(frames)
+        spans = contiguous_spans(diagnostics["frames"])
         ordered = sorted(spans, key=lambda s: (-s["frames"], s["first"]))
         single = sum(1 for s in spans if s["frames"] == 1)
         samples_in_long = sum(s["samples"] for s in spans if s["frames"] >= 10)
