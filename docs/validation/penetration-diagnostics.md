@@ -458,3 +458,12 @@ pose_puppet drape lap/floor).
   `tools/unity-visual-check/README.md`.
 - No production collider, solver parameter or guard was changed; the prioritised candidates
   above are a read-only diagnosis for a future round.
+
+The T-001290 round re-tested the capsule candidates of this note with two new local-rig sweep
+switches (`-vcLowerLegRadius`, `-vcHandCapsuleExtension`) and the existing `-vcHipsRadius`: the
+lower-leg radius {0.055, 0.065, 0.075, 0.085} m on parkour and moving_chair, the hand capsule
+extension {0.010, 0.020} m on moving_chair and parkour, the hips radius {0.100, 0.105} m on
+pose_puppet, parkour and walk, plus the four scenario clips for every candidate cell. No candidate
+passes every guard, so the production capsules are unchanged and no threshold was relaxed; the
+guard matrix, the base reproduction and the per-family reading are the section "Targeted capsule
+refinements from the skin-penetration diagnostics (T-001290)" in [`unity-visual.md`](unity-visual.md).

@@ -2071,3 +2071,163 @@ It is produced read-only by `-vcPenetrationDiagnostics on` with the `-vcDiagnost
 overlay frames; the per-frame machine-readable data is under `penetration-diagnostics/` and
 the images are `docs/validation/unity-visual/penetration-*.png`. The production eleven capsules
 and `-vcCollisionProfile off` are unchanged.
+
+## Targeted capsule refinements from the skin-penetration diagnostics (T-001290)
+
+The read-only diagnosis of [`penetration-diagnostics.md`](penetration-diagnostics.md) named three
+capsule candidates; T-001290 re-tested them with two new local-rig sweep switches and no change to
+the production configuration:
+
+- `-vcLowerLegRadius <m>` - overrides the radius of both lower-leg capsules (default 0.050 m);
+- `-vcHandCapsuleExtension <m>` - moves the tail of both hand capsules this far past their current
+  end (the middle-finger proximal bone, or the fallback length along the forearm); the hand-capsule
+  overlap probe follows it; default 0 keeps the current end;
+- `-vcHipsRadius <m>` (present since T-001283, default 0.095 m).
+
+Sweep (the T-001288 base setup: `-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
+-vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`; one clip frame in 1000
+rendered, every clip frame solved): lower-leg radius {0.055, 0.065, 0.075, 0.085} on parkour and
+moving_chair; hand extension {0.010, 0.020} m on moving_chair and parkour; hips radius {0.100,
+0.105} on pose_puppet, parkour and walk; plus the four scenario clips (arms_crossing, hand_on_thigh,
+sit_on_floor, stand_up) for every candidate cell. 58 runs: 8 base runs and 50 candidate runs, the
+reports under `artifacts/unity-visual-t1290/sweep/` (local, not committed).
+
+Base reproduction: the four base runs repeat the T-001288/T-001289 numbers exactly - walk 734 /
+0.0056 m @ 7 / proxy 245, moving_chair 3,229 / 8,663 / proxy 1,045 (52 > 1 cm, 43 free > 1 cm, arm
+run 19), parkour 26,071 / 11,436 / 3,035 / 0.0631 m @ 312 / 56,595 / proxy > 1 cm 555 / free 184 /
+arm run 29 / 58 crossings / 3 failures, pose_puppet 137,814 / 60,802 / 23,060 / 0.0456 m @ 110 /
+449,968 / drape lap 37.19 % / floor 59.67 %; the four scenario bases repeat 198 / 172 / 1,377
+(skin 17) / 1,972 (skin 7). A field-by-field comparison of every report leaf against the T-001288
+reports (except the solve clock) leaves one difference, the `bodyMeshLayerMethod` text extended in
+T-001289.
+
+Two runs of the first pass were repeated on a quiet host: while a whole-disk virus scan held the
+host, the mean solve time of moving_chair base (55.4 ms) and of the hand_on_thigh he020 cell
+(51.1 ms) rose above the 50 ms bar; the repeats read 39.1 and 33.6 ms and agree with the first pass
+on every other field.
+
+Guards (every cell against the base run of the same clip; no threshold relaxed): skin-layer inside
+samples, > 1 cm, > 2 cm and worst depth must not rise; the whole-body count must not rise; proxy
+> 1 cm (base 0 / 52 / 555 / 0 on pose_puppet / moving_chair / parkour / walk) must not rise; free
+> 1 cm (184 parkour) and the arm run (19 moving_chair, 29 parkour) must not rise; stretch <= 20x;
+solve <= 50 ms/frame; pose_puppet drape lap 37.19 % and floor 59.67 % must not fall; the parkour
+sweep crossings (58) must not rise; the failures must be unchanged; and the four scenario clips
+must not rise on the same numbers. In the coarse runs the two stride failures (one rendered frame,
+no frame-to-frame change) plus the parkour prop-margin failure give 2 / 2 / 3 / 2 for walk /
+moving_chair / parkour / pose_puppet, identical in every cell; the committed all-frames runs report
+0 / 2 / 15 / 3.
+
+Guard matrix. Skin columns are the skin-layer inside samples and the > 1 cm / > 2 cm split; worst is
+the skin-layer worst depth and its frame; whole is the whole-body count; proxy / free are the body
+mesh-surface samples deeper than 1 cm (all / free); drape is the pose_puppet lap / floor contact
+fraction (the other clips have no lying frames); sweep is the arm-sweep crossing count; failures is
+the report's failure count.
+
+| Clip | Config | Skin inside | Skin > 1 cm | Skin > 2 cm | Skin worst @ frame | Whole | Proxy > 1 cm | Free > 1 cm | Arm run | Stretch | Solve ms | Drape lap / floor % | Sweep crossings | Failures | Verdict |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| parkour | base | 26,071 | 11,436 | 3,035 | 0.0631 @ 312 | 56,595 | 555 | 184 | 29 | 14.17 | 43.4 | 0.00 / 0.00 | 58 | 3 | baseline |
+| parkour | ll055 | 26,383 | 11,556 | 3,140 | 0.0620 @ 312 | 56,987 | 993 | 554 | 43 | 14.82 | 37.3 | 0.00 / 0.00 | 33 | 3 | rejected: skin 26,383 > 26,071; >1cm 11,556 > 11,436; >2cm 3,140 > 3,035; whole 56,987 > 56,595; proxy>1cm 993 > 555; free>1cm 554 > 184; armrun 43 > 29 |
+| parkour | ll065 | 26,563 | 12,021 | 3,438 | 0.0630 @ 313 | 57,238 | 531 | 154 | 33 | 16.09 | 37.7 | 0.00 / 0.00 | 62 | 3 | rejected: skin 26,563 > 26,071; >1cm 12,021 > 11,436; >2cm 3,438 > 3,035; whole 57,238 > 56,595; armrun 33 > 29; sweep 62 > 58 |
+| parkour | ll075 | 24,453 | 11,257 | 3,025 | 0.0622 @ 313 | 55,639 | 450 | 96 | 28 | 13.15 | 37.9 | 0.00 / 0.00 | 44 | 3 | pass |
+| parkour | ll085 | 24,728 | 11,143 | 3,147 | 0.0630 @ 312 | 55,879 | 579 | 210 | 28 | 14.24 | 38.4 | 0.00 / 0.00 | 37 | 3 | rejected: >2cm 3,147 > 3,035; proxy>1cm 579 > 555; free>1cm 210 > 184 |
+| parkour | he010 | 25,311 | 11,284 | 3,014 | 0.0630 @ 311 | 52,651 | 717 | 264 | 23 | 15.74 | 37.0 | 0.00 / 0.00 | 25 | 3 | rejected: proxy>1cm 717 > 555; free>1cm 264 > 184 |
+| parkour | he020 | 26,066 | 12,783 | 3,288 | 0.0624 @ 310 | 53,486 | 773 | 278 | 27 | 13.57 | 37.8 | 0.00 / 0.00 | 32 | 3 | rejected: >1cm 12,783 > 11,436; >2cm 3,288 > 3,035; proxy>1cm 773 > 555; free>1cm 278 > 184 |
+| parkour | hips100 | 23,585 | 8,028 | 2,312 | 0.0634 @ 313 | 55,745 | 523 | 125 | 31 | 13.40 | 37.1 | 0.00 / 0.00 | 48 | 3 | rejected: armrun 31 > 29; worst 0.0634 > 0.0631 |
+| parkour | hips105 | 21,609 | 6,389 | 2,149 | 0.0642 @ 312 | 60,017 | 671 | 111 | 42 | 13.69 | 37.1 | 0.00 / 0.00 | 43 | 3 | rejected: whole 60,017 > 56,595; proxy>1cm 671 > 555; armrun 42 > 29; worst 0.0642 > 0.0631 |
+| moving_chair | base | 3,229 | 0 | 0 | 0.0096 @ 114 | 8,663 | 52 | 43 | 19 | 5.92 | 39.1 | 0.00 / 0.00 | 0 | 2 | baseline |
+| moving_chair | ll055 | 3,255 | 0 | 0 | 0.0089 @ 118 | 8,701 | 28 | 22 | 19 | 6.05 | 39.4 | 0.00 / 0.00 | 0 | 2 | rejected: skin 3,255 > 3,229; whole 8,701 > 8,663 |
+| moving_chair | ll065 | 3,261 | 0 | 0 | 0.0094 @ 118 | 8,697 | 27 | 21 | 19 | 5.80 | 40.0 | 0.00 / 0.00 | 0 | 2 | rejected: skin 3,261 > 3,229; whole 8,697 > 8,663 |
+| moving_chair | ll075 | 3,249 | 0 | 0 | 0.0087 @ 119 | 8,711 | 27 | 22 | 19 | 6.02 | 40.2 | 0.00 / 0.00 | 0 | 2 | rejected: skin 3,249 > 3,229; whole 8,711 > 8,663 |
+| moving_chair | ll085 | 3,238 | 0 | 0 | 0.0097 @ 117 | 7,988 | 20 | 17 | 19 | 6.12 | 40.9 | 0.00 / 0.00 | 0 | 2 | rejected: skin 3,238 > 3,229; worst 0.0097 > 0.0096 |
+| moving_chair | he010 | 2,649 | 0 | 0 | 0.0090 @ 202 | 9,187 | 65 | 45 | 20 | 5.78 | 39.2 | 0.00 / 0.00 | 0 | 2 | rejected: whole 9,187 > 8,663; proxy>1cm 65 > 52; free>1cm 45 > 43; armrun 20 > 19 |
+| moving_chair | he020 | 1,934 | 0 | 0 | 0.0096 @ 116 | 11,872 | 111 | 69 | 24 | 6.35 | 39.3 | 0.00 / 0.00 | 0 | 2 | rejected: whole 11,872 > 8,663; proxy>1cm 111 > 52; free>1cm 69 > 43; armrun 24 > 19; worst 0.0096 > 0.0096 |
+| pose_puppet | base | 137,814 | 60,802 | 23,060 | 0.0456 @ 110 | 449,968 | 0 | 0 | 0 | 7.63 | 45.8 | 37.19 / 59.67 | 0 | 2 | baseline |
+| pose_puppet | hips100 | 118,899 | 49,886 | 19,129 | 0.0406 @ 109 | 436,417 | 0 | 0 | 0 | 6.18 | 45.6 | 37.51 / 59.20 | 0 | 2 | rejected: drape floor 59.20 < 59.67 |
+| pose_puppet | hips105 | 102,846 | 39,460 | 12,707 | 0.0365 @ 112 | 412,803 | 0 | 0 | 0 | 4.62 | 45.6 | 38.87 / 58.61 | 0 | 2 | rejected: drape floor 58.61 < 59.67 |
+| walk | base | 734 | 0 | 0 | 0.0056 @ 7 | 734 | 0 | 0 | 0 | 1.57 | 38.1 | 0.00 / 0.00 | 0 | 2 | baseline |
+| walk | hips100 | 749 | 0 | 0 | 0.0062 @ 29 | 749 | 5 | 5 | 0 | 1.57 | 35.9 | 0.00 / 0.00 | 0 | 2 | rejected: skin 749 > 734; whole 749 > 734; proxy>1cm 5 > 0; free>1cm 5 > 0; worst 0.0062 > 0.0056 |
+| walk | hips105 | 737 | 0 | 0 | 0.0059 @ 32 | 737 | 6 | 6 | 0 | 1.57 | 35.6 | 0.00 / 0.00 | 0 | 2 | rejected: skin 737 > 734; whole 737 > 734; proxy>1cm 6 > 0; free>1cm 6 > 0; worst 0.0059 > 0.0056 |
+| arms_crossing | base | 198 | 0 | 0 | 0.0050 @ 55 | 198 | 0 | 0 | 0 | 1.52 | 34.1 | 0.00 / 0.00 | 0 | 2 | baseline |
+| arms_crossing | ll055 | 198 | 0 | 0 | 0.0050 @ 55 | 198 | 0 | 0 | 0 | 1.52 | 32.8 | 0.00 / 0.00 | 0 | 2 | pass |
+| arms_crossing | ll065 | 191 | 0 | 0 | 0.0047 @ 14 | 191 | 0 | 0 | 0 | 1.52 | 33.9 | 0.00 / 0.00 | 0 | 2 | pass |
+| arms_crossing | ll075 | 199 | 0 | 0 | 0.0044 @ 14 | 199 | 0 | 0 | 0 | 1.52 | 33.8 | 0.00 / 0.00 | 0 | 2 | rejected: skin 199 > 198; whole 199 > 198 |
+| arms_crossing | ll085 | 200 | 0 | 0 | 0.0047 @ 14 | 200 | 0 | 0 | 0 | 1.55 | 34.4 | 0.00 / 0.00 | 0 | 2 | rejected: skin 200 > 198; whole 200 > 198 |
+| arms_crossing | he010 | 118 | 0 | 0 | 0.0051 @ 13 | 118 | 0 | 0 | 0 | 1.54 | 33.4 | 0.00 / 0.00 | 0 | 2 | rejected: worst 0.0051 > 0.0050 |
+| arms_crossing | he020 | 36 | 0 | 0 | 0.0031 @ 14 | 36 | 0 | 0 | 0 | 1.54 | 33.4 | 0.00 / 0.00 | 0 | 2 | pass |
+| arms_crossing | hips100 | 201 | 0 | 0 | 0.0048 @ 14 | 201 | 0 | 0 | 0 | 1.53 | 33.8 | 0.00 / 0.00 | 0 | 2 | rejected: skin 201 > 198; whole 201 > 198 |
+| arms_crossing | hips105 | 192 | 0 | 0 | 0.0047 @ 14 | 192 | 0 | 0 | 0 | 1.53 | 33.6 | 0.00 / 0.00 | 0 | 2 | pass |
+| hand_on_thigh | base | 172 | 0 | 0 | 0.0051 @ 58 | 172 | 0 | 0 | 0 | 1.51 | 33.4 | 0.00 / 0.00 | 0 | 2 | baseline |
+| hand_on_thigh | ll055 | 172 | 0 | 0 | 0.0051 @ 58 | 172 | 0 | 0 | 0 | 1.51 | 34.5 | 0.00 / 0.00 | 0 | 2 | pass |
+| hand_on_thigh | ll065 | 169 | 0 | 0 | 0.0051 @ 51 | 169 | 0 | 0 | 0 | 1.52 | 33.3 | 0.00 / 0.00 | 0 | 2 | pass |
+| hand_on_thigh | ll075 | 182 | 0 | 0 | 0.0053 @ 58 | 182 | 0 | 0 | 0 | 1.52 | 33.5 | 0.00 / 0.00 | 0 | 2 | rejected: skin 182 > 172; whole 182 > 172; worst 0.0053 > 0.0051 |
+| hand_on_thigh | ll085 | 175 | 0 | 0 | 0.0053 @ 60 | 175 | 0 | 0 | 0 | 1.55 | 33.6 | 0.00 / 0.00 | 0 | 2 | rejected: skin 175 > 172; whole 175 > 172; worst 0.0053 > 0.0051 |
+| hand_on_thigh | he010 | 112 | 0 | 0 | 0.0051 @ 12 | 112 | 0 | 0 | 0 | 1.54 | 33.9 | 0.00 / 0.00 | 0 | 2 | pass |
+| hand_on_thigh | he020 | 73 | 0 | 0 | 0.0039 @ 55 | 73 | 0 | 0 | 0 | 1.54 | 33.6 | 0.00 / 0.00 | 0 | 2 | pass |
+| hand_on_thigh | hips100 | 175 | 0 | 0 | 0.0057 @ 58 | 175 | 0 | 0 | 0 | 1.53 | 33.4 | 0.00 / 0.00 | 0 | 2 | rejected: skin 175 > 172; whole 175 > 172; worst 0.0057 > 0.0051 |
+| hand_on_thigh | hips105 | 170 | 0 | 0 | 0.0054 @ 60 | 170 | 0 | 0 | 0 | 1.53 | 33.6 | 0.00 / 0.00 | 0 | 2 | rejected: worst 0.0054 > 0.0051 |
+| sit_on_floor | base | 17 | 0 | 0 | 0.0047 @ 0 | 1,377 | 0 | 0 | 0 | 1.42 | 39.8 | 0.00 / 0.00 | 0 | 2 | baseline |
+| sit_on_floor | ll055 | 17 | 0 | 0 | 0.0046 @ 0 | 1,281 | 0 | 0 | 0 | 1.42 | 40.0 | 0.00 / 0.00 | 0 | 2 | pass |
+| sit_on_floor | ll065 | 17 | 0 | 0 | 0.0047 @ 0 | 1,377 | 0 | 0 | 0 | 1.42 | 39.8 | 0.00 / 0.00 | 0 | 2 | pass |
+| sit_on_floor | ll075 | 21 | 0 | 0 | 0.0047 @ 0 | 1,381 | 0 | 0 | 0 | 1.42 | 39.7 | 0.00 / 0.00 | 0 | 2 | rejected: skin 21 > 17; whole 1,381 > 1,377 |
+| sit_on_floor | ll085 | 17 | 0 | 0 | 0.0047 @ 0 | 1,347 | 0 | 0 | 0 | 1.42 | 41.1 | 0.00 / 0.00 | 0 | 2 | rejected: worst 0.0047 > 0.0047 |
+| sit_on_floor | he010 | 9 | 0 | 0 | 0.0041 @ 0 | 1,439 | 0 | 0 | 0 | 1.42 | 40.1 | 0.00 / 0.00 | 0 | 2 | rejected: whole 1,439 > 1,377 |
+| sit_on_floor | he020 | 5 | 0 | 0 | 0.0035 @ 0 | 1,551 | 0 | 0 | 0 | 1.47 | 39.7 | 0.00 / 0.00 | 0 | 2 | rejected: whole 1,551 > 1,377 |
+| sit_on_floor | hips100 | 16 | 0 | 0 | 0.0042 @ 0 | 299 | 0 | 0 | 0 | 1.42 | 39.8 | 0.00 / 0.00 | 0 | 2 | pass |
+| sit_on_floor | hips105 | 15 | 0 | 0 | 0.0038 @ 0 | 61 | 0 | 0 | 0 | 1.42 | 39.3 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | base | 7 | 0 | 0 | 0.0012 @ 0 | 1,972 | 0 | 0 | 0 | 1.52 | 40.6 | 0.00 / 0.00 | 0 | 2 | baseline |
+| stand_up | ll055 | 7 | 0 | 0 | 0.0012 @ 0 | 1,972 | 0 | 0 | 0 | 1.52 | 39.8 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | ll065 | 7 | 0 | 0 | 0.0012 @ 0 | 1,972 | 0 | 0 | 0 | 1.52 | 40.0 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | ll075 | 7 | 0 | 0 | 0.0012 @ 0 | 1,972 | 0 | 0 | 0 | 1.52 | 40.1 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | ll085 | 7 | 0 | 0 | 0.0012 @ 0 | 1,972 | 0 | 0 | 0 | 1.52 | 40.0 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | he010 | 0 | 0 | 0 | - | 1,898 | 0 | 0 | 0 | 1.52 | 39.0 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | he020 | 6 | 0 | 0 | 0.0010 @ 0 | 1,919 | 0 | 0 | 0 | 1.52 | 39.4 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | hips100 | 0 | 0 | 0 | - | 687 | 0 | 0 | 0 | 1.52 | 39.4 | 0.00 / 0.00 | 0 | 2 | pass |
+| stand_up | hips105 | 0 | 0 | 0 | - | 195 | 0 | 0 | 0 | 1.50 | 39.7 | 0.00 / 0.00 | 0 | 2 | pass |
+
+Config: `base` is the unchanged rig; `llNNN` is `-vcLowerLegRadius 0.NNN`; `heNNN` is
+`-vcHandCapsuleExtension 0.NNN`; `hipsNNN` is `-vcHipsRadius 0.NNN`. The report's `colliderRadiiM`
+string carries the effective lower-leg radius, and for a hand extension a trailing `; hand capsule
+extended X m past its end`; with the defaults it is byte-identical to the T-001288 text.
+
+Reading, family by family:
+
+- **Lower-leg radius.** 0.055 and 0.065 raise the parkour skin-layer counts (26,071 -> 26,383 /
+  26,563 inside; > 1 cm 11,436 -> 11,556 / 12,021; > 2 cm 3,035 -> 3,140 / 3,438), the whole-body
+  count (56,595 -> 56,987 / 57,238), proxy > 1 cm (555 -> 993 / 531), free > 1 cm (184 -> 554 /
+  154) and the arm run (29 -> 43 / 33; 0.065 also pushes the sweep crossings to 62 > 58), and raise
+  the moving_chair skin count (3,229 -> 3,255 / 3,261) with its whole-body count (8,663 -> 8,701 /
+  8,697). 0.075 is the only cell in the whole sweep that passes parkour (skin 24,453 / 11,257 /
+  3,025 / 0.0622 @ 313, whole 55,639, proxy 450, free 96, arm run 28, sweep 44) but it fails
+  moving_chair (skin 3,249 > 3,229, whole 8,711 > 8,663), arms_crossing (199 > 198), hand_on_thigh
+  (182 > 172, worst 0.0053 > 0.0051) and sit_on_floor (skin 21 > 17, whole 1,381 > 1,377). 0.085
+  fails parkour on > 2 cm (3,147 > 3,035), proxy > 1 cm (579 > 555) and free > 1 cm (210 > 184), and
+  moving_chair on skin (3,238 > 3,229) and worst depth (0.0097 > 0.0096). The corridor the diagnosis
+  suggested (mesh fit ~0.086 m) is not wide enough to pass: 0.055 and 0.065 raise the parkour
+  counts, 0.075 is the first radius that lowers them (24,453) and the only cell that passes
+  parkour, and 0.085 turns the parkour guards back (skin 24,728, > 2 cm 3,147, proxy > 1 cm 579,
+  free > 1 cm 210) - the added volume pushes cloth into the thigh, hips and hand capsules
+  elsewhere.
+- **Hand capsule extension.** 0.010 and 0.020 lower the moving_chair skin-layer count (3,229 ->
+  2,649 / 1,934) but raise the whole-body count (8,663 -> 9,187 / 11,872 - the blouse bowl), proxy
+  > 1 cm (52 -> 65 / 111), free > 1 cm (43 -> 45 / 69) and the arm run (19 -> 20 / 24); parkour
+  proxy > 1 cm rises to 717 / 773 (base 555) and free > 1 cm to 264 / 278 (base 184), and 0.020
+  also raises > 1 cm (12,783 > 11,436) and > 2 cm (3,288 > 3,035); sit_on_floor's whole-body count
+  rises to 1,439 / 1,551 (base 1,377). The extension does cover the fingers (the hand_on_thigh arm
+  run is unchanged and arms_crossing drops from 198 to 118 / 36) but the cloth the longer capsule
+  now intercepts is pushed into the thigh and the torso instead.
+- **Hips radius.** 0.100 and 0.105 cut the pose_puppet skin-layer count (137,814 -> 118,899 /
+  102,846), its > 1 cm (60,802 -> 49,886 / 39,460), > 2 cm (23,060 -> 19,129 / 12,707) and worst
+  depth (0.0456 -> 0.0406 / 0.0365 m) and lift the drape lap (37.19 -> 37.51 / 38.87 %) - but the
+  drape floor falls (59.67 -> 59.20 / 58.61 %), the parkour arm run rises (29 -> 31 / 42), the
+  parkour worst depth rises (0.0631 -> 0.0634 / 0.0642 m) with the whole-body count at 0.105
+  (60,017 > 56,595) and proxy > 1 cm (671 > 555), and the walk clip gets 5 / 6 proxy > 1 cm samples
+  (base 0) with 749 / 737 skin samples (base 734, worst 0.0062 / 0.0059 > 0.0056). The smaller step
+  did not avoid the T-001283 hazard; 0.100 still fails the drape floor (59.20 %), and 0.105 fails
+  more parkour guards than 0.100 (whole-body 60,017 > 56,595, proxy > 1 cm 671 > 555 and arm run
+  42 > 29, against arm run 31 and worst depth 0.0634 m at 0.100).
+
+**Decision: no candidate passes every guard; the production eleven capsules and their compiled-in
+values (hips 0.095 m, lower legs 0.050 m, hand capsule ending at the middle-finger proximal bone)
+are unchanged, no threshold was relaxed, the eight committed sequence reports and debug images were
+not re-rendered and the T-001289 diagnostics were not re-run.** The two switches stay in the local
+rig for future sweeps with their defaults equal to the production values.
