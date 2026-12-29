@@ -774,6 +774,48 @@ Reading:
   way. What no vault keyframe can fix is the air ratio (6.99x against a 1.2x bar: the vault is a
   legs-tucked glide, the hips stay at 1.02-1.03 m and the feet are airborne 1.73 s) and the foot dip.
 
+## Floor-clamp pose_puppet and spring-bone parkour re-render (T-001326)
+
+On 2026-12-30 the two demo media were re-rendered with the fixes from T-001324 and T-001325 (full
+numbers, commands and the pixel comparison in
+[unity-visual.md](unity-visual.md#floor-clamp-pose_puppet-and-spring-bone-parkour-re-render-t-001326)):
+
+- **`pose_puppet`** — clip data regenerated for the three characters with `--floor-clamp` (clamp
+  alone: `ContactIkOptions { Enable = false, FloorClamp = true }`; the planted solve stays off).
+  The clamp alone brings the four contact joints onto the rest-height plane (largest depth over
+  the clip 0.0000 / 0.0398 / 0.0130 cm), so `--contact-ik --floor-clamp` was not needed. Measured
+  contact-joint depth before (IK off) → after: stand-up 20.36 / 31.07 / 30.07 cm → 0.0000 / 0.0000
+  / 0.0020 cm, sit-floor 33.21 / 43.68 / 46.32 cm → 0.0000 / 0.0002 / 0.0000 cm, lying 0.00 /
+  8.51 / 7.12 cm → 0.00 / 0.04 / 0.01 cm (Seed-san / humanis-default / Sakurada_Fumiriya). Rendered
+  at the committed 5.6 m camera with the local Obi skirt cloth on humanis-default (as before):
+  229 frames each, exit 1 with the same 3 mesh-floor failures (the clip's own sit-floor body sink
+  and Seed-san's hair tails; the two non-hair minima are 0.26–0.29 m shallower than before), 0
+  magenta pixels.
+- **`parkour`** — rendered from the committed clip data with the VRM spring-bone skirt
+  (`-vcSkirtCloth off`, no cloth solver) at the committed 5.1 m camera: 411 frames each, exit 1
+  with the same 15 failures (12 prop-margin + 3 mesh-floor), 0 magenta pixels, spring-bone skirt
+  max joint angle 79.74° @ 309 and tail displacement 0.248 m @ 180 on humanis-default (the
+  T-001264 spring-bone values). With no cloth the report's body-mesh / skin-layer penetration
+  counters are 0 (not applicable). **Obi fold vs spring-bone**: the fold is gone (no cloth edges;
+  the hem hangs at its rest height after landing, 656–668 px against 658 at rest, where the Obi
+  cloth stays at 705–711 px); the thighs do not show through the skirt at the tuck frames 319–325
+  (skin inside the skirt's row span 388–448 px against 1 457–2 343 px in the Obi render at
+  319–321) and the spring render shows fewer total skin pixels than the Obi render at every frame
+  308–325; a strip of thigh does show between the skirt panels at the 8-frame tuck onset 306–313
+  (skin inside the skirt's row span peaks 2 742 px @ 311 against 1 073 px at rest), less exposed
+  than the Obi render at the same frames (the Obi cloth collapses to 3 629 px @ 309 with 14 675–
+  20 998 total skin pixels over 309–313 against 12 694–15 907). The spring-bone parkour was
+  accepted for the committed media on that check.
+
+Committed media after the re-render: `motionbricks-pose-puppet.gif` 4,465,491 bytes (228 encoded
+frames, 960 × 480, 30 fps, 48 colours), `motionbricks-parkour.gif` 4,836,926 bytes (273 frames at
+20 fps, 720 × 360, 40 colours), `docs/media/motionbricks-pose-puppet.mp4` 1.09 MB and
+`motionbricks-parkour.mp4` 2.42 MB (1080p, humanis-default); `motionbricks-moving-chair.gif` 4.76 MB
+(186 frames at 20 fps, 960 × 480, 48 colours) and its MP4 (1.69 MB) are unchanged from the T-001272
+render. The sequence reports `motionbricks-pose-puppet.sequence-report.json` and
+`motionbricks-parkour.sequence-report.json` were rewritten with the runs; the walk media are
+unchanged.
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view

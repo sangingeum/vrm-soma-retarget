@@ -1963,20 +1963,23 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   docs/media/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.34 MB, 228
-frames, 960 x 480, 30 fps, 48 colours), `motionbricks-moving-chair.gif` (4.76 MB, 186 frames at
-20 fps, 960 x 480, 48 colours) and `motionbricks-parkour.gif` (4.84 MB, 273 frames at 20 fps,
-720 x 360, 40 colours); their measured report numbers are in
-[`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
-They were rendered with the spring-bone simulation on (the default) and the spring gravity
-override at its default 0.3 (`-vcSpringGravity`, see "Spring gravity" above), at the closer
-cameras above, and with the local Obi skirt cloth (`-vcSkirtCloth obi`) on humanis-default (see
-"Obi cloth (local, not distributed)" above), with `-job-worker-count 1` in T-001272 so the
-Burst solver's contact order (and with it the squeeze outcome) reproduces across runs;
-`-vcSpringBones off` renders the spring-bone joints
-rigid and `-vcSpringGravity 0` reproduces the gravity-free spring numbers of the T-001264 render.
-The 1080p H.264 MP4s of humanis-default in `docs/media/` are 1.05 MB (`pose-puppet`), 1.69 MB
-(`moving-chair`) and 2.60 MB (`parkour`).
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.47 MB,
+4,465,491 bytes, 228 encoded frames, 960 x 480, 30 fps, 48 colours),
+`motionbricks-moving-chair.gif` (4.76 MB, 186 frames at 20 fps, 960 x 480, 48 colours) and
+`motionbricks-parkour.gif` (4.84 MB, 4,836,926 bytes, 273 frames at 20 fps, 720 x 360, 40
+colours); their measured report numbers are in
+[`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)
+and the 2026-12-30 re-render in its T-001326 section. They were rendered with the spring-bone
+simulation on (the default) and the spring gravity override at its default 0.3 (`-vcSpringGravity`,
+see "Spring gravity" above), at the closer cameras above, with `-job-worker-count 1` in T-001272 so
+the Burst solver's contact order (and with it the squeeze outcome) reproduces across runs;
+`-vcSpringBones off` renders the spring-bone joints rigid and `-vcSpringGravity 0` reproduces the
+gravity-free spring numbers of the T-001264 render. `pose_puppet` and `moving_chair` use the local
+Obi skirt cloth (`-vcSkirtCloth obi`) on humanis-default (see "Obi cloth (local, not distributed)"
+above); `pose_puppet` was re-rendered on 2026-12-30 from clip data regenerated with
+`--floor-clamp` (clamp alone), and `parkour` was re-rendered with the VRM spring-bone skirt
+(`-vcSkirtCloth off`) as the skirt-fold fallback. The 1080p H.264 MP4s of humanis-default in
+`docs/media/` are 1.09 MB (`pose-puppet`), 1.69 MB (`moving-chair`) and 2.42 MB (`parkour`).
 
 ## Layout
 
