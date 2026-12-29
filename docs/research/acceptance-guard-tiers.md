@@ -11,8 +11,9 @@ that date. The ratification changes no production configuration, threshold, guar
 the T-001290 decision stands (no candidate passes the model either; the eleven production
 capsules and their values are unchanged). The two prerequisites of section 4.1.6 have since
 been met: the sequence report carries the memory fields (section 2.5), and a solve-time outlier
-is repeated on a quiet host before it counts (section 2.5). The two parkour baseline defects of
-section 4.1.7 remain open items.
+is repeated on a quiet host before it counts (section 2.5). The two parkour baseline defects
+are recorded as accepted baseline defects (section 2.2; T-001298): `parkour.json` stays the
+committed clip and the recorded baseline is the exemption under the unchanged absolute bars.
 
 The model answers a point raised in a review of the validation approach (2026-12-28): the guard
 is binary - a candidate fails if any metric rises by even one sample on any clip - and while a
@@ -44,8 +45,10 @@ collapsed into one score.
   absolutely; it is not rescued by a relative argument.
 - **One new critical rule exposes a baseline defect.** The parkour baseline is already outside
   two absolute bars, arm sweep crossings 58 (bar 0) and arm-end substep motion 1.344x the
-  particle radius (bar 1.0x). Recorded as baseline defects; the two arm-extension candidates
-  raise the substep value further (1.363x, 1.382x) and are critical FAILs there.
+  particle radius (bar 1.0x). Recorded as accepted baseline defects (T-001298, section 2.2): the
+  committed `parkour.json` stays, because the repaired alternative doubles skirt skin penetration;
+  the two arm-extension candidates raise the substep value further (1.363x, 1.382x) and are
+  critical FAILs there.
 
 ## 1. Why the binary guard is a different barrier on every clip
 
@@ -126,11 +129,28 @@ the parkour prop-margin failure - 2 / 2 / 3 / 2 for walk / moving_chair / parkou
 while the committed all-frames runs carry their own 0 / 2 / 15 / 3.
 
 Two baseline defects. The parkour baseline already sits outside two absolute bars the tier-1
-list carries over from the scenario thresholds: `armSweepCrossings` 58 (bar 0) and
+list carries over from the scenario thresholds: `armSweepCrossings` 58 (bar 0;
+`docs/validation/unity-visual/motionbricks-parkour.sequence-report.json:9651`) and
 `armEndSubstepOverParticleRadius` 1.344 (bar 1.0x, 5.4 mm per substep against the 4 mm particle
-radius). They are recorded as baseline defects, not hidden: on a clip whose baseline is already
-past the bar the critical rule reads "no rise above the baseline". The candidate sweep is still
-judged against those baselines and nothing was relaxed.
+radius; `:9636`). Both are
+the clip's own content - the right forearm passes through the right thigh over frames 282-293
+([motionbricks-demos.md](../validation/motionbricks-demos.md) `:676-677`) - not a retargeting
+defect. **Decision (T-001298):** the committed `parkour.json` stays the MotionBricks output and
+the two violations are recorded as accepted baseline defects. The measured alternative
+`parkour-repaired.json` (T-001295) zeroes the crossings (58 -> 0) and the centreline hits
+(28 -> 0 on SOMA, 25 / 18 / 27 -> 0 on the three characters; `motionbricks-demos.md` `:712-715`)
+but doubles humanis-default skirt skin penetration (skin-layer inside 26,071 -> 53,341, > 2 cm
+3,035 -> 3,974, prop overlap 145 -> 289 samples over 6 -> 10 frames; `:730-746`) - not a free
+improvement. The repaired clip stays committed as the measured alternative for review; no media
+were re-rendered and `parkour.json` is unchanged.
+
+What accepted means for the guards. The absolute bars stay as they are: bar 0 for sweep
+crossings and bar 1.0x the particle radius remain the targets, and the recorded baseline is the
+exemption. Where a clip's baseline is already past a bar the critical rule is baseline-relative
+(tier 1, sections 2.2 and 2.8), so on parkour it reads "no rise above the baseline":
+`armSweepCrossings` > 58 and `armEndSubstepOverParticleRadius` > 1.344x FAIL, and a candidate is
+measured against the recorded baseline. The candidate sweep is still judged against those
+baselines and nothing was relaxed.
 
 ### 2.3 Tier 2 - Major regression (FAIL past tolerance)
 
@@ -209,8 +229,8 @@ than 1 cm where there were none is not a relative argument, it is a new defect, 
 | `failures` | Critical safety | set differs from the baseline -> FAIL |
 | `clothMeshMaxEdgeStretchRatio` | Critical safety + Quality | > 20x -> FAIL; > 10 % over the baseline -> WARN |
 | `solveMeanMsPerFrame` | Critical safety + Performance | > 50 ms -> FAIL; > 5 % over the baseline -> WARN |
-| `armEndSubstepOverParticleRadius`, `armEndSubstepOverRestEdgeMin` | Critical safety | > 1.0x (or > baseline when the baseline is over 1.0) -> FAIL |
-| `armSweepCrossings` | Critical safety | > 0 where the baseline is 0, or > baseline -> FAIL |
+| `armEndSubstepOverParticleRadius`, `armEndSubstepOverRestEdgeMin` | Critical safety | > 1.0x (or > baseline when the baseline is over 1.0: parkour 1.344) -> FAIL |
+| `armSweepCrossings` | Critical safety | > 0 where the baseline is 0, or > baseline (parkour 58) -> FAIL |
 | `syncStaleReads`, `gravityProbeMps2` | Critical safety | != 0, or != 9.807 -> FAIL |
 | `bodyMeshSkinSurfaceInsideSamplesDeeperThan1cm` | Major regression | > 1 % and > 10 samples -> FAIL; inside -> WARN |
 | `...InsideSamplesDeeperThan2cm` | Major regression | same |
@@ -394,7 +414,10 @@ sample, 7 um or a drape fraction. The levers and what they would buy are the tab
    `workingSetStartBytes`, `workingSetEndBytes`, `workingSetRiseBytes`, `peakWorkingSetBytes`,
    `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`), and a solve-time outlier
    is repeated on a quiet host before it counts (section 2.5).
-7. Record the two parkour baseline defects (crossings 58, arm substep 1.344x) as open items.
+7. The two parkour baseline defects (crossings 58, arm substep 1.344x) are recorded as accepted
+   baseline defects (T-001298): `parkour.json` stays the committed clip and
+   `parkour-repaired.json` the measured alternative; the absolute bars stay the targets and the
+   recorded baseline is the exemption (section 2.2).
 
 ### 4.2 The trade-off
 
@@ -434,7 +457,8 @@ production capsules stay as they are.
   numbers. Visual inspection (a reviewer pass, no number) remains unmeasured by a guard.
 - Not scored (diagnostics only, some of which move): total proxy count, whole-body > 1 cm /
   > 2 cm / worst depth, prop and floor overlap, `minParticleHeightM`, hand overlap.
-- The two parkour baseline defects are inherited from the baseline; repairing them is its own
-  round.
+- The two parkour baseline defects are inherited from the baseline and recorded as accepted
+  baseline defects (T-001298, section 2.2); `parkour.json` stays the committed clip,
+  `parkour-repaired.json` stays the measured alternative, and no media were re-rendered.
 - The re-score is read-only: no code, configuration, threshold or report changed; the scorer is
   local (`artifacts/unity-visual-t1290/rescore_tiers.py`), not committed.
