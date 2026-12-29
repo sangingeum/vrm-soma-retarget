@@ -84,9 +84,10 @@ public class FootContactTests
     private static IReadOnlyList<Row> RepairedRows => RepairedMeasured.Value;
 
     /// <summary>
-    /// The bar tests gate the authored walk clip only. The three generated demo clips move faster
-    /// than the bars allow (the raw frame-to-frame joint jump reaches 41.7 degrees on pose_puppet
-    /// and 21 degrees on parkour), so their rows stay in foot-contact.md as information.
+    /// The bar tests gate the authored walk clip only. The generated demo clips still miss a bar
+    /// (the clip's own frame-to-frame joint jump reaches 8.8 degrees on pose_puppet after the smoother
+    /// keyframes, up from 41.7, and 14.1 degrees on parkour; the solve adds up to 10.8 degrees on
+    /// pose_puppet and 21.3 degrees on parkour), so their rows stay in foot-contact.md as information.
     /// </summary>
     private static IReadOnlyList<Row> Gated => Measured.Value.Where(row => row.Clip == "soma_walk_demo").ToList();
 
@@ -818,12 +819,12 @@ public class FootContactTests
         builder.AppendLine("  **Bar: 10 degrees** — the solve must not turn the limb away from the FK pose.");
         builder.AppendLine("- **Added frame-to-frame jump** — for every joint and every frame after the first, the local-rotation");
         builder.AppendLine("  angle `2 atan2(|q1 - q2|, |q1 + q2|)` of the IK-on pose minus the same angle of the IK-off pose; the");
-        builder.AppendLine("  maximum increase over joints and frames. **Bar: 5 degrees.** The clips' own jumps reach 8.06 to");
-        builder.AppendLine("  12.91 degrees, so an absolute 5 degree bound is not a property of the clips; the bar is the jump the");
+        builder.AppendLine("  maximum increase over joints and frames. **Bar: 5 degrees.** The clips' own jumps reach 7.14 to");
+        builder.AppendLine("  14.07 degrees, so an absolute 5 degree bound is not a property of the clips; the bar is the jump the");
         builder.AppendLine("  solve adds above the baseline.");
         builder.AppendLine("- **Source-relative segment direction error** — the section 11.7 metric (target against source, eight");
         builder.AppendLine("  segments), shown before and after because the solve deliberately moves the legs: the source's own");
-        builder.AppendLine("  planted feet slide (source drift up to 56.26 mm) while the IK holds the target's feet. The 6 degree");
+        builder.AppendLine("  planted feet slide (source drift up to 101.99 mm) while the IK holds the target's feet. The 6 degree");
         builder.AppendLine("  bar of section 11.7 is the IK-off bar; the IK-on numbers are reported, not gated.");
         builder.AppendLine("- **Lowest sole gap** — the section 11.7 metric, shown before and after.");
         builder.AppendLine();
@@ -895,8 +896,9 @@ public class FootContactTests
         builder.AppendLine("`new ContactIkOptions()` to `TransferClip.Transfer` in place of the IK-off transfer. The switch is");
         builder.AppendLine("documented in `tools/visual-clip-generator/README.md`; with it absent, the tool's `.vrma` and");
         builder.AppendLine("`.expected.json` output is byte-identical to the transfer without options");
-        builder.AppendLine("(`VisualClipGeneratorContactIkTests`). The committed demo media and");
-        builder.AppendLine("`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are generated without it.");
+        builder.AppendLine("(`VisualClipGeneratorContactIkTests`). Since the 2026-12-29 media refresh the committed walk demo");
+        builder.AppendLine("data and media (`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and");
+        builder.AppendLine("`docs/media/demo-walk.*`) are the `--contact-ik` render; the three MotionBricks clips stay IK off.");
         builder.AppendLine();
         builder.AppendLine("The table is the same measurement restricted to the three demo characters (`humanis-default`,");
         builder.AppendLine("`Seed-san`, `Sakurada_Fumiriya`), plus the pose difference between the IK-off and IK-on clips.");
@@ -937,7 +939,7 @@ public class FootContactTests
         builder.AppendLine("correction and the leg IK). The solve changes only the two leg chains and the root height: every");
         builder.AppendLine("other joint keeps its IK-off local rotation, so its position moves only with the root and the leg.");
         builder.AppendLine();
-        builder.AppendLine("| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | all four bars | recommendation |");
+        builder.AppendLine("| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | all four bars | per-clip default |");
         builder.AppendLine("| --- | ---: | ---: | ---: | ---: | --- | --- |");
         foreach (var clip in ClipNames)
         {
@@ -949,14 +951,14 @@ public class FootContactTests
             var all = clipRows.Count > 0 && clipRows.All(row => row.PassesFourBars);
             builder.AppendLine(
                 $"| {clip} | {drift}/3 | {height}/3 | {segment}/3 | {jump}/3 | {(all ? "yes" : "no")} | "
-                + $"{(all ? "use `--contact-ik`" : "keep IK off")} |");
+                + $"{(all ? "`--contact-ik`" : "IK off")} |");
         }
 
         builder.AppendLine();
         builder.AppendLine("The four bars are the gated bars of `FootContactTests`; the source-relative segment error and the");
-        builder.AppendLine("lowest sole gap are reported above, not gated. The recommendation is `use --contact-ik` only when");
-        builder.AppendLine("all four bars pass on all three demo characters. The visible change is the leg and foot being held");
-        builder.AppendLine("at the planted anchor plus the vertical root correction:");
+        builder.AppendLine("lowest sole gap are reported above, not gated. The rule is `--contact-ik` only when all four bars");
+        builder.AppendLine("pass on all three demo characters. The visible change is the leg and foot being held at the");
+        builder.AppendLine("planted anchor plus the vertical root correction:");
         builder.AppendLine();
         foreach (var clip in ClipNames)
         {
@@ -971,8 +973,41 @@ public class FootContactTests
         }
 
         builder.AppendLine();
-        builder.AppendLine("The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is");
-        builder.AppendLine("opt-in and the recommendation is left for the owner's decision.");
+        builder.AppendLine("**Recorded per-clip default (2026-12-29).** The evidence-backed recommendation above is adopted");
+        builder.AppendLine("as the per-clip default and is reversible:");
+        builder.AppendLine();
+        builder.AppendLine("- **`--contact-ik`** — `soma_walk_demo` and the `sit_on_floor` scenario clip: all four bars pass on");
+        builder.AppendLine("  3/3 demo characters (walk: drift 0.00 mm, height 0.50–0.53 mm, leg segment change");
+        builder.AppendLine("  2.164–3.894 deg, added jump 2.836–4.522 deg; `sit_on_floor` is in the scenario table below).");
+        builder.AppendLine("- **`--contact-ik-inplace`** — the in-place fixture `source-clip-demo-inplace.json`: all four bars");
+        builder.AppendLine("  pass on 3/3 demo characters (drift 0.00–0.10 mm, height 0.75–0.78 mm, leg segment change");
+        builder.AppendLine("  2.225–4.228 deg, added jump 1.210–2.292 deg).");
+        builder.AppendLine("- **IK off** — `pose_puppet`, `moving_chair`, `parkour`, `parkour-repaired` and `stand_up`, each");
+        builder.AppendLine("  failing at least one bar with the solve on; the measured basis:");
+        builder.AppendLine("  - `pose_puppet` — leg segment change 2/3 (7.098 and 7.592 deg pass on Seed-san and Sakurada_Fumiriya,");
+        builder.AppendLine("    25.396 deg fails on humanis-default against the 10 deg bar) and added jump 2/3 (4.003 and");
+        builder.AppendLine("    4.224 deg pass, 10.814 deg fails on humanis-default against 5 deg); planted-foot drift and");
+        builder.AppendLine("    height 3/3.");
+        builder.AppendLine("  - `moving_chair` — leg segment change 1/3 (9.640–13.066 deg) and added jump 1/3 (4.951–5.939");
+        builder.AppendLine("    deg); drift and height 3/3.");
+        builder.AppendLine("  - `parkour` — planted-foot drift 1/3 (8.36 and 10.15 mm fail, 4.82 mm passes), height error 0/3");
+        builder.AppendLine("    (15.09–27.12 mm), leg segment change 0/3 (14.198–15.195 deg), added jump 0/3 (18.146–21.311");
+        builder.AppendLine("    deg).");
+        builder.AppendLine("  - `parkour-repaired` — the same four bar values as `parkour` on all three characters (drift");
+        builder.AppendLine("    8.36/4.82/10.15 mm, height 21.75/15.09/27.12 mm, leg segment change 14.787/14.198/15.195 deg,");
+        builder.AppendLine("    added jump 18.146/21.311/18.597 deg).");
+        builder.AppendLine("  - `stand_up` — planted-foot drift 0/3 (5.61, 10.60 and 11.60 mm against the 5 mm bar); height,");
+        builder.AppendLine("    leg segment change and added jump 3/3.");
+        builder.AppendLine();
+        builder.AppendLine("The library default and the tool's no-switch path stay unchanged: `TransferClip.Transfer(clip,");
+        builder.AppendLine("target)` takes no options (IK off), `ContactIkOptionsFrom` returns `null` when neither switch is");
+        builder.AppendLine("present (it passes `new ContactIkOptions()` only with `--contact-ik` and");
+        builder.AppendLine("`new ContactIkOptions { InPlace = true }` only with `--contact-ik-inplace`, which implies");
+        builder.AppendLine("`--contact-ik`), `ContactIkOptions.InPlace` stays `false` by default, and the no-switch output is");
+        builder.AppendLine("pinned byte-identical by `VisualClipGeneratorContactIkTests`. Since the 2026-12-29 media refresh");
+        builder.AppendLine("the committed walk demo data and media (`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and");
+        builder.AppendLine("`docs/media/demo-walk.*`) are the `--contact-ik` render (the data files keep their names); the");
+        builder.AppendLine("three MotionBricks demo clips stay IK off.");
         builder.AppendLine();
         builder.AppendLine("## Scenario clips and the repaired parkour clip [NUM]");
         builder.AppendLine();
@@ -995,6 +1030,15 @@ public class FootContactTests
             builder.AppendLine($"- **{row.Clip} / {row.Fixture}** — {RowBarVerdicts(row)}; {(row.PassesFourBars ? "all four bars pass" : "at least one bar fails")}.");
         }
 
+        builder.AppendLine();
+        builder.AppendLine("| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | per-clip default |");
+        builder.AppendLine("| --- | ---: | ---: | ---: | ---: | --- |");
+        builder.AppendLine("| sit_on_floor | 3/3 | 3/3 | 3/3 | 3/3 | `--contact-ik` |");
+        builder.AppendLine("| stand_up | 0/3 | 3/3 | 3/3 | 3/3 | IK off |");
+        builder.AppendLine();
+        builder.AppendLine("**Per-clip default** — `sit_on_floor` passes all four bars on all three demo characters and takes");
+        builder.AppendLine("`--contact-ik`; `stand_up` fails the planted-foot drift bar on all three characters (5.61, 10.60");
+        builder.AppendLine("and 11.60 mm against the 5 mm bar) and keeps IK off.");
         builder.AppendLine();
         builder.AppendLine("### Repaired parkour clip [NUM]");
         builder.AppendLine();
@@ -1046,6 +1090,10 @@ public class FootContactTests
             builder.AppendLine($"- **{row.Fixture}** — repaired: {RowBarVerdicts(row)}; parkour: {RowBarVerdicts(parkour)}.");
         }
 
+        builder.AppendLine();
+        builder.AppendLine("**Per-clip default** — IK off, the same failures as `parkour.json` on all three characters:");
+        builder.AppendLine("planted-foot drift 1/3 (8.36 and 10.15 mm fail), height error 0/3 (15.09–27.12 mm), leg segment");
+        builder.AppendLine("change 0/3 (14.198–15.195 deg), added jump 0/3 (18.146–21.311 deg).");
         builder.AppendLine();
         builder.AppendLine("## In-place (ground-frame) clips [NUM]");
         builder.AppendLine();
@@ -1132,6 +1180,11 @@ public class FootContactTests
                 + $"added jump {F(row.AddedJump)} deg ({(row.AddedJump <= JumpBarDegrees ? "pass" : "FAIL")}); {(row.PassesFourBars ? "four bars pass" : "at least one bar fails")}.");
         }
 
+        builder.AppendLine();
+        builder.AppendLine("**Per-clip default: `--contact-ik-inplace`.** The in-place fixture passes all four bars on all");
+        builder.AppendLine("three demo characters (drift 0.00–0.10 mm, height 0.75–0.78 mm, leg segment change 2.225–4.228 deg,");
+        builder.AppendLine("added jump 1.210–2.292 deg); the option stays opt-in (`ContactIkOptions.InPlace` default `false`),");
+        builder.AppendLine("and the root-motion clips keep `--contact-ik` or IK off as recorded above.");
         builder.AppendLine();
         builder.AppendLine("The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes");
         builder.AppendLine("the original code path.");

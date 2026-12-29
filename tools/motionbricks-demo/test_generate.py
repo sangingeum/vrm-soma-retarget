@@ -177,9 +177,9 @@ class PlanTests(GeneratorTestCase):
 
     def test_pose_puppet_runs_with_stand_in_generations(self):
         frames, report, requests = self.run_plan("pose_puppet")
-        self.assertEqual(len(requests), 4)
-        self.assertEqual([r["total_frames"] for r in report], [20, 39, 58, 77])
-        self.assertEqual(len(frames), 77)
+        self.assertEqual(len(requests), 8)
+        self.assertEqual([r["total_frames"] for r in report], [10, 29, 38, 57, 66, 85, 94, 113])
+        self.assertEqual(len(frames), 113)
 
     def test_default_captures_name_window_steps_after_the_step(self):
         frames, report, _requests = self.run_plan("moving_chair")
@@ -317,18 +317,49 @@ class MovingChairPlanTests(GeneratorTestCase):
 
 
 class PosePuppetPlanTests(GeneratorTestCase):
-    """The sit-on-the-floor target in both directions."""
+    """The pose_puppet plan: the sit_floor / lying end states through the knees_up and recline intermediates."""
 
-    def test_sit_on_the_floor_in_both_directions(self):
+    def test_the_transitions_use_the_knees_up_stop_and_the_recline_window(self):
         steps = g.build_clips(self.poses)["pose_puppet"]["steps"]
         self.assertEqual([s["name"] for s in steps],
-                         ["stand_to_sit_floor", "sit_floor_to_lying", "lying_to_sit_floor",
-                          "sit_floor_to_one_leg"])
+                         ["to_knees", "sit_floor", "to_recline", "lying",
+                          "to_recover", "sit_floor_up", "to_knees_up", "one_leg"])
         self.assertEqual([s["targets"] for s in steps],
-                         [["sit_floor"], ["lying"], ["sit_floor"], ["one_leg"]])
+                         [["knees_up"], ["sit_floor"], g.window("to_recline"), ["lying"],
+                          g.window("to_recover"), ["sit_floor"], ["knees_up"], ["one_leg"]])
+        self.assertEqual([s.get("early", 0) for s in steps], [10, 0, 10, 0, 10, 0, 10, 0])
         self.assertEqual(steps[0]["context"], ["stand"] * 4)
         for step in steps[1:]:
             self.assertIsNone(step["context"])
+
+        # The recline windows start at the recline pose (velocity toward the end pose); the
+        # knees_up steps name the knees_up pose directly.
+        np.testing.assert_allclose(self.poses["to_recline_0"].positions, self.poses["recline"].positions, atol=1e-9)
+        np.testing.assert_allclose(self.poses["to_recover_0"].positions, self.poses["recline"].positions, atol=1e-9)
+        self.assertGreater(
+            g.rotation_angle_deg(self.poses["to_recline_3"].rotations[g.JOINT["Hips"]],
+                                 self.poses["recline"].rotations[g.JOINT["Hips"]]), 0.0)
+
+    def test_knees_up_sits_on_the_floor_with_the_feet_down(self):
+        pose = self.poses["knees_up"]
+        hips = pose.positions[g.JOINT["Hips"]]
+        self.assertAlmostEqual(float(hips[1]), 0.141, delta=0.01)
+        knee = pose.positions[g.JOINT["LeftShin"]]
+        self.assertGreater(float(knee[1]), float(hips[1]) + 0.25)
+        for j in g.FOOT_JOINTS:
+            self.assertGreater(float(pose.positions[j][1]), 0.0)
+            self.assertLess(float(pose.positions[j][1]), 0.30)
+
+    def test_recline_is_between_the_floor_sit_and_lying(self):
+        recline = self.poses["recline"]
+        sit = self.poses["sit_floor"]
+        lying = self.poses["lying"]
+        head = recline.positions[g.JOINT["Head"]]
+        self.assertLess(float(head[2]), float(sit.positions[g.JOINT["Head"]][2]))
+        self.assertGreater(float(head[2]), float(lying.positions[g.JOINT["Head"]][2]))
+        self.assertAlmostEqual(float(recline.positions[g.JOINT["Hips"]][1]), float(sit.positions[g.JOINT["Hips"]][1]), delta=0.01)
+        for j in g.FOOT_JOINTS:
+            self.assertGreater(float(recline.positions[j][1]), 0.0)
 
     def test_sit_floor_pose_is_on_the_floor(self):
         pose = self.poses["sit_floor"]

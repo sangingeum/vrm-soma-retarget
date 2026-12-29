@@ -9,8 +9,8 @@ namespace VrmSomaRetarget.Tests;
 /// sole points (the rest floor points under the foot and toe joints, carried by the foot's current
 /// world orientation) lie below the floor, independently of the planted-contact classification. The
 /// knee pole keeps the FK knee's side of the hip-to-target line and takes the thigh's front when
-/// the FK knee is near-straight. Measured on <c>pose_puppet</c> (stand-up frames 173-228,
-/// sit-floor frames 0-57 and the 74 lying frames 80-153) on the three demo characters: the sole
+/// the FK knee is near-straight. Measured on <c>pose_puppet</c> (stand-up frames 306-384,
+/// sit-floor frames 0-104 and the 45 lying frames 185-229) on the three demo characters: the sole
 /// floor-contact depth, the lying ankle height, the knee flexion side and the largest joint rotation
 /// against the unclamped pose, plus the four-bar regression check on the rows where the solve on
 /// passes all four bars and the option and generator-switch surface.
@@ -22,12 +22,12 @@ public class FloorClampTests
     private const double SegmentChangeBarDegrees = 10.0;
     private const double JumpBarDegrees = 5.0;
 
-    internal const int StandUpFirstFrame = 173;
-    internal const int StandUpLastFrame = 228;
+    internal const int StandUpFirstFrame = 306;
+    internal const int StandUpLastFrame = 384;
     internal const int SitFloorFirstFrame = 0;
-    internal const int SitFloorLastFrame = 57;
-    internal const int LyingFirstFrame = 80;
-    internal const int LyingLastFrame = 153;
+    internal const int SitFloorLastFrame = 104;
+    internal const int LyingFirstFrame = 185;
+    internal const int LyingLastFrame = 229;
 
     private static readonly string[] DemoFixtures =
     {
@@ -132,19 +132,20 @@ public class FloorClampTests
         var rows = MeasuredDepths.Value;
         Assert.Equal(DemoFixtures.Length, rows.Count);
 
-        // The owner's measured rest-height depths with the planted solve on (no clamp yet): stand-up
-        // 20 / 31 / 30 cm (Seed-san / humanis-default / Sakurada_Fumiriya) and sit-floor 33-46 cm.
+        // The measured rest-height depths with the planted solve on (no clamp yet): stand-up
+        // 3.5 / 13.7 / 7.4 cm (Seed-san / humanis-default / Sakurada_Fumiriya) and sit-floor
+        // 8.2 / 18.3 / 11.4 cm on the smoother pose_puppet clip (was 20 / 31 / 30 and 33-46 cm).
         var expectedStandUp = new Dictionary<string, double>
         {
-            ["Seed-san"] = 0.2036,
-            ["humanis-default"] = 0.3107,
-            ["Sakurada_Fumiriya"] = 0.3007,
+            ["Seed-san"] = 0.0350,
+            ["humanis-default"] = 0.1369,
+            ["Sakurada_Fumiriya"] = 0.0739,
         };
         var expectedSitFloor = new Dictionary<string, double>
         {
-            ["Seed-san"] = 0.3321,
-            ["humanis-default"] = 0.4368,
-            ["Sakurada_Fumiriya"] = 0.4632,
+            ["Seed-san"] = 0.0816,
+            ["humanis-default"] = 0.1834,
+            ["Sakurada_Fumiriya"] = 0.1143,
         };
 
         foreach (var row in rows)
@@ -167,9 +168,10 @@ public class FloorClampTests
                 $"{row.Character}: the lying ankle height {F(row.LyingAnkleHeight)} m is the standing rest height {F(row.RestAnkleHeight)} m");
         }
 
-        // The owner's quoted range: sit-floor 33-46 cm before, 0 after.
-        Assert.InRange(rows.Min(row => row.SitFloorOn) * 100.0, 33.0, 34.0);
-        Assert.InRange(rows.Max(row => row.SitFloorOn) * 100.0, 46.0, 47.0);
+        // The sit-floor rest-height depth before the clamp is 8.2-18.3 cm on the smoother clip
+        // (it was 33-46 cm on the earlier clip, the range quoted as the lying region then).
+        Assert.InRange(rows.Min(row => row.SitFloorOn) * 100.0, 8.0, 8.5);
+        Assert.InRange(rows.Max(row => row.SitFloorOn) * 100.0, 18.0, 18.5);
     }
 
     [Fact]
@@ -190,15 +192,15 @@ public class FloorClampTests
             Assert.True(row.KneeFlexionNegativeSitFloor <= 4, $"{row.Character}: {row.KneeFlexionNegativeSitFloor} sit-floor frames on the hyperextension side");
             Assert.True(row.KneeFlexionMinClamped >= -0.15, $"{row.Character}: knee flexion sign reaches {F(row.KneeFlexionMinClamped, 3)}");
 
-            Assert.InRange(row.SegmentJumpOn, 10.0, 11.0);
-            Assert.InRange(row.SegmentJumpClamped, 9.0, 13.0);
+            Assert.InRange(row.SegmentJumpOn, 4.5, 5.5);
+            Assert.InRange(row.SegmentJumpClamped, 5.0, 7.5);
             Assert.True(
                 Math.Abs(row.SegmentJumpClamped - row.SegmentJumpOn) <= 2.5,
                 $"{row.Character}: stand-up leg segment frame-to-frame rotation {F(row.SegmentJumpOn)} -> {F(row.SegmentJumpClamped)} deg");
         }
 
-        Assert.All(rows, row => Assert.InRange(row.LocalJumpOn, 11.0, 12.0));
-        Assert.All(rows, row => Assert.InRange(row.LocalJumpClamped, 9.0, 17.0));
+        Assert.All(rows, row => Assert.InRange(row.LocalJumpOn, 8.5, 9.0));
+        Assert.All(rows, row => Assert.InRange(row.LocalJumpClamped, 10.0, 12.0));
     }
 
     [Fact]
@@ -832,10 +834,9 @@ public class FloorClampTests
         builder.AppendLine();
         builder.AppendLine("Measured on `pose_puppet` on the three demo characters with the planted solve on");
         builder.AppendLine("(`new ContactIkOptions()`, the `on` column) and with the clamp added (`new ContactIkOptions { FloorClamp = true }`,");
-        builder.AppendLine("the `on + clamp` column). Regions: stand-up = frames 173–228 (the last generation, sit floor to");
-        builder.AppendLine("one-leg stand); sit-floor = frames 0–57 (the first generation, stand to sit on the floor, peak at");
-        builder.AppendLine("frames 49–51 — the 33–46 cm measurement quoted as the lying region); lying = frames 80–153 (the");
-        builder.AppendLine("74 lying frames of the clip).");
+        builder.AppendLine("the `on + clamp` column). Regions: stand-up = frames 306–384 (the last generation, sit floor to");
+        builder.AppendLine("one-leg stand); sit-floor = frames 0–104 (the first generation, stand to sit on the floor); lying =");
+        builder.AppendLine("frames 185–229 (the 45 lying frames of the clip, lying capture at 200).");
         builder.AppendLine();
         builder.AppendLine("**Rest-height contact-joint depth** (`rest_y - y` over the four contact joints, positive = below");
         builder.AppendLine("the standing rest-height plane — the T-001324 metric). With the sole-plane target a tilted foot");
@@ -864,7 +865,7 @@ public class FloorClampTests
         }
 
         builder.AppendLine();
-        builder.AppendLine("**Anatomy metrics.** Lying ankle height over frames 80–153 next to the standing ankle rest height");
+        builder.AppendLine("**Anatomy metrics.** Lying ankle height over frames 185–229 next to the standing ankle rest height");
         builder.AppendLine("(the lying frames are not lifted, so the ankle stays at the clip's own height); the largest local");
         builder.AppendLine("leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the T-001326");
         builder.AppendLine("culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved");
@@ -907,12 +908,11 @@ public class FloorClampTests
         builder.AppendLine("**Residuals.** The clamp lifts the sole points derived from the foot and toe joint rest");
         builder.AppendLine("positions (the rest floor point under each joint carried by the foot's world orientation); it does");
         builder.AppendLine("not model a heel offset behind the ankle, so a foot tilted toes-up rests with its ankle near the");
-        builder.AppendLine("floor. In the deep-fold sit-down frames the ankle target sits under the hip: the thigh keeps its");
-        builder.AppendLine("FK roll, so the solved knee goes out to the side and the hinge flexion sign goes slightly negative");
-        builder.AppendLine("there (the counts above); the knee joint dips below the floor at frame 49 (humanis-default,");
-        builder.AppendLine("-23 mm). Rolling the thigh so its hinge axis agrees with the bend plane removes the negative sign");
-        builder.AppendLine("but was measured to add up to 24.5° frame-to-frame jump to the planted-solve `sit_on_floor` clip,");
-        builder.AppendLine("so it is not applied.");
+        builder.AppendLine("floor. The smoother pose_puppet clip keeps the ankle target in front of the hip in the sit-floor");
+        builder.AppendLine("frames: the thigh keeps its FK roll, the hinge flexion sign stays on the flexion side in every");
+        builder.AppendLine("stand-up and sit-floor frame (counts above) and the old T-001326 negative sign and knee dip are");
+        builder.AppendLine("gone, so the thigh-roll alignment measured in T-001328 (24.5° frame-to-frame jump on the");
+        builder.AppendLine("planted-solve `sit_on_floor` clip) is still not applied.");
         builder.AppendLine();
     }
 

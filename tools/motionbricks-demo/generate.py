@@ -755,6 +755,28 @@ def pose_table():
             "LeftForeArm": forearm_l(18), "RightForeArm": forearm_r(18),
         },
     }
+    table["knees_up"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
+        "labels": "sit on the floor with the knees up: feet flat on the floor near the hips, torso upright, hands beside the hips",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), -10),
+            **spine(lean=22, neck=4),
+            **leg("L", hip=145, knee=140, ankle=0), **leg("R", hip=145, knee=140, ankle=0),
+            "LeftArm": arm_l(down=74), "RightArm": arm_r(down=74),
+            "LeftForeArm": forearm_l(18), "RightForeArm": forearm_r(18),
+        },
+    }
+    table["recline"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
+        "labels": "recline on the floor between sitting and lying: hips rotated -50 deg about X, knees bent, hands propping beside the hips",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), -50),
+            **spine(lean=12, neck=2),
+            **leg("L", hip=62, knee=45, ankle=0), **leg("R", hip=62, knee=45, ankle=0),
+            "LeftArm": arm_l(down=80), "RightArm": arm_r(down=80),
+            "LeftForeArm": forearm_l(20), "RightForeArm": forearm_r(20),
+        },
+    }
     return table
 
 
@@ -938,6 +960,19 @@ def build_targets(rest, poses):
     for name, z in (("duck_entry", 1.45), ("duck_under", 2.55)):
         for i in range(WINDOW):
             out[f"{name}_{i}"] = translate(poses["duck_bar"], (0.0, 0.0, z - PARKOUR_BAR_Z + i * 0.03))
+    # Pose puppet: the recline transition (sit_floor <-> lying) is split by the recline
+    # pose, which anchors a four-pose window carrying the velocity toward the end pose (the
+    # moving_chair to_sit_a pattern): sit_floor -> recline -> lying -> recline -> sit_floor.
+    # The knees-up pose is a stop target with an early hand-over instead (stand -> knees_up ->
+    # sit_floor -> ... -> sit_floor -> knees_up -> one_leg): a pass-through window there left
+    # a step-boundary speed dip on SOMA, a stop target did not.
+    for name, anchor, end in (
+        ("to_recline", "recline", "lying"),
+        ("to_recover", "recline", "sit_floor"),
+    ):
+        keys = [(0, poses[anchor]), (SIT_DOWN_FRAMES, poses[end])]
+        for i, pose in enumerate(sample_key_poses(rest, keys, 0)):
+            out[f"{name}_{i}"] = pose
     return out
 
 
@@ -953,12 +988,16 @@ def build_clips(poses):
     stand = ["stand", "stand", "stand", "stand"]
     return {
         "pose_puppet": {
-            "description": "Pose puppet: the standing context is held for four frames, then the character sits down on the floor, lies on its back, sits up on the floor again and rises to a one-leg stand; each generation bridges the gap to its target.",
+            "description": "Pose puppet: the standing context is held for four frames, then the character sits down on the floor through the knees-up pose, reclines onto its back through the recline, rises through the recline and sits on the floor again, gathers through the knees-up pose and rises to a one-leg stand; the knees-up intermediate geometry is a stop target with an early hand-over and the recline intermediate geometry anchors a four-pose pass-through window.",
             "steps": [
-                {"name": "stand_to_sit_floor", "context": stand, "targets": ["sit_floor"]},
-                {"name": "sit_floor_to_lying", "context": None, "targets": ["lying"]},
-                {"name": "lying_to_sit_floor", "context": None, "targets": ["sit_floor"]},
-                {"name": "sit_floor_to_one_leg", "context": None, "targets": ["one_leg"]},
+                {"name": "to_knees", "context": stand, "targets": ["knees_up"], "early": 10},
+                {"name": "sit_floor", "context": None, "targets": ["sit_floor"]},
+                {"name": "to_recline", "context": None, "targets": window("to_recline"), "early": 10},
+                {"name": "lying", "context": None, "targets": ["lying"]},
+                {"name": "to_recover", "context": None, "targets": window("to_recover"), "early": 10},
+                {"name": "sit_floor_up", "context": None, "targets": ["sit_floor"]},
+                {"name": "to_knees_up", "context": None, "targets": ["knees_up"], "early": 10},
+                {"name": "one_leg", "context": None, "targets": ["one_leg"]},
             ],
             "phases": [
                 {"name": "stand", "firstFrame": 0, "lastFrame": 3, "planted": ["leftFoot", "leftToes", "rightFoot", "rightToes"]},
