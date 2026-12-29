@@ -10,7 +10,9 @@ dotnet run --project tools/visual-clip-generator -c Release
 Options: `--clip <path>` (default `source-clip.json` next to this README), `--characters a,b,c`
 (default `Seed-san,humanis-default,Sakurada_Fumiriya`), `--fixtures <dir>` (default `fixtures/`),
 `--out <dir>` (default `tools/unity-visual-check/Assets/VisualCheckData`), `--contact-ik` (default
-off; apply the opt-in foot-contact solve, see below).
+off; apply the opt-in foot-contact solve, see below), `--contact-ik-inplace` (default off; the same
+solve for an in-place clip in its ground frame, see below), `--author-demo <path>` /
+`--author-demo-inplace <path>` (write the walk demo / its in-place one-stride fixture).
 
 ## What it does
 
@@ -171,9 +173,38 @@ character instead of the IK-off transfer. Without the switch the tool passes no 
 change — the planted foot is held at its anchor and the root height is corrected; arms, spine,
 head, fingers and toes keep the FK pose.
 
+`--contact-ik-inplace` passes `new ContactIkOptions { InPlace = true }` instead: the ground-frame
+solve for an in-place clip, where the planted-contact rule is evaluated against the ground
+velocity (derived from the clip when `ContactIkOptions.GroundVelocity` is not set) and the planted
+foot anchors travel with the ground. Use it with the in-place fixture below; on a root-motion
+clip use `--contact-ik`.
+
 The measured IK-off vs IK-on numbers for the four demo clips on the three demo characters, the
 four bars and the per-clip recommendation are in
 [`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md).
+
+## The in-place walk fixture
+
+`source-clip-demo-inplace.json` is the walk demo made in place: one stride (frames 0–45, 46 frames
+at 30 fps, frame 0 and frame 45 are the same pose so it loops exactly), the same rest-normalised
+rotations as `source-clip-demo.json` with the root's forward advance removed and its lateral sway
+kept. The ground moves backwards under the fixed root at 0.80 m/s, so the stance foot travels
+backwards at that speed and the library's in-place ground-frame contact solve holds it; the
+committed fixture is what `tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs` measures. It is
+generated deterministically from the same analytic gait as the demo:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --author-demo-inplace tools/visual-clip-generator/source-clip-demo-inplace.json
+```
+
+Retarget it with `--contact-ik-inplace` (the in-place ground-frame solve):
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/source-clip-demo-inplace.json \
+  --characters humanis-default --out artifacts/in-place-walk --contact-ik-inplace
+```
 
 ## The clip has no foot IK
 

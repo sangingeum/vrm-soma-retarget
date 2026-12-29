@@ -25,6 +25,7 @@ namespace VisualClipGenerator;
 public static class DemoClip
 {
     public const string ClipName = "soma_walk_demo";
+    public const string InPlaceClipName = "soma_walk_demo_inplace";
     public const float Fps = 30f;
     public const int CycleFrames = 45;
     public const int CycleCount = 2;
@@ -85,31 +86,7 @@ public static class DemoClip
         {
             var frame = keys[k];
             var sample = Frame(skeleton, frame);
-            builder.Append($"    {{\"frame\": {frame}, \"rootOffset\": [{sample.Root.X.ToString("0.0000", CultureInfo.InvariantCulture)}, {sample.Root.Y.ToString("0.0000", CultureInfo.InvariantCulture)}, {sample.Root.Z.ToString("0.0000", CultureInfo.InvariantCulture)}], \"rotations\": {{");
-            var first = true;
-            foreach (var semantic in HumanoidMapping.SomaJointSemantics)
-            {
-                if (!sample.Rotations.TryGetValue(semantic, out var q))
-                {
-                    continue;
-                }
-
-                if (!TryAxisAngle(q, out var axis, out var degrees) || degrees < 0.01)
-                {
-                    continue;
-                }
-
-                if (!first)
-                {
-                    builder.Append(", ");
-                }
-
-                first = false;
-                var name = HumanoidMapping.SomaJointName(semantic);
-                builder.Append($"\"{name}\": {{\"axis\": [{axis.X.ToString("0.000000", CultureInfo.InvariantCulture)}, {axis.Y.ToString("0.000000", CultureInfo.InvariantCulture)}, {axis.Z.ToString("0.000000", CultureInfo.InvariantCulture)}], \"degrees\": {degrees.ToString("0.0000", CultureInfo.InvariantCulture)}}}");
-            }
-
-            builder.Append("}}" + (k == keys.Count - 1 ? "\n" : ",\n"));
+            AppendKeyframe(builder, sample, frame, k == keys.Count - 1);
         }
 
         builder.Append("  ],\n");
@@ -127,15 +104,83 @@ public static class DemoClip
         Console.WriteLine($"wrote {path}: {ClipName}, {FrameCount} frames at {Fps} Hz, {keys.Count} keyframes, stride {StrideMetres} m, hip swing +-{HipSwingDeg} deg");
     }
 
+    /// <summary>
+    /// Writes the in-place variant of the walk demo (<c>source-clip-demo-inplace.json</c>) to
+    /// <paramref name="path"/>: one stride (frames 0..45, 46 frames at 30 fps) with the root's
+    /// forward advance removed and its lateral sway kept, so the planted foot travels backwards
+    /// under the fixed root at 0.80 m/s and the clip loops exactly.
+    /// </summary>
+    public static void WriteInPlace(string path)
+    {
+        var skeleton = SomaAdapter.Skeleton;
+        var builder = new StringBuilder();
+        builder.Append("{\n");
+        builder.Append($"  \"name\": \"{InPlaceClipName}\",\n");
+        builder.Append("  \"description\": \"In-place variant of the walk demo (one stride, 46 frames at 30 fps, exact loop): the same SOMA rest-normalised rotations as source-clip-demo.json frames 0-45 with the root's forward advance removed and its lateral sway kept. The ground moves backwards under the fixed root at 0.80 m/s, so the stance foot travels backwards at that speed and the ground-frame contact solve can hold it.\",\n");
+        builder.Append("  \"rotationConvention\": \"A keyframe maps a SOMA joint name to an axis-angle in degrees. The rotation is the joint's rest-normalised rotation in the SOMA rest-world frame (the parent chain composes down the hierarchy); a joint not listed is at rest (identity).\",\n");
+        builder.Append("  \"rootOffset\": \"Metres (x, y, z), added to the SOMA hips rest position. +Z is the model's forward, +Y is up.\",\n");
+        builder.Append($"  \"fps\": {Fps.ToString(CultureInfo.InvariantCulture)},\n");
+        builder.Append($"  \"frameCount\": {CycleFrames + 1},\n");
+        builder.Append("  \"keyframes\": [\n");
+        for (var frame = 0; frame <= CycleFrames; frame++)
+        {
+            var sample = Frame(skeleton, frame, inPlace: true);
+            AppendKeyframe(builder, sample, frame, frame == CycleFrames);
+        }
+
+        builder.Append("  ],\n");
+        builder.Append("  \"phases\": [\n");
+        builder.Append($"    {{\"name\": \"walk\", \"firstFrame\": 0, \"lastFrame\": {CycleFrames}, \"planted\": []}}\n");
+        builder.Append("  ],\n");
+        builder.Append("  \"captures\": [\n");
+        builder.Append("    {\"name\": \"left_contact\", \"frame\": 0},\n");
+        builder.Append("    {\"name\": \"passing\", \"frame\": 11},\n");
+        builder.Append("    {\"name\": \"right_contact\", \"frame\": 22},\n");
+        builder.Append("    {\"name\": \"swing\", \"frame\": 34}\n");
+        builder.Append("  ]\n");
+        builder.Append("}\n");
+        File.WriteAllText(path, builder.ToString());
+        Console.WriteLine($"wrote {path}: {InPlaceClipName}, {CycleFrames + 1} frames at {Fps} Hz, one stride in place (forward advance removed, lateral sway kept)");
+    }
+
+    private static void AppendKeyframe(StringBuilder builder, ClipSample sample, int frame, bool last)
+    {
+        builder.Append($"    {{\"frame\": {frame}, \"rootOffset\": [{sample.Root.X.ToString("0.0000", CultureInfo.InvariantCulture)}, {sample.Root.Y.ToString("0.0000", CultureInfo.InvariantCulture)}, {sample.Root.Z.ToString("0.0000", CultureInfo.InvariantCulture)}], \"rotations\": {{");
+        var first = true;
+        foreach (var semantic in HumanoidMapping.SomaJointSemantics)
+        {
+            if (!sample.Rotations.TryGetValue(semantic, out var q))
+            {
+                continue;
+            }
+
+            if (!TryAxisAngle(q, out var axis, out var degrees) || degrees < 0.01)
+            {
+                continue;
+            }
+
+            if (!first)
+            {
+                builder.Append(", ");
+            }
+
+            first = false;
+            var name = HumanoidMapping.SomaJointName(semantic);
+            builder.Append($"\"{name}\": {{\"axis\": [{axis.X.ToString("0.000000", CultureInfo.InvariantCulture)}, {axis.Y.ToString("0.000000", CultureInfo.InvariantCulture)}, {axis.Z.ToString("0.000000", CultureInfo.InvariantCulture)}], \"degrees\": {degrees.ToString("0.0000", CultureInfo.InvariantCulture)}}}");
+        }
+
+        builder.Append("}}" + (last ? "\n" : ",\n"));
+    }
+
     private readonly record struct ClipSample(Dictionary<HumanoidJoint, Quaternion> Rotations, Vector3 Root);
 
     /// <summary>The rotations and root offset of one frame: the analytic gait plus the grounded root height.</summary>
-    private static ClipSample Frame(Skeleton skeleton, int frame)
+    private static ClipSample Frame(Skeleton skeleton, int frame, bool inPlace = false)
     {
         var phase = (frame % CycleFrames) / (double)CycleFrames;
         var rotations = RotationsAt(phase);
         var rootX = RootSwayX * Math.Sin(2.0 * Math.PI * (phase - 0.05));
-        var rootZ = StrideMetres * (frame / (double)CycleFrames);
+        var rootZ = inPlace ? 0.0 : StrideMetres * (frame / (double)CycleFrames);
         var restRoot = skeleton.RestPosition(skeleton.RootIndex);
 
         // Evaluate the leg geometry with the root at rest height and lower the root until the

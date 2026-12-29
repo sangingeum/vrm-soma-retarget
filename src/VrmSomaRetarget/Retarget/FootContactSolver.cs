@@ -33,6 +33,15 @@ namespace VrmSomaRetarget.Retarget;
 /// number after it, and the world rotations of the upper leg, lower leg and foot are slerped from
 /// the FK pose to the solved pose with that weight.
 /// </para>
+/// <para>
+/// In-place mode (<see cref="ContactIkOptions.InPlace"/>): the clip's root is fixed horizontally
+/// and the ground moves backwards under it. The contact-joint speed is then measured against the
+/// ground velocity — the horizontal velocity of the ground in the model frame, explicit or
+/// derived from the clip (<see cref="ResolveGroundVelocity"/>) — and a planted interval's anchor
+/// travels with the ground, <c>anchor + groundVelocity * (f - intervalStart) / fps</c>, instead
+/// of staying at a fixed model-space point. The height target, the root-height correction, the IK
+/// and the blend are unchanged.
+/// </para>
 /// </remarks>
 public static class FootContactSolver
 {
@@ -74,6 +83,75 @@ public static class FootContactSolver
             sourcePositions[frame] = source.JointPositions(sourcePoses[frame]);
         }
 
+        var groundVelocity = options.InPlace
+            ? ResolveGroundVelocityCore(source, sourcePositions, clip.Fps, options)
+            : Vector3.Zero;
+        return ResolvePlantedContactsCore(clip, source, sourcePositions, options, groundVelocity);
+    }
+
+    /// <summary>
+    /// Returns the horizontal ground velocity the solve uses, in metres per second: zero when
+    /// <see cref="ContactIkOptions.InPlace"/> is <c>false</c>; the explicit
+    /// <see cref="ContactIkOptions.GroundVelocity"/> when one is given; otherwise derived from the
+    /// clip.
+    /// </summary>
+    /// <remarks>
+    /// The derived velocity is the stance-foot consensus of the height-band contact joint-frames.
+    /// Every frame after the first and every contact joint whose gap <c>y - rest_y</c> lies in
+    /// the E31 band <c>[-p_tol, h_tol]</c> votes with its horizontal velocity
+    /// <c>((P(f) - P(f - 1)) * fps).xz</c>. The ground direction is the unit vector of the
+    /// component-wise median vote; the votes that move along it (<c>dot(v, direction) &gt;= 0</c>)
+    /// are projected onto it, and the ground speed is the 1-D consensus of those projections —
+    /// the projection the most votes lie within <see cref="ContactTolerances.VelocityTolerance"/>
+    /// of (ties go to the earliest vote), refined by the mean of its cluster until it settles.
+    /// The result is <c>direction * speed</c>. A clip with no height-band vote moving along the
+    /// median direction derives zero.
+    /// </remarks>
+    public static Vector3 ResolveGroundVelocity(
+        SomaClip clip,
+        Skeleton source,
+        IReadOnlyList<Pose> sourcePoses,
+        ContactIkOptions? options = null)
+    {
+        Guard.NotNull(clip);
+        Guard.NotNull(source);
+        Guard.NotNull(sourcePoses);
+        options ??= ContactIkOptions.Default;
+        options.Validate();
+        if (sourcePoses.Count != clip.FrameCount)
+        {
+            throw new ArgumentException(
+                $"sourcePoses has {sourcePoses.Count} frames but the clip has {clip.FrameCount}.",
+                nameof(sourcePoses));
+        }
+
+        if (!options.InPlace)
+        {
+            return Vector3.Zero;
+        }
+
+        if (options.GroundVelocity is { } explicitVelocity)
+        {
+            return explicitVelocity;
+        }
+
+        var sourcePositions = new Vector3[clip.FrameCount][];
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            sourcePositions[frame] = source.JointPositions(sourcePoses[frame]);
+        }
+
+        return ResolveGroundVelocityCore(source, sourcePositions, clip.Fps, options);
+    }
+
+    private static IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> ResolvePlantedContactsCore(
+        SomaClip clip,
+        Skeleton source,
+        Vector3[][] sourcePositions,
+        ContactIkOptions options,
+        Vector3 groundVelocity)
+    {
+        var frameCount = clip.FrameCount;
         var tolerances = options.Tolerances;
         var heightBand = tolerances.HeightTolerance + options.HysteresisHeight;
         var penetrationBand = tolerances.PenetrationTolerance + options.HysteresisHeight;
@@ -101,7 +179,9 @@ public static class FootContactSolver
                 else
                 {
                     var gap = sourcePositions[frame][index].Y - source.RestPosition(index).Y;
-                    var speed = Speed(sourcePositions, index, frame, frameCount, clip.Fps);
+                    var speed = options.InPlace
+                        ? GroundSpeed(sourcePositions, index, frame, frameCount, clip.Fps, groundVelocity)
+                        : Speed(sourcePositions, index, frame, frameCount, clip.Fps);
                     if (Contact.Classify(gap, speed, tolerances) == ContactState.Planted)
                     {
                         isPlanted = true;
@@ -175,7 +255,6 @@ public static class FootContactSolver
             return unchanged;
         }
 
-        var planted = ResolvePlantedContacts(clip, source, sourcePoses, options);
         var sourcePositions = new Vector3[frameCount][];
         var targetPositions = new Vector3[frameCount][];
         var targetWorld = new Quaternion[frameCount][];
@@ -184,6 +263,12 @@ public static class FootContactSolver
             sourcePositions[frame] = source.JointPositions(sourcePoses[frame]);
             targetWorld[frame] = target.ForwardKinematics(targetPoses[frame], out targetPositions[frame]);
         }
+
+        var groundVelocity = options.InPlace
+            ? ResolveGroundVelocityCore(source, sourcePositions, clip.Fps, options)
+            : Vector3.Zero;
+        var planted = ResolvePlantedContactsCore(clip, source, sourcePositions, options, groundVelocity);
+        var anchorGroundVelocity = ScaleGroundVelocity(groundVelocity, source, target);
 
         // The E32 root-height correction: the min-gap shift of the planted target contacts' height
         // error (target gap minus source gap), low-pass filtered so the correction is smooth.
@@ -280,6 +365,8 @@ public static class FootContactSolver
                     anchors[foot],
                     frame,
                     options.BlendFrames,
+                    anchorGroundVelocity,
+                    clip.Fps,
                     out var anchorX,
                     out var anchorZ,
                     out var anchorFootWorld)
@@ -533,12 +620,17 @@ public static class FootContactSolver
     /// it); the returned weight is the sum of the ramps (capped at 1 by the caller) and the anchor is
     /// the ramp-weighted mean of the interval anchors. A planted frame is pinned to its own
     /// interval's anchor at full weight, so a neighbouring interval's ramp never pulls it off the
-    /// anchor; between two plants the overlapping ramps interpolate the anchors.
+    /// anchor; between two plants the overlapping ramps interpolate the anchors. In in-place mode
+    /// an interval's anchor travels with the ground: its horizontal position at <paramref name="frame"/>
+    /// is <c>anchor + groundVelocity * (frame - anchor.Start) / fps</c> (the velocity is already in
+    /// the target rig's scale).
     /// </summary>
     private static float AnchorWeight(
         IReadOnlyList<FootAnchor> anchors,
         int frame,
         int blendFrames,
+        Vector3 groundVelocity,
+        float fps,
         out float anchorX,
         out float anchorZ,
         out Quaternion anchorFootWorld)
@@ -551,8 +643,9 @@ public static class FootContactSolver
         {
             if (frame >= anchor.Start && frame <= anchor.End)
             {
-                anchorX = anchor.X;
-                anchorZ = anchor.Z;
+                var offset = GroundOffset(groundVelocity, frame - anchor.Start, fps);
+                anchorX = anchor.X + offset.X;
+                anchorZ = anchor.Z + offset.Z;
                 anchorFootWorld = anchor.Rotation;
                 return 1f;
             }
@@ -583,9 +676,10 @@ public static class FootContactSolver
                 continue;
             }
 
+            var offset = GroundOffset(groundVelocity, frame - anchor.Start, fps);
             total += ramp;
-            weightedX += anchor.X * ramp;
-            weightedZ += anchor.Z * ramp;
+            weightedX += (anchor.X + offset.X) * ramp;
+            weightedZ += (anchor.Z + offset.Z) * ramp;
             rotation = rotation is null
                 ? anchor.Rotation
                 : QuaternionMath.Slerp(rotation.Value, anchor.Rotation, ramp / total);
@@ -742,6 +836,184 @@ public static class FootContactSolver
 
         var other = frame == 0 ? 1 : frame - 1;
         return Vector3.Distance(positions[frame][index], positions[other][index]) * fps;
+    }
+
+    private static Vector3 ResolveGroundVelocityCore(
+        Skeleton source,
+        Vector3[][] sourcePositions,
+        float fps,
+        ContactIkOptions options)
+    {
+        if (options.GroundVelocity is { } explicitVelocity)
+        {
+            return explicitVelocity;
+        }
+
+        return DeriveGroundVelocity(source, sourcePositions, fps, options);
+    }
+
+    private static Vector3 DeriveGroundVelocity(
+        Skeleton source,
+        Vector3[][] sourcePositions,
+        float fps,
+        ContactIkOptions options)
+    {
+        var tolerances = options.Tolerances;
+        var votes = new List<Vector3>();
+        for (var frame = 1; frame < sourcePositions.Length; frame++)
+        {
+            for (var k = 0; k < ContactJoints.Count; k++)
+            {
+                var index = source.IndexOf(ContactJoints[k]);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                var gap = sourcePositions[frame][index].Y - source.RestPosition(index).Y;
+                if (gap < -tolerances.PenetrationTolerance || gap > tolerances.HeightTolerance)
+                {
+                    continue;
+                }
+
+                var velocity = (sourcePositions[frame][index] - sourcePositions[frame - 1][index]) * fps;
+                votes.Add(new Vector3(velocity.X, 0f, velocity.Z));
+            }
+        }
+
+        if (votes.Count == 0)
+        {
+            return Vector3.Zero;
+        }
+
+        var xs = new List<float>(votes.Count);
+        var zs = new List<float>(votes.Count);
+        for (var i = 0; i < votes.Count; i++)
+        {
+            xs.Add(votes[i].X);
+            zs.Add(votes[i].Z);
+        }
+
+        var direction = new Vector3(Median(xs), 0f, Median(zs));
+        if (direction.LengthSquared() <= 1e-12f)
+        {
+            return Vector3.Zero;
+        }
+
+        direction = Vector3.Normalize(direction);
+        var projections = new List<float>();
+        for (var i = 0; i < votes.Count; i++)
+        {
+            var projection = Vector3.Dot(votes[i], direction);
+            if (projection >= 0f)
+            {
+                projections.Add(projection);
+            }
+        }
+
+        if (projections.Count == 0)
+        {
+            return Vector3.Zero;
+        }
+
+        var radius = tolerances.VelocityTolerance;
+        var best = projections[0];
+        var bestCount = -1;
+        for (var i = 0; i < projections.Count; i++)
+        {
+            var count = 0;
+            for (var j = 0; j < projections.Count; j++)
+            {
+                if (MathF.Abs(projections[i] - projections[j]) <= radius)
+                {
+                    count++;
+                }
+            }
+
+            if (count > bestCount)
+            {
+                bestCount = count;
+                best = projections[i];
+            }
+        }
+
+        for (var iteration = 0; iteration < 16; iteration++)
+        {
+            var sum = 0f;
+            var total = 0;
+            for (var i = 0; i < projections.Count; i++)
+            {
+                if (MathF.Abs(projections[i] - best) <= radius)
+                {
+                    sum += projections[i];
+                    total++;
+                }
+            }
+
+            if (total == 0)
+            {
+                break;
+            }
+
+            var next = sum / total;
+            var movement = MathF.Abs(next - best);
+            best = next;
+            if (movement <= 1e-5f)
+            {
+                break;
+            }
+        }
+
+        return direction * best;
+    }
+
+    private static float Median(List<float> values)
+    {
+        values.Sort();
+        var middle = values.Count / 2;
+        return values.Count % 2 == 0 ? 0.5f * (values[middle - 1] + values[middle]) : values[middle];
+    }
+
+    private static float GroundSpeed(
+        Vector3[][] positions,
+        int index,
+        int frame,
+        int frameCount,
+        float fps,
+        Vector3 groundVelocity)
+    {
+        if (frameCount <= 1)
+        {
+            return 0f;
+        }
+
+        var velocity = frame == 0
+            ? (positions[1][index] - positions[0][index]) * fps
+            : (positions[frame][index] - positions[frame - 1][index]) * fps;
+        return (velocity - groundVelocity).Length();
+    }
+
+    private static Vector3 GroundOffset(Vector3 groundVelocity, int frames, float fps)
+    {
+        if (groundVelocity == Vector3.Zero || frames == 0)
+        {
+            return Vector3.Zero;
+        }
+
+        return groundVelocity * (frames / fps);
+    }
+
+    private static Vector3 ScaleGroundVelocity(Vector3 groundVelocity, Skeleton source, Skeleton target)
+    {
+        var sourceHipHeight = source.HipHeight;
+        var targetHipHeight = target.HipHeight;
+        if (!float.IsFinite(sourceHipHeight) || !(sourceHipHeight > 0f)
+            || !float.IsFinite(targetHipHeight) || !(targetHipHeight > 0f))
+        {
+            return groundVelocity;
+        }
+
+        return groundVelocity * (targetHipHeight / sourceHipHeight);
     }
 
     private static bool Contains(IReadOnlyCollection<HumanoidJoint> set, HumanoidJoint joint)

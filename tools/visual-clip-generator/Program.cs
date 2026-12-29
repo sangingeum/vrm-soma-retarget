@@ -30,13 +30,19 @@ public static class Program
             return 0;
         }
 
+        if (Option(args, "--author-demo-inplace") is string inPlaceClipPath)
+        {
+            DemoClip.WriteInPlace(inPlaceClipPath);
+            return 0;
+        }
+
         if (Option(args, "--author-scenarios") is string scenarioDirectory)
         {
             ScenarioClips.WriteAll(scenarioDirectory, repoRoot);
             return 0;
         }
 
-        var contactIk = ContactIkRequested(args);
+        var contactIk = ContactIkOptionsFrom(args);
         var clipPath = Option(args, "--clip") ?? Path.Combine(repoRoot, "tools", "visual-clip-generator", "source-clip.json");
         var fixturesDir = Option(args, "--fixtures") ?? Path.Combine(repoRoot, "fixtures");
         var outDir = Option(args, "--out") ?? Path.Combine(repoRoot, "tools", "unity-visual-check", "Assets", "VisualCheckData");
@@ -55,9 +61,11 @@ public static class Program
 
         Console.WriteLine($"clip {clip.Name}: {clip.FrameCount} frames at {clip.Fps} Hz ({clip.DurationSeconds:0.###} s), {clip.Keyframes.Count} keyframes");
         Console.WriteLine($"output directory: {outDir}");
-        if (contactIk)
+        if (contactIk is not null)
         {
-            Console.WriteLine("foot-contact IK: on (default ContactIkOptions)");
+            Console.WriteLine(contactIk.InPlace
+                ? "foot-contact IK: on, in place (ground frame, derived ground velocity)"
+                : "foot-contact IK: on (default ContactIkOptions)");
         }
 
         var failures = 0;
@@ -84,7 +92,7 @@ public static class Program
         SomaClip somaClip,
         string outDir,
         string repoRoot,
-        bool contactIk)
+        ContactIkOptions? contactIk)
     {
         var model = VrmAdapter.ReadFile(vrmPath);
         if (!model.IsValid || model.Skeleton is null)
@@ -99,7 +107,7 @@ public static class Program
         }
 
         var skeleton = model.Skeleton;
-        var transfer = TransferClip.Transfer(somaClip, skeleton, contactIk ? new ContactIkOptions() : null);
+        var transfer = TransferClip.Transfer(somaClip, skeleton, contactIk);
         var samples = transfer.Poses;
         var positions = new List<Vector3[]>(samples.Count);
         for (var frame = 0; frame < samples.Count; frame++)
@@ -145,12 +153,37 @@ public static class Program
     }
 
     /// <summary>
-    /// Whether the opt-in <c>--contact-ik</c> switch was passed: the default (absent) leaves the
-    /// retargeted poses on the IK-off transfer path.
+    /// The foot-contact options the generator passes to <see cref="TransferClip.Transfer"/>: null when
+    /// neither switch is present (the IK-off path); <c>--contact-ik</c> gives the default options;
+    /// <c>--contact-ik-inplace</c> gives the default options with <c>InPlace = true</c> (the
+    /// ground-frame solve for an in-place clip; the ground velocity is derived from the clip).
+    /// </summary>
+    public static ContactIkOptions? ContactIkOptionsFrom(string[] args)
+    {
+        if (InPlaceContactIkRequested(args))
+        {
+            return new ContactIkOptions { InPlace = true };
+        }
+
+        return Array.IndexOf(args, "--contact-ik") >= 0 ? new ContactIkOptions() : null;
+    }
+
+    /// <summary>
+    /// Whether a foot-contact switch (<c>--contact-ik</c> or <c>--contact-ik-inplace</c>) was
+    /// passed: the default (absent) leaves the retargeted poses on the IK-off transfer path.
     /// </summary>
     public static bool ContactIkRequested(string[] args)
     {
-        return Array.IndexOf(args, "--contact-ik") >= 0;
+        return Array.IndexOf(args, "--contact-ik") >= 0 || Array.IndexOf(args, "--contact-ik-inplace") >= 0;
+    }
+
+    /// <summary>
+    /// Whether the opt-in <c>--contact-ik-inplace</c> switch was passed (it implies
+    /// <c>--contact-ik</c>): the ground-frame contact solve for an in-place clip.
+    /// </summary>
+    public static bool InPlaceContactIkRequested(string[] args)
+    {
+        return Array.IndexOf(args, "--contact-ik-inplace") >= 0;
     }
 
     internal static string? Option(string[] args, string name)

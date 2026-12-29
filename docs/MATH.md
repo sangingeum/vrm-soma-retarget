@@ -1670,9 +1670,33 @@ foot world rotations are slerped from the FK pose to the solved pose and the loc
 the chain: `local_up = conj(W_parent) W_upper`, `local_low = conj(W_upper) W_lower`,
 `local_foot = conj(W_lower) W_foot`.
 
-The measured report (28 rows, IK off as the baseline) is in
+**In-place ground frame [SPEC].** `ContactIkOptions.InPlace` (default `false`: the root-motion
+solution above is unchanged) treats the clip as in place: the root is fixed horizontally and the
+ground moves backwards under it. The horizontal ground velocity `g` (m/s in the source rig's
+model frame, `g_y = 0`) is either `ContactIkOptions.GroundVelocity` or, when it is null (the
+default), derived from the clip by `FootContactSolver.ResolveGroundVelocity`: every contact
+joint-frame of a frame `f >= 1` whose gap lies in the E31 band `[-p_tol, h_tol]` votes with its
+horizontal velocity `v = ((P(f) − P(f − 1)) fps).xz`; the ground direction is
+`d = normalize(median(v))` (component-wise median of the votes); the votes moving along it
+(`v · d >= 0`) are projected, `s_i = v_i · d`, and the ground speed `s*` is their 1-D consensus —
+the projection the most `s_i` lie within `v_tol` of (ties go to the earliest), refined by
+`s* ← mean{s_i : |s_i − s*| <= v_tol}` until it moves by at most `1e-5`; then `g = d s*`. The
+E31 speed of a contact joint is measured in the ground frame:
+`speed = |(P(f) − P(f − 1)) fps − g|` for `f >= 1` and `|(P(1) − P(0)) fps − g|` at frame 0; the
+gap band, the hysteresis margins and the producer labels are unchanged. An interval
+`[s, e]`'s anchor at frame `f` is `anchor + ρ g (f − s) / fps`, where `ρ = t_hip / s_hip` is the
+target-to-source hip-height ratio of the retarget (E19–E21); the ramp blend between intervals is
+evaluated on these moving anchors. The height target, the E32 root-height correction, the
+two-bone IK and the blend are unchanged. The validation metric
+`SourceRelativeMetrics.Evaluate` takes the same optional `groundVelocity` (m/s in the source
+frame): the planted-foot drift of the source is measured with `g` and that of the target with
+`ρ g`, and the E31 fallback speed subtracts `g`.
+
+The measured report (28 root-motion rows, IK off as the baseline) is in
 [`docs/MATH-EVIDENCE.md` §11.8](MATH-EVIDENCE.md) and
-[`docs/validation/foot-contact.md`](validation/foot-contact.md).
+[`docs/validation/foot-contact.md`](validation/foot-contact.md); the in-place ground-frame rows
+(the committed 46-frame in-place walk fixture and a 60-sample in-place walk, IK off vs on) are
+in the same note, section "In-place (ground-frame) clips".
 
 </br>
 

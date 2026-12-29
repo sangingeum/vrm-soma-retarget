@@ -1,3 +1,4 @@
+using System.Numerics;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Validation;
 
@@ -57,6 +58,27 @@ public sealed class ContactIkOptions
     /// <summary>Speed hysteresis margin for the E31 fallback, metres per second: a joint that is already planted stays planted up to this much faster than the E31 velocity tolerance.</summary>
     public float HysteresisVelocity { get; init; } = 0.005f;
 
+    /// <summary>
+    /// Whether the clip is in place (the root is fixed horizontally and the ground moves backwards
+    /// under the character) instead of a root-motion clip. When <c>true</c> the planted-contact
+    /// rule is evaluated in the ground frame — the contact-joint speed subtracts
+    /// <see cref="GroundVelocity"/> — and the planted-foot anchors are held in that frame, moving
+    /// with the ground. When <c>false</c> (the default) the solve keeps its root-motion behaviour:
+    /// speeds and anchors are measured in the fixed model-space frame.
+    /// </summary>
+    public bool InPlace { get; init; }
+
+    /// <summary>
+    /// The horizontal velocity of the ground relative to the model's fixed horizontal frame, metres
+    /// per second, used when <see cref="InPlace"/> is <c>true</c>: for a walk advancing along +Z
+    /// the ground moves along −Z, so the value is <c>(0, 0, −speed)</c>. It must be finite and
+    /// horizontal (Y = 0). <c>null</c> (the default) derives it from the clip as the stance-foot
+    /// consensus of the height-band contact joint-frames
+    /// (<see cref="FootContactSolver.ResolveGroundVelocity"/>). A value set while
+    /// <see cref="InPlace"/> is <c>false</c> is rejected.
+    /// </summary>
+    public Vector3? GroundVelocity { get; init; }
+
     /// <summary>The default options (all features on, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis).</summary>
     public static ContactIkOptions Default { get; } = new();
 
@@ -96,6 +118,24 @@ public sealed class ContactIkOptions
         if (!float.IsFinite(HysteresisVelocity) || HysteresisVelocity < 0f)
         {
             throw new ArgumentOutOfRangeException(nameof(HysteresisVelocity), HysteresisVelocity, "The velocity hysteresis must be a non-negative finite number.");
+        }
+
+        if (GroundVelocity is { } groundVelocity)
+        {
+            if (!float.IsFinite(groundVelocity.X) || !float.IsFinite(groundVelocity.Y) || !float.IsFinite(groundVelocity.Z))
+            {
+                throw new ArgumentOutOfRangeException(nameof(GroundVelocity), groundVelocity, "The ground velocity must be finite.");
+            }
+
+            if (groundVelocity.Y != 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(GroundVelocity), groundVelocity, "The ground velocity must be horizontal (Y = 0).");
+            }
+
+            if (!InPlace)
+            {
+                throw new ArgumentException("GroundVelocity is only used when InPlace is true.", nameof(GroundVelocity));
+            }
         }
 
         if (Tolerances is null)

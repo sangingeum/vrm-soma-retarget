@@ -100,7 +100,7 @@ public sealed class SourceRelativeReport
     /// <summary>Number of (frame, joint) pairs classified as planted (from the labels, or E31 when absent).</summary>
     public int PlantedJointFrameCount { get; }
 
-    /// <summary>Largest horizontal drift of a planted target joint from its interval's first frame, metres.</summary>
+    /// <summary>Largest horizontal drift of a planted target joint from its interval's first frame, metres (in the ground frame when a ground velocity is given).</summary>
     public double PlantedFootDriftMetres { get; }
 
     /// <summary>The same drift measured on the source joint, metres (reference for comparison).</summary>
@@ -387,13 +387,21 @@ public static class SourceRelativeMetrics
     /// </summary>
     /// <param name="plantedJointsPerFrame">Per-frame planted joint sets, or null entries / a null list for E31.</param>
     /// <param name="fps">Clip sampling rate used for the E31 speed test and the frame step, Hz.</param>
+    /// <param name="groundVelocity">
+    /// The horizontal velocity of the ground in the source rig's model frame, m/s, for an
+    /// in-place clip: planted-foot drift is measured in the ground frame (the source position
+    /// shifted by <c>−groundVelocity * frame / fps</c>, the target position by the same velocity
+    /// scaled by the target-to-source hip-height ratio) and the E31 fallback speed subtracts it.
+    /// The default zero keeps the root-motion model-space measurement.
+    /// </param>
     public static SourceRelativeReport Evaluate(
         Skeleton sourceRig,
         Skeleton targetRig,
         IReadOnlyList<Pose> sourcePoses,
         IReadOnlyList<Pose> targetPoses,
         IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? plantedJointsPerFrame = null,
-        float fps = 30f)
+        float fps = 30f,
+        Vector3 groundVelocity = default)
     {
         Guard.NotNull(sourceRig);
         Guard.NotNull(targetRig);
@@ -426,6 +434,17 @@ public static class SourceRelativeMetrics
         var frameCount = sourcePoses.Count;
         var sourcePositions = new Vector3[frameCount][];
         var targetPositions = new Vector3[frameCount][];
+        var targetGroundVelocity = groundVelocity;
+        if (groundVelocity != Vector3.Zero)
+        {
+            var sourceHipHeight = sourceRig.HipHeight;
+            var targetHipHeight = targetRig.HipHeight;
+            if (float.IsFinite(sourceHipHeight) && sourceHipHeight > 0f
+                && float.IsFinite(targetHipHeight) && targetHipHeight > 0f)
+            {
+                targetGroundVelocity = groundVelocity * (targetHipHeight / sourceHipHeight);
+            }
+        }
         for (var f = 0; f < frameCount; f++)
         {
             sourcePositions[f] = sourceRig.JointPositions(sourcePoses[f]);
@@ -455,10 +474,10 @@ public static class SourceRelativeMetrics
             }
         }
 
-        var intervalState = new Dictionary<HumanoidJoint, (bool Active, Vector3 TargetAnchor, Vector3 SourceAnchor)>();
+        var intervalState = new Dictionary<HumanoidJoint, (bool Active, Vector3 TargetAnchor, Vector3 SourceAnchor, int StartFrame)>();
         foreach (var joint in contactJoints)
         {
-            intervalState[joint] = (false, default, default);
+            intervalState[joint] = (false, default, default, 0);
         }
 
         double plantedHeightError = 0.0;
@@ -548,8 +567,18 @@ public static class SourceRelativeMetrics
                     var speed = 0f;
                     if (frameCount > 1)
                     {
-                        var other = f == 0 ? 1 : f - 1;
-                        speed = Vector3.Distance(sourcePositions[f][sourceIndex], sourcePositions[other][sourceIndex]) * fps;
+                        if (groundVelocity == Vector3.Zero)
+                        {
+                            var other = f == 0 ? 1 : f - 1;
+                            speed = Vector3.Distance(sourcePositions[f][sourceIndex], sourcePositions[other][sourceIndex]) * fps;
+                        }
+                        else
+                        {
+                            var velocity = f == 0
+                                ? (sourcePositions[1][sourceIndex] - sourcePositions[0][sourceIndex]) * fps
+                                : (sourcePositions[f][sourceIndex] - sourcePositions[f - 1][sourceIndex]) * fps;
+                            speed = (velocity - groundVelocity).Length();
+                        }
                     }
 
                     planted = Contact.Classify(gap, speed) == ContactState.Planted;
@@ -576,13 +605,15 @@ public static class SourceRelativeMetrics
 
                     if (!state.Active)
                     {
-                        state = (true, targetPositions[f][targetIndex], sourcePositions[f][sourceIndex]);
+                        state = (true, targetPositions[f][targetIndex], sourcePositions[f][sourceIndex], f);
                         plantedIntervals++;
                     }
                     else
                     {
-                        var targetMove = HorizontalDistance(targetPositions[f][targetIndex], state.TargetAnchor);
-                        var sourceMove = HorizontalDistance(sourcePositions[f][sourceIndex], state.SourceAnchor);
+                        var targetMove = HorizontalDistance(
+                            targetPositions[f][targetIndex], state.TargetAnchor, targetGroundVelocity, f - state.StartFrame, fps);
+                        var sourceMove = HorizontalDistance(
+                            sourcePositions[f][sourceIndex], state.SourceAnchor, groundVelocity, f - state.StartFrame, fps);
                         if (!double.IsFinite(targetMove))
                         {
                             targetMove = double.PositiveInfinity;
@@ -606,7 +637,7 @@ public static class SourceRelativeMetrics
                 }
                 else
                 {
-                    state = (false, default, default);
+                    state = (false, default, default, 0);
                 }
 
                 intervalState[joint] = state;
@@ -681,4 +712,13 @@ public static class SourceRelativeMetrics
         var dz = a.Z - b.Z;
         return Math.Sqrt(dx * dx + dz * dz);
     }
-}
+
+    private static double HorizontalDistance(Vector3 a, Vector3 b, Vector3 groundVelocity, int frames, float fps)
+    {
+        if (groundVelocity != Vector3.Zero && frames != 0)
+        {
+            a -= groundVelocity * (frames / fps);
+        }
+
+        return HorizontalDistance(a, b);
+    }}

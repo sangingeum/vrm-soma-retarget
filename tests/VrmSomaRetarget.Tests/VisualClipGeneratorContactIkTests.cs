@@ -73,6 +73,64 @@ public class VisualClipGeneratorContactIkTests
         }
     }
 
+    [Fact]
+    public void InPlaceSwitch_SelectsTheGroundFrameOptions()
+    {
+        Assert.Null(VisualClipGenerator.Program.ContactIkOptionsFrom(Array.Empty<string>()));
+        var standard = VisualClipGenerator.Program.ContactIkOptionsFrom(new[] { "--contact-ik" });
+        Assert.NotNull(standard);
+        Assert.False(standard!.InPlace);
+        var inPlace = VisualClipGenerator.Program.ContactIkOptionsFrom(new[] { "--contact-ik-inplace" });
+        Assert.NotNull(inPlace);
+        Assert.True(inPlace!.InPlace);
+        Assert.False(VisualClipGenerator.Program.InPlaceContactIkRequested(new[] { "--contact-ik" }));
+        Assert.True(VisualClipGenerator.Program.InPlaceContactIkRequested(new[] { "--contact-ik-inplace" }));
+        Assert.True(VisualClipGenerator.Program.ContactIkRequested(new[] { "--contact-ik-inplace" }));
+    }
+
+    [Fact]
+    public void InPlaceSwitch_OnTheInPlaceFixture_ChangesTheOutput()
+    {
+        var repoRoot = RepositoryRoot();
+        var clipPath = Path.Combine(repoRoot, "tools", "visual-clip-generator", "source-clip-demo-inplace.json");
+        var fixturesDir = Path.Combine(repoRoot, "fixtures");
+        var root = Path.Combine(Path.GetTempPath(), "vrm-contact-ik-inplace-" + Guid.NewGuid().ToString("N"));
+        var offDir = Path.Combine(root, "off");
+        var onDir = Path.Combine(root, "on");
+        try
+        {
+            Assert.Equal(0, VisualClipGenerator.Program.Main(new[]
+            {
+                "--clip", clipPath,
+                "--characters", "humanis-default",
+                "--fixtures", fixturesDir,
+                "--out", offDir,
+            }));
+            Assert.Equal(0, VisualClipGenerator.Program.Main(new[]
+            {
+                "--clip", clipPath,
+                "--characters", "humanis-default",
+                "--fixtures", fixturesDir,
+                "--out", onDir,
+                "--contact-ik-inplace",
+            }));
+
+            Assert.NotEqual(
+                File.ReadAllBytes(Path.Combine(offDir, "humanis-default.vrma")),
+                File.ReadAllBytes(Path.Combine(onDir, "humanis-default.vrma")));
+            Assert.NotEqual(
+                File.ReadAllBytes(Path.Combine(offDir, "humanis-default.expected.json")),
+                File.ReadAllBytes(Path.Combine(onDir, "humanis-default.expected.json")));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
     private static void WriteBaseline(string clipPath, string vrmPath, string directory)
     {
         Directory.CreateDirectory(directory);

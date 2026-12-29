@@ -203,6 +203,60 @@ at the planted anchor plus the vertical root correction:
 The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is
 opt-in and the recommendation is left for the owner's decision.
 
+## In-place (ground-frame) clips [NUM]
+
+An in-place clip keeps the root fixed horizontally and the ground moves backwards under the
+character at the treadmill velocity, so the stance foot travels backwards in model space and the
+default E31 speed gate (0.15 m/s in model space) finds no planted joint-frame.
+`ContactIkOptions.InPlace` (default `false`; the root-motion path above is unchanged) moves the
+rule and the anchors into the ground frame:
+
+- **Ground velocity** — `ContactIkOptions.GroundVelocity` is the horizontal velocity of the
+  ground in the source model frame, m/s (`Y = 0`; for a walk advancing along +Z it points along
+  −Z). It requires `InPlace = true`. When it is `null` the solve derives it from the clip
+  (`FootContactSolver.ResolveGroundVelocity`): the contact joint-frames whose gap lies in the E31
+  band `[-30 mm, +20 mm]` vote with their horizontal velocities; the ground direction is the
+  unit vector of the component-wise median vote; the votes moving along it are projected on it
+  and the ground speed is the 1-D consensus of those projections — the projection the most votes
+  lie within the velocity tolerance (0.15 m/s) of, refined by the mean of its cluster until it
+  settles. On the in-place fixture below this derives 0.814 m/s along −Z against the exact
+  0.80 m/s treadmill speed.
+- **Contact rule** — the E31 speed of a contact joint becomes
+  `|(P(f) - P(f - 1)) * fps - groundVelocity|` (frame 0 uses the 0→1 step); the gap band, the
+  hysteresis margins and the producer labels are unchanged.
+- **Anchors** — an interval's anchor travels with the ground:
+  `anchor + groundVelocity * (frame - start) / fps` in the target rig's scale (the hip-height
+  ratio of the retarget), blended between intervals the same way. The height target, the E32
+  root-height correction, the two-bone IK and the blend are unchanged.
+
+The committed in-place fixture `tools/visual-clip-generator/source-clip-demo-inplace.json` is one
+stride (46 frames, 30 fps, exact loop) of the walk demo with the root's forward advance removed
+and its lateral sway kept: the ground moves backwards at 0.80 m/s. Measured with
+`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs` on `humanis-default`:
+
+| clip | option | frames | ground velocity (m/s) | planted joint-frames | foot intervals | drift off (mm) | drift on (mm) | height off (mm) | height on (mm) | leg segment change (deg) | worst segment | added jump (deg) | four bars |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| in-place fixture | derived | 46 | (-0.001, -0.814) | 29 | 2 | 12.77 | 0.00 | 3.69 | 0.77 | 2.376 | RightUpperLeg->RightLowerLeg | 3.323 | pass |
+| in-place fixture | explicit (0, 0, −0.80) | 46 | (0.000, -0.800) | 27 | 2 | 10.82 | 0.17 | 3.69 | 0.63 | 2.207 | RightUpperLeg->RightLowerLeg | 4.192 | pass |
+| 60-sample walk (not committed) | default rule (InPlace off) | 60 | — | 0 | 0 | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 | — | 0.000 | vacuous (no planted contact) |
+| 60-sample walk (not committed) | derived | 60 | (0.006, −1.845) | 11 | 4 | 4.47 | 0.00 | 4.85 | 0.78 | 3.625 | LeftUpperLeg->LeftLowerLeg | 7.762 | **fail** (added jump) |
+
+The last two rows are a 60-sample, 30 fps in-place walk on `humanis-default` (not committed to
+this repository; its poses were re-expressed on the SOMA skeleton with `RetargetCore.Transfer`).
+Its stance foot is authored by leg swing, so its horizontal speed is not a constant treadmill
+speed: it varies from about 0.2 to 1.9 m/s over the stance and slides laterally. A single
+derived ground velocity (1.845 m/s, the consensus) therefore matches the foot only around
+mid-stance — 11 planted joint-frames in four short intervals. The solve clears the drift, height
+and leg-change bars; the added frame-to-frame jump is 7.76 deg (frame 53, `RightLowerLeg`, the
+first blend-out frame after a planted interval), over the 5 deg bar: that clip's stance knee is
+nearly straight (4 deg base bend) and its heel lifts about 10 mm per frame, so the 5-frame
+blend-out of the held planted height turns the leg further than the bar allows. Clearing that
+bar on such a clip needs a longer or eased blend, or a clip whose stance foot moves at a
+constant treadmill speed as the in-place fixture does.
+
+The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes
+the original code path.
+
 ### Method [SPEC]
 
 - **Contacts** — the producer's per-frame label where the clip carries one (or the covering phase's
@@ -231,6 +285,8 @@ opt-in and the recommendation is left for the owner's decision.
 
 ```bash
 dotnet test --filter FootContact
+dotnet test --filter InPlaceFootContact
 VRM_WRITE_FOOT_CONTACT=<path-to-foot-contact.md> dotnet test --filter FootContact_WriteReport_WhenRequested
+dotnet run --project tools/visual-clip-generator -c Release -- --author-demo-inplace tools/visual-clip-generator/source-clip-demo-inplace.json
 ```
 

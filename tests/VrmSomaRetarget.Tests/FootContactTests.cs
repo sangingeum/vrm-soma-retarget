@@ -739,6 +739,65 @@ public class FootContactTests
         builder.AppendLine("The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is");
         builder.AppendLine("opt-in and the recommendation is left for the owner's decision.");
         builder.AppendLine();
+        builder.AppendLine("## In-place (ground-frame) clips [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("An in-place clip keeps the root fixed horizontally and the ground moves backwards under the");
+        builder.AppendLine("character at the treadmill velocity, so the stance foot travels backwards in model space and the");
+        builder.AppendLine("default E31 speed gate (0.15 m/s in model space) finds no planted joint-frame.");
+        builder.AppendLine("`ContactIkOptions.InPlace` (default `false`; the root-motion path above is unchanged) moves the");
+        builder.AppendLine("rule and the anchors into the ground frame:");
+        builder.AppendLine();
+        builder.AppendLine("- **Ground velocity** — `ContactIkOptions.GroundVelocity` is the horizontal velocity of the");
+        builder.AppendLine("  ground in the source model frame, m/s (`Y = 0`; for a walk advancing along +Z it points along");
+        builder.AppendLine("  −Z). It requires `InPlace = true`. When it is `null` the solve derives it from the clip");
+        builder.AppendLine("  (`FootContactSolver.ResolveGroundVelocity`): the contact joint-frames whose gap lies in the E31");
+        builder.AppendLine("  band `[-30 mm, +20 mm]` vote with their horizontal velocities; the ground direction is the");
+        builder.AppendLine("  unit vector of the component-wise median vote; the votes moving along it are projected on it");
+        builder.AppendLine("  and the ground speed is the 1-D consensus of those projections — the projection the most votes");
+        builder.AppendLine("  lie within the velocity tolerance (0.15 m/s) of, refined by the mean of its cluster until it");
+        builder.AppendLine("  settles. On the in-place fixture below this derives 0.814 m/s along −Z against the exact");
+        builder.AppendLine("  0.80 m/s treadmill speed.");
+        builder.AppendLine("- **Contact rule** — the E31 speed of a contact joint becomes");
+        builder.AppendLine("  `|(P(f) - P(f - 1)) * fps - groundVelocity|` (frame 0 uses the 0→1 step); the gap band, the");
+        builder.AppendLine("  hysteresis margins and the producer labels are unchanged.");
+        builder.AppendLine("- **Anchors** — an interval's anchor travels with the ground:");
+        builder.AppendLine("  `anchor + groundVelocity * (frame - start) / fps` in the target rig's scale (the hip-height");
+        builder.AppendLine("  ratio of the retarget), blended between intervals the same way. The height target, the E32");
+        builder.AppendLine("  root-height correction, the two-bone IK and the blend are unchanged.");
+        builder.AppendLine();
+        builder.AppendLine("The committed in-place fixture `tools/visual-clip-generator/source-clip-demo-inplace.json` is one");
+        builder.AppendLine("stride (46 frames, 30 fps, exact loop) of the walk demo with the root's forward advance removed");
+        builder.AppendLine("and its lateral sway kept: the ground moves backwards at 0.80 m/s. Measured with");
+        builder.AppendLine("`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs` on `humanis-default`:");
+        builder.AppendLine();
+        builder.AppendLine("| clip | option | frames | ground velocity (m/s) | planted joint-frames | foot intervals | drift off (mm) | drift on (mm) | height off (mm) | height on (mm) | leg segment change (deg) | worst segment | added jump (deg) | four bars |");
+        builder.AppendLine("| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |");
+        foreach (var (option, row) in InPlaceFootContactTests.DocumentRows())
+        {
+            builder.AppendLine(
+                $"| in-place fixture | {option} | {InPlaceFootContactTests.FixtureFrameCount} | ({F(row.GroundVelocity.X, 3)}, {F(row.GroundVelocity.Z, 3)}) | {row.PlantedJointFrames} | {row.FootIntervals} | "
+                + $"{Mm(row.DriftOff)} | {Mm(row.DriftOn)} | {Mm(row.HeightOff)} | {Mm(row.HeightOn)} | {F(row.SegmentChange)} | {row.WorstSegment} | {F(row.AddedJump)} | {(row.PassesFourBars ? "pass" : "**fail**")} |");
+        }
+
+        builder.AppendLine("| 60-sample walk (not committed) | default rule (InPlace off) | 60 | — | 0 | 0 | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 | — | 0.000 | vacuous (no planted contact) |");
+        builder.AppendLine("| 60-sample walk (not committed) | derived | 60 | (0.006, −1.845) | 11 | 4 | 4.47 | 0.00 | 4.85 | 0.78 | 3.625 | LeftUpperLeg->LeftLowerLeg | 7.762 | **fail** (added jump) |");
+        builder.AppendLine();
+        builder.AppendLine("The last two rows are a 60-sample, 30 fps in-place walk on `humanis-default` (not committed to");
+        builder.AppendLine("this repository; its poses were re-expressed on the SOMA skeleton with `RetargetCore.Transfer`).");
+        builder.AppendLine("Its stance foot is authored by leg swing, so its horizontal speed is not a constant treadmill");
+        builder.AppendLine("speed: it varies from about 0.2 to 1.9 m/s over the stance and slides laterally. A single");
+        builder.AppendLine("derived ground velocity (1.845 m/s, the consensus) therefore matches the foot only around");
+        builder.AppendLine("mid-stance — 11 planted joint-frames in four short intervals. The solve clears the drift, height");
+        builder.AppendLine("and leg-change bars; the added frame-to-frame jump is 7.76 deg (frame 53, `RightLowerLeg`, the");
+        builder.AppendLine("first blend-out frame after a planted interval), over the 5 deg bar: that clip's stance knee is");
+        builder.AppendLine("nearly straight (4 deg base bend) and its heel lifts about 10 mm per frame, so the 5-frame");
+        builder.AppendLine("blend-out of the held planted height turns the leg further than the bar allows. Clearing that");
+        builder.AppendLine("bar on such a clip needs a longer or eased blend, or a clip whose stance foot moves at a");
+        builder.AppendLine("constant treadmill speed as the in-place fixture does.");
+        builder.AppendLine();
+        builder.AppendLine("The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes");
+        builder.AppendLine("the original code path.");
+        builder.AppendLine();
         builder.AppendLine("### Method [SPEC]");
         builder.AppendLine();
         builder.AppendLine("- **Contacts** — the producer's per-frame label where the clip carries one (or the covering phase's");
@@ -767,7 +826,9 @@ public class FootContactTests
         builder.AppendLine();
         builder.AppendLine("```bash");
         builder.AppendLine("dotnet test --filter FootContact");
+        builder.AppendLine("dotnet test --filter InPlaceFootContact");
         builder.AppendLine("VRM_WRITE_FOOT_CONTACT=<path-to-foot-contact.md> dotnet test --filter FootContact_WriteReport_WhenRequested");
+        builder.AppendLine("dotnet run --project tools/visual-clip-generator -c Release -- --author-demo-inplace tools/visual-clip-generator/source-clip-demo-inplace.json");
         builder.AppendLine("```");
         builder.AppendLine();
         return builder.ToString();
