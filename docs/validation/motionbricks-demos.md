@@ -173,7 +173,8 @@ at 73.4% (walk-to-walk boundaries 75.2% and 76.5% just under the bar). Pose pupp
 
 The regenerated clips move faster than the foot-contact bars of MATH section 11.8 allow: with the
 contact solve on, planted-foot height error reaches 27 mm on `parkour` (bar 5 mm), leg segment
-direction change 28 degrees (bar 10), added frame-to-frame jump 41.7 degrees on `pose_puppet` (bar 5,
+direction change 17.9 degrees (bar 10; [foot-contact.md](foot-contact.md) `:108`, `:118`), added
+frame-to-frame jump 41.7 degrees on `pose_puppet` (bar 5,
 the raw clip itself jumps that far) and planted-foot drift 10 mm (bar 5). The four bar tests now gate
 the authored walk clip `source-clip-demo.json` only (its numbers still meet them); the generated
 clips stay in the report as information. `docs/validation/foot-contact.md` was regenerated in D-4 for

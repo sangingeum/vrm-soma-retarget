@@ -207,7 +207,9 @@ character pixels) with no border clipping and no missing-material pixels.
   reaches and a different root path.
 - **No naturalness claim.** Timing, style, plausibility and the *look* of the pose are not scored;
   the frames and numbers are a geometry and contact check, not a visual-quality verdict.
-- **No foot IK and no contact solving.** Contact is measured against each rig's rest foot height,
+- **No foot IK and no contact solving in this harness.** The harness applies the plain transfer
+  (no `ContactIkOptions`); the opt-in foot-contact solve is measured in
+  [foot-contact.md](foot-contact.md). Contact is measured against each rig's rest foot height,
   with the uncalibrated tolerances of MATH §11.2; the clip deliberately exposes sliding,
   float at frame 54 and the root-dip penetration listed above.
 - **No cloth, hair or spring-bone simulation in the validation harness.** `Harness.Run` does not

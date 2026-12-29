@@ -13,10 +13,12 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 > script needs onnxruntime and the model download; it is not part of CI). One synthetic 30 fps SOMA
 > clip was retargeted onto three characters (Seed-san, humanis-default, Sakurada_Fumiriya), applied
 > and rendered in Unity 6000.7.0f1 with UniVRM 0.131.4, and measured — joint positions, foot
-> contact, skinned-mesh penetration, pose and 15 frames — in
+> contact, skinned-mesh penetration, pose, frames and the demo renders — in
 > [docs/validation/unity-visual.md](docs/validation/unity-visual.md) (the first measurement at
 > Level 3 of the mathematics document §11.0; tools `tools/visual-clip-generator` and
-> `tools/unity-visual-check`). The design lives in
+> `tools/unity-visual-check`). The validation record as a whole — the demo clips, the four
+> scenarios, penetration diagnostics, the collision profile and the opt-in foot-contact solve — is
+> summarised in [docs/validation/status.md](docs/validation/status.md). The design lives in
 > [docs/DESIGN.md](docs/DESIGN.md); the formulas and constants are in
 > [docs/MATH.md](docs/MATH.md) and the measurements, worked numbers and rest-pose tables in
 > [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md).
@@ -52,7 +54,7 @@ package and is **not** distributed with this repository:
 a clean checkout renders the model's VRM spring-bone skirt (the repo default, `-vcSkirtCloth off`),
 and the cloth option needs a local Obi install (`-vcSkirtCloth obi`, see
 [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed)).
-What it is not: a quality benchmark, a naturalness score or a contact solver — the demo clips are
+What it is not: a quality benchmark or a naturalness score — the demo clips are
 retargeted without the library's opt-in foot-contact solve (the default), so the stance foot holds
 its ground only roughly and slides slightly, and the lighting is deliberately plain. The solve
 itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
@@ -102,7 +104,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
 - **Motion producer readers** — a MotionBricks `pred_global_motions` decoder (366-value frames, the engine's boundary trim, clamped contacts, optional endpoint correction) and a Kimodo NPZ reader (`somaskel77` → SOMA-30 subset by joint name, the T-pose-relative convention). Each turns one producer output into a `SomaClip` and a valid `.vrma` ([docs/validation/producers.md](docs/validation/producers.md)).
 - **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
-- **Foot-contact solve (opt-in)** — a second pass over a transferred clip (`TransferClip.Transfer(clip, target, new ContactIkOptions())`): planted-foot anchors, E32 root-height correction, analytic two-bone leg IK and a 5-frame blend (MATH §11.8; [docs/validation/foot-contact.md](docs/validation/foot-contact.md)).
+- **Foot-contact solve (opt-in)** — a second pass over a transferred clip (`TransferClip.Transfer(clip, target, new ContactIkOptions())`): planted-foot anchors, E32 root-height correction, analytic two-bone leg IK and a 5-frame blend (MATH §11.8; [docs/validation/foot-contact.md](docs/validation/foot-contact.md)). The in-place ground-frame mode (`ContactIkOptions.InPlace`, default `false`) moves the rule and the anchors into the ground frame for treadmill clips whose root stays fixed horizontally.
 - **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
 
@@ -129,7 +131,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, MotionBricks ONNX check, Unity visual check), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 
@@ -158,6 +160,34 @@ The validator fails on any error or warning. The playback check plays every clip
 `@pixiv/three-vrm-animation`'s own VRM Animation importer and fails when the worst joint error
 exceeds 1e-5 m. Both scripts find the files from their own location, so they run from any
 directory.
+
+## Validation coverage
+
+CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
+
+- `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
+  456-test suite.
+- `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
+  every committed `.vrma` file, then three-vrm playback of every `.vrma`.
+
+Local-only (not in CI):
+
+- the Unity 6000.7.0f1 + UniVRM 0.131.4 visual check (`tools/unity-visual-check/`), including the
+  four scenarios and the scenario and demo renders;
+- the Obi 7.2 skirt-cloth option — a paid package, not distributed with this repository (see
+  [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed));
+- the MotionBricks demo generator (`tools/motionbricks-demo/generate.py`) and the ONNX inference
+  check (`docs/validation/motionbricks_check.py`, which needs `onnxruntime` and the model).
+
+Reproducibility: a clean checkout with the .NET 10 SDK reproduces `dotnet test` and both CI jobs
+without Git LFS, without the ONNX model, without Unity and without Obi. Git LFS appears only in the
+external provenance sources quoted for the MotionBricks ONNX model (NVlabs/motionbricks) and the
+Kimodo sample (NVlabs/ProtoMotions), documented in
+[docs/validation/motionbricks.md](docs/validation/motionbricks.md) and
+[docs/validation/producers.md](docs/validation/producers.md). The committed producer slice
+`fixtures/producers/motionbricks-pred-global-motions.npz` lets the decoder tests run without the
+model. The full validation record is in [docs/validation/status.md](docs/validation/status.md);
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the CI commands.
 
 ## Quick start
 

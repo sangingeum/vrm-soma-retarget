@@ -60,7 +60,9 @@ between any two humanoid rigs that can be described in one canonical humanoid mo
    export of the retargeted pose.
 5. The validation metrics of §4.5, wired into the test suite as pass bars.
 
-**Non-goals for v0.1.** Two-bone IK and contact preservation (Phase 3), animation-sequence
+**Non-goals for v0.1.** Two-bone IK and contact preservation (Phase 3; the opt-in two-bone leg IK
+and foot-contact solve landed ahead of Phase 3 — [foot-contact.md](validation/foot-contact.md) —
+hand contact preservation stays out), animation-sequence
 retargeting beyond a single clip (Phase 3), automatic bone mapping for arbitrary rigs (the VRM
 humanoid map is the mapping; a manual override table is Phase 3), Mixamo/BVH/Unity Humanoid
 adapters, a Unity package, and any facial expression or finger animation beyond what the

@@ -37,6 +37,11 @@ Check the committed `.vrma` exports the way CI does (needs Node):
 (cd tools/three-vrm-check && npm ci && node check.mjs)
 ```
 
+CI runs two jobs: `build-and-test` (.NET 10.0.x restore, build and the unit-test suite) and
+`validate-exports` (Node 22: the Khronos glTF Validator and three-vrm playback over every
+committed `.vrma`). Validation that needs Unity, the MotionBricks ONNX model or the local Obi
+cloth package runs locally only — see the Validation coverage section of the [README](README.md#validation-coverage).
+
 Guidelines:
 
 - Read [docs/DESIGN.md](docs/DESIGN.md) and [docs/MATH.md](docs/MATH.md) before changing a public API: DESIGN states the canonical model, the mapping table and the phase plan; MATH is the normative specification (definitions, equations, rules, acceptance bars) and [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md) holds the measured tables, worked numbers and rest-pose tables. Update the document your change touches, with the code.

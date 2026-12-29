@@ -73,8 +73,9 @@ All 28 rows pass the 6 degree segment-direction bar. Worst rows:
 - Lowest sole gap: -248.5 mm on pose_puppet / humanis-default; highest lowest point 614.9 mm on parkour / Sakurada_Fumiriya.
 - Hand position relative to the body: 0.161 arm lengths on moving_chair / Sendagaya_Shino.
 
-The planted-foot, lowest-sole and hand metrics are measured and reported without a pass bar in v0.1
-(the library has no foot contact solver yet); the numbers are the baseline for the contact work.
+The planted-foot, lowest-sole and hand metrics are measured and reported without a pass bar in v0.1;
+they are the IK-off baseline for the opt-in foot-contact solve, and the IK-off vs IK-on rows in
+[foot-contact.md](foot-contact.md) are the post-solve comparison.
 The 6 degree segment-direction bar is enforced on all 28 rows.
 
 ## The 45 degree A-pose case [NUM]
