@@ -1045,6 +1045,7 @@ namespace UnityVisualCheck.Editor
                     meshBuffers[r] = new Mesh();
                 }
 
+                ReadProcessMemory(out report.workingSetStartBytes, out _);
                 Color32[] previous = null;
                 var motionSum = 0.0;
                 var motionCount = 0;
@@ -1364,6 +1365,12 @@ namespace UnityVisualCheck.Editor
                         previous = pixels;
                         renderedFrames++;
                     }
+
+                    ReadProcessMemory(out report.workingSetEndBytes, out report.peakWorkingSetBytes);
+                    report.workingSetRiseBytes = report.workingSetEndBytes - report.workingSetStartBytes;
+                    report.unityAllocatedBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                    report.unityReservedBytes = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong();
+                    report.gcTotalMemoryBytes = System.GC.GetTotalMemory(false);
                 }
                 finally
                 {
@@ -1474,6 +1481,17 @@ namespace UnityVisualCheck.Editor
                     report.faceSkinShadedSharePrevious * 100f,
                     report.faceSkinMeanShadeTuned,
                     report.faceSkinMeanShadePrevious));
+                Console.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}: memory working set start {1} bytes, end {2} bytes, rise {3} bytes, peak {4} bytes, Unity allocated {5} bytes, reserved {6} bytes, managed {7} bytes",
+                    characterName,
+                    report.workingSetStartBytes,
+                    report.workingSetEndBytes,
+                    report.workingSetRiseBytes,
+                    report.peakWorkingSetBytes,
+                    report.unityAllocatedBytes,
+                    report.unityReservedBytes,
+                    report.gcTotalMemoryBytes));
                 Console.WriteLine(string.Format(
                     CultureInfo.InvariantCulture,
                     "{0}: spring bones {1}, {2} springs, {3} joints ({4} skirt joints in {5} springs), {6} colliders in {7} groups; max joint angle from rigid {8:0.00} deg ({9} @ frame {10}), max skirt joint angle {11:0.00} deg ({12} @ frame {13}), max skirt tail displacement {14:0.000} m ({15} @ frame {16}), gravityPower override {17:0.###} on {18} joints (gravityDir {19})",
@@ -1720,6 +1738,15 @@ namespace UnityVisualCheck.Editor
             return margin;
         }
 
+        private static void ReadProcessMemory(out long workingSetBytes, out long peakWorkingSetBytes)
+        {
+            using (var process = System.Diagnostics.Process.GetCurrentProcess())
+            {
+                workingSetBytes = process.WorkingSet64;
+                peakWorkingSetBytes = process.PeakWorkingSet64;
+            }
+        }
+
         private static int ParseInt(Dictionary<string, string> options, string name, int fallback)
         {
             return options.TryGetValue(name, out var value) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
@@ -1767,6 +1794,13 @@ namespace UnityVisualCheck.Editor
         public int meshMaxYFrame;
         public long magentaPixels;
         public float meanFrameDelta;
+        public long workingSetStartBytes;
+        public long workingSetEndBytes;
+        public long workingSetRiseBytes;
+        public long peakWorkingSetBytes;
+        public long unityAllocatedBytes;
+        public long unityReservedBytes;
+        public long gcTotalMemoryBytes;
         public int faceSkinCorners;
         public float faceSkinShadedShareTuned;
         public float faceSkinShadedSharePrevious;

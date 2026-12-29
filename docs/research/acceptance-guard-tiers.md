@@ -9,8 +9,10 @@ with the reports under `artifacts/unity-visual-t1290/sweep/` (local, not committ
 **Status: ratified by the owner on 2026-12-29.** The model applies to acceptance rounds from
 that date. The ratification changes no production configuration, threshold, guard or report:
 the T-001290 decision stands (no candidate passes the model either; the eleven production
-capsules and their values are unchanged). The two prerequisites of section 4.1.6 and the two
-parkour baseline defects of section 4.1.7 are recorded as open items.
+capsules and their values are unchanged). The two prerequisites of section 4.1.6 have since
+been met: the sequence report carries the memory fields (section 2.5), and a solve-time outlier
+is repeated on a quiet host before it counts (section 2.5). The two parkour baseline defects of
+section 4.1.7 remain open items.
 
 The model answers a point raised in a review of the validation approach (2026-12-28): the guard
 is binary - a candidate fails if any metric rises by even one sample on any clip - and while a
@@ -152,12 +154,18 @@ tolerance is recorded (WARN); past it the metric is a major regression and the c
 ### 2.5 Tier 4 - Performance (WARN; the absolute bar is critical)
 
 - **Solve** (`solveMeanMsPerFrame`): above 50 ms/frame is critical; a rise of more than 5 % over
-  the baseline and at most 50 ms -> WARN. A timing outlier is repeated on a quiet host before
-  it counts: two T-001290 runs (moving_chair base 55.4 ms and hand_on_thigh he020 51.1 ms) were
-  taken while a disk scan held the host and read 39.1 and 33.6 ms on repeat.
-- **Memory**: the sequence report has no memory field today. The rule is stated for when it
-  does - the working set must not rise more than 5 % over the baseline - and the instrument is
-  a prerequisite. Nothing in this sweep measures it.
+  the baseline and at most 50 ms -> WARN.
+- **Quiet-host repeat rule.** A solve-time outlier is repeated on a quiet host before it
+  counts: no concurrent disk scan, build or render. Only the repeated value is scored; both
+  numbers are recorded. Precedent (T-001290): moving_chair base read 55.4 ms and hand_on_thigh
+  he020 read 51.1 ms while a disk scan held the host; the quiet-host repeats read 39.1 and
+  33.6 ms, inside the 50 ms bar.
+- **Memory** (`workingSetRiseBytes`, from `workingSetStartBytes` and `workingSetEndBytes`; plus
+  `peakWorkingSetBytes`, `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`):
+  the sequence report carries these per character/clip fields from T-001297 on (reports
+  committed before it predate the field). The rule: the working set must not rise more than
+  5 % over the baseline - a larger rise is a Performance WARN; there is no absolute bar. The
+  T-001290 sweep predates the field, so nothing in that sweep measures it.
 
 ### 2.6 Tier 5 - Minor variation (WARN; past the band a major regression)
 
@@ -213,7 +221,7 @@ than 1 cm where there were none is not a relative argument, it is a new defect, 
 | `bodyMeshSurfaceInsideSamples` | Minor variation | same |
 | `meshSurfaceArmLongestRunFrames` | Minor variation | same |
 | `drapeLapContactFraction`, `drapeFloorContactFraction` | Quality | < 35 % / < 57 % -> FAIL; a fall above the bar -> WARN |
-| memory | Performance | no report field yet; rule stated, instrument first |
+| `workingSetRiseBytes` (`workingSetStartBytes`, `workingSetEndBytes`, `peakWorkingSetBytes`, `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`) | Performance | > 5 % over the baseline -> WARN |
 
 ### 2.9 What the model does not change
 
@@ -381,8 +389,11 @@ sample, 7 um or a drape fraction. The levers and what they would buy are the tab
    owner with the movements named; any FAIL rejects the cell.
 5. Not retroactive: the T-001290 decision stands, and under the tiered model no candidate
    becomes acceptable anyway (section 4.3).
-6. Two prerequisites before the quality / performance tiers are used in anger: add a memory
-   field to the sequence report; repeat a solve-time outlier on a quiet host before it counts.
+6. The two prerequisites before the quality / performance tiers are used in anger are met: the
+   sequence report carries the memory fields (section 2.5; per character/clip
+   `workingSetStartBytes`, `workingSetEndBytes`, `workingSetRiseBytes`, `peakWorkingSetBytes`,
+   `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`), and a solve-time outlier
+   is repeated on a quiet host before it counts (section 2.5).
 7. Record the two parkour baseline defects (crossings 58, arm substep 1.344x) as open items.
 
 ### 4.2 The trade-off
@@ -418,8 +429,9 @@ production capsules stay as they are.
 
 - One sweep (50 candidate cells, 8 clips, one character, one garment, coarse render stride).
   The thresholds are a policy choice, not a measurement; section 3.6 names the levers.
-- Not measurable today: memory (no report field) and visual inspection (a reviewer pass, no
-  number).
+- Memory is instrumented from T-001297 on (per character/clip working-set and allocation
+  fields, section 2.5); the T-001290 sweep predates the field, so its cells carry no memory
+  numbers. Visual inspection (a reviewer pass, no number) remains unmeasured by a guard.
 - Not scored (diagnostics only, some of which move): total proxy count, whole-body > 1 cm /
   > 2 cm / worst depth, prop and floor overlap, `minParticleHeightM`, hand overlap.
 - The two parkour baseline defects are inherited from the baseline; repairing them is its own

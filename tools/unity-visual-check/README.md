@@ -1660,6 +1660,31 @@ The report's `colliderRadiiM` string carries the effective lower-leg radius and 
 `; hand capsule extended X m past its end` when the extension is non-zero; with the defaults it is
 unchanged.
 
+### Memory instrumentation (T-001297)
+
+Each `characters[]` entry in `sequence-report.json` carries the clip's process memory numbers,
+in bytes (`long`), read at the clip boundaries:
+
+- `workingSetStartBytes` — the process working set (`Process.WorkingSet64`) just before the
+  clip's frame loop starts, after the character, clip data and rigs are set up;
+- `workingSetEndBytes` — the process working set after the last frame of the clip, before the
+  mesh-buffer teardown in the `finally` block;
+- `workingSetRiseBytes` — `workingSetEndBytes - workingSetStartBytes`, the rise across the clip
+  that the 5 % rule compares;
+- `peakWorkingSetBytes` — `Process.PeakWorkingSet64` read at clip end (the process peak since
+  process start, not a clip-only peak);
+- `unityAllocatedBytes` — `Profiler.GetTotalAllocatedMemoryLong()` at clip end;
+- `unityReservedBytes` — `Profiler.GetTotalReservedMemoryLong()` at clip end;
+- `gcTotalMemoryBytes` — `GC.GetTotalMemory(false)` at clip end.
+
+`Process.GetCurrentProcess()` is read fresh at each capture (the process object is not cached
+across frames). The report carries the raw numbers only and no memory verdict; the working-set
+rule (the working set must not rise more than 5 % over the baseline) lives in
+[docs/research/acceptance-guard-tiers.md](../../docs/research/acceptance-guard-tiers.md) section
+2.5. The committed `docs/validation/unity-visual/*.sequence-report.json` reports are dated
+measurements from before this change and carry no memory fields; the fields appear in reports
+from this commit on.
+
 ### Shader variants (`-vcShader`)
 
 `-vcShader <variant>` selects the character materials. The default `mtoon` renders a copy of

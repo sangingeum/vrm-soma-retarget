@@ -189,6 +189,16 @@ Kimodo sample (NVlabs/ProtoMotions), documented in
 model. The full validation record is in [docs/validation/status.md](docs/validation/status.md);
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the CI commands.
 
+The Unity sequence report (`sequence-report.json`) records per-character working-set and
+allocation fields from T-001297 on — `workingSetStartBytes`, `workingSetEndBytes`,
+`workingSetRiseBytes`, `peakWorkingSetBytes`, `unityAllocatedBytes`, `unityReservedBytes`,
+`gcTotalMemoryBytes`; reports committed before that change lack them (definitions in
+[tools/unity-visual-check](tools/unity-visual-check/README.md#memory-instrumentation-t-001297)).
+Under the tiered acceptance guard, a solve-time outlier is repeated on a quiet host (no
+concurrent disk scan, build or render) before it counts: only the repeated value is scored and
+both numbers are recorded ([docs/research/acceptance-guard-tiers.md](docs/research/acceptance-guard-tiers.md)
+section 2.5).
+
 ## Quick start
 
 Use the library from another project with a project reference (a NuGet package is planned once
