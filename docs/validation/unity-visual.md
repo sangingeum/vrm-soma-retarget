@@ -1,6 +1,6 @@
 # Unity visual validation
 
-Measured on 2026-12-25 in a headless Unity project (`tools/unity-visual-check`): the same retargeted
+Measured on 2026-12-29 in a headless Unity project (`tools/unity-visual-check`): the same retargeted
 clip is applied to three VRM characters of different proportions and both VRM versions, rendered,
 and measured against the numbers this library predicts. It is the first measurement at **Level 3**
 of [docs/MATH.md](../MATH.md) §11.0 (perceptual animation quality), and it is kept separate from the
@@ -10,19 +10,26 @@ limits of that claim are stated under ["What it shows and does not show"](#what-
 **Reference note (T-001251).** The committed clip data (`tools/unity-visual-check/Assets/VisualCheckData`
 and `VisualCheckDataDemo`) was regenerated when the library's default SOMA rest reference changed
 from SOMA-X v0.2.0 to the producer standard T-pose (MATH §3.4). Rotations are unchanged; root
-translations scale with each character's hip-height ratio (+1.2–1.3%). The measurement below was
-taken with the earlier data and has not been re-run; numbers that read a world height or root
-travel shift by that amount.
+translations scale with each character's hip-height ratio (+1.2–1.3%: the measured
+`expectedRootScale` moved from 0.78551 / 0.92283 / 1.13253 to 0.79558 / 0.93466 / 1.14705 on
+Seed-san / humanis-default / Sakurada_Fumiriya). The measurement below was re-run on 2026-12-29
+with this data ([Re-run of 2026-12-29](#re-run-of-2026-12-29)): the world heights and root travel
+moved by that amount, and the deepest root-dip mesh minima moved with them (−0.01588 → −0.01608 m
+on Seed-san, −0.01859 → −0.01883 m on humanis-default, −0.02250 → −0.02279 m on
+Sakurada_Fumiriya).
 
 **Reference note (T-001255).** The committed Seed-san demo clip data
 (`VisualCheckDataDemo/Seed-san.vrma` and `.expected.json`) was regenerated when the
 missing-`upperChest` rule changed (MATH §6.3 step 3, §10.2): the VRM `chest` now carries the SOMA
 `Chest` delta and SOMA `Spine2` is folded into its local rotation. On the walk demo that changes
 Seed-san's local rotations by up to 3.19° (neck) and joint positions by up to 6.1 mm; the check
-clip data (`VisualCheckData`) and the other two characters are unchanged. The measurement below and
-the walk demo render were taken with the earlier data and have not been re-run; the Seed-san
-frames shift by that amount. The MotionBricks GIFs were re-rendered in D-4 from the regenerated
-clips with the current library and the new cameras (see [MotionBricks demo GIFs](#motionbricks-demo-gifs)).
+clip data (`VisualCheckData`) and the other two characters are unchanged. The measurement below
+was re-run on 2026-12-29 against the unchanged check clip data, so its Seed-san numbers do not
+carry this delta; the walk demo render was regenerated from the current demo data in the
+2026-12-29 walk media refresh (per-clip `--contact-ik` on, see
+[Demo sequence render (README media)](#demo-sequence-render-readme-media)), so the walk frames
+carry it. The MotionBricks GIFs were re-rendered from the regenerated clips with the current
+library and the new cameras (see [MotionBricks demo GIFs](#motionbricks-demo-gifs)).
 
 ## What was run
 
@@ -48,7 +55,43 @@ xvfb-run -a -s "-screen 0 1280x720x24" \
   -logFile Logs/visual-check.log
 ```
 
-Run of 2026-12-25: exit 0, `VISUAL-CHECK OK: 3 characters`, `failures: []` in the report.
+Run of 2026-12-29 (re-run; first run 2026-12-25): exit 0, `VISUAL-CHECK OK: 3 characters`,
+`failures: []` in the report.
+
+## Re-run of 2026-12-29
+
+The measurement was re-run on 2026-12-29 against the current committed clip data; the numbers
+throughout this document are from this run.
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-29 |
+| Engine | Unity 6000.7.0f1 (Unity 6.7 LTS) Linux editor, `OpenGLCore` on `llvmpipe (LLVM 20.1.2, 256 bits)` under `xvfb-run` |
+| Data | `tools/unity-visual-check/Assets/VisualCheckData` at commit `266b31d`; the check clip data and `source-clip.json` were last regenerated in commit `719c768` (T-001251) |
+| Command | the `Harness.Run` command under ["What was run"](#what-was-run) (editor binary of Unity 6000.7.0f1) |
+| Result | exit 0, `VISUAL-CHECK OK: 3 characters`, `failures: []`; `report.json` rewritten and committed with this change; the 15 capture PNGs rewritten on disk and left untracked (removed from the repository in T-001246) |
+| Tests | `dotnet test -v q` (SDK 10.0.405): 462 passed, 0 failed, 0 skipped |
+
+What moved relative to the 2026-12-25 run:
+
+- The rest-reference change (T-001251) raised each character's root scale by 1.28% (0.78551 →
+  0.79558 on Seed-san, 0.92283 → 0.93466 on humanis-default, 1.13253 → 1.14705 on
+  Sakurada_Fumiriya), so the root-dip minima deepened by the same factor: foot-contact minimum
+  gap −0.01571 → −0.01591 m (Seed-san), −0.01846 → −0.01869 m (humanis-default), −0.02265 →
+  −0.02294 m (Sakurada_Fumiriya); skinned-mesh minimum −0.01588 → −0.01608 m (Seed-san),
+  −0.01859 → −0.01883 m (humanis-default), −0.02250 → −0.02279 m (Sakurada_Fumiriya).
+- The humanis-default mesh minimum moved from frame 56 to frame 60, and its foot min gap frame
+  moved to 60 for all four contact joints (from frames 52–57).
+- Joint positions stay sub-micrometre on Seed-san and Sakurada_Fumiriya and 2.6e-6 m on
+  humanis-default; the worst joint/frame moved to leftMiddleDistal @ 6 on Seed-san (was @ 23) and
+  leftLittleDistal @ 13 on Sakurada_Fumiriya (was leftRingDistal @ 6). The pose delta stays far
+  inside the 0.5° bar (worst 3.4e-5°).
+- Capture character-pixel counts moved with the new rest data (29 281 … 45 456 → 27 392 … 41 330);
+  all 15 captures still pass the silhouette, border and magenta checks.
+- The T-001255 `upperChest` change touched `VisualCheckDataDemo/Seed-san` only, and the walk demo
+  data refresh in `266b31d` (`--contact-ik` on, per-clip default) also touches
+  `VisualCheckDataDemo` only; this harness reads `Assets/VisualCheckData` (`-vcData` defaults to
+  it), so the measurement above is unaffected by either.
 
 ## How the clip is applied and compared
 
@@ -75,13 +118,14 @@ position of the library's forward kinematics, and the applied pose delta against
 
 | Character | joints found | joint position diff max (m) | mean (m) | worst joint @ frame | pose delta max (°) | mean (°) |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
-| Seed-san | 51 / 51 | 4.9e-7 | 1.5e-7 | leftMiddleDistal @ 23 | ≤ 1e-4 | ≤ 1e-4 |
-| humanis-default | 54 / 54 | 2.6e-6 | 2.0e-7 | leftToes @ 44 | ≤ 1e-4 | ≤ 1e-4 |
-| Sakurada_Fumiriya | 54 / 54 | 3.1e-7 | 5.2e-8 | leftRingDistal @ 6 | ≤ 1e-4 | ≤ 1e-4 |
+| Seed-san | 51 / 51 | 5.3e-7 | 1.3e-7 | leftMiddleDistal @ 6 | 3.3e-5 | 1.0e-5 |
+| humanis-default | 54 / 54 | 2.6e-6 | 2.0e-7 | leftToes @ 44 | 3.4e-5 | 1.2e-5 |
+| Sakurada_Fumiriya | 54 / 54 | 2.9e-7 | 5.2e-8 | leftLittleDistal @ 13 | 9.8e-6 | 1.8e-7 |
 
-(`≤ 1e-4 °` is the printed resolution of the report, `0.0000`; the angle is computed with an
-`atan2` form so that it does not sit on the `acos` floor.) The loop Unity ↔ this library's math
-closes to sub-micrometre joint positions on all three rigs.
+(The pose-delta columns are the report's worst and mean angles; the pose bar is 0.5° and all three
+rigs are at most 3.4e-5°, which the harness's console line prints as `0.0000`. The angle is
+computed with an `atan2` form so that it does not sit on the `acos` floor.) The loop Unity ↔ this
+library's math closes to sub-micrometre joint positions on all three rigs.
 
 How the loaded rigs relate to the expected data at rest:
 
@@ -101,12 +145,12 @@ advances (frames 48–60). State uses the tolerances of [docs/MATH.md](../MATH.m
 
 | Character | joint | planted frames | max abs gap on planted frames (m) | min gap (m) @ frame | max gap (m) @ frame |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Seed-san | leftFoot / leftToes | 36 | 0.00000 | −0.01571 @ 56 | +0.29093 @ 44 |
-| Seed-san | rightFoot / rightToes | 48 | 0.00000 | −0.01571 @ 52 | +0.16849 @ 56 |
-| humanis-default | leftFoot / leftToes | 36 | 0.00000 | −0.01846 @ 56 / 57 | +0.29444 @ 44 |
-| humanis-default | rightFoot / rightToes | 48 | 0.00000 | −0.01846 @ 52 | +0.16694 @ 56 |
-| Sakurada_Fumiriya | leftFoot / leftToes | 36 | 0.00000 | −0.02265 @ 56 | +0.40693 @ 44 |
-| Sakurada_Fumiriya | rightFoot / rightToes | 48 | 0.00000 | −0.02265 @ 52 | +0.21982 @ 56 |
+| Seed-san | leftFoot / leftToes | 36 | 0.00000 | −0.01591 @ 56 | +0.29093 @ 44 |
+| Seed-san | rightFoot / rightToes | 48 | 0.00000 | −0.01591 @ 52 | +0.16829 @ 56 |
+| humanis-default | leftFoot / leftToes | 36 | 0.00000 | −0.01869 @ 60 | +0.29444 @ 44 |
+| humanis-default | rightFoot / rightToes | 48 | 0.00000 | −0.01869 @ 60 | +0.16670 @ 56 |
+| Sakurada_Fumiriya | leftFoot / leftToes | 36 | 0.00000 | −0.02294 @ 56 | +0.40693 @ 44 |
+| Sakurada_Fumiriya | rightFoot / rightToes | 48 | 0.00000 | −0.02294 @ 52 | +0.21953 @ 56 |
 
 State counts per phase (all three characters identical in structure):
 
@@ -125,9 +169,9 @@ to world space, every frame) against the ground plane y = 0.
 
 | Character | renderers / vertices | rest mesh min y (m) | mesh min y (m) @ frame | frames with a vertex < 0 | frames with a vertex < −1 mm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Seed-san | 5 / 34059 | −0.00017 | −0.01588 @ 52 | 60 | 11 |
-| humanis-default | 3 / 18401 | −0.00013 | −0.01859 @ 56 | 60 | 11 |
-| Sakurada_Fumiriya | 3 / 29352 | +0.00015 | −0.02250 @ 56 | 11 | 11 |
+| Seed-san | 5 / 34059 | −0.00017 | −0.01608 @ 52 | 60 | 11 |
+| humanis-default | 3 / 18401 | −0.00013 | −0.01883 @ 60 | 60 | 11 |
+| Sakurada_Fumiriya | 3 / 29352 | +0.00015 | −0.02279 @ 56 | 11 | 11 |
 
 Mesh minimum per phase — minimum and maximum over the frames of the phase:
 
@@ -137,13 +181,15 @@ Mesh minimum per phase — minimum and maximum over the frames of the phase:
 | arm_raise (6–23) | −0.00017 | −0.00013 | +0.00015 |
 | head_nod (24–35) | −0.00017 | −0.00013 | +0.00015 |
 | knee_lift (36–47) | −0.00017 | −0.00013 | +0.00015 |
-| root_step (48–60) | −0.01588 @ 52 … +0.03542 @ 54 | −0.01859 @ 56 … +0.03167 @ 54 | −0.02250 @ 56 … +0.04183 @ 54 |
+| root_step (48–60) | −0.01608 @ 52 … +0.03522 @ 54 | −0.01883 @ 60 … +0.03143 @ 54 | −0.02279 @ 56 … +0.04154 @ 54 |
 
 The rest values reproduce the accessor-based mesh minima of [docs/MATH.md](../MATH.md) §11.1
 (−0.000170, −0.000135, +0.000150 m) to 0.1 mm. In the first four phases no vertex is more than
 0.17 mm below zero (the rest sole itself); the 11 frames below −1 mm are exactly the root-advance
 frames, where the clip's deliberate −0.02 m root dip pushes the planted foot through the plane by
-`0.02 × root scale` (0.0157 / 0.0185 / 0.0227 m — the measured minima above).
+`0.02 × root scale` (0.0159 / 0.0187 / 0.0229 m — the measured foot-gap minima above; the mesh
+minima are 0.00017 / 0.00013 m deeper on Seed-san and humanis-default and 0.00015 m shallower on
+Sakurada_Fumiriya, the rest sole offset).
 
 **Contact and penetration misses this clip exposes** (all properties of the synthetic clip, which has
 no foot IK — stated so the numbers are not read as a solver result):
@@ -151,7 +197,7 @@ no foot IK — stated so the numbers are not read as a solver result):
 - feet slide during the root advances (state MOVING/ELEVATED; the clip translates the root
   rigidly and never re-plants a foot);
 - between the two leg lifts (frame 54) **both** feet are off the ground — the mesh minimum rises
-  to +3.2 … +4.2 cm, i.e. the character floats mid-stride;
+  to +3.1 … +4.2 cm, i.e. the character floats mid-stride;
 - the root dip pushes the planted foot 1.6–2.3 cm below y = 0 for 11 frames;
 - `Seed-san` and `humanis-default` already rest 0.17 mm and 0.13 mm below zero (a rest-pose
   property of those fixtures, not a pose miss).
@@ -161,28 +207,28 @@ no foot IK — stated so the numbers are not read as a solver result):
 Each capture frame was rendered into the same 1280 × 720 image space: the five per character
 show the poses at rest (frame 3), arm raise (15), head nod (30), knee lift (46) and root step (56).
 Character pixels are counted against a character-free reference render of the same camera; "magenta"
-counts missing-material pixels. **The 15 PNG files these measurements were taken from were removed
-and replaced by the MotionBricks demo GIFs in this folder** (see
-[MotionBricks demo GIFs](#motionbricks-demo-gifs)); the measurements in the table and in
-[`report.json`](unity-visual/report.json) are unchanged.
+counts missing-material pixels. The harness writes the 15 capture PNGs into this folder on every
+run and they stay untracked — the earlier stills were removed when the MotionBricks demo GIFs
+replaced them (see [MotionBricks demo GIFs](#motionbricks-demo-gifs)); the table below and
+[`report.json`](unity-visual/report.json) are the committed record.
 
 | Character | capture | frame | character pixels | share | bbox x / y (px) | border | magenta | pose vs rest (°) |
 | --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: |
-| Seed-san | rest | 3 | 43 760 | 4.75 % | 396–937 / 103–556 | no | 0 | 0 |
-| Seed-san | arm raise | 15 | 43 754 | 4.75 % | 396–937 / 103–627 | no | 0 | 70 |
-| Seed-san | head nod | 30 | 43 576 | 4.73 % | 396–937 / 103–545 | no | 0 | 42 |
-| Seed-san | knee lift | 46 | 43 032 | 4.67 % | 396–937 / 103–556 | no | 0 | 70 |
-| Seed-san | root step | 56 | 45 456 | 4.93 % | 412–971 / 87–554 | no | 0 | 45 |
-| humanis-default | rest | 3 | 39 859 | 4.33 % | 422–788 / 110–587 | no | 0 | 0 |
-| humanis-default | arm raise | 15 | 40 140 | 4.36 % | 422–704 / 110–629 | no | 0 | 70 |
-| humanis-default | head nod | 30 | 39 762 | 4.31 % | 422–788 / 110–579 | no | 0 | 42 |
-| humanis-default | knee lift | 46 | 38 715 | 4.20 % | 422–788 / 110–587 | no | 0 | 70 |
-| humanis-default | root step | 56 | 41 386 | 4.49 % | 443–826 / 89–586 | no | 0 | 45 |
-| Sakurada_Fumiriya | rest | 3 | 30 588 | 3.32 % | 425–779 / 110–577 | no | 0 | 0 |
-| Sakurada_Fumiriya | arm raise | 15 | 31 050 | 3.37 % | 425–700 / 110–628 | no | 0 | 70 |
-| Sakurada_Fumiriya | head nod | 30 | 30 459 | 3.31 % | 425–779 / 110–569 | no | 0 | 42 |
-| Sakurada_Fumiriya | knee lift | 46 | 29 927 | 3.25 % | 425–779 / 110–577 | no | 0 | 70 |
-| Sakurada_Fumiriya | root step | 56 | 29 281 | 3.18 % | 448–819 / 88–575 | no | 0 | 45 |
+| Seed-san | rest | 3 | 39 073 | 4.24 % | 396–936 / 103–556 | no | 0 | 0 |
+| Seed-san | arm raise | 15 | 39 221 | 4.26 % | 396–936 / 103–627 | no | 0 | 70 |
+| Seed-san | head nod | 30 | 38 139 | 4.14 % | 396–936 / 103–545 | no | 0 | 42 |
+| Seed-san | knee lift | 46 | 38 250 | 4.15 % | 396–936 / 103–556 | no | 0 | 70 |
+| Seed-san | root step | 56 | 40 803 | 4.43 % | 412–971 / 87–553 | no | 0 | 45 |
+| humanis-default | rest | 3 | 39 764 | 4.31 % | 422–787 / 111–587 | no | 0 | 0 |
+| humanis-default | arm raise | 15 | 40 043 | 4.34 % | 422–703 / 111–629 | no | 0 | 70 |
+| humanis-default | head nod | 30 | 39 662 | 4.30 % | 422–787 / 111–578 | no | 0 | 42 |
+| humanis-default | knee lift | 46 | 38 616 | 4.19 % | 422–787 / 111–587 | no | 0 | 70 |
+| humanis-default | root step | 56 | 41 330 | 4.48 % | 444–826 / 89–586 | no | 0 | 45 |
+| Sakurada_Fumiriya | rest | 3 | 28 413 | 3.08 % | 425–779 / 110–577 | no | 0 | 0 |
+| Sakurada_Fumiriya | arm raise | 15 | 28 890 | 3.13 % | 425–700 / 110–627 | no | 0 | 70 |
+| Sakurada_Fumiriya | head nod | 30 | 28 276 | 3.07 % | 425–779 / 110–569 | no | 0 | 42 |
+| Sakurada_Fumiriya | knee lift | 46 | 27 392 | 2.97 % | 425–779 / 110–577 | no | 0 | 70 |
+| Sakurada_Fumiriya | root step | 56 | 27 505 | 2.98 % | 448–819 / 89–575 | no | 0 | 45 |
 
 ("pose vs rest" is the largest angle of any joint's pose delta from the loaded rest pose in that
 frame: 70° on the upper/lower arm and hand chain, 42° on the head, 70° on the upper leg, 45° on the
@@ -192,12 +238,12 @@ the rest pose.)
 ## What it shows and does not show
 
 **Shows.** On three rigs of 1.58–1.92 m spanning both VRM versions, in Unity 6000.7.0f1 with UniVRM
-0.131.4, the clip this library retargets lands the humanoid bones within 4.9e-7 … 2.6e-6 m of the
+0.131.4, the clip this library retargets lands the humanoid bones within 2.9e-7 … 2.6e-6 m of the
 library's own forward kinematics on every frame, and the applied pose delta equals the exported one
-to the report's 1e-4° printing resolution. The loaded rigs' rest poses match the canonical rest
+to at most 3.4e-5° (bar 0.5°). The loaded rigs' rest poses match the canonical rest
 to ≤ 3.8e-7 m; the skinned-mesh rest minimum matches MATH-EVIDENCE §11.1's accessor numbers to 0.1 mm. The
-planted feet hold their rest height to the printed 1e-5 m, the mesh dips below zero only in the
-frames the clip's root dip asks for, and all 15 captures carry the character (29 281 … 45 456
+planted feet hold their rest height to the printed 1e-5 m, the mesh drops below −1 mm only in the
+frames the clip's root dip asks for, and all 15 captures carry the character (27 392 … 41 330
 character pixels) with no border clipping and no missing-material pixels.
 
 **Does not show.**
