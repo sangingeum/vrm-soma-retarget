@@ -796,7 +796,8 @@ public class FootContactTests
         builder.AppendLine("the two scenario clips (`scenario-clips/sit_on_floor.json`, `scenario-clips/stand_up.json`) and");
         builder.AppendLine("the repaired parkour clip (`demo-clips/parkour-repaired.json`) on the three demo characters. The");
         builder.AppendLine("in-place fixture (`source-clip-demo-inplace.json`) is measured on the three demo characters by");
-        builder.AppendLine("`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs`.");
+        builder.AppendLine("`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs`; the floor-clamp pass is measured on");
+        builder.AppendLine("`pose_puppet` by `tests/VrmSomaRetarget.Tests/FloorClampTests.cs`.");
         builder.AppendLine("Each clip frame is sampled on the SOMA 30-joint skeleton and transferred to the fixture with");
         builder.AppendLine("`TransferClip.Transfer`; the solve is the opt-in second pass of");
         builder.AppendLine("`TransferClip.Transfer(clip, target, new ContactIkOptions())`");
@@ -1135,6 +1136,7 @@ public class FootContactTests
         builder.AppendLine("The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes");
         builder.AppendLine("the original code path.");
         builder.AppendLine();
+        FloorClampTests.AppendReportSection(builder);
         builder.AppendLine("### Method [SPEC]");
         builder.AppendLine();
         builder.AppendLine("- **Contacts** — the producer's per-frame label where the clip carries one (or the covering phase's");
@@ -1157,6 +1159,11 @@ public class FootContactTests
         builder.AppendLine("- **Blend** — a linear weight ramp over 5 frames before and after each interval (ramps summed and capped");
         builder.AppendLine("  at 1, planted frames pinned at 1); the world rotations of the upper leg, lower leg and foot are slerped");
         builder.AppendLine("  between the FK pose and the solved pose with that weight.");
+        builder.AppendLine("- **Floor clamp** — when `ContactIkOptions.FloorClamp` is true, after the planted-foot loop and");
+        builder.AppendLine("  before the pose is stored, each foot whose ankle or toe is below its rest height is lifted by");
+        builder.AppendLine("  `lift = max(0, rest_foot_y - foot_y, rest_toe_y - toe_y)` and the leg is solved at full weight with the");
+        builder.AppendLine("  foot world orientation kept; the forward kinematics runs again before the second foot. The pass is");
+        builder.AppendLine("  independent of the planted classification and runs with `Enable = false` when only the clamp is wanted.");
         builder.AppendLine("- **Scope** — legs only: the two-bone chains `UpperLeg -> LowerLeg -> Foot` on each side. Arms, spine,");
         builder.AppendLine("  head, fingers and toes keep the FK local rotations; the root is translated only vertically.");
         builder.AppendLine();
@@ -1164,6 +1171,7 @@ public class FootContactTests
         builder.AppendLine();
         builder.AppendLine("```bash");
         builder.AppendLine("dotnet test --filter FootContact");
+        builder.AppendLine("dotnet test --filter FloorClamp");
         builder.AppendLine("dotnet test --filter InPlaceFootContact");
         builder.AppendLine("VRM_WRITE_FOOT_CONTACT=<path-to-foot-contact.md> dotnet test --filter FootContact_WriteReport_WhenRequested");
         builder.AppendLine("dotnet run --project tools/visual-clip-generator -c Release -- --author-demo-inplace tools/visual-clip-generator/source-clip-demo-inplace.json");

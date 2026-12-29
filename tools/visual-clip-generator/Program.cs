@@ -63,9 +63,17 @@ public static class Program
         Console.WriteLine($"output directory: {outDir}");
         if (contactIk is not null)
         {
-            Console.WriteLine(contactIk.InPlace
-                ? "foot-contact IK: on, in place (ground frame, derived ground velocity)"
-                : "foot-contact IK: on (default ContactIkOptions)");
+            if (contactIk.Enable)
+            {
+                Console.WriteLine(contactIk.InPlace
+                    ? "foot-contact IK: on, in place (ground frame, derived ground velocity)"
+                    : "foot-contact IK: on (default ContactIkOptions)");
+            }
+
+            if (contactIk.FloorClamp)
+            {
+                Console.WriteLine("floor clamp: on");
+            }
         }
 
         var failures = 0;
@@ -154,27 +162,47 @@ public static class Program
 
     /// <summary>
     /// The foot-contact options the generator passes to <see cref="TransferClip.Transfer"/>: null when
-    /// neither switch is present (the IK-off path); <c>--contact-ik</c> gives the default options;
+    /// no switch is present (the IK-off path); <c>--contact-ik</c> gives the default options;
     /// <c>--contact-ik-inplace</c> gives the default options with <c>InPlace = true</c> (the
-    /// ground-frame solve for an in-place clip; the ground velocity is derived from the clip).
+    /// ground-frame solve for an in-place clip; the ground velocity is derived from the clip);
+    /// <c>--floor-clamp</c> turns on the floor-clamp pass, alone (<c>Enable = false</c>) or together
+    /// with either contact switch.
     /// </summary>
     public static ContactIkOptions? ContactIkOptionsFrom(string[] args)
     {
+        var floorClamp = FloorClampRequested(args);
         if (InPlaceContactIkRequested(args))
         {
-            return new ContactIkOptions { InPlace = true };
+            return new ContactIkOptions { InPlace = true, FloorClamp = floorClamp };
         }
 
-        return Array.IndexOf(args, "--contact-ik") >= 0 ? new ContactIkOptions() : null;
+        if (Array.IndexOf(args, "--contact-ik") >= 0)
+        {
+            return new ContactIkOptions { FloorClamp = floorClamp };
+        }
+
+        return floorClamp ? new ContactIkOptions { Enable = false, FloorClamp = true } : null;
     }
 
     /// <summary>
-    /// Whether a foot-contact switch (<c>--contact-ik</c> or <c>--contact-ik-inplace</c>) was
-    /// passed: the default (absent) leaves the retargeted poses on the IK-off transfer path.
+    /// Whether a foot-contact switch (<c>--contact-ik</c>, <c>--contact-ik-inplace</c> or
+    /// <c>--floor-clamp</c>) was passed: the default (absent) leaves the retargeted poses on the
+    /// IK-off transfer path.
     /// </summary>
     public static bool ContactIkRequested(string[] args)
     {
-        return Array.IndexOf(args, "--contact-ik") >= 0 || Array.IndexOf(args, "--contact-ik-inplace") >= 0;
+        return Array.IndexOf(args, "--contact-ik") >= 0
+            || Array.IndexOf(args, "--contact-ik-inplace") >= 0
+            || FloorClampRequested(args);
+    }
+
+    /// <summary>
+    /// Whether the opt-in <c>--floor-clamp</c> switch was passed: the floor-clamp pass, usable
+    /// alone or with <c>--contact-ik</c> / <c>--contact-ik-inplace</c>.
+    /// </summary>
+    public static bool FloorClampRequested(string[] args)
+    {
+        return Array.IndexOf(args, "--floor-clamp") >= 0;
     }
 
     /// <summary>

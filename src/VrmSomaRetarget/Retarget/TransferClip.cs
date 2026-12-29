@@ -76,16 +76,18 @@ public static class TransferClip
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> and, when
-    /// <paramref name="contactIk"/> is given with <see cref="ContactIkOptions.Enable"/> set, applies the
-    /// opt-in foot-contact solve of <see cref="FootContactSolver"/> to the transferred poses before the
-    /// sign continuity pass. Without options (or with <c>Enable = false</c>) the poses are unchanged.
+    /// <paramref name="contactIk"/> is given with <see cref="ContactIkOptions.Enable"/> or
+    /// <see cref="ContactIkOptions.FloorClamp"/> set, applies the opt-in foot-contact solve of
+    /// <see cref="FootContactSolver"/> to the transferred poses before the sign continuity pass.
+    /// Without options (or with <c>Enable = false</c> and <c>FloorClamp = false</c>) the poses are
+    /// unchanged.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
 
-        var contactIkEnabled = contactIk is { Enable: true };
+        var contactIkEnabled = contactIk is not null && (contactIk.Enable || contactIk.FloorClamp);
         if (contactIk is not null)
         {
             contactIk.Validate();

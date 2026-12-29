@@ -44,6 +44,14 @@ namespace VrmSomaRetarget.Retarget;
 /// ankle gap plus toe offset instead of holding the planted interval's height, so a blend-out
 /// does not pull a nearly straight leg toward a held low ankle while the source heel lifts.
 /// </para>
+/// <para>
+/// Floor-clamp pass (<see cref="ContactIkOptions.FloorClamp"/>, default off): after the planted-foot
+/// loop and just before the pose is built, each foot is evaluated by forward kinematics and, when
+/// its ankle or toe joint lies below its rest height, lifted by that deficit and solved by the same
+/// two-bone IK at full weight with the foot world orientation kept. The pass does not depend on the
+/// planted classification or on <see cref="ContactIkOptions.Enable"/>, so it can run alone or after
+/// the planted solve.
+/// </para>
 /// </remarks>
 public static class FootContactSolver
 {
@@ -246,7 +254,7 @@ public static class FootContactSolver
         }
 
         var frameCount = clip.FrameCount;
-        if (!options.Enable || frameCount == 0)
+        if ((!options.Enable && !options.FloorClamp) || frameCount == 0)
         {
             var unchanged = new Pose[targetPoses.Count];
             for (var frame = 0; frame < targetPoses.Count; frame++)
@@ -266,10 +274,12 @@ public static class FootContactSolver
             targetWorld[frame] = target.ForwardKinematics(targetPoses[frame], out targetPositions[frame]);
         }
 
-        var groundVelocity = options.InPlace
+        var groundVelocity = options.Enable && options.InPlace
             ? ResolveGroundVelocityCore(source, sourcePositions, clip.Fps, options)
             : Vector3.Zero;
-        var planted = ResolvePlantedContactsCore(clip, source, sourcePositions, options, groundVelocity);
+        var planted = options.Enable
+            ? ResolvePlantedContactsCore(clip, source, sourcePositions, options, groundVelocity)
+            : EmptyPlantedContacts(frameCount);
         var anchorGroundVelocity = ScaleGroundVelocity(groundVelocity, source, target);
 
         // The E32 root-height correction: the min-gap shift of the planted target contacts' height
@@ -398,11 +408,63 @@ public static class FootContactSolver
                     options.MinKneeBendDegrees);
             }
 
+            if (options.FloorClamp)
+            {
+                // Independent of the planted classification: lift each foot whose ankle or toes are
+                // below its rest height back onto the rest-height plane. The forward kinematics is
+                // re-run per foot so the second foot is clamped against the pose the first produced.
+                foreach (var foot in Feet)
+                {
+                    var footIndex = target.IndexOf(foot);
+                    var toeIndex = target.IndexOf(ToeOf(foot));
+                    var upperIndex = target.IndexOf(UpperLegOf(foot));
+                    var lowerIndex = target.IndexOf(LowerLegOf(foot));
+                    if (footIndex < 0 || upperIndex < 0 || lowerIndex < 0)
+                    {
+                        continue;
+                    }
+
+                    var clampWorld = target.ForwardKinematics(new Pose(local, root), out var clampPositions);
+                    var lift = MathF.Max(0f, target.RestPosition(footIndex).Y - clampPositions[footIndex].Y);
+                    if (toeIndex >= 0)
+                    {
+                        lift = MathF.Max(lift, target.RestPosition(toeIndex).Y - clampPositions[toeIndex].Y);
+                    }
+
+                    if (lift > 0f)
+                    {
+                        SolveLeg(
+                            target,
+                            local,
+                            clampWorld,
+                            clampPositions,
+                            upperIndex,
+                            lowerIndex,
+                            footIndex,
+                            clampPositions[footIndex] + new Vector3(0f, lift, 0f),
+                            clampWorld[footIndex],
+                            1f,
+                            options.MinKneeBendDegrees);
+                    }
+                }
+            }
+
             var result = new Pose(local, root);
             solved.Add(result.WithJointPositions(target.JointPositions(result)));
         }
 
         return solved;
+    }
+
+    private static IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> EmptyPlantedContacts(int frameCount)
+    {
+        var result = new IReadOnlyCollection<HumanoidJoint>[frameCount];
+        for (var frame = 0; frame < frameCount; frame++)
+        {
+            result[frame] = Array.Empty<HumanoidJoint>();
+        }
+
+        return result;
     }
 
     /// <summary>

@@ -19,8 +19,22 @@ namespace VrmSomaRetarget.Retarget;
 /// </remarks>
 public sealed class ContactIkOptions
 {
-    /// <summary>Master switch; <c>false</c> leaves the poses unchanged.</summary>
+    /// <summary>
+    /// Master switch of the planted-contact solve; <c>false</c> leaves the poses on the IK-off
+    /// transfer path unless <see cref="FloorClamp"/> is also <c>true</c>.
+    /// </summary>
     public bool Enable { get; init; } = true;
+
+    /// <summary>
+    /// The floor-clamp pass: after the planted-foot solve, each foot whose ankle or toes lie below
+    /// their rest height is lifted so both reach the rest height (the leg is solved at full weight
+    /// with the foot world orientation kept). The pass is independent of the planted-contact
+    /// classification, so it also lifts feet that are below the floor while swinging or while the
+    /// source motion itself is below the floor; it can be combined with the planted solve or used
+    /// alone (<c>Enable = false, FloorClamp = true</c>). Default <c>false</c>: the poses are
+    /// unchanged.
+    /// </summary>
+    public bool FloorClamp { get; init; }
 
     /// <summary>
     /// Per-foot IK weights for <see cref="HumanoidJoint.LeftFoot"/> and
@@ -82,7 +96,7 @@ public sealed class ContactIkOptions
     /// </summary>
     public Vector3? GroundVelocity { get; init; }
 
-    /// <summary>The default options (all features on, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis).</summary>
+    /// <summary>The default options (planted solve on, floor clamp off, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis).</summary>
     public static ContactIkOptions Default { get; } = new();
 
     /// <summary>The IK weight of one foot; 1 when no entry is given, 0 when the entry is 0.</summary>

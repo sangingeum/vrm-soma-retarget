@@ -6,7 +6,8 @@ Measured by `tests/VrmSomaRetarget.Tests/FootContactTests.cs` from the four comm
 the two scenario clips (`scenario-clips/sit_on_floor.json`, `scenario-clips/stand_up.json`) and
 the repaired parkour clip (`demo-clips/parkour-repaired.json`) on the three demo characters. The
 in-place fixture (`source-clip-demo-inplace.json`) is measured on the three demo characters by
-`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs`.
+`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs`; the floor-clamp pass is measured on
+`pose_puppet` by `tests/VrmSomaRetarget.Tests/FloorClampTests.cs`.
 Each clip frame is sampled on the SOMA 30-joint skeleton and transferred to the fixture with
 `TransferClip.Transfer`; the solve is the opt-in second pass of
 `TransferClip.Transfer(clip, target, new ContactIkOptions())`
@@ -409,6 +410,65 @@ and the root-motion clips keep `--contact-ik` or IK off as recorded above.
 The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes
 the original code path.
 
+## Floor-clamp pass [NUM]
+
+`ContactIkOptions.FloorClamp` (default `false`) adds a pass after the planted-foot IK and before
+the pose is stored (`docs/MATH.md` section 11.8): each foot whose ankle or toes lie below its rest
+height is lifted so both reach the rest height, with the leg solved at full weight and the foot
+world orientation kept. The pass is independent of the planted-contact classification and of
+`Enable`: `Enable = false, FloorClamp = true` runs the clamp alone, while `FloorClamp = true` with the
+default options runs it after the planted solve (`tools/visual-clip-generator --floor-clamp`, alone
+or with `--contact-ik` / `--contact-ik-inplace`); `TransferClipResult.ContactIkApplied` is true when
+either pass ran. The no-switch generator output stays byte-identical and the library default keeps
+the pass off.
+
+Measured on `pose_puppet` on the three demo characters with the planted solve on
+(`new ContactIkOptions()`, the `on` column) and with the clamp added (`new ContactIkOptions { FloorClamp = true }`,
+the `on + clamp` column). Regions: stand-up = frames 173–228 (the last generation, sit floor to
+one-leg stand); sit-floor = frames 0–57 (the first generation, stand to sit on the floor, peak at
+frames 49–51 — the 33–46 cm measurement quoted as the lying region); lying = frames 80–153 (the
+74 lying frames of the clip). Depth is the largest `rest_y - y` over the four contact joints and
+the frames of the region, positive = below the rest-height plane.
+
+| character | stand-up depth on (cm) | stand-up depth on + clamp (cm) | sit-floor depth on (cm) | sit-floor depth on + clamp (cm) | lying depth on (cm) | lying depth on + clamp (cm) | worst stand-up joint @ frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| humanis-default | 31.07 | 0.0000 | 43.68 | 0.0001 | 6.33 | 0.0319 | LeftFoot @ frame 179 |
+| Seed-san | 20.36 | 0.0000 | 33.21 | 0.0010 | 1.33 | 0.0112 | LeftFoot @ frame 179 |
+| Sakurada_Fumiriya | 30.07 | 0.0020 | 46.32 | 0.0000 | 3.89 | 0.0118 | LeftFoot @ frame 179 |
+
+| character | stand-up leg segment jump on (deg) | stand-up leg segment jump on + clamp (deg) | stand-up leg local jump on (deg) | stand-up leg local jump on + clamp (deg) | all-frame max joint depth on + clamp (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| humanis-default | 10.642 | 9.897 | 11.771 | 15.673 | 0.32 |
+| Seed-san | 10.736 | 10.646 | 11.771 | 15.427 | 0.11 |
+| Sakurada_Fumiriya | 10.654 | 11.063 | 11.771 | 15.587 | 0.12 |
+
+**Four-bar regression check.** Rows where the solve on passes all four bars keep passing with the
+clamp added (the same planted set, labels and metrics as `FootContactTests`; the in-place fixture
+uses `InPlace = true` and its derived ground velocity):
+
+| clip | character | drift on / on + clamp (mm) | height on / on + clamp (mm) | leg segment change on / on + clamp (deg) | added jump on / on + clamp (deg) | four bars on + clamp |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| soma_walk_demo | humanis-default | 0.00 / 0.00 | 0.53 / 0.53 | 2.174 / 2.652 | 3.455 / 4.115 | pass |
+| soma_walk_demo | Seed-san | 0.00 / 0.00 | 0.50 / 0.50 | 3.894 / 3.894 | 2.836 / 2.836 | pass |
+| soma_walk_demo | Sakurada_Fumiriya | 0.00 / 0.00 | 0.51 / 0.51 | 2.164 / 2.430 | 4.522 / 4.522 | pass |
+| sit_on_floor | humanis-default | 0.00 / 0.00 | 0.25 / 0.50 | 5.604 / 5.604 | 3.086 / 3.086 | pass |
+| sit_on_floor | Seed-san | 1.18 / 1.18 | 0.16 / 0.50 | 5.282 / 5.282 | 3.724 / 3.724 | pass |
+| sit_on_floor | Sakurada_Fumiriya | 0.45 / 0.45 | 0.31 / 0.50 | 5.881 / 5.881 | 4.330 / 4.330 | pass |
+| in_place_fixture | humanis-default | 0.00 / 0.00 | 0.77 / 0.77 | 2.225 / 2.225 | 1.555 / 1.738 | pass |
+| in_place_fixture | Seed-san | 0.00 / 0.00 | 0.75 / 0.75 | 4.228 / 4.228 | 2.292 / 2.292 | pass |
+| in_place_fixture | Sakurada_Fumiriya | 0.10 / 0.10 | 0.78 / 0.78 | 2.337 / 2.337 | 1.210 / 1.210 | pass |
+
+**Residual (joint clamp vs mesh).** The largest joint-level residual after the clamp over the three characters is
+0.32 mm (from the reach clamp and float rounding). The clamp is joint-based: it lifts the
+ankle and toe joints to their rest height, while a tilted foot keeps its FK world orientation, so the
+skinned shoe/foot mesh can still dip below the plane. Measured on the clamped `pose_puppet` data
+(planted solve on, clamp on; linear-blend skinning of the foot/toes-weighted vertices of each
+fixture mesh — 1738 / 818 / 9072 vertices; the subset's rest minimum reproduces the documented
+rest mesh minima): the lowest vertex over the clip is −41.5 mm (Seed-san), −6.3 mm
+(humanis-default) and −38.2 mm (Sakurada_Fumiriya); in the stand-up region −33.1 / −6.3 / −37.1 mm
+and in the sit-floor region −41.5 / −1.7 / −38.2 mm. The remainder is the tilted shoe, not the
+ankle or toe joints.
+
 ### Method [SPEC]
 
 - **Contacts** — the producer's per-frame label where the clip carries one (or the covering phase's
@@ -431,6 +491,11 @@ the original code path.
 - **Blend** — a linear weight ramp over 5 frames before and after each interval (ramps summed and capped
   at 1, planted frames pinned at 1); the world rotations of the upper leg, lower leg and foot are slerped
   between the FK pose and the solved pose with that weight.
+- **Floor clamp** — when `ContactIkOptions.FloorClamp` is true, after the planted-foot loop and
+  before the pose is stored, each foot whose ankle or toe is below its rest height is lifted by
+  `lift = max(0, rest_foot_y - foot_y, rest_toe_y - toe_y)` and the leg is solved at full weight with the
+  foot world orientation kept; the forward kinematics runs again before the second foot. The pass is
+  independent of the planted classification and runs with `Enable = false` when only the clamp is wanted.
 - **Scope** — legs only: the two-bone chains `UpperLeg -> LowerLeg -> Foot` on each side. Arms, spine,
   head, fingers and toes keep the FK local rotations; the root is translated only vertically.
 
@@ -438,6 +503,7 @@ the original code path.
 
 ```bash
 dotnet test --filter FootContact
+dotnet test --filter FloorClamp
 dotnet test --filter InPlaceFootContact
 VRM_WRITE_FOOT_CONTACT=<path-to-foot-contact.md> dotnet test --filter FootContact_WriteReport_WhenRequested
 dotnet run --project tools/visual-clip-generator -c Release -- --author-demo-inplace tools/visual-clip-generator/source-clip-demo-inplace.json

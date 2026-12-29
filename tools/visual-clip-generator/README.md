@@ -11,8 +11,10 @@ Options: `--clip <path>` (default `source-clip.json` next to this README), `--ch
 (default `Seed-san,humanis-default,Sakurada_Fumiriya`), `--fixtures <dir>` (default `fixtures/`),
 `--out <dir>` (default `tools/unity-visual-check/Assets/VisualCheckData`), `--contact-ik` (default
 off; apply the opt-in foot-contact solve, see below), `--contact-ik-inplace` (default off; the same
-solve for an in-place clip in its ground frame, see below), `--author-demo <path>` /
-`--author-demo-inplace <path>` (write the walk demo / its in-place one-stride fixture).
+solve for an in-place clip in its ground frame, see below), `--floor-clamp` (default off; the
+floor-clamp pass, usable alone or with either contact switch, see below),
+`--author-demo <path>` / `--author-demo-inplace <path>` (write the walk demo / its in-place
+one-stride fixture).
 
 ## What it does
 
@@ -192,6 +194,22 @@ foot anchors travel with the ground. Its blend frames follow the source foot's a
 instead of holding the planted height (the root-motion path still holds it). Use it with the
 in-place fixture below; on a root-motion clip use `--contact-ik`.
 
+`--floor-clamp` turns on the floor-clamp pass (`ContactIkOptions.FloorClamp`, `docs/MATH.md`
+section 11.8): after the planted-foot IK and before the pose is stored, every foot whose ankle or
+toe joint is below its rest height is lifted onto the rest-height plane
+(`lift = max(0, rest_y - foot_y, rest_y - toe_y)`, the leg solved at full weight with the FK foot
+world orientation kept). The pass is independent of the planted-contact classification:
+`--floor-clamp` alone passes `new ContactIkOptions { Enable = false, FloorClamp = true }` (no
+planted solve), and with `--contact-ik` or `--contact-ik-inplace` it runs after the planted solve.
+The library default (`FloorClamp = false`) and the no-switch output are unchanged. Measured on
+`pose_puppet` with the planted solve on, the stand-up depth (20.36 / 31.07 / 30.07 cm for
+Seed-san / humanis-default / Sakurada_Fumiriya) and the sit-floor depth (33.21 / 43.68 / 46.32 cm)
+drop to the rest plane, with the stand-up leg frame-to-frame rotation unchanged at 10-11 degrees;
+the joint-based clamp leaves the tilted shoe mesh dipping up to 41.5 mm. The rows, the four-bar
+regression check on the passing clips and the residual are in
+[`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md) section "Floor-clamp
+pass".
+
 **Per-clip default (recorded 2026-12-29).** The library default and the no-switch tool path stay
 unchanged (IK off, byte-identical output); the recorded per-clip default is which switch to pass
 for each committed clip:
@@ -204,7 +222,9 @@ for each committed clip:
 | `demo-clips/pose_puppet.json`, `moving_chair.json`, `parkour.json`, `parkour-repaired.json` | IK off |
 | `scenario-clips/stand_up.json` | IK off |
 
-Any clip not listed keeps the library default (IK off). Since the 2026-12-29 media refresh the
+Any clip not listed keeps the library default (IK off). `--floor-clamp` is opt-in for every clip and
+is not part of these recorded defaults (on `pose_puppet` it removes the below-floor feet measured
+in `docs/validation/foot-contact.md`). Since the 2026-12-29 media refresh the
 committed walk demo data (`tools/unity-visual-check/Assets/VisualCheckDataDemo/`) and the README
 walk media are the `--contact-ik` output; the three MotionBricks demo clips stay IK off and their
 media are unchanged. The measured IK-off vs IK-on numbers for the four demo
