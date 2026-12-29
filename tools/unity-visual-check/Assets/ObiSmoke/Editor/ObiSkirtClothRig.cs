@@ -219,6 +219,60 @@ namespace UnityVisualCheck.Editor
         public const int SkinIterations = 2;
         public const int CollisionIterations = 6;
 
+        // --- garment behaviour map (T-001333, experiment A) ---
+        /// <summary>Rest-height fraction (0 = hem, 1 = skirt top) at or above which a particle carries the full leash weight (the leashed hip / upper-thigh region).</summary>
+        public const float BehaviourLeashTop = 0.62f;
+
+        /// <summary>Rest-height fraction at or below which a particle is free (lower skirt / hem); the leash weight ramps from 1 to 0 over [BehaviourLeashBottom, BehaviourLeashTop].</summary>
+        public const float BehaviourLeashBottom = 0.42f;
+
+        /// <summary>Rest-height fraction of the hard boundary in the step map mode (the midpoint of the ramp band).</summary>
+        public const float BehaviourLeashMid = 0.52f;
+
+        /// <summary>Rest-height fraction above which the soft-pin ramp starts (below the waistband ring): 1 at the skirt top.</summary>
+        public const float BehaviourPinBottom = 0.82f;
+
+        /// <summary>Rest-height fraction of the hard boundary of the soft-pin band in the step map mode.</summary>
+        public const float BehaviourPinMid = 0.91f;
+
+        /// <summary>Smallest soft-pin weight that still receives a pin constraint (below it the compliance is so large that the pin is inert).</summary>
+        public const float BehaviourPinMinWeight = 0.12f;
+
+        /// <summary>Skin-constraint radius at full leash weight, metres (the T-001332 measured soft-leash radius).</summary>
+        public const float BehaviourLeashRadiusM = 0.15f;
+
+        /// <summary>Skin-constraint compliance at full leash weight (the T-001332 measured soft-leash compliance; 0.0005 x 129600 = 64.8 after the solver's 1/dt^2 scaling).</summary>
+        public const float BehaviourLeashCompliance = 0.0005f;
+
+        /// <summary>Maximum bending at full leash weight (the free baseline is 0.08).</summary>
+        public const float BehaviourLeashMaxBending = 0.02f;
+
+        /// <summary>Bending compliance at full leash weight (the free baseline is 0.05).</summary>
+        public const float BehaviourLeashBendCompliance = 0.005f;
+
+        // --- region-limited sticking constraint (T-001333, experiment C) ---
+        /// <summary>Axial parameter band of the upper-leg (thigh) capsules in the sticking region.</summary>
+        public const float StickThighTMin = 0.05f;
+        public const float StickThighTMax = 0.95f;
+        /// <summary>Axial parameter band of the lower-leg (knee collar) capsules in the sticking region: t = 0 is the knee joint.</summary>
+        public const float StickKneeTMin = 0.0f;
+        public const float StickKneeTMax = 0.25f;
+        /// <summary>Minimum radial up component (the particle direction from the capsule axis) for a top-facing sticking point.</summary>
+        public const float StickTopFacing = 0.2f;
+        /// <summary>Collision-clearance band (capsule surface to particle surface) within which a free particle activates a sticking constraint: the same 1 cm as the lap-contact test.</summary>
+        public const float StickActivationBandM = 0.01f;
+
+        // --- constraint diagnostics (T-001333) ---
+        /// <summary>Violation above which a constraint counts as active in the diagnostics, metres (0.1 mm).</summary>
+        public const float ConstraintDiagnosticEpsilonM = 1e-4f;
+        private const int DiagSkin = 0;
+        private const int DiagPin = 1;
+        private const int DiagDistance = 2;
+        private const int DiagBend = 3;
+        private const int DiagSticking = 4;
+        private const int DiagGroupCount = 5;
+        private static readonly string[] DiagGroupNames = { "skin", "pin", "distance", "bend", "sticking" };
+
         // --- drape and obstacle measurement ---
         /// <summary>Collision radius of the cloth particles, metres (the blueprint's half-shortest-edge value is about 0.023 m: a 2.3 cm sphere makes the coarse cloth hover 2.3 cm above the floor, the lap and the chair seat, and blocks it from draping into the gaps beside the body). 0.006 m is a thin-cloth radius: the particle centre (which is where the mesh vertex is drawn) rests 6 mm above the surface it touches.</summary>
         public const float ParticleCollisionRadiusM = 0.004f;
@@ -417,6 +471,15 @@ namespace UnityVisualCheck.Editor
             public float Length;
         }
 
+        /// <summary>One active region-limited sticking constraint (T-001333): the particle, the collider it is held on, the recorded offset in that collider's local space and the frame it activated.</summary>
+        private sealed class StuckParticle
+        {
+            public int Particle;
+            public int Collider;
+            public Vector3 LocalOffset;
+            public int StartFrame;
+        }
+
         private sealed class ObstacleCollider
         {
             public string Name;
@@ -464,6 +527,7 @@ namespace UnityVisualCheck.Editor
         private ObiSkinConstraintsBatch _skinBatch;
         private ObiCollisionMaterial _clothMaterial;
         private ObiCollisionMaterial _bodyMaterial;
+        private ObiCollisionMaterial _obstacleMaterial;
         private float _currentSkinRadius = SkinRadiusM;
         private float _skinRadiusRestoreAppliedMin = float.PositiveInfinity;
         private int _skinRadiusRestoreAppliedMinFrame = -1;
@@ -521,6 +585,66 @@ namespace UnityVisualCheck.Editor
         private GameObject _pinTargetGo;
         private ObiCollider _pinTargetCollider;
         private ObiPinConstraintsBatch _pinBatch;
+        private ObiPinConstraintsData _pinData;
+        private int _pinBatchIndex = -1;
+        private ObiPinConstraintsBatch _stickBatch;
+        private int _stickBatchIndex = -1;
+        private readonly List<int> _stickRegionColliders = new List<int>();
+        private readonly List<StuckParticle> _stuck = new List<StuckParticle>();
+        private bool[] _isStuck;
+        private int _stickActivations;
+        private int _stickReleasesByError;
+        private int _stickReleasesByAge;
+        private int _stickReleasesByRegion;
+        private int _stickMaxActive;
+        private int _stickMaxHoldFrames;
+        private double _stickHoldSum;
+        private long _stickHoldCount;
+        private readonly List<int> _stickActiveByFrame = new List<int>();
+
+        // Garment behaviour map (T-001333, experiment A): the per-particle weights and the
+        // effective values applied to the constraint batches, plus the report ranges.
+        private float[] _behaviourWeight;
+        private float[] _behaviourPinWeight;
+        private int[] _behaviourPinParticles = new int[0];
+        private Vector3[] _behaviourPinOffsets = new Vector3[0];
+        private float[] _behaviourPinCompliance = new float[0];
+        private float _freeRestHeightMax = float.NaN;
+        private double _behaviourWeightSum;
+        private float _behaviourMeanWeight;
+        private int _behaviourLeashedCount;
+        private int _behaviourRampCount;
+        private int _behaviourFreeCount;
+        private float _behaviourSkinRadiusMin = float.NaN;
+        private float _behaviourSkinRadiusMax = float.NaN;
+        private float _behaviourSkinComplianceMin = float.NaN;
+        private float _behaviourSkinComplianceMax = float.NaN;
+        private float _behaviourPinComplianceMin = float.NaN;
+        private float _behaviourPinComplianceMax = float.NaN;
+        private float _behaviourDistanceSlackMin = float.NaN;
+        private float _behaviourDistanceSlackMax = float.NaN;
+        private float _behaviourBendComplianceMin = float.NaN;
+        private float _behaviourBendComplianceMax = float.NaN;
+        private float _behaviourBendMaxBendingMin = float.NaN;
+        private float _behaviourBendMaxBendingMax = float.NaN;
+
+        // Constraint diagnostics (T-001333): solver index to local particle index, and the
+        // per-group accumulators (indexed by DiagSkin..DiagSticking).
+        private int[] _solverToLocal = new int[0];
+        private readonly long[] _diagConstraintInstances = new long[DiagGroupCount];
+        private readonly long[] _diagActiveConstraintInstances = new long[DiagGroupCount];
+        private readonly long[] _diagParticleFrames = new long[DiagGroupCount];
+        private readonly long[] _diagActiveParticleFrames = new long[DiagGroupCount];
+        private readonly long[] _diagConflictParticleFrames = new long[DiagGroupCount];
+        private readonly double[] _diagErrorSum = new double[DiagGroupCount];
+        private readonly double[] _diagLambdaAbsSum = new double[DiagGroupCount];
+        private readonly long[] _diagLambdaCount = new long[DiagGroupCount];
+        private readonly float[] _diagMaxError = new float[DiagGroupCount];
+        private readonly float[] _diagMaxLambdaAbs = new float[DiagGroupCount];
+        private readonly int[] _diagLastFrameConstraints = new int[DiagGroupCount];
+        private int _diagFrames;
+        private bool[] _diagActiveFlags;
+        private bool[] _diagOverlapFlags;
         private readonly float[] _skirtVertexHipsWeight;
         private readonly List<LimbMeshExtent> _limbExtents = new List<LimbMeshExtent>();
         private int _thighMeshVertices;
@@ -1409,6 +1533,29 @@ namespace UnityVisualCheck.Editor
                 _particleRadius[i] = _blueprint.principalRadii[i].x;
             }
 
+            // Solver index -> local particle index map for the constraint diagnostics.
+            var maxSolverIndex = 0;
+            for (var i = 0; i < _particleCount; i++)
+            {
+                if (_solverIndex[i] > maxSolverIndex)
+                {
+                    maxSolverIndex = _solverIndex[i];
+                }
+            }
+
+            _solverToLocal = new int[maxSolverIndex + 1];
+            for (var i = 0; i < _solverToLocal.Length; i++)
+            {
+                _solverToLocal[i] = -1;
+            }
+
+            for (var i = 0; i < _particleCount; i++)
+            {
+                _solverToLocal[_solverIndex[i]] = i;
+            }
+
+            _isStuck = new bool[_particleCount];
+
             // Self collision (-vcClothSelfCollisions on): the particle grid of Obi's burst solver
             // rejects every same-group pair unless both particles carry the SelfCollide phase
             // flag; ObiActor.SetSelfCollisions is gated on Application.isPlaying, so the flag is
@@ -1560,6 +1707,7 @@ namespace UnityVisualCheck.Editor
 
             _hemRingRestHeightMin = freeRestHeightMin;
             _hemRingRestHeightMax = freeRestHeightMin + 0.15f * (freeRestHeightMax - freeRestHeightMin);
+            _freeRestHeightMax = freeRestHeightMax;
             var hemList = new List<int>();
             for (var i = 0; i < _particleCount; i++)
             {
@@ -1642,6 +1790,7 @@ namespace UnityVisualCheck.Editor
             }
 
             _propOverlapsByCollider = new long[_obstacles.Count];
+            ApplyObstacleCollisionMaterial();
 
             AddHandProbe("leftHand", humanoid.GetBoneTransform(HumanBodyBones.LeftHand), humanoid.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.LeftLowerArm));
             AddHandProbe("rightHand", humanoid.GetBoneTransform(HumanBodyBones.RightHand), humanoid.GetBoneTransform(HumanBodyBones.RightMiddleProximal), humanoid.GetBoneTransform(HumanBodyBones.RightLowerArm));
@@ -1655,6 +1804,8 @@ namespace UnityVisualCheck.Editor
             // keep their inverse mass, so the collision projection (applied after the pin
             // constraint in every substep) can push the ring out of a thigh or a hand, and the
             // pin pulls it back to the hips when the limb moves away.
+            ComputeStickRegionColliders();
+            ApplyBehaviourMapWeights();
             CreateWaistbandPin();
 
             _rigidReferenceError = MeasureRigidReference();
@@ -2278,6 +2429,858 @@ namespace UnityVisualCheck.Editor
                 "SKIRT-CLOTH body collision material: static/dynamic friction {0:0.###} on {1} colliders",
                 SkirtCloth.BodyFrictionOverride,
                 _colliders.Count));
+        }
+
+        /// <summary>Obstacle friction material (T-001333, experiment B): an ObiCollisionMaterial with the -vcObstacleFriction value put on the floor and prop obstacle colliders only, so cloth-floor contacts can be measured apart from cloth-body contacts. Does nothing when -vcObstacleFriction is not given.</summary>
+        private void ApplyObstacleCollisionMaterial()
+        {
+            if (float.IsNaN(SkirtCloth.ObstacleFrictionOverride))
+            {
+                return;
+            }
+
+            var material = ScriptableObject.CreateInstance<ObiCollisionMaterial>();
+            material.name = "SkirtObstacleFriction";
+            material.staticFriction = SkirtCloth.ObstacleFrictionOverride;
+            material.dynamicFriction = SkirtCloth.ObstacleFrictionOverride;
+            material.UpdateMaterial();
+            _obstacleMaterial = material;
+            for (var o = 0; o < _obstacles.Count; o++)
+            {
+                if (_obstacles[o].Collider != null)
+                {
+                    _obstacles[o].Collider.CollisionMaterial = material;
+                }
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH obstacle collision material: static/dynamic friction {0:0.###} on {1} obstacle colliders",
+                SkirtCloth.ObstacleFrictionOverride,
+                _obstacles.Count));
+        }
+
+        /// <summary>Collects the collider indices of the four limb capsules of the sticking region: the two upper-leg (thigh) and the two lower-leg (knee collar) capsules.</summary>
+        private void ComputeStickRegionColliders()
+        {
+            _stickRegionColliders.Clear();
+            for (var c = 0; c < _colliders.Count; c++)
+            {
+                var name = _colliders[c].Name;
+                if (name == "leftUpperLeg" || name == "rightUpperLeg" || name == "leftLowerLeg" || name == "rightLowerLeg")
+                {
+                    _stickRegionColliders.Add(c);
+                }
+            }
+        }
+
+        private static float SmoothStep01(float value)
+        {
+            var t = Mathf.Clamp01(value);
+            return t * t * (3f - 2f * t);
+        }
+
+        /// <summary>Applies the garment behaviour map weights (T-001333, experiment A): for every particle the rest-height fraction h (0 hem, 1 skirt top) gives a leash weight w (1 in the leashed hip / upper-thigh band, ramping to 0 in the free lower skirt / hem) and a pin weight (1 at the waistband ring, ramping down over the soft-pin band below it). The constraint semantics are per constraint: skin leash radius and compliance from w (the waistband ring is excluded from the leash because the pin holds it), pin linear compliance from the pin weight (PinCompliance / weight^2, with a soft-pin constraint for every particle above the minimum weight), distance compression slack from w (leashed edges hold their rest length, free edges keep the baseline slack) and bending compliance / max bending from w (leashed stiffer, free baseline). The skin batch is updated here; the distance and bending values are written to the solver's merged batches after the first solver step (ApplyBehaviourMapToSolverBatches), because the solver's merge re-creates those two groups from the actor-wide properties.</summary>
+        private void ApplyBehaviourMapWeights()
+        {
+            var mode = SkirtCloth.BehaviourMapMode;
+            if (string.IsNullOrEmpty(mode) || string.Equals(mode, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var minY = _hemRingRestHeightMin;
+            var maxY = _freeRestHeightMax;
+            if (float.IsNaN(maxY) || maxY - minY < 1e-4f)
+            {
+                Console.WriteLine("SKIRT-CLOTH behaviour map skipped: the skirt rest height range is empty");
+                return;
+            }
+
+            var step = string.Equals(mode, "step", StringComparison.OrdinalIgnoreCase);
+            _behaviourWeight = new float[_particleCount];
+            _behaviourPinWeight = new float[_particleCount];
+            _behaviourWeightSum = 0.0;
+            _behaviourLeashedCount = 0;
+            _behaviourRampCount = 0;
+            _behaviourFreeCount = 0;
+            for (var i = 0; i < _particleCount; i++)
+            {
+                var h = Mathf.Clamp01((_restPosition[i].y - minY) / (maxY - minY));
+                var w = step
+                    ? (h >= BehaviourLeashMid ? 1f : 0f)
+                    : SmoothStep01((h - BehaviourLeashBottom) / (BehaviourLeashTop - BehaviourLeashBottom));
+                _behaviourWeight[i] = w;
+                _behaviourWeightSum += w;
+                if (w >= 0.999f)
+                {
+                    _behaviourLeashedCount++;
+                }
+                else if (w <= 0.001f)
+                {
+                    _behaviourFreeCount++;
+                }
+                else
+                {
+                    _behaviourRampCount++;
+                }
+
+                float pinWeight;
+                if (_isPinned[i])
+                {
+                    pinWeight = 1f;
+                }
+                else if (step)
+                {
+                    pinWeight = h >= BehaviourPinMid ? 1f : 0f;
+                }
+                else
+                {
+                    pinWeight = SmoothStep01((h - BehaviourPinBottom) / (1f - BehaviourPinBottom));
+                }
+
+                _behaviourPinWeight[i] = pinWeight;
+            }
+
+            _behaviourMeanWeight = (float)(_behaviourWeightSum / Math.Max(1, _particleCount));
+
+            var freeRadius = SkinRadiusValue;
+            var freeCompliance = float.IsNaN(SkirtCloth.SkinComplianceOverride) ? SkinCompliance : Mathf.Max(SkirtCloth.SkinComplianceOverride, BehaviourLeashCompliance);
+            _behaviourSkinRadiusMin = float.PositiveInfinity;
+            _behaviourSkinRadiusMax = 0f;
+            _behaviourSkinComplianceMin = float.PositiveInfinity;
+            _behaviourSkinComplianceMax = 0f;
+            if (_skinBatch != null)
+            {
+                for (var i = 0; i < _skinBatch.activeConstraintCount; i++)
+                {
+                    var particle = _skinBatch.particleIndices[i];
+                    if (particle < 0 || particle >= _particleCount)
+                    {
+                        continue;
+                    }
+
+                    var wSkin = _isPinned[particle] ? 0f : _behaviourWeight[particle];
+                    var radius = Mathf.Lerp(freeRadius, BehaviourLeashRadiusM, wSkin);
+                    var compliance = freeCompliance * Mathf.Pow(BehaviourLeashCompliance / freeCompliance, wSkin);
+                    _skinBatch.skinRadiiBackstop[i * 3] = radius;
+                    _skinBatch.skinRadiiBackstop[i * 3 + 1] = SkinBackstopRadiusM;
+                    _skinBatch.skinRadiiBackstop[i * 3 + 2] = 0f;
+                    _skinBatch.skinCompliance[i] = compliance;
+                    _behaviourSkinRadiusMin = Mathf.Min(_behaviourSkinRadiusMin, radius);
+                    _behaviourSkinRadiusMax = Mathf.Max(_behaviourSkinRadiusMax, radius);
+                    _behaviourSkinComplianceMin = Mathf.Min(_behaviourSkinComplianceMin, compliance);
+                    _behaviourSkinComplianceMax = Mathf.Max(_behaviourSkinComplianceMax, compliance);
+                }
+
+                if (float.IsInfinity(_behaviourSkinRadiusMin))
+                {
+                    _behaviourSkinRadiusMin = freeRadius;
+                    _behaviourSkinRadiusMax = freeRadius;
+                    _behaviourSkinComplianceMin = freeCompliance;
+                    _behaviourSkinComplianceMax = freeCompliance;
+                }
+
+                _cloth.SetConstraintsDirty(Oni.ConstraintType.Skin);
+            }
+
+            var pinParticles = new List<int>();
+            var pinCompliance = new List<float>();
+            _behaviourPinComplianceMin = float.PositiveInfinity;
+            _behaviourPinComplianceMax = 0f;
+            for (var i = 0; i < _particleCount; i++)
+            {
+                if (_isPinned[i] || _behaviourPinWeight[i] < BehaviourPinMinWeight)
+                {
+                    continue;
+                }
+
+                var compliance = PinCompliance / Mathf.Max(_behaviourPinWeight[i] * _behaviourPinWeight[i], 1e-4f);
+                pinParticles.Add(i);
+                pinCompliance.Add(compliance);
+                _behaviourPinComplianceMin = Mathf.Min(_behaviourPinComplianceMin, compliance);
+                _behaviourPinComplianceMax = Mathf.Max(_behaviourPinComplianceMax, compliance);
+            }
+
+            _behaviourPinParticles = pinParticles.ToArray();
+            _behaviourPinCompliance = pinCompliance.ToArray();
+            _behaviourPinOffsets = new Vector3[_behaviourPinParticles.Length];
+            if (float.IsInfinity(_behaviourPinComplianceMin))
+            {
+                _behaviourPinComplianceMin = PinCompliance;
+                _behaviourPinComplianceMax = PinCompliance;
+            }
+            else
+            {
+                _behaviourPinComplianceMin = Mathf.Min(_behaviourPinComplianceMin, PinCompliance);
+                _behaviourPinComplianceMax = Mathf.Max(_behaviourPinComplianceMax, PinCompliance);
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH behaviour map: mode {0}, rest height {1:0.000}..{2:0.000} m, leash band {3:0.00}..{4:0.00} (step {5:0.00}), pin band above {6:0.00}; particles leashed/ramp/free {7}/{8}/{9}, mean weight {10:0.000}; soft pins {11} (compliance {12:0.00}..{13:0.00}); skin radius {14:0.000}..{15:0.000} m, skin compliance {16:0.000000}..{17:0.000000}",
+                mode,
+                minY,
+                maxY,
+                BehaviourLeashBottom,
+                BehaviourLeashTop,
+                BehaviourLeashMid,
+                BehaviourPinBottom,
+                _behaviourLeashedCount,
+                _behaviourRampCount,
+                _behaviourFreeCount,
+                _behaviourMeanWeight,
+                _behaviourPinParticles.Length,
+                _behaviourPinComplianceMin,
+                _behaviourPinComplianceMax,
+                _behaviourSkinRadiusMin,
+                _behaviourSkinRadiusMax,
+                _behaviourSkinComplianceMin,
+                _behaviourSkinComplianceMax));
+        }
+
+        /// <summary>Writes the behaviour map's per-constraint distance and bending values into the solver's merged batches (T-001333, experiment A). The solver's merge rebuilds those two groups from the actor-wide stretch / compression / bending properties and ignores the blueprint's per-constraint values, so the per-edge and per-triple weights are written to the solver-level batches after the first solver step; they persist as long as the distance or bending group is not marked dirty again. Distance: compression slack = (1 - mean weight of the edge's two particles) x rest length x maxCompression (leashed edges hold their rest length, free edges keep the baseline slack); stretch compliance stays 0. Bending: compliance and max bending interpolate from the baseline at weight 0 to the stiffer leashed values at weight 1.</summary>
+        private void ApplyBehaviourMapToSolverBatches()
+        {
+            var mode = SkirtCloth.BehaviourMapMode;
+            if (string.IsNullOrEmpty(mode) || string.Equals(mode, "off", StringComparison.OrdinalIgnoreCase) || _behaviourWeight == null)
+            {
+                return;
+            }
+
+            var distanceData = _solver.GetConstraintsByType(Oni.ConstraintType.Distance) as ObiConstraints<ObiDistanceConstraintsBatch>;
+            if (distanceData != null)
+            {
+                _behaviourDistanceSlackMin = float.PositiveInfinity;
+                _behaviourDistanceSlackMax = 0f;
+                for (var b = 0; b < distanceData.batchCount; b++)
+                {
+                    var batch = distanceData.batches[b];
+                    if (batch == null)
+                    {
+                        continue;
+                    }
+
+                    var n = batch.activeConstraintCount;
+                    for (var i = 0; i < n; i++)
+                    {
+                        var s1 = batch.particleIndices[i * 2];
+                        var s2 = batch.particleIndices[i * 2 + 1];
+                        var p1 = s1 >= 0 && s1 < _solverToLocal.Length ? _solverToLocal[s1] : -1;
+                        var p2 = s2 >= 0 && s2 < _solverToLocal.Length ? _solverToLocal[s2] : -1;
+                        if (p1 < 0 || p2 < 0)
+                        {
+                            continue;
+                        }
+
+                        var wd = 0.5f * (_behaviourWeight[p1] + _behaviourWeight[p2]);
+                        var slack = (1f - wd) * batch.restLengths[i] * _maxCompressionValue;
+                        batch.stiffnesses[i] = new Vector2(StretchCompliance, slack);
+                        _behaviourDistanceSlackMin = Mathf.Min(_behaviourDistanceSlackMin, slack);
+                        _behaviourDistanceSlackMax = Mathf.Max(_behaviourDistanceSlackMax, slack);
+                    }
+                }
+
+                if (float.IsInfinity(_behaviourDistanceSlackMin))
+                {
+                    _behaviourDistanceSlackMin = 0f;
+                }
+            }
+
+            var bendData = _solver.GetConstraintsByType(Oni.ConstraintType.Bending) as ObiConstraints<ObiBendConstraintsBatch>;
+            if (bendData != null)
+            {
+                _behaviourBendComplianceMin = float.PositiveInfinity;
+                _behaviourBendComplianceMax = 0f;
+                _behaviourBendMaxBendingMin = float.PositiveInfinity;
+                _behaviourBendMaxBendingMax = 0f;
+                for (var b = 0; b < bendData.batchCount; b++)
+                {
+                    var batch = bendData.batches[b];
+                    if (batch == null)
+                    {
+                        continue;
+                    }
+
+                    var n = batch.activeConstraintCount;
+                    for (var i = 0; i < n; i++)
+                    {
+                        var p1 = _solverToLocal[batch.particleIndices[i * 3]];
+                        var p2 = _solverToLocal[batch.particleIndices[i * 3 + 1]];
+                        var p3 = _solverToLocal[batch.particleIndices[i * 3 + 2]];
+                        var wb = (_behaviourWeight[p1] + _behaviourWeight[p2] + _behaviourWeight[p3]) / 3f;
+                        var compliance = Mathf.Lerp(BendCompliance, BehaviourLeashBendCompliance, wb);
+                        var maxBending = Mathf.Lerp(MaxBending, BehaviourLeashMaxBending, wb);
+                        batch.bendingStiffnesses[i] = new Vector2(maxBending, compliance);
+                        _behaviourBendComplianceMin = Mathf.Min(_behaviourBendComplianceMin, compliance);
+                        _behaviourBendComplianceMax = Mathf.Max(_behaviourBendComplianceMax, compliance);
+                        _behaviourBendMaxBendingMin = Mathf.Min(_behaviourBendMaxBendingMin, maxBending);
+                        _behaviourBendMaxBendingMax = Mathf.Max(_behaviourBendMaxBendingMax, maxBending);
+                    }
+                }
+
+                if (float.IsInfinity(_behaviourBendComplianceMin))
+                {
+                    _behaviourBendComplianceMin = 0f;
+                    _behaviourBendMaxBendingMin = 0f;
+                }
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH behaviour map solver batches: distance slack {0:0.0000}..{1:0.0000} m, bend compliance {2:0.00000}..{3:0.00000}, max bending {4:0.0000}..{5:0.0000}; per-constraint distance/bending weights written to the solver's merged batches after the first step",
+                _behaviourDistanceSlackMin,
+                _behaviourDistanceSlackMax,
+                _behaviourBendComplianceMin,
+                _behaviourBendComplianceMax,
+                _behaviourBendMaxBendingMin,
+                _behaviourBendMaxBendingMax));
+        }
+
+        /// <summary>Current world position of a cloth particle (solver space equals world: the solver transform is the identity).</summary>
+        private Vector3 SolverPosition(int particle)
+        {
+            var p = _solver.positions[_solverIndex[particle]];
+            return new Vector3(p.x, p.y, p.z);
+        }
+
+        /// <summary>Axis parameter, radial up component and collision clearance of a point against a body capsule (clearance = distance to the axis minus capsule radius minus particle radius); returns true when the point is inside the capsule's sticky axial band (thigh band for the upper-leg capsules, knee collar band for the lower-leg capsules).</summary>
+        private static bool StickRegionGeometry(BodyCollider collider, string name, Vector3 point, float particleRadius, out float t, out float topFacing, out float clearance)
+        {
+            t = 0f;
+            topFacing = 0f;
+            clearance = float.PositiveInfinity;
+            var axis = collider.TailWorld - collider.HeadWorld;
+            var length = axis.magnitude;
+            if (length < 1e-5f)
+            {
+                return false;
+            }
+
+            var dir = axis / length;
+            var along = Vector3.Dot(point - collider.HeadWorld, dir);
+            t = along / length;
+            var nearest = collider.HeadWorld + dir * Mathf.Clamp(along, 0f, length);
+            var radial = point - nearest;
+            var distance = radial.magnitude;
+            clearance = distance - (collider.Radius + particleRadius);
+            topFacing = distance > 1e-5f ? radial.y / distance : 0f;
+            var isThigh = name == "leftUpperLeg" || name == "rightUpperLeg";
+            return isThigh
+                ? t >= StickThighTMin && t <= StickThighTMax
+                : t >= StickKneeTMin && t <= StickKneeTMax;
+        }
+
+        /// <summary>Region-limited sticking constraint update (T-001333, experiment C): activates a positional pin on every free particle that comes within the 1 cm contact band of the top-facing thigh or knee collar region of the limb capsules (offset recorded in the capsule transform's own frame, so the point follows the limb), and releases a stuck particle when it is pulled more than StickReleaseM from its recorded target or (with -vcStickMaxFrames > 0) held longer than that many frames. Runs before the frame's solver step, after the colliders moved to this frame's bones; activation reads the previous step's positions and release reads the current position against the current collider transform.</summary>
+        private void UpdateRegionSticking(int frame)
+        {
+            if (!SkirtCloth.RegionSticking)
+            {
+                _stickActiveByFrame.Add(0);
+                return;
+            }
+
+            var dirty = false;
+            for (var k = _stuck.Count - 1; k >= 0; k--)
+            {
+                var s = _stuck[k];
+                var collider = _colliders[s.Collider];
+                var target = collider.Object.transform.TransformPoint(s.LocalOffset);
+                var error = Vector3.Distance(SolverPosition(s.Particle), target);
+                var release = false;
+                if (error > SkirtCloth.StickReleaseM)
+                {
+                    release = true;
+                    _stickReleasesByError++;
+                }
+                else if (SkirtCloth.StickMaxFrames > 0 && frame - s.StartFrame >= SkirtCloth.StickMaxFrames)
+                {
+                    release = true;
+                    _stickReleasesByAge++;
+                }
+                else
+                {
+                    // The sticky region is the top-facing band of the limb capsule: when the limb
+                    // rotates so the held point no longer faces up (standing up, lying), or leaves
+                    // the axial band, the sticking constraint releases (T-001333: without this
+                    // rule a held particle was carried through the whole clip, mean hold 54 and
+                    // max 316 frames).
+                    var inBand = StickRegionGeometry(collider, collider.Name, SolverPosition(s.Particle), _particleRadius[s.Particle], out _, out var heldTopFacing, out _);
+                    if (!inBand || heldTopFacing < StickTopFacing)
+                    {
+                        release = true;
+                        _stickReleasesByRegion++;
+                    }
+                }
+
+                if (release)
+                {
+                    _isStuck[s.Particle] = false;
+                    _stuck.RemoveAt(k);
+                    var held = frame - s.StartFrame;
+                    _stickHoldSum += held;
+                    _stickHoldCount++;
+                    if (held > _stickMaxHoldFrames)
+                    {
+                        _stickMaxHoldFrames = held;
+                    }
+
+                    dirty = true;
+                }
+            }
+
+            for (var i = 0; i < _particleCount; i++)
+            {
+                if (_isPinned[i] || _isStuck[i])
+                {
+                    continue;
+                }
+
+                var point = SolverPosition(i);
+                var bestCollider = -1;
+                var bestClearance = float.PositiveInfinity;
+                for (var r = 0; r < _stickRegionColliders.Count; r++)
+                {
+                    var c = _stickRegionColliders[r];
+                    var collider = _colliders[c];
+                    if (collider.Length < 1e-5f)
+                    {
+                        continue;
+                    }
+
+                    if (!StickRegionGeometry(collider, collider.Name, point, _particleRadius[i], out _, out var topFacing, out var clearance))
+                    {
+                        continue;
+                    }
+
+                    if (topFacing < StickTopFacing || clearance > StickActivationBandM)
+                    {
+                        continue;
+                    }
+
+                    if (clearance < bestClearance)
+                    {
+                        bestClearance = clearance;
+                        bestCollider = c;
+                    }
+                }
+
+                if (bestCollider < 0)
+                {
+                    continue;
+                }
+
+                var targetCollider = _colliders[bestCollider];
+                var localOffset = targetCollider.Object.transform.InverseTransformPoint(point);
+                _stuck.Add(new StuckParticle
+                {
+                    Particle = i,
+                    Collider = bestCollider,
+                    LocalOffset = localOffset,
+                    StartFrame = frame,
+                });
+                _isStuck[i] = true;
+                _stickActivations++;
+                dirty = true;
+            }
+
+            if (_stuck.Count > _stickMaxActive)
+            {
+                _stickMaxActive = _stuck.Count;
+            }
+
+            _stickActiveByFrame.Add(_stuck.Count);
+            if (dirty)
+            {
+                RebuildStickBatch();
+            }
+        }
+
+        /// <summary>Rebuilds the sticking pin batch from the active set and marks the pin constraints dirty (the solver merges the batch on the next step). The batch is created and appended to the actor's pin constraints on first use.</summary>
+        private void RebuildStickBatch()
+        {
+            if (_pinData == null)
+            {
+                return;
+            }
+
+            if (_stickBatch == null)
+            {
+                _stickBatch = new ObiPinConstraintsBatch(_pinData);
+                _pinData.AddBatch(_stickBatch);
+                _stickBatchIndex = _pinData.batches.IndexOf(_stickBatch);
+            }
+
+            _stickBatch.Clear();
+            for (var k = 0; k < _stuck.Count; k++)
+            {
+                var s = _stuck[k];
+                var collider = _colliders[s.Collider];
+                _stickBatch.AddConstraint(
+                    _solverIndex[s.Particle],
+                    collider.Collider,
+                    s.LocalOffset,
+                    Quaternion.identity,
+                    SkirtCloth.StickCompliance,
+                    WaistbandPinRotationalCompliance,
+                    false);
+                _stickBatch.activeConstraintCount++;
+            }
+
+            _cloth.SetConstraintsDirty(Oni.ConstraintType.Pin);
+        }
+
+        /// <summary>Constraint diagnostics (T-001333): measured after every clip step over the five constraint groups. Per group: active constraint ratio (violation > epsilon), active particle ratio, maximum and mean violation in metres, solver lambda magnitude read back from the solver's merged constraint batch after the step, and the constraint conflict share (the group is active on a particle whose particle sphere overlaps a body capsule). Read-only: it changes no constraint and no solver value.</summary>
+        private void MeasureConstraintDiagnostics(int frame)
+        {
+            if (_diagActiveFlags == null || _diagActiveFlags.Length != _particleCount)
+            {
+                _diagActiveFlags = new bool[_particleCount];
+                _diagOverlapFlags = new bool[_particleCount];
+            }
+
+            _diagFrames++;
+            for (var g = 0; g < DiagGroupCount; g++)
+            {
+                _diagParticleFrames[g] += _particleCount;
+            }
+
+            for (var i = 0; i < _particleCount; i++)
+            {
+                var p = SolverPosition(i);
+                var overlap = false;
+                for (var c = 0; c < _colliders.Count; c++)
+                {
+                    var collider = _colliders[c];
+                    if (collider.Length < 1e-5f)
+                    {
+                        continue;
+                    }
+
+                    var clearance = DistanceToSegment(p, collider.HeadWorld, collider.TailWorld) - (collider.Radius + _particleRadius[i]);
+                    if (clearance < 0f)
+                    {
+                        overlap = true;
+                        break;
+                    }
+                }
+
+                _diagOverlapFlags[i] = overlap;
+            }
+
+            // --- skin ---
+            Array.Clear(_diagActiveFlags, 0, _particleCount);
+            var skinData = _solver.GetConstraintsByType(Oni.ConstraintType.Skin) as ObiConstraints<ObiSkinConstraintsBatch>;
+            var skinCount = 0;
+            if (skinData != null)
+            {
+                for (var b = 0; b < skinData.batchCount; b++)
+                {
+                    var batch = skinData.batches[b];
+                    if (batch == null)
+                    {
+                        continue;
+                    }
+
+                    var n = batch.activeConstraintCount;
+                    skinCount += n;
+                    for (var i = 0; i < n; i++)
+                    {
+                        var solverIndex = batch.particleIndices[i];
+                        var local = solverIndex >= 0 && solverIndex < _solverToLocal.Length ? _solverToLocal[solverIndex] : -1;
+                        if (local < 0)
+                        {
+                            continue;
+                        }
+
+                        var pos = _solver.positions[solverIndex];
+                        var skinPoint = batch.skinPoints[i];
+                        var dx = pos.x - skinPoint.x;
+                        var dy = pos.y - skinPoint.y;
+                        var dz = pos.z - skinPoint.z;
+                        var d = Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
+                        var radius = batch.skinRadiiBackstop[i * 3];
+                        var error = Mathf.Max(0f, d - radius);
+                        AccumulateConstraintDiagnostic(DiagSkin, error, i < batch.lambdas.count ? batch.lambdas[i] : float.NaN, local);
+                    }
+                }
+            }
+
+            _diagLastFrameConstraints[DiagSkin] = skinCount;
+            FinishDiagnosticGroup(DiagSkin);
+
+            // --- pin (waistband ring + optional soft-pin band) ---
+            Array.Clear(_diagActiveFlags, 0, _particleCount);
+            var pinCount = 0;
+            if (_pinTargetGo != null)
+            {
+                for (var k = 0; k < _pinParticles.Length; k++)
+                {
+                    var particle = _pinParticles[k];
+                    var target = _pinTargetGo.transform.TransformPoint(_pinOffsets[k]);
+                    var error = Vector3.Distance(SolverPosition(particle), target);
+                    AccumulateConstraintDiagnostic(DiagPin, error, float.NaN, particle, _solver.invMasses[_solverIndex[particle]]);
+                    pinCount++;
+                }
+
+                for (var k = 0; k < _behaviourPinParticles.Length; k++)
+                {
+                    var particle = _behaviourPinParticles[k];
+                    var target = _pinTargetGo.transform.TransformPoint(_behaviourPinOffsets[k]);
+                    var error = Vector3.Distance(SolverPosition(particle), target);
+                    AccumulateConstraintDiagnostic(DiagPin, error, float.NaN, particle, _solver.invMasses[_solverIndex[particle]]);
+                    pinCount++;
+                }
+            }
+
+            var pinData = _solver.GetConstraintsByType(Oni.ConstraintType.Pin) as ObiConstraints<ObiPinConstraintsBatch>;
+            AccumulatePinLambdas(pinData, _pinBatchIndex, DiagPin);
+            _diagLastFrameConstraints[DiagPin] = pinCount;
+            FinishDiagnosticGroup(DiagPin);
+
+            // --- distance ---
+            Array.Clear(_diagActiveFlags, 0, _particleCount);
+            var distanceCount = 0;
+            var distanceData = _solver.GetConstraintsByType(Oni.ConstraintType.Distance) as ObiConstraints<ObiDistanceConstraintsBatch>;
+            if (distanceData != null)
+            {
+                for (var b = 0; b < distanceData.batchCount; b++)
+                {
+                    var batch = distanceData.batches[b];
+                    if (batch == null)
+                    {
+                        continue;
+                    }
+
+                    var n = batch.activeConstraintCount;
+                    distanceCount += n;
+                    if (batch.particleIndices == null || batch.particleIndices.count < n * 2)
+                    {
+                        continue;
+                    }
+
+                    for (var i = 0; i < n; i++)
+                    {
+                        var s1 = batch.particleIndices[i * 2];
+                        var s2 = batch.particleIndices[i * 2 + 1];
+                        var p1 = s1 >= 0 && s1 < _solverToLocal.Length ? _solverToLocal[s1] : -1;
+                        var p2 = s2 >= 0 && s2 < _solverToLocal.Length ? _solverToLocal[s2] : -1;
+                        if (p1 < 0 || p2 < 0)
+                        {
+                            continue;
+                        }
+
+                        var d = Vector3.Distance(SolverPosition(p1), SolverPosition(p2));
+                        var constraint = d - batch.restLengths[i];
+                        var slack = batch.stiffnesses[i].y;
+                        var violation = constraint - Mathf.Max(Mathf.Min(constraint, 0f), -slack);
+                        var absViolation = Mathf.Abs(violation);
+                        AccumulateConstraintDiagnostic(DiagDistance, absViolation, i < batch.lambdas.count ? batch.lambdas[i] : float.NaN, p1, 0.5f * (_solver.invMasses[s1] + _solver.invMasses[s2]));
+                        if (absViolation > ConstraintDiagnosticEpsilonM)
+                        {
+                            _diagActiveFlags[p2] = true;
+                        }
+                    }
+                }
+            }
+
+            _diagLastFrameConstraints[DiagDistance] = distanceCount;
+            FinishDiagnosticGroup(DiagDistance);
+
+            // --- bend ---
+            Array.Clear(_diagActiveFlags, 0, _particleCount);
+            var bendCount = 0;
+            var bendData = _solver.GetConstraintsByType(Oni.ConstraintType.Bending) as ObiConstraints<ObiBendConstraintsBatch>;
+            if (bendData != null)
+            {
+                for (var b = 0; b < bendData.batchCount; b++)
+                {
+                    var batch = bendData.batches[b];
+                    if (batch == null)
+                    {
+                        continue;
+                    }
+
+                    var n = batch.activeConstraintCount;
+                    bendCount += n;
+                    if (batch.particleIndices == null || batch.particleIndices.count < n * 3)
+                    {
+                        continue;
+                    }
+
+                    for (var i = 0; i < n; i++)
+                    {
+                        var p1 = _solverToLocal[batch.particleIndices[i * 3]];
+                        var p2 = _solverToLocal[batch.particleIndices[i * 3 + 1]];
+                        var p3 = _solverToLocal[batch.particleIndices[i * 3 + 2]];
+                        var pos1 = SolverPosition(p1);
+                        var pos2 = SolverPosition(p2);
+                        var pos3 = SolverPosition(p3);
+                        var centroid = (pos1 + pos2 + pos3) / 3f;
+                        var bend = Vector3.Distance(pos3, centroid);
+                        var constraint = bend - batch.restBends[i];
+                        var allowed = batch.bendingStiffnesses[i].x;
+                        var violation = Mathf.Max(0f, constraint - allowed) + Mathf.Min(0f, constraint + allowed);
+                        var absViolation = Mathf.Abs(violation);
+                        AccumulateConstraintDiagnostic(DiagBend, absViolation, i < batch.lambdas.count ? batch.lambdas[i] : float.NaN, p1, (_solver.invMasses[_solverIndex[p1]] + _solver.invMasses[_solverIndex[p2]] + _solver.invMasses[_solverIndex[p3]]) / 3f);
+                        if (absViolation > ConstraintDiagnosticEpsilonM)
+                        {
+                            _diagActiveFlags[p2] = true;
+                            _diagActiveFlags[p3] = true;
+                        }
+                    }
+                }
+            }
+
+            _diagLastFrameConstraints[DiagBend] = bendCount;
+            FinishDiagnosticGroup(DiagBend);
+
+            // --- sticking ---
+            Array.Clear(_diagActiveFlags, 0, _particleCount);
+            var stickCount = 0;
+            for (var k = 0; k < _stuck.Count; k++)
+            {
+                var s = _stuck[k];
+                var collider = _colliders[s.Collider];
+                var target = collider.Object.transform.TransformPoint(s.LocalOffset);
+                var error = Vector3.Distance(SolverPosition(s.Particle), target);
+                AccumulateConstraintDiagnostic(DiagSticking, error, float.NaN, s.Particle, _solver.invMasses[_solverIndex[s.Particle]]);
+                stickCount++;
+            }
+
+            AccumulatePinLambdas(pinData, _stickBatchIndex, DiagSticking);
+            _diagLastFrameConstraints[DiagSticking] = stickCount;
+            FinishDiagnosticGroup(DiagSticking);
+        }
+
+        private void AccumulateConstraintDiagnostic(int group, float error, float lambda, int localParticle, float correctionScale = 1f)
+        {
+            _diagConstraintInstances[group]++;
+            _diagErrorSum[group] += error;
+            if (error > _diagMaxError[group])
+            {
+                _diagMaxError[group] = error;
+            }
+
+            if (error > ConstraintDiagnosticEpsilonM)
+            {
+                _diagActiveConstraintInstances[group]++;
+                if (localParticle >= 0 && localParticle < _particleCount)
+                {
+                    _diagActiveFlags[localParticle] = true;
+                }
+            }
+
+            if (!float.IsNaN(lambda))
+            {
+                var magnitude = Mathf.Abs(lambda) * correctionScale;
+                _diagLambdaAbsSum[group] += magnitude;
+                _diagLambdaCount[group]++;
+                if (magnitude > _diagMaxLambdaAbs[group])
+                {
+                    _diagMaxLambdaAbs[group] = magnitude;
+                }
+            }
+        }
+
+        private void AccumulatePinLambdas(ObiConstraints<ObiPinConstraintsBatch> pinData, int batchIndex, int group)
+        {
+            if (pinData == null || batchIndex < 0 || batchIndex >= pinData.batchCount)
+            {
+                return;
+            }
+
+            var batch = pinData.batches[batchIndex];
+            if (batch == null || batch.lambdas == null)
+            {
+                return;
+            }
+
+            var n = batch.activeConstraintCount;
+            var lambdaFloats = batch.lambdas.count;
+            for (var i = 0; i < n && i * 4 + 3 < lambdaFloats; i++)
+            {
+                var solverIndex = batch.particleIndices[i];
+                if (solverIndex < 0 || solverIndex >= _solver.invMasses.count)
+                {
+                    continue;
+                }
+
+                var magnitude = Mathf.Abs(batch.lambdas[i * 4 + 3]) * _solver.invMasses[solverIndex];
+                _diagLambdaAbsSum[group] += magnitude;
+                _diagLambdaCount[group]++;
+                if (magnitude > _diagMaxLambdaAbs[group])
+                {
+                    _diagMaxLambdaAbs[group] = magnitude;
+                }
+            }
+        }
+
+        private void FinishDiagnosticGroup(int group)
+        {
+            for (var i = 0; i < _particleCount; i++)
+            {
+                if (_diagActiveFlags[i])
+                {
+                    _diagActiveParticleFrames[group]++;
+                    if (_diagOverlapFlags[i])
+                    {
+                        _diagConflictParticleFrames[group]++;
+                    }
+                }
+            }
+        }
+
+        private ConstraintGroupDiagnostics BuildConstraintGroupDiagnostics(int group)
+        {
+            var evaluations = _diagConstraintInstances[group];
+            var active = _diagActiveConstraintInstances[group];
+            var particleFrames = _diagParticleFrames[group];
+            return new ConstraintGroupDiagnostics
+            {
+                group = DiagGroupNames[group],
+                lastFrameConstraints = _diagLastFrameConstraints[group],
+                constraintEvaluations = evaluations,
+                activeConstraintEvaluations = active,
+                activeConstraintRatio = evaluations > 0 ? active / (float)evaluations : float.NaN,
+                particleFrames = particleFrames,
+                activeParticleFrames = _diagActiveParticleFrames[group],
+                activeParticleRatio = particleFrames > 0 ? _diagActiveParticleFrames[group] / (float)particleFrames : float.NaN,
+                maxErrorM = _diagMaxError[group],
+                meanErrorM = evaluations > 0 ? (float)(_diagErrorSum[group] / evaluations) : float.NaN,
+                lambdaSamples = _diagLambdaCount[group],
+                correctionMean = _diagLambdaCount[group] > 0 ? (float)(_diagLambdaAbsSum[group] / _diagLambdaCount[group]) : float.NaN,
+                correctionMax = _diagLambdaCount[group] > 0 ? _diagMaxLambdaAbs[group] : float.NaN,
+                conflictParticleFrames = _diagConflictParticleFrames[group],
+                conflictRatio = particleFrames > 0 ? _diagConflictParticleFrames[group] / (float)particleFrames : float.NaN,
+            };
+        }
+
+        private static string BehaviourModeText()
+        {
+            var mode = SkirtCloth.BehaviourMapMode;
+            if (string.IsNullOrEmpty(mode))
+            {
+                return "off";
+            }
+
+            return mode.Trim().ToLowerInvariant();
+        }
+
+        private ConstraintDiagnosticsReport BuildConstraintDiagnosticsReport()
+        {
+            return new ConstraintDiagnosticsReport
+            {
+                method = "measured after every clip step over the active solver constraints: error = the constraint's violation in metres beyond its allowed band (skin: max(0, |p - skinned| - radius); pin: |p - target|; distance: |(d - rest) beyond the compression slack|; bend: |bend - restBend| beyond maxBending); active = error > 1e-4 m; active particle ratio = particle-frame samples with an active incident constraint / all particle-frame samples; correction = the per-particle position correction in metres the frame's solver multiplier represents (|lambda| for the skin constraint; |lambda| x inverse mass for pin, sticking, distance and bend, the mass-weighted groups); conflict = particle-frame samples where the group is active on a particle whose particle sphere overlaps a body capsule / all particle-frame samples; sticking uses its own pin batch and counts zero when the sticking switch is off",
+                epsilonM = ConstraintDiagnosticEpsilonM,
+                frames = _diagFrames,
+                particles = _particleCount,
+                skin = BuildConstraintGroupDiagnostics(DiagSkin),
+                pin = BuildConstraintGroupDiagnostics(DiagPin),
+                distance = BuildConstraintGroupDiagnostics(DiagDistance),
+                bend = BuildConstraintGroupDiagnostics(DiagBend),
+                sticking = BuildConstraintGroupDiagnostics(DiagSticking),
+            };
         }
 
         private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM, float tailExtension = 0f)
@@ -3382,6 +4385,14 @@ namespace UnityVisualCheck.Editor
                     _solver.CompleteSimulation();
                 }
 
+                if (i == 0)
+                {
+                    // T-001333 behaviour map: the solver's merge re-creates the distance and
+                    // bending groups from the actor-wide properties, so the per-constraint weights
+                    // are written to the solver's merged batches after the first step.
+                    ApplyBehaviourMapToSolverBatches();
+                }
+
                 _solverSteps += Substeps;
             }
 
@@ -3476,6 +4487,14 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
+            // The behaviour map (T-001333) sets a per-particle skin radius and compliance once in
+            // ApplyBehaviourMapWeights; the global radius sweep (and the restore window) would
+            // overwrite it, so the two are not combined.
+            if (!string.IsNullOrEmpty(SkirtCloth.BehaviourMapMode) && !string.Equals(SkirtCloth.BehaviourMapMode, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             var radius = SkinRadiusForFrame(frame);
             var frames = SkirtCloth.SkinRadiusRestoreFrames;
             var start = SkirtCloth.SkinRadiusRestoreStart;
@@ -3520,6 +4539,8 @@ namespace UnityVisualCheck.Editor
                 _initialised = true;
                 ReportClearance("settled");
             }
+
+            UpdateRegionSticking(frame);
 
             var solveStart = Stopwatch.GetTimestamp();
             for (var pass = 0; pass < ContactPasses; pass++)
@@ -3975,6 +4996,7 @@ namespace UnityVisualCheck.Editor
                 _handOverlapFreeFrames++;
             }
 
+            MeasureConstraintDiagnostics(frame);
             MeasureMeshSurface(frame);
             MeasureBodyMesh(frame);
             MeasureAdjacentProxyGaps(frame);
@@ -4131,6 +5153,7 @@ namespace UnityVisualCheck.Editor
                 throw new InvalidOperationException("the Obi skirt cloth actor has no pin constraints data");
             }
 
+            _pinData = pins;
             _pinBatch = new ObiPinConstraintsBatch(pins);
             var targetToLocal = _pinTargetGo.transform.worldToLocalMatrix;
             for (var k = 0; k < _pinParticles.Length; k++)
@@ -4150,13 +5173,36 @@ namespace UnityVisualCheck.Editor
                 _pinBatch.activeConstraintCount++;
             }
 
+            // Behaviour-map soft-pin band (T-001333, experiment A): the particles above the
+            // minimum pin weight just below the waistband ring get a softer pin on the same Hips
+            // target, compliance PinCompliance / weight^2 (weight 1 at the ring, fading to inert
+            // at the minimum weight). Off when the map is off (the array is empty).
+            for (var k = 0; k < _behaviourPinParticles.Length; k++)
+            {
+                var particle = _behaviourPinParticles[k];
+                var offset = targetToLocal.MultiplyPoint3x4(_restPosition[particle]);
+                _behaviourPinOffsets[k] = offset;
+                _pinBatch.AddConstraint(
+                    _solverIndex[particle],
+                    _pinTargetCollider,
+                    offset,
+                    Quaternion.identity,
+                    _behaviourPinCompliance[k],
+                    WaistbandPinRotationalCompliance,
+                    false);
+                _pinBatch.activeConstraintCount++;
+            }
+
             pins.AddBatch(_pinBatch);
+            _pinBatchIndex = pins.batches.IndexOf(_pinBatch);
             _cloth.SetConstraintsDirty(Oni.ConstraintType.Pin);
 
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "SKIRT-CLOTH waistband hold: {0} dynamic pin constraints on the Hips bone, linear compliance {1:0.000}, rotational compliance {2:0.0} (off), particles keep their inverse mass (mean {3:0.0})",
+                "SKIRT-CLOTH waistband hold: {0} dynamic pin constraints on the Hips bone ({1} ring + {2} behaviour-map soft pins), linear compliance {3:0.000}, rotational compliance {4:0.0} (off), particles keep their inverse mass (mean {5:0.0})",
                 _pinBatch.activeConstraintCount,
+                _pinParticles.Length,
+                _behaviourPinParticles.Length,
                 PinCompliance,
                 WaistbandPinRotationalCompliance,
                 MeanWaistbandInverseMass()));
@@ -8709,6 +9755,41 @@ namespace UnityVisualCheck.Editor
                 clothStickiness = SkirtCloth.ClothStickiness,
                 clothStickDistance = SkirtCloth.ClothStickDistance,
                 bodyFriction = SkirtCloth.BodyFrictionOverride,
+                obstacleFriction = SkirtCloth.ObstacleFrictionOverride,
+                behaviourMap = BehaviourModeText(),
+                behaviourMapMethod = "rest-height fraction h = (rest y - hem min y) / (free max y - hem min y), 0 = hem, 1 = skirt top; leash weight w = smoothstep over [0.42, 0.62] (ramp) or 1 above 0.52 (step); pin weight = 1 on the waistband ring, else smoothstep over [0.82, 1] (ramp) or 1 above 0.91 (step); skin: radius lerp(0.50, 0.15 m, w) and compliance geometric blend 0.05 -> 0.0005 (the waistband ring has w = 0: the pin holds it); pin: ring pins keep compliance 2.0, non-ring particles with pin weight >= 0.12 get a soft pin with compliance 2.0 / weight^2; distance: compression slack = (1 - mean edge weight) x rest length (stretch compliance stays 0); bend: compliance 0.05 -> 0.005 and max bending 0.08 -> 0.02 with weight (written to the solver's merged distance and bending batches after the first step)",
+                behaviourPinnedParticles = _pinParticles.Length,
+                behaviourSoftPinParticles = _behaviourPinParticles.Length,
+                behaviourLeashedParticles = _behaviourLeashedCount,
+                behaviourRampParticles = _behaviourRampCount,
+                behaviourFreeParticles = _behaviourFreeCount,
+                behaviourMeanWeight = _behaviourMeanWeight,
+                behaviourSkinRadiusMinM = _behaviourSkinRadiusMin,
+                behaviourSkinRadiusMaxM = _behaviourSkinRadiusMax,
+                behaviourSkinComplianceMin = _behaviourSkinComplianceMin,
+                behaviourSkinComplianceMax = _behaviourSkinComplianceMax,
+                behaviourPinComplianceMin = _behaviourPinComplianceMin,
+                behaviourPinComplianceMax = _behaviourPinComplianceMax,
+                behaviourDistanceSlackMinM = _behaviourDistanceSlackMin,
+                behaviourDistanceSlackMaxM = _behaviourDistanceSlackMax,
+                behaviourBendComplianceMin = _behaviourBendComplianceMin,
+                behaviourBendComplianceMax = _behaviourBendComplianceMax,
+                behaviourBendMaxBendingMin = _behaviourBendMaxBendingMin,
+                behaviourBendMaxBendingMax = _behaviourBendMaxBendingMax,
+                regionSticking = SkirtCloth.RegionSticking ? "on" : "off",
+                stickRegion = "upper-leg (thigh) capsules axial t 0.05..0.95 and lower-leg (knee collar) capsules t 0.00..0.25, top-facing (radial up component >= 0.2), collision clearance <= 0.01 m; the offset is recorded in the capsule collider transform's local frame so the held point follows the limb",
+                stickCompliance = SkirtCloth.StickCompliance,
+                stickReleaseM = SkirtCloth.StickReleaseM,
+                stickMaxFrames = SkirtCloth.StickMaxFrames,
+                stickActivations = _stickActivations,
+                stickReleasesByError = _stickReleasesByError,
+                stickReleasesByAge = _stickReleasesByAge,
+                stickReleasesByRegion = _stickReleasesByRegion,
+                stickMaxActive = _stickMaxActive,
+                stickMaxHoldFrames = _stickMaxHoldFrames,
+                stickMeanHoldFrames = _stickHoldCount > 0 ? (float)(_stickHoldSum / _stickHoldCount) : float.NaN,
+                stickActiveByFrame = _stickActiveByFrame.ToArray(),
+                constraintDiagnostics = BuildConstraintDiagnosticsReport(),
                 skinRadiusRestore = SkinRadiusRestoreText(),
                 skinRadiusRestoreStartFrame = SkirtCloth.SkinRadiusRestoreFrames > 0 ? SkirtCloth.SkinRadiusRestoreStart : -1,
                 skinRadiusRestoreFrames = SkirtCloth.SkinRadiusRestoreFrames,

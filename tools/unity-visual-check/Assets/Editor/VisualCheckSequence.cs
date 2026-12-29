@@ -691,6 +691,114 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.BodyFrictionOverride = bodyFriction;
             }
 
+            // Garment behaviour map (T-001333, experiment A): off|ramp|step, default off. The map
+            // classifies particles by rest height into pinned (waistband), leashed (hip / upper
+            // thigh) and free (lower skirt / hem) regions and applies a per-particle,
+            // constraint-specific weight (ramp = continuous boundary, step = hard boundary).
+            SkirtCloth.BehaviourMapMode = "off";
+            if (options.TryGetValue("-vcBehaviourMap", out var behaviourMapOption))
+            {
+                var behaviourMapMode = behaviourMapOption.Trim().ToLowerInvariant();
+                if (behaviourMapMode != "off" && behaviourMapMode != "ramp" && behaviourMapMode != "step")
+                {
+                    Console.WriteLine("invalid -vcBehaviourMap '" + behaviourMapOption + "'; expected off, ramp or step");
+                    return 2;
+                }
+
+                if (behaviourMapMode != "off" && !skirtClothOn)
+                {
+                    Console.WriteLine("-vcBehaviourMap " + behaviourMapMode + " needs -vcSkirtCloth obi: the behaviour map is applied by the local Obi skirt rig");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourMapMode = behaviourMapMode;
+            }
+
+            // Region-limited sticking constraint (T-001333, experiment C): off by default.
+            SkirtCloth.RegionSticking = false;
+            if (options.TryGetValue("-vcRegionSticking", out var regionStickingOption))
+            {
+                var parsedRegionSticking = ParseOnOff(regionStickingOption);
+                if (parsedRegionSticking == null)
+                {
+                    Console.WriteLine("invalid -vcRegionSticking '" + regionStickingOption + "'; expected on or off");
+                    return 2;
+                }
+
+                var regionSticking = parsedRegionSticking.Value;
+                if (regionSticking && !skirtClothOn)
+                {
+                    Console.WriteLine("-vcRegionSticking on needs -vcSkirtCloth obi: the sticking constraint is applied by the local Obi skirt rig");
+                    return 2;
+                }
+
+                SkirtCloth.RegionSticking = regionSticking;
+            }
+
+            SkirtCloth.StickCompliance = 0.001f;
+            if (options.TryGetValue("-vcStickCompliance", out var stickComplianceOption))
+            {
+                if (!float.TryParse(stickComplianceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var stickCompliance)
+                    || float.IsNaN(stickCompliance)
+                    || float.IsInfinity(stickCompliance)
+                    || stickCompliance < 0f
+                    || stickCompliance > 1f)
+                {
+                    Console.WriteLine("invalid -vcStickCompliance '" + stickComplianceOption + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.StickCompliance = stickCompliance;
+            }
+
+            SkirtCloth.StickReleaseM = 0.05f;
+            if (options.TryGetValue("-vcStickRelease", out var stickReleaseOption))
+            {
+                if (!float.TryParse(stickReleaseOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var stickRelease)
+                    || float.IsNaN(stickRelease)
+                    || float.IsInfinity(stickRelease)
+                    || stickRelease < 0.001f
+                    || stickRelease > 0.5f)
+                {
+                    Console.WriteLine("invalid -vcStickRelease '" + stickReleaseOption + "'; expected 0.001..0.5 m");
+                    return 2;
+                }
+
+                SkirtCloth.StickReleaseM = stickRelease;
+            }
+
+            SkirtCloth.StickMaxFrames = 0;
+            if (options.TryGetValue("-vcStickMaxFrames", out var stickMaxFramesOption))
+            {
+                if (!int.TryParse(stickMaxFramesOption, NumberStyles.Integer, CultureInfo.InvariantCulture, out var stickMaxFrames)
+                    || stickMaxFrames < 0
+                    || stickMaxFrames > 1000)
+                {
+                    Console.WriteLine("invalid -vcStickMaxFrames '" + stickMaxFramesOption + "'; expected 0..1000 (0 = no age limit)");
+                    return 2;
+                }
+
+                SkirtCloth.StickMaxFrames = stickMaxFrames;
+            }
+
+            // Obstacle (floor and prop) collision-material friction override (T-001333,
+            // experiment B): separates cloth-floor contacts from cloth-body contacts.
+            SkirtCloth.ObstacleFrictionOverride = float.NaN;
+            if (options.TryGetValue("-vcObstacleFriction", out var obstacleFrictionOption))
+            {
+                if (!float.TryParse(obstacleFrictionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var obstacleFriction)
+                    || float.IsNaN(obstacleFriction)
+                    || float.IsInfinity(obstacleFriction)
+                    || obstacleFriction < 0f
+                    || obstacleFriction > 2f)
+                {
+                    Console.WriteLine("invalid -vcObstacleFriction '" + obstacleFrictionOption + "'; expected 0..2");
+                    return 2;
+                }
+
+                SkirtCloth.ObstacleFrictionOverride = obstacleFriction;
+            }
+
             // (-vcMaxCompression) and the tether scale (-vcTetherScale, positive enables the
             // tethers). Both default to the compiled-in production values.
             SkirtCloth.MaxCompressionOverride = float.NaN;
@@ -2021,6 +2129,22 @@ namespace UnityVisualCheck.Editor
             return options.TryGetValue(name, out var value) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
                 ? parsed
                 : fallback;
+        }
+
+        /// <summary>Parses an on/off option value (case-insensitive): true for "on", false for "off", null otherwise.</summary>
+        private static bool? ParseOnOff(string value)
+        {
+            if (string.Equals(value, "on", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return null;
         }
 
         private static Dictionary<string, string> ParseOptions(string[] args)

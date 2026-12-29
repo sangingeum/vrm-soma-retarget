@@ -474,3 +474,263 @@ compliance in the 10⁻⁴ range), a real friction material, a pelvis/crease col
 seated pose — each measured alone in this round has been insufficient or has traded the drape
 for penetration and stretch, so they are a combination to measure together next, not a set of
 alternatives.
+
+## 7. Validation round: behaviour map, separated contact response and region sticking (2026-12-30)
+
+Three small-scope experiments were run separately on the same `pose_puppet` clip
+(`humanis-default`, the T-001329 clip data), one conceptual variable per row: **A** the
+per-vertex garment behaviour map, **B** the separated static / dynamic / adhesive contact
+response, and **C** a region-limited positional sticking constraint. No experiment combines with
+another, no production default is changed (every new switch defaults off), and the committed
+clip data, media, sequence reports and production cloth configuration are unchanged. The rows
+and their reports are in the local sweep artifacts; the switches and report fields are in the
+tool README.
+
+### 7.1 Metrics and their definitions
+
+Every row reports the following; the windows are the clip's two seated holds (frames 60–140 and
+270–340) and the lying frames (152–259).
+
+| metric | report field | definition |
+| --- | --- | --- |
+| lap contact retention time | `lapContactByFrame` | per frame, the fraction of free particles whose sphere is within 1 cm of either thigh capsule; the retention time is the number of frames from the hold's lap-contact peak to the first frame below 1 % of free particles (written `>N`, the frames still at or above 5 % after the peak, when it never falls below 1 % before the window ends). Baseline: peak 33.13 % @104 then 0.42 % @110 = 6 frames; second hold 26.41 % @304 then 0.61 % @308 = 4 frames. |
+| hem height vs skinned reference | `hemMeanLiftByFrame` | mean over the 124 hem-ring particles (lowest 15 % of the rest skirt) of simulated y minus rigid skinned y; negative = below the skinned reference. Reported at frames 104 and 304 and as the first-hold mean. |
+| cloth stretch | `clothMeshMaxEdgeStretchRatio` | maximum over the 3,520 fine skirt triangles' edges of (deformed edge length / rest edge length) at the worst frame of the clip, from the cloth-deformed rendered mesh vertices. **It is a geometric rest-length stretch ratio, not a constraint residual.** `clothMeshStretchEdgesOver2x` counts edges above 2× at that frame. Constraint residuals are reported separately in the diagnostics below. |
+| floor contact ratio | `floorContactByFrame`, `drapeFloorContactFraction` | free particles whose sphere is within 1 cm of the floor plane as a fraction: seated-hold mean and lying-frame mean. |
+| skin penetration | `bodyMeshSkinSurfaceInsideSamples`, `bodyMeshSkinSurfaceWorstDepthM`, `meshSurfaceOverlapFreeDeeperThan1cm` | 9 900 skirt-surface samples per frame inside the actual body mesh's skin layer (clip count and worst depth), and free skirt-surface samples deeper than 1 cm inside a body capsule. |
+| sitting-to-standing transitions | transition windows 0–104 (sit down) and 327–384 (stand up) | mean lap / floor contact and hem lift over each window, and the frames / samples of free skirt surface inside the body mesh with the worst depth. Every run also rendered every 50th clip frame to the local sweep artifacts (no committed media). |
+| active constraint ratio | `constraintDiagnostics.<group>.activeConstraintRatio` / `activeParticleRatio` | constraint instances (or particle-frame samples with an incident constraint) whose violation exceeds 1e-4 m over all instances / particle-frame samples. |
+| maximum / mean constraint error | `.maxErrorM` / `.meanErrorM` | violation in metres beyond the constraint's allowed band: skin `max(0, |p − skinned| − radius)`; pin `|p − target|`; distance `|(d − rest) beyond the compression slack|`; bend `|bend − restBend| beyond maxBending`. |
+| constraint correction magnitude | `.correctionMean` / `.correctionMax` | the per-particle position correction in metres the frame's solver multiplier represents: `|λ|` for the skin constraint, `|λ| × inverse mass` for the mass-weighted groups (pin, sticking, distance, bend; the cloth particles all carry inverse mass 1e4). It is a multiplier amplitude, not a distance moved: an overshooting constraint can read above its frame's error. |
+| constraint conflict | `.conflictRatio` | fraction of particle-frame samples in which the group is active on a particle whose sphere overlaps a body capsule (the constraint is working against the collision projection). |
+
+### 7.2 Experiment A — the garment behaviour map
+
+The map classifies every particle by its rest-height fraction `h = (rest y − hem min y) /
+(free max y − hem min y)` over the rest range 0.627–0.878 m: the pinned region is the 212-particle
+waistband ring plus a soft-pin band above h = 0.82 (146 particles, compliance 2.0–138.5 in the
+ramp); the leashed hip / upper-thigh region has weight 1 above h = 0.62 and ramps to 0 at
+h = 0.42 (smoothstep); below h = 0.42 is the free lower skirt / hem. Counts: 810 leashed, 391
+on the ramp, 647 free, mean weight 0.548. The weight semantics are per constraint: **skin**
+radius `lerp(0.50, 0.15 m, w)` and compliance geometric blend `0.05 → 0.0005` (the waistband ring
+carries weight 0 because the pin holds it); **pin** ring compliance 2.0 and soft-pin compliance
+`2.0 / weight²`; **distance** compression slack `(1 − mean edge weight) × rest length`
+(0–0.0255 m; stretch compliance stays 0); **bend** compliance `0.05 → 0.005` and max bending
+`0.08 → 0.02` (written to the solver's merged distance and bending batches after the first step
+because the solver's merge re-creates those groups from the actor-wide properties). The `step`
+row uses the same weights and values with a hard boundary (thresholds at h = 0.52 and 0.91).
+
+| row | seated lap / floor 60–140 | seated lap / floor 270–340 | retention hold1 / hold2 | hem @104 / @304 | stretch / >2× | skin inside / worst | mesh > 1 cm | drape lap / floor | solve ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline | 4.62 / 89.10 % | 2.29 / 90.28 % | 6 / 4 frames | −0.174 / −0.174 m | 13.58× / 95 | 24 103 / 0.0510 m | 0 | 9.73 / 84.56 % | 48.6 |
+| behaviour map, ramp | 15.59 / 78.00 % | 15.97 / 77.98 % | >37 / >37 frames | −0.174 / −0.174 m | 22.19× / 279 | 18 204 / 0.0555 m | 38 | 17.55 / 77.88 % | 51.8 |
+| behaviour map, step | 30.77 / 44.03 % | 41.58 / 49.99 % | >37 / >37 frames | −0.034 / −0.072 m | 17.71× / 138 | 91 247 / 0.0581 m | 727 | 41.08 / 47.67 % | 51.4 |
+
+The retention detail: the ramp row's peaks are 35.76 % @104 and 42.79 % @304, never below
+9.84 % / 7.95 % after the peak and at or above 5 % on all 37 frames to the window end; the step
+row peaks at 77.20 % @104 and 70.11 % @304 with 31.72 % / 28.36 % minimum after the peak. The
+baseline's minimum after the peak is 0.18 % / 0.00 %.
+
+Diagnostics (active particle share, max error, correction): baseline skin 0.65 % / 0.179 m /
+~0, distance 4.54 % / 0.158 m / 0.36 mm; map-ramp skin 14.15 % / 0.414 m / 0.12 mm, distance
+40.63 % / 0.284 m / 2.24 mm, bend 0.04 %; map-step skin 16.79 % / 0.310 m, distance 46.09 % /
+0.190 m, conflict 0.49 % (distance) and 0.17 % (skin).
+
+Reading:
+
+- **The map holds the seat lap for the whole seated hold — the first mechanism that does.** The
+  ramp row lifts the seated lap contact from 4.62 / 2.29 % to 15.59 / 15.97 % and never falls
+  below 9.8 % after the peak (baseline 0.2 %), with the hem still at its skinned-relative floor
+  position (−0.174 m) because the free lower skirt stays free: the upper, leashed band is what
+  stays on the thighs while the hem still lies on the floor.
+- **The ramp row improves the skin numbers** (18 204 against 24 103 baseline, worst 0.0555 vs
+  0.0510 m) and keeps the lying drape floor bar (77.88 % against 57 %), but it fails the stretch
+  bar (22.19× against 20×; 279 edges > 2× against 95), adds 38 free mesh samples deeper than
+  1 cm, and its drape lap is 17.55 % against the 35 % bar. Solve time 51.8 ms (50 ms bar).
+- **The boundary ramp matters.** With the same weights and values but a hard boundary, the
+  step row holds more (30.77 / 41.58 %, peaks 77 / 70 %, minimum after peak > 28 %) and keeps
+  stretch under the bar (17.71×), but it costs 5× the skin samples (91 247), 19× the deep mesh
+  samples (727 against 38), raises conflict to 0.17–0.49 %, and falls below the lying drape
+  floor bar (47.67 % against 57 %). The continuous ramp spreads the transition so the free
+  region is not dragged by a hard boundary.
+- **The map is visible in the diagnostics.** Skin active particle share goes 0.65 % → 14.15 %
+  (ramp) / 16.79 % (step), distance 4.54 % → 40.6 / 46.1 %, while bending stays near inert
+  (0.04 %): the bend constraint's maxBending (0.08 m baseline, 0.02 m leashed) is still larger
+  than almost every bend deviation of the fine mesh, which is why the bend weights barely act in
+  either mode (section 7.5).
+
+### 7.3 Experiment B — static friction, dynamic friction and adhesion are three different roles
+
+The T-001332 switches separate the slopes (`-vcClothStaticFriction` / `-vcClothDynamicFriction`),
+the adhesion (`-vcClothStickiness` / `-vcClothStickDistance`), the body capsules
+(`-vcBodyFriction`) and this round adds the floor and prop obstacles alone
+(`-vcObstacleFriction`). One variable per row; the T-001332 `-vcClothFriction 1.50` row is quoted
+for comparison.
+
+| row | seated lap / floor 60–140 | seated lap / floor 270–340 | retention hold1 / hold2 | hem @104 / @304 | stretch / >2× | skin inside / worst | mesh > 1 cm | drape lap / floor | solve ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline | 4.62 / 89.10 % | 2.29 / 90.28 % | 6 / 4 frames | −0.174 / −0.174 m | 13.58× / 95 | 24 103 / 0.0510 m | 0 | 9.73 / 84.56 % | 48.6 |
+| T-001332 `-vcClothFriction 1.50` (quoted) | 30.69 / 0.86 % | 41.70 / 26.40 % | >69 / >19 frames | −0.003 / −0.020 m | 18.20× / 214 | 468 379 / 0.0756 m | 314 | 39.71 / 23.17 % | 46.5 |
+| dynamic-only (static 0, dynamic 1.5) | 30.69 / 0.86 % | 41.70 / 26.40 % | >69 / >19 frames | −0.003 / −0.020 m | 18.20× / 214 | 468 379 / 0.0756 m | 314 | 39.71 / 23.17 % | 49.8 |
+| static-only (static 1.5, dynamic 0) | 43.62 / 29.90 % | 49.99 / 37.74 % | >38 / >36 frames | −0.033 / −0.062 m | 50.23× / 242 | 118 369 / 0.0757 m | 11 989 | 45.24 / 42.03 % | 51.2 |
+| stickiness 1.0, distance 0.02 m | 0.02 / 0.51 % | 0.32 / 2.22 % | 1 / 1 frames | −0.209 / −0.221 m | 124.36× / 5 174 | 257 635 / 0.0358 m | 332 469 | 0.01 / 5.21 % | 65.6 |
+| body-only friction 1.5 | 30.70 / 0.83 % | 42.14 / 26.06 % | >69 / >36 frames | −0.003 / −0.019 m | 18.20× / 214 | 474 698 / 0.0756 m | 314 | 40.48 / 23.21 % | 49.5 |
+| obstacle-only friction 1.5 | 4.20 / 89.42 % | 3.80 / 90.41 % | 31 / 21 frames | −0.177 / −0.176 m | 13.58× / 95 | 16 592 / 0.0510 m | 6 | 7.72 / 84.19 % | 49.5 |
+
+All three contact materials use the same value for static and dynamic friction except the
+separated rows (the T-001332 static 1.5 / dynamic 0.6 row is quoted in section 5: 45.11 / 51.56 %
+seated lap, 37.16× stretch, 12 945 mesh samples).
+
+Reading:
+
+- **The T-001332 friction-1.50 row was pure dynamic friction.** The dynamic-only row reproduces
+  it to the printed digits (30.69 / 0.86 %, 41.70 / 26.40 %, 468 379 skin, 18.20×, 314 mesh).
+  With static equal to dynamic the static cone equals the dynamic cone, so the row never used
+  static grip; with static 0 the result is the same pure dynamic cone. Its cost is the one
+  already recorded: 19× the skin samples, stretch 18.20×, 314 mesh samples deeper than 1 cm and
+  the lying floor share at 23.2 % (the skirt stays on the legs when the character lies down).
+- **Static friction is a stronger grip with a heavier cliff.** Static-only 1.5 holds 43.62 /
+  49.99 % for the whole hold (minimum after peak 42.9 % / 43.2 %), but it needs 50.23× stretch
+  (>2× on 242 edges), 11 989 free mesh samples deeper than 1 cm, 118 369 skin samples and its
+  distance constraint error reaches 0.597 m (conflict 0.27 %). Static grip without kinetic
+  friction lets the cloth lock against colliders and stretch against them.
+- **The hold is a cloth–body contact, not cloth–floor.** Body-only friction 1.5 reproduces the
+  full friction-1.50 row within half a percentage point (30.70 / 42.14 %, 474 698 skin, 18.20×,
+  lying floor 23.21 %), while obstacle-only friction 1.5 leaves the skirt on the floor (4.20 /
+  3.80 %, drape floor 84.19 %, stretch at baseline 13.58×, skin 16 592) and only slows the fall
+  (retention 31 / 21 frames against 6 / 4). Floor friction is a drag, not a hold.
+- **Adhesion at stickiness 1.0 over 2 cm is unusable alone.** The stickiness row collapses the
+  drape: lap 0.02 / 0.32 %, floor 0.5 / 2.2 %, stretch 124.36× (5 174 edges > 2×), 332 469 mesh
+  samples deeper than 1 cm, skin 257 635, solve 65.6 ms. Obi's stickiness is an adhesion force
+  with no memory of the contact's frame; it glued the skirt onto the body instead of holding a
+  lap band. It is not the positional sticking constraint of section 7.4 and is not a candidate at
+  these values.
+- **Stretch definition check.** The `stretch` column is the geometric rest-length ratio of the
+  fine edges (section 7.1), not a constraint residual: the 18.20× / 50.23× numbers are real
+  stretched edges of the rendered mesh. The distance residual is reported separately
+  (dynamic-only 17.3 % of constraints active, max 0.200 m, mean 0.26 mm; static-only max
+  0.597 m, mean 1.47 mm; baseline 4.5 % active, max 0.158 m, mean 0.06 mm). The two numbers are
+  not the same quantity and only the ratio speaks to what the mesh surface looks like.
+
+### 7.4 Experiment C — region-limited sticking
+
+The sticking constraint (`-vcRegionSticking on`) is a positional pin limited to the top-facing
+thigh and knee-collar regions of the limb capsules: a free particle with collision clearance
+≤ 1 cm, axial parameter 0.05–0.95 on an upper-leg capsule (0.00–0.25 on a lower-leg knee
+collar) and a radial up component ≥ 0.2 gets a pin whose offset is recorded in that capsule
+collider's local frame; the pin compliance is 0.001 (129.6 after the solver's 1/dt² scaling).
+It is released when the particle is pulled more than 0.05 m from its recorded target, or when
+the limb rotates so the held point leaves the top-facing region / axial band, or (with
+`-vcStickMaxFrames`) by age.
+
+A first pass without the top-face release rule recorded the need for it: 3 920 activations,
+3 428 error releases, max 714 active, mean hold 54.5 and max hold 316 frames — held particles
+survived the whole clip and carried the skirt into the stand-up (seated lap 38.26 / 42.78 %,
+stretch 24.20×, skin 105 456, mesh 15 210, stand-up free penetration 36 679 samples, solve
+53.8 ms). The committed implementation adds the region-exit release; the table gives that row
+and a tighter-release row (`-vcStickRelease 0.02`).
+
+| row | seated lap / floor 60–140 | seated lap / floor 270–340 | retention hold1 / hold2 | hem @104 / @304 | stretch / >2× | skin inside / worst | mesh > 1 cm | drape lap / floor | solve ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline | 4.62 / 89.10 % | 2.29 / 90.28 % | 6 / 4 frames | −0.174 / −0.174 m | 13.58× / 95 | 24 103 / 0.0510 m | 0 | 9.73 / 84.56 % | 48.6 |
+| region sticking on, release 0.05 m | 32.22 / 14.50 % | 40.31 / 18.35 % | >37 / >37 frames | −0.030 / −0.023 m | 20.35× / 225 | 58 239 / 0.0739 m | 3 060 | 45.57 / 31.02 % | 52.3 |
+| region sticking on, release 0.02 m | 3.53 / 88.91 % | 1.72 / 90.32 % | 7 / 3 frames | −0.174 / −0.174 m | 23.19× / 88 | 25 121 / 0.0694 m | 9 | 12.54 / 84.64 % | 49.0 |
+
+Sticking counters: release-0.05 row: 5 307 activations, 1 217 error + 4 090 region releases, max
+652 active, mean hold 27.7 frames, max hold 269 frames, sticking group active on 18.12 % of
+particle-frame samples (87.60 % of its evaluations), max error 0.197 m, conflict 0.34 %;
+release-0.02 row: 2 160 activations, 1 857 error + 303 region releases, mean hold 5.9 frames,
+max hold 27 frames, 1.60 % active particle share.
+
+Reading:
+
+- **The positional constraint works: it holds the lap for the whole hold.** Peaks 64.79 % @104
+  and 68.64 % @304, minimum after peak 37.29 % / 27.75 %, seated means 32.22 / 40.31 % against
+  4.62 / 2.29 baseline. It is the strongest hold of the three experiments that is not a friction
+  coefficient or an adhesion force.
+- **The costs:** stretch 20.35× against the 20× bar (1.7 % over), 3 060 free mesh samples deeper
+  than 1 cm, skin 58 239 (2.4× baseline, worst 0.0739 m), lying drape floor 31.02 % against the
+  57 % bar, solve mean 52.3 ms against the 50 ms bar, and the stand-up transition body
+  penetration 4 476 samples against 4 149 baseline (sit-down 24 368 against 9 458). It is not a
+  standalone solution.
+- **The release rule is the lever.** Dropping the top-face release let held points survive up
+  to 316 frames and degraded stretch (24.20×), skin (105 456), mesh (15 210) and the stand-up
+  transition (36 679 samples). Tightening the distance release to 0.02 m reverses it too far:
+  1 857 of 2 160 activations release by error, mean hold 5.9 frames, and the lap is lost
+  (3.53 / 1.72 %, retention 7 / 3 frames). There is a working window between the two; the
+  pose-exit rule is the right kind of release, and the distance tolerance needs a value between
+  0.02 and 0.05 m (or a smaller tolerance combined with a per-pose hold cap).
+
+### 7.5 What the constraint diagnostics show
+
+Baseline: skin active on 0.65 % of particle-frames (max 0.179 m, correction ~0; the 0.50 m radius
+leaves the constraint inert), pin active on 100 % of constraints (mean error 0.066 m,
+correction mean 2.5 mm per evaluation; the soft pin always carries a small error), distance
+active on 4.54 % of constraints (max 0.158 m, mean 0.06 mm) and **bend active on 0.00 % — the
+bending constraint is enabled but never active, because its maxBending (0.08 m) is larger than
+every bend deviation of the fine mesh**. Map-ramp makes skin (14.15 %) and distance (40.63 %)
+really act and lifts bend to 0.04 %; map-step adds conflict (0.17 % skin, 0.49 % distance);
+static-only raises the distance conflict to 0.27 %; stickiness 1.0 raises skin active to 34.6 %
+and distance conflict to 8.73 %; region sticking (release 0.05) has 0.53 % distance conflict and
+0.34 % sticking conflict. The diagnostics turn "the constraint is configured but contributes
+nothing" into a measured 0 before any tuning starts, and the constraint conflict share exposes
+when a group is active against the collision projection.
+
+### 7.6 Recommendation and the reusable garment physics profile
+
+1. **The behaviour map is the right direction; its values are not settled.** The per-vertex,
+   per-constraint map with a continuous boundary ramp is the first mechanism that keeps the
+   seat lap for the whole hold without the friction blow-up (lap 15.59 / 15.97 % against
+   4.62 / 2.29 baseline, whole-hold retention, skin below baseline, lying floor above the bar).
+   It still misses the stretch bar (22.19× against 20×), the drape lap bar (17.55 % against
+   35 %) and adds 38 deep mesh samples. Next single-variable step: tune the leash radius /
+   compliance and the ramp band (the step ablation shows the boundary shape is a real lever but
+   a hard boundary is not acceptable), and treat the bend/distance coupling (bend is still
+   inert at 0.02 m maxBending) as its own measurement.
+2. **Do not ship a global friction coefficient or adhesion.** Dynamic 1.5, static 1.5 and
+   stickiness 1.0 each hold more but fail the guard set worse (stretch 18–124×, skin up to
+   468 379–257 635, mesh up to 332 469, lying floor 5–23 %). Friction is a cloth–body contact
+   response and the roles (static, dynamic, adhesion) are not interchangeable; adhesion force is
+   not a positional sticking constraint.
+3. **Region-limited sticking is validated as a mechanism, not as a setting.** It holds the lap
+   for the whole hold (32–40 %) and its pose-exit release is necessary; it has to be tuned on
+   the release tolerance and the held region before it is a candidate, and it should not be
+   combined with the map until each passes alone.
+4. **Record the diagnostics with every profile.** Active constraint ratio, max / mean constraint
+   error, correction magnitude and constraint conflict per group, with the stretch definition
+   (rest-length ratio, not a residual) stated next to them.
+
+**Reusable structure.** The engine-independent form the evidence supports (one instance per
+garment; the character's collider profile stays a separate asset):
+
+```
+GarmentPhysicsProfile
+├── Regions             Waistband | Hip | UpperThigh | Hem
+│                       per-vertex region label + boundary ramp weight w(v) in [0, 1]
+├── ConstraintProfiles  Pin | Skin | Distance | Bend
+│                       each with its own weight semantic:
+│                         Pin       attachment compliance (strong at the waistband, soft below)
+│                         Skin      leash slack radius (design ease) + spring compliance
+│                         Distance  rest-length hold: stretch compliance + compression slack
+│                         Bend      fold stiffness: compliance + allowed bend deviation
+├── ContactProfiles     SkinMaterial | ClothingMaterial | EnvironmentMaterial
+│                       static friction, dynamic friction, adhesion per surface pair
+│                       (body, garment, floor/props) with an explicit combine rule
+└── ValidationProfile   Drape | ContactRetention | Penetration | Performance
+                        plus ConstraintDiagnostics per constraint group
+```
+
+`CharacterColliderProfile` (the capsules, joint proxies and boxes of one character) is a separate
+asset from `GarmentPhysicsProfile`: the same garment profile applies across VRM models once
+each model carries its own collider profile, and the region bands adapt to the garment: a long
+skirt raises the Hem freedom (lower leash band, larger free region); a short skirt emphasises
+the Hip / UpperThigh interaction; a coat sets shoulder and sleeve attachments; a cape pins the
+shoulders and leaves the rest free. Mapping to this rig's controls and report fields: Regions ←
+the rest-height fraction and `-vcBehaviourMap`; ConstraintProfiles ← the `Behaviour*` constants
+and `behaviour*` report ranges; ContactProfiles ← `-vcClothFriction`, `-vcClothStaticFriction`,
+`-vcClothDynamicFriction`, `-vcClothStickiness`, `-vcClothStickDistance`, `-vcBodyFriction`,
+`-vcObstacleFriction`; ValidationProfile ← `lapContactByFrame`, `floorContactByFrame`,
+`hemMeanLiftByFrame`, `clothMeshMaxEdgeStretchRatio`, `bodyMeshSkinSurfaceInsideSamples`,
+`solveMeanMsPerFrame` and `constraintDiagnostics`. The region-limited sticking constraint of
+section 7.4 is a separate per-constraint option (`-vcRegionSticking`) that reads the same
+Regions/ConstraintProfiles split; it is not part of the base profile yet.

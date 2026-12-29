@@ -356,6 +356,47 @@ namespace UnityVisualCheck.Editor
         /// from cloth-floor friction. NaN keeps the rig unchanged.</summary>
         public static float BodyFrictionOverride = float.NaN;
 
+        /// <summary>Garment behaviour map mode for the T-001333 experiment (-vcBehaviourMap
+        /// off|ramp|step, default off): off keeps the single global constraint values; "ramp"
+        /// classifies every particle by its rest height into the pinned waistband, the leashed
+        /// hip/upper-thigh region and the free lower skirt/hem, and applies a per-particle,
+        /// constraint-specific weight with a continuous ramp across the region boundaries;
+        /// "step" uses the same weights with a hard boundary instead of the ramp. The weight
+        /// semantics are per constraint: skin (leash radius and compliance), pin (soft-pin
+        /// linear compliance below the waistband), distance (compression slack) and bending
+        /// (compliance and max bending). The formulas are the rig's Behaviour* constants and the
+        /// report's behaviourMapMethod text.</summary>
+        public static string BehaviourMapMode = "off";
+
+        /// <summary>Region-limited sticking constraint for the T-001333 experiment
+        /// (-vcRegionSticking on|off, default off): a positional pin constraint limited to the
+        /// top-facing thigh and knee collar bands, created when a free particle first comes
+        /// within the lap-contact band of the sticky region and released when the particle is
+        /// pulled beyond <see cref="StickReleaseM"/> from the recorded target or held longer
+        /// than <see cref="StickMaxFrames"/> frames (0 = no age limit).</summary>
+        public static bool RegionSticking = false;
+
+        /// <summary>Linear compliance of the sticking pin constraints (-vcStickCompliance,
+        /// metres/newton, default 0.001): the pin compliance is divided by the substep squared,
+        /// so 0.001 is a near-hard hold at the 1/360 s substep.</summary>
+        public static float StickCompliance = 0.001f;
+
+        /// <summary>Release distance of a sticking constraint (-vcStickRelease, metres, default
+        /// 0.05): the distance between a stuck particle and its recorded target beyond which the
+        /// sticking constraint is released.</summary>
+        public static float StickReleaseM = 0.05f;
+
+        /// <summary>Maximum hold of a sticking constraint (-vcStickMaxFrames, clip frames, default
+        /// 0 = no limit): a stuck particle is released after holding this many frames.</summary>
+        public static int StickMaxFrames = 0;
+
+        /// <summary>Obstacle collision-material friction override (-vcObstacleFriction, Coulomb
+        /// coefficient 0..2): the same material put on the floor and prop obstacle colliders only
+        /// (the body capsules and the cloth keep their zero-friction default), so the sweep
+        /// separates cloth-floor friction from cloth-body friction. NaN keeps the rig
+        /// unchanged.</summary>
+        public static float ObstacleFrictionOverride = float.NaN;
+
         /// <summary>Distance-constraint compression allowance override (-vcMaxCompression, 0..1):
         /// NaN keeps the compiled-in MaxCompression (1.0). Smaller values resist edge shortening more
         /// (Obi's 0 treats the cloth as an incompressible shell; 1 lets an edge shorten freely).</summary>
@@ -409,6 +450,7 @@ namespace UnityVisualCheck.Editor
         public float clothStickiness;
         public float clothStickDistance;
         public float bodyFriction;
+        public float obstacleFriction;
         public float particleCollisionRadiusM;
         public float colliderThicknessM;
         public float stretchCompliance;
@@ -943,6 +985,49 @@ namespace UnityVisualCheck.Editor
         public SequenceCollisionProfileReport collisionProfile;
         public SequencePenetrationDiagnosticsReport penetrationDiagnostics;
 
+        // Garment behaviour map (T-001333): the mode and the applied per-constraint effective
+        // value ranges over the particles/constraints, plus the region counts.
+        public string behaviourMap;
+        public string behaviourMapMethod;
+        public int behaviourPinnedParticles;
+        public int behaviourSoftPinParticles;
+        public int behaviourLeashedParticles;
+        public int behaviourRampParticles;
+        public int behaviourFreeParticles;
+        public float behaviourMeanWeight;
+        public float behaviourSkinRadiusMinM;
+        public float behaviourSkinRadiusMaxM;
+        public float behaviourSkinComplianceMin;
+        public float behaviourSkinComplianceMax;
+        public float behaviourPinComplianceMin;
+        public float behaviourPinComplianceMax;
+        public float behaviourDistanceSlackMinM;
+        public float behaviourDistanceSlackMaxM;
+        public float behaviourBendComplianceMin;
+        public float behaviourBendComplianceMax;
+        public float behaviourBendMaxBendingMin;
+        public float behaviourBendMaxBendingMax;
+
+        // Region-limited sticking constraint (T-001333): the region rule, the parameters and
+        // the activation / release / hold counters.
+        public string regionSticking;
+        public string stickRegion;
+        public float stickCompliance;
+        public float stickReleaseM;
+        public int stickMaxFrames;
+        public int stickActivations;
+        public int stickReleasesByError;
+        public int stickReleasesByAge;
+        public int stickReleasesByRegion;
+        public int stickMaxActive;
+        public int stickMaxHoldFrames;
+        public float stickMeanHoldFrames;
+        public int[] stickActiveByFrame;
+
+        // Constraint diagnostics (T-001333): per constraint group active ratio, error and
+        // correction magnitude, and conflict with collision.
+        public ConstraintDiagnosticsReport constraintDiagnostics;
+
         [Serializable]
         public class MeshSurfaceArmFrame
         {
@@ -1184,5 +1269,51 @@ namespace UnityVisualCheck.Editor
         public float syncMaxPhysicsBoundsToBoneM;
         public float syncMaxObiWorldToBoneM;
         public float syncMaxObiAabbToBoneM;
+    }
+
+    /// <summary>
+    /// T-001333: per constraint group diagnostics of one skirt-cloth run. For each group the
+    /// active constraint ratio (constraint instances whose violation exceeds epsilonM), the
+    /// active particle ratio (particle-frame samples with an active constraint), the maximum and
+    /// mean constraint error in metres, the correction magnitude in metres (the per-particle
+    /// position correction the frame's solver multiplier represents: |lambda| for the skin
+    /// constraint, |lambda| x inverse mass for the mass-weighted groups pin, sticking, distance
+    /// and bend) and the constraint conflict share (particle-frame samples with the group active
+    /// on a particle whose sphere overlaps a body collider). Report-only measurement: the default
+    /// run computes it without changing the simulation.
+    /// </summary>
+    [Serializable]
+    public class ConstraintDiagnosticsReport
+    {
+        public string method;
+        public float epsilonM;
+        public int frames;
+        public int particles;
+        public ConstraintGroupDiagnostics skin;
+        public ConstraintGroupDiagnostics pin;
+        public ConstraintGroupDiagnostics distance;
+        public ConstraintGroupDiagnostics bend;
+        public ConstraintGroupDiagnostics sticking;
+    }
+
+    /// <summary>One constraint group's T-001333 diagnostics; see <see cref="ConstraintDiagnosticsReport"/>.</summary>
+    [Serializable]
+    public class ConstraintGroupDiagnostics
+    {
+        public string group;
+        public int lastFrameConstraints;
+        public long constraintEvaluations;
+        public long activeConstraintEvaluations;
+        public float activeConstraintRatio;
+        public long particleFrames;
+        public long activeParticleFrames;
+        public float activeParticleRatio;
+        public float maxErrorM;
+        public float meanErrorM;
+        public long lambdaSamples;
+        public float correctionMean;
+        public float correctionMax;
+        public long conflictParticleFrames;
+        public float conflictRatio;
     }
 }

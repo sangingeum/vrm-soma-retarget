@@ -1744,6 +1744,88 @@ The report carries the effective values as `clothFriction` (the static value),
 `clothStaticFriction`, `clothDynamicFriction`, `clothStickiness`, `clothStickDistance` and
 `bodyFriction`; a value the sweep did not set is `NaN` (null in the JSON).
 
+### Garment behaviour map, separated friction and region sticking (T-001333)
+
+Three separate one-variable experiments on the local Obi rig; every switch defaults off and the
+rig's compiled-in values are unchanged. The measurements are in the T-001333 section of
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md); the metric definitions
+and the reusable garment profile structure are in
+[docs/research/garment-behavior.md](../research/garment-behavior.md).
+
+Experiment A — the garment behaviour map (`-vcBehaviourMap off|ramp|step`, default `off`):
+
+- classifies every particle by its rest-height fraction `h = (rest y - hem min y) / (free max y -
+  hem min y)` into the pinned waistband ring, the leashed hip / upper-thigh band and the free
+  lower skirt / hem, and applies a per-particle, constraint-specific weight with a continuous
+  ramp across the boundaries (`ramp`: smoothstep over h 0.42..0.62 for the leash, over 0.82..1
+  for the soft-pin band; `step`: a hard threshold at 0.52 / 0.91);
+- **skin**: leash radius `lerp(0.50, 0.15 m, w)` and compliance geometric blend `0.05 -> 0.0005`
+  with the leash weight `w` (the waistband ring has weight 0: the pin holds it);
+- **pin**: the 212 ring pins keep compliance 2.0; non-ring particles with pin weight >= 0.12 get
+  a soft pin on the Hips target with compliance `2.0 / weight^2` (weight 1 at the ring, fading to
+  inert at the minimum);
+- **distance**: compression slack `= (1 - mean edge weight) x rest length` (leashed edges hold
+  their rest length, free edges keep the baseline slack); stretch compliance stays 0;
+- **bend**: compliance `0.05 -> 0.005` and max bending `0.08 -> 0.02` with the weight (leashed
+  stiffer, free baseline). The solver's merge re-creates the distance and bending groups from the
+  actor-wide properties and ignores the blueprint's per-constraint values, so the rig writes the
+  per-edge and per-triple distance/bending weights into the solver's merged batches after the
+  first solver step; a later dirty push of those two groups would drop them.
+
+The report fields: `behaviourMap`, `behaviourMapMethod`, `behaviourPinnedParticles`,
+`behaviourSoftPinParticles`, `behaviourLeashedParticles`, `behaviourRampParticles`,
+`behaviourFreeParticles`, `behaviourMeanWeight`, the applied ranges
+`behaviourSkinRadiusMinM` / `MaxM`, `behaviourSkinComplianceMin` / `Max`,
+`behaviourPinComplianceMin` / `Max`, `behaviourDistanceSlackMinM` / `MaxM`,
+`behaviourBendComplianceMin` / `Max`, `behaviourBendMaxBendingMin` / `Max` (NaN when the map is
+off).
+
+Experiment B — separated friction and contact response: the T-001332 switches separate static
+and dynamic friction (`-vcClothStaticFriction`, `-vcClothDynamicFriction`), the adhesion
+(`-vcClothStickiness`, `-vcClothStickDistance`), the body capsules (`-vcBodyFriction`) and, new
+this round, the floor and prop obstacle colliders alone:
+
+- `-vcObstacleFriction <f>` (0..2, default unset) — an `ObiCollisionMaterial` (static = dynamic =
+  `f`) on the floor and prop obstacle colliders only, so a cloth-floor contact combines to this
+  material while the cloth and the body capsules stay at their zero-friction default. Reported as
+  `obstacleFriction` (NaN when unset). Together with `-vcBodyFriction 1.5` it separates
+  cloth-body from cloth-floor friction.
+
+Experiment C — region-limited sticking (`-vcRegionSticking on|off`, default `off`): a positional
+pin constraint limited to the top-facing thigh and knee-collar regions of the limb capsules.
+
+- activation: a free particle whose collision clearance to the limb capsule is <= 0.01 m, whose
+  axial parameter is in 0.05..0.95 (upper-leg capsules) or 0.00..0.25 (lower-leg capsules) and
+  whose radial direction points up (up component >= 0.2) gets a pin with its offset recorded in
+  that capsule collider transform's local frame (the held point follows the limb);
+- release: when the particle is pulled further than `-vcStickRelease` (0.001..0.5 m, default
+  0.05) from its recorded target, or when the limb rotates so the held point no longer lies in
+  the top-facing sticky region (radial up component < 0.2) or leaves the axial band, or held
+  longer than `-vcStickMaxFrames` frames (0..1000, default 0 = no age limit);
+- `-vcStickCompliance <c>` (0..1, default 0.001) — linear compliance of the sticking pin
+  (divided by the substep squared by the solver, so 0.001 is a near-hard hold).
+
+The report fields: `regionSticking`, `stickRegion`, `stickCompliance`, `stickReleaseM`,
+`stickMaxFrames`, `stickActivations`, `stickReleasesByError`, `stickReleasesByAge`,
+`stickReleasesByRegion`, `stickMaxActive`, `stickMaxHoldFrames`, `stickMeanHoldFrames`,
+`stickActiveByFrame` (one active count per clip frame; zeros when the switch is off).
+
+Constraint diagnostics (`constraintDiagnostics` on every skirt-cloth report, read-only): for each
+constraint group (`skin`, `pin`, `distance`, `bend`, `sticking`) a `ConstraintGroupDiagnostics`
+with `group`, `lastFrameConstraints`, `constraintEvaluations`, `activeConstraintEvaluations`,
+`activeConstraintRatio`, `particleFrames`, `activeParticleFrames`, `activeParticleRatio`,
+`maxErrorM`, `meanErrorM`, `lambdaSamples`, `correctionMean`, `correctionMax`,
+`conflictParticleFrames`, `conflictRatio`, plus `method`, `epsilonM` (1e-4 m), `frames` and
+`particles`. Error is the violation in metres beyond the constraint's allowed band (skin
+`max(0, |p - skinned| - radius)`; pin `|p - target|`; distance `|(d - rest) beyond the compression
+slack|`; bend `|bend - restBend| beyond maxBending`); a constraint is active when its error is
+above 1e-4 m; the active particle ratio is the fraction of particle-frame samples with an active
+incident constraint; the correction magnitude is the per-particle position correction in metres
+the frame's solver multiplier represents (`|lambda|` for skin, `|lambda| x inverse mass` for the
+mass-weighted groups pin, sticking, distance and bend); the conflict ratio is the fraction of
+particle-frame samples in which the group is active on a particle whose particle sphere overlaps
+a body capsule.
+
 ### Memory instrumentation (T-001297)
 
 Each `characters[]` entry in `sequence-report.json` carries the clip's process memory numbers,
