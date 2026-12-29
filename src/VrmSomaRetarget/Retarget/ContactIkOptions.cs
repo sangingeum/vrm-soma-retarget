@@ -26,13 +26,15 @@ public sealed class ContactIkOptions
     public bool Enable { get; init; } = true;
 
     /// <summary>
-    /// The floor-clamp pass: after the planted-foot solve, each foot whose ankle or toes lie below
-    /// their rest height is lifted so both reach the rest height (the leg is solved at full weight
-    /// with the foot world orientation kept). The pass is independent of the planted-contact
-    /// classification, so it also lifts feet that are below the floor while swinging or while the
-    /// source motion itself is below the floor; it can be combined with the planted solve or used
-    /// alone (<c>Enable = false, FloorClamp = true</c>). Default <c>false</c>: the poses are
-    /// unchanged.
+    /// The floor-clamp pass: after the planted-foot solve, each foot whose sole points (the rest
+    /// floor points under the foot and toe joints, carried by the foot's current world orientation)
+    /// lie below the floor is lifted until the lowest sole point reaches <c>y = 0</c> (the leg is
+    /// solved at full weight with the foot world orientation kept, the knee kept on the FK knee's
+    /// side of the hip-to-target line and the thigh's front used when the FK knee is near-straight).
+    /// The pass is independent of the planted-contact classification, so it also lifts feet that
+    /// are below the floor while swinging or while the source motion itself is below the floor; it
+    /// can be combined with the planted solve or used alone
+    /// (<c>Enable = false, FloorClamp = true</c>). Default <c>false</c>: the poses are unchanged.
     /// </summary>
     public bool FloorClamp { get; init; }
 

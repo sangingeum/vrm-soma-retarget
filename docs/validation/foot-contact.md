@@ -413,34 +413,63 @@ the original code path.
 ## Floor-clamp pass [NUM]
 
 `ContactIkOptions.FloorClamp` (default `false`) adds a pass after the planted-foot IK and before
-the pose is stored (`docs/MATH.md` section 11.8): each foot whose ankle or toes lie below its rest
-height is lifted so both reach the rest height, with the leg solved at full weight and the foot
-world orientation kept. The pass is independent of the planted-contact classification and of
-`Enable`: `Enable = false, FloorClamp = true` runs the clamp alone, while `FloorClamp = true` with the
-default options runs it after the planted solve (`tools/visual-clip-generator --floor-clamp`, alone
-or with `--contact-ik` / `--contact-ik-inplace`); `TransferClipResult.ContactIkApplied` is true when
-either pass ran. The no-switch generator output stays byte-identical and the library default keeps
-the pass off.
+the pose is stored (`docs/MATH.md` section 11.8): every foot whose sole points (the rest floor
+points under the foot and toe joints, carried by the foot's current world orientation) lie below
+the floor is lifted until the lowest sole point reaches `y = 0`, with the leg solved at full
+weight and the foot world orientation kept. The knee pole stays on the FK knee's side of the
+hip-to-target line, with the thigh's front projected off that line when the FK knee is
+near-straight (a pole under 2% of the thigh length). The pass is independent of the
+planted-contact classification and of `Enable`: `Enable = false, FloorClamp = true` runs the
+clamp alone, while `FloorClamp = true` with the default options runs it after the planted solve
+(`tools/visual-clip-generator --floor-clamp`, alone or with `--contact-ik` /
+`--contact-ik-inplace`); `TransferClipResult.ContactIkApplied` is true when either pass ran. The
+no-switch generator output stays byte-identical and the library default keeps the pass off.
 
 Measured on `pose_puppet` on the three demo characters with the planted solve on
 (`new ContactIkOptions()`, the `on` column) and with the clamp added (`new ContactIkOptions { FloorClamp = true }`,
 the `on + clamp` column). Regions: stand-up = frames 173–228 (the last generation, sit floor to
 one-leg stand); sit-floor = frames 0–57 (the first generation, stand to sit on the floor, peak at
 frames 49–51 — the 33–46 cm measurement quoted as the lying region); lying = frames 80–153 (the
-74 lying frames of the clip). Depth is the largest `rest_y - y` over the four contact joints and
-the frames of the region, positive = below the rest-height plane.
+74 lying frames of the clip).
+
+**Rest-height contact-joint depth** (`rest_y - y` over the four contact joints, positive = below
+the standing rest-height plane — the T-001324 metric). With the sole-plane target a tilted foot
+sits below its standing ankle height by design: the stand-up and sit-floor joints leave the rest
+height where the foot is tilted, and the lying frames are not lifted at all.
 
 | character | stand-up depth on (cm) | stand-up depth on + clamp (cm) | sit-floor depth on (cm) | sit-floor depth on + clamp (cm) | lying depth on (cm) | lying depth on + clamp (cm) | worst stand-up joint @ frame |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| humanis-default | 31.07 | 0.0000 | 43.68 | 0.0001 | 6.33 | 0.0319 | LeftFoot @ frame 179 |
-| Seed-san | 20.36 | 0.0000 | 33.21 | 0.0010 | 1.33 | 0.0112 | LeftFoot @ frame 179 |
-| Sakurada_Fumiriya | 30.07 | 0.0020 | 46.32 | 0.0000 | 3.89 | 0.0118 | LeftFoot @ frame 179 |
+| humanis-default | 31.07 | 13.0104 | 43.68 | 12.3338 | 6.33 | 6.3288 | LeftFoot @ frame 179 |
+| Seed-san | 20.36 | 7.0792 | 33.21 | 6.8164 | 1.33 | 1.3320 | LeftFoot @ frame 179 |
+| Sakurada_Fumiriya | 30.07 | 11.6718 | 46.32 | 11.0648 | 3.89 | 3.8905 | LeftFoot @ frame 179 |
 
-| character | stand-up leg segment jump on (deg) | stand-up leg segment jump on + clamp (deg) | stand-up leg local jump on (deg) | stand-up leg local jump on + clamp (deg) | all-frame max joint depth on + clamp (mm) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| humanis-default | 10.642 | 9.897 | 11.771 | 15.673 | 0.32 |
-| Seed-san | 10.736 | 10.646 | 11.771 | 15.427 | 0.11 |
-| Sakurada_Fumiriya | 10.654 | 11.063 | 11.771 | 15.587 | 0.12 |
+**Sole floor-contact depth** (the lowest sole point below `y = 0`; 0 = the sole is on or above the
+floor). All four regions are 0 after the clamp:
+
+| character | stand-up sole on + clamp (mm) | sit-floor sole on + clamp (mm) | lying sole on + clamp (mm) | all-frame sole on + clamp (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| humanis-default | 0.00 | 0.00 | 0.00 | 0.00 |
+| Seed-san | 0.00 | 0.00 | 0.00 | 0.00 |
+| Sakurada_Fumiriya | 0.00 | 0.00 | 0.00 | 0.00 |
+
+**Anatomy metrics.** Lying ankle height over frames 80–153 next to the standing ankle rest height
+(the lying frames are not lifted, so the ankle stays at the clip's own height); the largest local
+leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the T-001326
+culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved
+knee lies on the hyperextension side of the thigh's hinge axis (hip-knee-ankle sign, negative =
+hyperextended), in the stand-up and sit-floor regions:
+
+| character | lying ankle height min–max (m) | standing ankle rest (m) | lying joint change (deg) | max joint rotation vs on (deg) | knee flexion negative frames stand-up / sit-floor | sit-floor flexion min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| humanis-default | 0.0720–0.2087 | 0.1352 | 0.0000 | 94.0 (LeftFoot @ frame 50) | 0 / 4 | -0.142 |
+| Seed-san | 0.0625–0.2199 | 0.0758 | 0.0000 | 81.6 (LeftFoot @ frame 49) | 0 / 0 | 0.006 |
+| Sakurada_Fumiriya | 0.0824–0.2065 | 0.1213 | 0.0000 | 85.5 (RightFoot @ frame 49) | 0 / 3 | -0.126 |
+
+| character | stand-up leg segment jump on (deg) | stand-up leg segment jump on + clamp (deg) | stand-up leg local jump on (deg) | stand-up leg local jump on + clamp (deg) |
+| --- | ---: | ---: | ---: | ---: |
+| humanis-default | 10.642 | 12.642 | 11.771 | 16.125 |
+| Seed-san | 10.736 | 10.891 | 11.771 | 15.659 |
+| Sakurada_Fumiriya | 10.654 | 12.067 | 11.771 | 14.948 |
 
 **Four-bar regression check.** Rows where the solve on passes all four bars keep passing with the
 clamp added (the same planted set, labels and metrics as `FootContactTests`; the in-place fixture
@@ -448,26 +477,25 @@ uses `InPlace = true` and its derived ground velocity):
 
 | clip | character | drift on / on + clamp (mm) | height on / on + clamp (mm) | leg segment change on / on + clamp (deg) | added jump on / on + clamp (deg) | four bars on + clamp |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| soma_walk_demo | humanis-default | 0.00 / 0.00 | 0.53 / 0.53 | 2.174 / 2.652 | 3.455 / 4.115 | pass |
+| soma_walk_demo | humanis-default | 0.00 / 0.00 | 0.53 / 0.53 | 2.174 / 2.639 | 3.455 / 4.107 | pass |
 | soma_walk_demo | Seed-san | 0.00 / 0.00 | 0.50 / 0.50 | 3.894 / 3.894 | 2.836 / 2.836 | pass |
-| soma_walk_demo | Sakurada_Fumiriya | 0.00 / 0.00 | 0.51 / 0.51 | 2.164 / 2.430 | 4.522 / 4.522 | pass |
+| soma_walk_demo | Sakurada_Fumiriya | 0.00 / 0.00 | 0.51 / 0.51 | 2.164 / 2.424 | 4.522 / 4.522 | pass |
 | sit_on_floor | humanis-default | 0.00 / 0.00 | 0.25 / 0.50 | 5.604 / 5.604 | 3.086 / 3.086 | pass |
 | sit_on_floor | Seed-san | 1.18 / 1.18 | 0.16 / 0.50 | 5.282 / 5.282 | 3.724 / 3.724 | pass |
 | sit_on_floor | Sakurada_Fumiriya | 0.45 / 0.45 | 0.31 / 0.50 | 5.881 / 5.881 | 4.330 / 4.330 | pass |
-| in_place_fixture | humanis-default | 0.00 / 0.00 | 0.77 / 0.77 | 2.225 / 2.225 | 1.555 / 1.738 | pass |
+| in_place_fixture | humanis-default | 0.00 / 0.00 | 0.77 / 0.77 | 2.225 / 2.225 | 1.555 / 1.719 | pass |
 | in_place_fixture | Seed-san | 0.00 / 0.00 | 0.75 / 0.75 | 4.228 / 4.228 | 2.292 / 2.292 | pass |
 | in_place_fixture | Sakurada_Fumiriya | 0.10 / 0.10 | 0.78 / 0.78 | 2.337 / 2.337 | 1.210 / 1.210 | pass |
 
-**Residual (joint clamp vs mesh).** The largest joint-level residual after the clamp over the three characters is
-0.32 mm (from the reach clamp and float rounding). The clamp is joint-based: it lifts the
-ankle and toe joints to their rest height, while a tilted foot keeps its FK world orientation, so the
-skinned shoe/foot mesh can still dip below the plane. Measured on the clamped `pose_puppet` data
-(planted solve on, clamp on; linear-blend skinning of the foot/toes-weighted vertices of each
-fixture mesh — 1738 / 818 / 9072 vertices; the subset's rest minimum reproduces the documented
-rest mesh minima): the lowest vertex over the clip is −41.5 mm (Seed-san), −6.3 mm
-(humanis-default) and −38.2 mm (Sakurada_Fumiriya); in the stand-up region −33.1 / −6.3 / −37.1 mm
-and in the sit-floor region −41.5 / −1.7 / −38.2 mm. The remainder is the tilted shoe, not the
-ankle or toe joints.
+**Residuals.** The clamp lifts the sole points derived from the foot and toe joint rest
+positions (the rest floor point under each joint carried by the foot's world orientation); it does
+not model a heel offset behind the ankle, so a foot tilted toes-up rests with its ankle near the
+floor. In the deep-fold sit-down frames the ankle target sits under the hip: the thigh keeps its
+FK roll, so the solved knee goes out to the side and the hinge flexion sign goes slightly negative
+there (the counts above); the knee joint dips below the floor at frame 49 (humanis-default,
+-23 mm). Rolling the thigh so its hinge axis agrees with the bend plane removes the negative sign
+but was measured to add up to 24.5° frame-to-frame jump to the planted-solve `sit_on_floor` clip,
+so it is not applied.
 
 ### Method [SPEC]
 

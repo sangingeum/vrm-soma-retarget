@@ -47,10 +47,12 @@ namespace VrmSomaRetarget.Retarget;
 /// <para>
 /// Floor-clamp pass (<see cref="ContactIkOptions.FloorClamp"/>, default off): after the planted-foot
 /// loop and just before the pose is built, each foot is evaluated by forward kinematics and, when
-/// its ankle or toe joint lies below its rest height, lifted by that deficit and solved by the same
-/// two-bone IK at full weight with the foot world orientation kept. The pass does not depend on the
-/// planted classification or on <see cref="ContactIkOptions.Enable"/>, so it can run alone or after
-/// the planted solve.
+/// its sole points (the rest floor points under the foot and toe joints, carried by the foot's
+/// world orientation) lie below the floor, lifted until the lowest sole point reaches <c>y = 0</c>
+/// and solved by the same two-bone IK at full weight with the foot world orientation kept. The knee
+/// pole stays on the FK knee's side of the hip-to-target line and takes the thigh's front when the
+/// FK knee is near-straight. The pass does not depend on the planted classification or on
+/// <see cref="ContactIkOptions.Enable"/>, so it can run alone or after the planted solve.
 /// </para>
 /// </remarks>
 public static class FootContactSolver
@@ -344,6 +346,19 @@ public static class FootContactSolver
                 holdBlendHeight: !options.InPlace);
         }
 
+        // The floor-contact geometry of each foot (the rest sole points and the thigh's knee hinge
+        // axis), used by the floor clamp and by the knee-side rule of the leg solve.
+        var floorGeometry = new FootFloorGeometry[Feet.Length];
+        for (var side = 0; side < Feet.Length; side++)
+        {
+            var foot = Feet[side];
+            floorGeometry[side] = BuildFloorGeometry(
+                target,
+                target.IndexOf(UpperLegOf(foot)),
+                target.IndexOf(foot),
+                target.IndexOf(ToeOf(foot)));
+        }
+
         var solved = new List<Pose>(frameCount);
         for (var frame = 0; frame < frameCount; frame++)
         {
@@ -356,8 +371,9 @@ public static class FootContactSolver
             var pose = new Pose(local, root);
             var world = target.ForwardKinematics(pose, out var positions);
 
-            foreach (var foot in Feet)
+            for (var side = 0; side < Feet.Length; side++)
             {
+                var foot = Feet[side];
                 var sourceFoot = source.IndexOf(foot);
                 var toeJoint = ToeOf(foot);
                 var upperIndex = target.IndexOf(UpperLegOf(foot));
@@ -405,18 +421,22 @@ public static class FootContactSolver
                     desired,
                     anchorFootWorld,
                     weight,
-                    options.MinKneeBendDegrees);
+                    options.MinKneeBendDegrees,
+                    default,
+                    false);
             }
 
             if (options.FloorClamp)
             {
-                // Independent of the planted classification: lift each foot whose ankle or toes are
-                // below its rest height back onto the rest-height plane. The forward kinematics is
-                // re-run per foot so the second foot is clamped against the pose the first produced.
-                foreach (var foot in Feet)
+                // Independent of the planted classification: lift each foot whose sole points (the
+                // rest floor points under the foot and toe joints, carried by the foot's current
+                // world orientation) are below the floor, so the sole plane touches y = 0 instead of
+                // the standing ankle height. The forward kinematics is re-run per foot so the second
+                // foot is clamped against the pose the first produced.
+                for (var side = 0; side < Feet.Length; side++)
                 {
+                    var foot = Feet[side];
                     var footIndex = target.IndexOf(foot);
-                    var toeIndex = target.IndexOf(ToeOf(foot));
                     var upperIndex = target.IndexOf(UpperLegOf(foot));
                     var lowerIndex = target.IndexOf(LowerLegOf(foot));
                     if (footIndex < 0 || upperIndex < 0 || lowerIndex < 0)
@@ -425,12 +445,18 @@ public static class FootContactSolver
                     }
 
                     var clampWorld = target.ForwardKinematics(new Pose(local, root), out var clampPositions);
-                    var lift = MathF.Max(0f, target.RestPosition(footIndex).Y - clampPositions[footIndex].Y);
-                    if (toeIndex >= 0)
+                    var geometry = floorGeometry[side];
+                    var footWorld = clampWorld[footIndex];
+                    var lowest = clampPositions[footIndex].Y
+                        + QuaternionMath.Rotate(geometry.HeelLocal, footWorld).Y;
+                    if (geometry.HasToe)
                     {
-                        lift = MathF.Max(lift, target.RestPosition(toeIndex).Y - clampPositions[toeIndex].Y);
+                        lowest = MathF.Min(
+                            lowest,
+                            clampPositions[footIndex].Y + QuaternionMath.Rotate(geometry.BallLocal, footWorld).Y);
                     }
 
+                    var lift = MathF.Max(0f, -lowest);
                     if (lift > 0f)
                     {
                         SolveLeg(
@@ -444,7 +470,9 @@ public static class FootContactSolver
                             clampPositions[footIndex] + new Vector3(0f, lift, 0f),
                             clampWorld[footIndex],
                             1f,
-                            options.MinKneeBendDegrees);
+                            options.MinKneeBendDegrees,
+                            geometry.FrontLocal,
+                            geometry.HasFront);
                     }
                 }
             }
@@ -764,6 +792,61 @@ public static class FootContactSolver
         return total;
     }
 
+    /// <summary>
+    /// The floor-contact geometry of one foot from the target's rest pose: the foot-local vectors
+    /// from the foot joint to the rest floor points under the foot and toe joints (the sole
+    /// points) and the thigh-local flexion direction (the rest foot forward carried by the upper
+    /// leg, the side the knee flexes toward).
+    /// </summary>
+    private readonly record struct FootFloorGeometry(
+        Vector3 HeelLocal,
+        Vector3 BallLocal,
+        Vector3 FrontLocal,
+        bool HasToe,
+        bool HasFront);
+
+    private static FootFloorGeometry BuildFloorGeometry(
+        Skeleton target,
+        int upperIndex,
+        int footIndex,
+        int toeIndex)
+    {
+        var restFoot = target.RestPosition(footIndex);
+        var restFootWorld = target.RestWorldRotation(footIndex);
+        var restFootWorldInverse = QuaternionMath.Conjugate(restFootWorld);
+        var heelLocal = QuaternionMath.Rotate(new Vector3(0f, -restFoot.Y, 0f), restFootWorldInverse);
+        var hasToe = toeIndex >= 0;
+        var ballLocal = Vector3.Zero;
+        if (hasToe)
+        {
+            var restToe = target.RestPosition(toeIndex);
+            ballLocal = QuaternionMath.Rotate(
+                new Vector3(restToe.X - restFoot.X, -restFoot.Y, restToe.Z - restFoot.Z),
+                restFootWorldInverse);
+        }
+
+        var frontLocal = Vector3.Zero;
+        var hasFront = false;
+        if (upperIndex >= 0)
+        {
+            var forward = hasToe
+                ? new Vector3(
+                    target.RestPosition(toeIndex).X - restFoot.X,
+                    0f,
+                    target.RestPosition(toeIndex).Z - restFoot.Z)
+                : Vector3.UnitZ;
+            if (forward.LengthSquared() > 1e-12f)
+            {
+                frontLocal = QuaternionMath.Rotate(
+                    Vector3.Normalize(forward),
+                    QuaternionMath.Conjugate(target.RestWorldRotation(upperIndex)));
+                hasFront = true;
+            }
+        }
+
+        return new FootFloorGeometry(heelLocal, ballLocal, frontLocal, hasToe, hasFront);
+    }
+
     private static void SolveLeg(
         Skeleton target,
         Quaternion[] local,
@@ -775,7 +858,9 @@ public static class FootContactSolver
         Vector3 desired,
         Quaternion anchorFootWorld,
         float weight,
-        float minKneeBendDegrees)
+        float minKneeBendDegrees,
+        Vector3 frontLocal,
+        bool hasFront)
     {
         var hip = positions[upperIndex];
         var knee = positions[lowerIndex];
@@ -803,22 +888,44 @@ public static class FootContactSolver
         var minReach = MathF.Abs(upperLength - lowerLength) + 1e-4f;
         var reach = MathF.Min(MathF.Max(distance, minReach), maxReach);
 
-        // The knee stays on the side it has on the FK pose: the perpendicular component of the FK
-        // knee from the hip-to-target line. A completely straight FK leg falls back to the model's
-        // forward direction.
+        // The knee pole. The planted solve (no front geometry) keeps the FK side: the perpendicular
+        // component of the FK knee from the hip-to-target line, with the model forward as the
+        // straight-leg fallback. The floor clamp passes the thigh's flexion direction too: the
+        // knee is a hinge that flexes one way only, so a near-straight FK leg (a pole under 2% of
+        // the thigh length) takes the flexion side of the line (the thigh's front projected off
+        // it) instead of a noisy perpendicular.
         var kneeVector = knee - hip;
         var perpendicular = kneeVector - axis * Vector3.Dot(kneeVector, axis);
         Vector3 pole;
-        if (perpendicular.LengthSquared() > 1e-12f)
+        if (hasFront)
+        {
+            var posedFront = QuaternionMath.Rotate(frontLocal, world[upperIndex]);
+            var frontPole = posedFront - axis * Vector3.Dot(posedFront, axis);
+            var poleThreshold = 0.02f * upperLength;
+            if (perpendicular.LengthSquared() > poleThreshold * poleThreshold)
+            {
+                pole = Vector3.Normalize(perpendicular);
+            }
+            else if (frontPole.LengthSquared() > 0.25f)
+            {
+                pole = Vector3.Normalize(frontPole);
+            }
+            else if (perpendicular.LengthSquared() > 1e-12f)
+            {
+                pole = Vector3.Normalize(perpendicular);
+            }
+            else
+            {
+                pole = ModelForwardPole(axis);
+            }
+        }
+        else if (perpendicular.LengthSquared() > 1e-12f)
         {
             pole = Vector3.Normalize(perpendicular);
         }
         else
         {
-            var forward = Vector3.UnitZ - axis * Vector3.Dot(Vector3.UnitZ, axis);
-            pole = forward.LengthSquared() > 1e-12f
-                ? Vector3.Normalize(forward)
-                : Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitX));
+            pole = ModelForwardPole(axis);
         }
 
         var along = (upperLength * upperLength - lowerLength * lowerLength + reach * reach) / (2f * reach);
@@ -844,6 +951,18 @@ public static class FootContactSolver
         local[upperIndex] = QuaternionMath.Multiply(QuaternionMath.Conjugate(parentWorld), upperWorld);
         local[lowerIndex] = QuaternionMath.Multiply(QuaternionMath.Conjugate(upperWorld), lowerWorld);
         local[footIndex] = QuaternionMath.Multiply(QuaternionMath.Conjugate(lowerWorld), footWorld);
+    }
+
+    /// <summary>
+    /// The straight-leg pole fallback: the model's forward direction projected off the hip-to-target
+    /// line, or a lateral direction when the line is along the forward axis.
+    /// </summary>
+    private static Vector3 ModelForwardPole(Vector3 axis)
+    {
+        var forward = Vector3.UnitZ - axis * Vector3.Dot(Vector3.UnitZ, axis);
+        return forward.LengthSquared() > 1e-12f
+            ? Vector3.Normalize(forward)
+            : Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitX));
     }
 
     private static Quaternion QuaternionFromTo(Vector3 from, Vector3 to)

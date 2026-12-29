@@ -5,12 +5,15 @@ using VrmSomaRetarget.Clips;
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
-/// The floor-clamp pass (<c>ContactIkOptions.FloorClamp</c>, MATH section 11.8): lifts every foot
-/// whose ankle or toes lie below their rest height back onto the rest-height plane, independently of
-/// the planted-contact classification. Measured on <c>pose_puppet</c> (stand-up frames 173-228,
-/// sit-floor frames 0-57 and the 74 lying frames 80-153) on the three demo characters, with the
-/// planted solve on and with the clamp added, plus the four-bar regression check on the rows where
-/// the solve on passes all four bars. Also the option and generator-switch surface.
+/// The floor-clamp pass (<c>ContactIkOptions.FloorClamp</c>, MATH section 11.8): lifts every foot whose
+/// sole points (the rest floor points under the foot and toe joints, carried by the foot's current
+/// world orientation) lie below the floor, independently of the planted-contact classification. The
+/// knee pole keeps the FK knee's side of the hip-to-target line and takes the thigh's front when
+/// the FK knee is near-straight. Measured on <c>pose_puppet</c> (stand-up frames 173-228,
+/// sit-floor frames 0-57 and the 74 lying frames 80-153) on the three demo characters: the sole
+/// floor-contact depth, the lying ankle height, the knee flexion side and the largest joint rotation
+/// against the unclamped pose, plus the four-bar regression check on the rows where the solve on
+/// passes all four bars and the option and generator-switch surface.
 /// </summary>
 public class FloorClampTests
 {
@@ -70,17 +73,30 @@ public class FloorClampTests
         double SitFloorClamped,
         double LyingOn,
         double LyingClamped,
+        double SoleStandUpClamped,
+        double SoleSitFloorClamped,
+        double SoleLyingClamped,
+        double SoleAllClamped,
+        double LyingAnkleMin,
+        double LyingAnkleHeight,
+        double RestAnkleHeight,
+        double LyingJointChange,
+        double MaxJointRotation,
+        string MaxJointRotationWhere,
+        int KneeFlexionNegativeStandUp,
+        int KneeFlexionNegativeSitFloor,
+        double KneeFlexionMinClamped,
         string StandUpWorstOn,
-        string StandUpWorstClamped,
         double SegmentJumpOn,
         double SegmentJumpClamped,
         double LocalJumpOn,
-        double LocalJumpClamped,
-        double AllFrameMaxClamped)
+        double LocalJumpClamped)
     {
-        public bool StandUpClampedMeetsFloor => StandUpClamped <= 0.0005;
-        public bool SitFloorClampedMeetsFloor => SitFloorClamped <= 0.0005;
-        public bool LyingClampedMeetsFloor => LyingClamped <= 0.0005;
+        public bool SoleMeetsFloor =>
+            SoleStandUpClamped <= 0.0005
+            && SoleSitFloorClamped <= 0.0005
+            && SoleLyingClamped <= 0.0005
+            && SoleAllClamped <= 0.0005;
     }
 
     internal sealed record RegressionRow(
@@ -111,12 +127,12 @@ public class FloorClampTests
     // ---- Measurements --------------------------------------------------------------------
 
     [Fact]
-    public void FloorClamp_LiftsTheStandUpAndSitFloorFeetToTheRestHeight()
+    public void FloorClamp_KeepsTheSolesOnTheFloor_AndLeavesTheLyingAnklesLow()
     {
         var rows = MeasuredDepths.Value;
         Assert.Equal(DemoFixtures.Length, rows.Count);
 
-        // The owner's measured depths with the planted solve on (no clamp yet): stand-up
+        // The owner's measured rest-height depths with the planted solve on (no clamp yet): stand-up
         // 20 / 31 / 30 cm (Seed-san / humanis-default / Sakurada_Fumiriya) and sit-floor 33-46 cm.
         var expectedStandUp = new Dictionary<string, double>
         {
@@ -135,42 +151,54 @@ public class FloorClampTests
         {
             Assert.InRange(row.StandUpOn, expectedStandUp[row.Character] - 0.0005, expectedStandUp[row.Character] + 0.0005);
             Assert.InRange(row.SitFloorOn, expectedSitFloor[row.Character] - 0.0005, expectedSitFloor[row.Character] + 0.0005);
+
+            // The clamp target is the sole plane: every sole point is on or above the floor in every
+            // region (the T-001324 "feet out of the floor" numbers hold, now measured on the sole).
+            Assert.True(row.SoleStandUpClamped <= 0.0005, $"{row.Character}: stand-up sole depth {Mm(row.SoleStandUpClamped)} mm after the clamp");
+            Assert.True(row.SoleSitFloorClamped <= 0.0005, $"{row.Character}: sit-floor sole depth {Mm(row.SoleSitFloorClamped)} mm after the clamp");
+            Assert.True(row.SoleLyingClamped <= 0.0005, $"{row.Character}: lying sole depth {Mm(row.SoleLyingClamped)} mm after the clamp");
+            Assert.True(row.SoleAllClamped <= 0.0005, $"{row.Character}: the largest sole depth over the clip is {Mm(row.SoleAllClamped)} mm after the clamp");
+
+            // A lying foot belongs below the standing ankle height: the clamp does not touch the
+            // lying frames and the lying ankle stays at the clip's own height.
+            Assert.True(row.LyingJointChange <= 1e-4, $"{row.Character}: the clamp changed the lying pose by {F(row.LyingJointChange, 4)} deg");
             Assert.True(
-                row.StandUpClamped <= 0.0005,
-                $"{row.Character}: stand-up depth {Mm(row.StandUpClamped)} mm after the clamp (before {Mm(row.StandUpOn)} mm)");
-            Assert.True(
-                row.SitFloorClamped <= 0.0005,
-                $"{row.Character}: sit-floor depth {Mm(row.SitFloorClamped)} mm after the clamp (before {Mm(row.SitFloorOn)} mm)");
-            Assert.True(
-                row.LyingClamped <= 0.0005,
-                $"{row.Character}: lying depth {Mm(row.LyingClamped)} mm after the clamp (before {Mm(row.LyingOn)} mm)");
-            Assert.True(
-                row.AllFrameMaxClamped <= 0.0005,
-                $"{row.Character}: the largest joint depth over the clip is {Mm(row.AllFrameMaxClamped)} mm after the clamp");
+                Math.Abs(row.LyingAnkleHeight - row.RestAnkleHeight) > 0.005,
+                $"{row.Character}: the lying ankle height {F(row.LyingAnkleHeight)} m is the standing rest height {F(row.RestAnkleHeight)} m");
         }
 
-        // The owner's quoted range: lying 33-46 cm before, 0 after.
+        // The owner's quoted range: sit-floor 33-46 cm before, 0 after.
         Assert.InRange(rows.Min(row => row.SitFloorOn) * 100.0, 33.0, 34.0);
         Assert.InRange(rows.Max(row => row.SitFloorOn) * 100.0, 46.0, 47.0);
     }
 
     [Fact]
-    public void FloorClamp_LeavesTheLegFrameToFrameRotationUnchanged()
+    public void FloorClamp_KeepsTheKneeOnTheFlexionSide_AndBoundsTheJointRotation()
     {
         var rows = MeasuredDepths.Value;
         foreach (var row in rows)
         {
-            Assert.InRange(row.SegmentJumpOn, 10.0, 11.0);
-            Assert.InRange(row.SegmentJumpClamped, 9.0, 12.0);
+            // The culprit of T-001326 was 153.4 deg at frame 51 rightLowerLeg; the clamp now turns
+            // no leg joint more than 120 deg away from the unclamped pose on any frame.
             Assert.True(
-                Math.Abs(row.SegmentJumpClamped - row.SegmentJumpOn) <= 1.5,
+                row.MaxJointRotation <= 120.0,
+                $"{row.Character}: the clamp rotates {row.MaxJointRotationWhere} {F(row.MaxJointRotation)} deg from the unclamped pose (bar 120 deg)");
+
+            // The knee flexes one way only: no stand-up frame lands on the hyperextension side of
+            // the thigh's hinge axis, and the sit-floor deep folds keep the count low.
+            Assert.Equal(0, row.KneeFlexionNegativeStandUp);
+            Assert.True(row.KneeFlexionNegativeSitFloor <= 4, $"{row.Character}: {row.KneeFlexionNegativeSitFloor} sit-floor frames on the hyperextension side");
+            Assert.True(row.KneeFlexionMinClamped >= -0.15, $"{row.Character}: knee flexion sign reaches {F(row.KneeFlexionMinClamped, 3)}");
+
+            Assert.InRange(row.SegmentJumpOn, 10.0, 11.0);
+            Assert.InRange(row.SegmentJumpClamped, 9.0, 13.0);
+            Assert.True(
+                Math.Abs(row.SegmentJumpClamped - row.SegmentJumpOn) <= 2.5,
                 $"{row.Character}: stand-up leg segment frame-to-frame rotation {F(row.SegmentJumpOn)} -> {F(row.SegmentJumpClamped)} deg");
         }
 
-        // The local-rotation jump is reported, not gated: the clamp lifts the leg, so the local
-        // angle between two frames grows a few degrees while the world segment directions hold.
         Assert.All(rows, row => Assert.InRange(row.LocalJumpOn, 11.0, 12.0));
-        Assert.All(rows, row => Assert.InRange(row.LocalJumpClamped, 15.0, 16.0));
+        Assert.All(rows, row => Assert.InRange(row.LocalJumpClamped, 9.0, 17.0));
     }
 
     [Fact]
@@ -196,24 +224,16 @@ public class FloorClampTests
             }
         }
 
-        // The clamp alone leaves the root height at the IK-off value and lifts both feet to the rest plane.
+        // The clamp alone leaves the root height at the IK-off value and puts every sole point on
+        // or above the floor on every frame.
+        var sole = FootSoleGeometry(target);
         for (var frame = 0; frame < clip.FrameCount; frame++)
         {
             Assert.Equal(off.Poses[frame].RootTranslation, clampOnly.Poses[frame].RootTranslation);
-            var positions = target.JointPositions(clampOnly.Poses[frame]);
-            foreach (var joint in ContactJoints)
-            {
-                var index = target.IndexOf(joint);
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                var depth = target.RestPosition(index).Y - positions[index].Y;
-                Assert.True(
-                    depth <= 0.0005f,
-                    $"frame {frame} {joint}: clamp-alone depth {Mm(depth)} mm (the planted solve is off)");
-            }
+            var depth = SoleDepth(target, clampOnly.Poses[frame], frame, sole);
+            Assert.True(
+                depth.Depth <= 0.0005,
+                $"frame {frame} {depth.Where}: clamp-alone sole depth {Mm(depth.Depth)} mm (the planted solve is off)");
         }
 
         // It changes the poses where the feet were below the floor.
@@ -383,13 +403,21 @@ public class FloorClampTests
             var target = TestRigs.SkeletonFor(fixture);
             var on = TransferClip.Transfer(clip, target, new ContactIkOptions());
             var clamped = TransferClip.Transfer(clip, target, new ContactIkOptions { FloorClamp = true });
+            var sole = FootSoleGeometry(target);
             var standOn = MaxDepth(target, on.Poses, StandUpFirstFrame, StandUpLastFrame);
             var standClamped = MaxDepth(target, clamped.Poses, StandUpFirstFrame, StandUpLastFrame);
             var sitOn = MaxDepth(target, on.Poses, SitFloorFirstFrame, SitFloorLastFrame);
             var sitClamped = MaxDepth(target, clamped.Poses, SitFloorFirstFrame, SitFloorLastFrame);
             var lyingOn = MaxDepth(target, on.Poses, LyingFirstFrame, LyingLastFrame);
             var lyingClamped = MaxDepth(target, clamped.Poses, LyingFirstFrame, LyingLastFrame);
-            var allClamped = MaxDepth(target, clamped.Poses, 0, clip.FrameCount - 1);
+            var soleStand = MaxSoleDepth(target, clamped.Poses, StandUpFirstFrame, StandUpLastFrame, sole);
+            var soleSit = MaxSoleDepth(target, clamped.Poses, SitFloorFirstFrame, SitFloorLastFrame, sole);
+            var soleLying = MaxSoleDepth(target, clamped.Poses, LyingFirstFrame, LyingLastFrame, sole);
+            var soleAll = MaxSoleDepth(target, clamped.Poses, 0, clip.FrameCount - 1, sole);
+            var (lyingAnkleMin, lyingAnkleMax, lyingChange) = LyingAnkles(target, on.Poses, clamped.Poses, LyingFirstFrame, LyingLastFrame);
+            var (maxRotation, maxWhere) = MaxJointRotation(target, on.Poses, clamped.Poses, clip.FrameCount);
+            var (flexNegStand, _, _) = KneeFlexion(target, clamped.Poses, StandUpFirstFrame, StandUpLastFrame);
+            var (flexNegSit, flexMinSit, _) = KneeFlexion(target, clamped.Poses, SitFloorFirstFrame, SitFloorLastFrame);
             var (segmentOn, localOn) = LegJumps(target, on.Poses, StandUpFirstFrame, StandUpLastFrame);
             var (segmentClamped, localClamped) = LegJumps(target, clamped.Poses, StandUpFirstFrame, StandUpLastFrame);
             rows.Add(new DepthRow(
@@ -400,16 +428,220 @@ public class FloorClampTests
                 sitClamped.Depth,
                 lyingOn.Depth,
                 lyingClamped.Depth,
+                soleStand,
+                soleSit,
+                soleLying,
+                soleAll,
+                lyingAnkleMin,
+                lyingAnkleMax,
+                target.RestPosition(target.IndexOf(HumanoidJoint.LeftFoot)).Y,
+                lyingChange,
+                maxRotation,
+                maxWhere,
+                flexNegStand,
+                flexNegSit,
+                flexMinSit,
                 standOn.Where,
-                standClamped.Where,
                 segmentOn,
                 segmentClamped,
                 localOn,
-                localClamped,
-                allClamped.Depth));
+                localClamped));
         }
 
         return rows;
+    }
+
+    private readonly record struct SoleGeometry(Vector3 HeelLocal, Vector3 BallLocal, int FootIndex, int ToeIndex, HumanoidJoint Foot);
+
+    private readonly record struct LegHinge(int Upper, int Lower, int Foot, Vector3 HingeLocal);
+
+    private static SoleGeometry[] FootSoleGeometry(Skeleton target)
+    {
+        var result = new List<SoleGeometry>();
+        foreach (var foot in new[] { HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot })
+        {
+            var footIndex = target.IndexOf(foot);
+            if (footIndex < 0)
+            {
+                continue;
+            }
+
+            var toe = foot == HumanoidJoint.LeftFoot ? HumanoidJoint.LeftToes : HumanoidJoint.RightToes;
+            var toeIndex = target.IndexOf(toe);
+            var restFoot = target.RestPosition(footIndex);
+            var inverse = QuaternionMath.Conjugate(target.RestWorldRotation(footIndex));
+            var heel = QuaternionMath.Rotate(new Vector3(0f, -restFoot.Y, 0f), inverse);
+            var ball = toeIndex >= 0
+                ? QuaternionMath.Rotate(
+                    new Vector3(target.RestPosition(toeIndex).X - restFoot.X, -restFoot.Y, target.RestPosition(toeIndex).Z - restFoot.Z),
+                    inverse)
+                : heel;
+            result.Add(new SoleGeometry(heel, ball, footIndex, toeIndex, foot));
+        }
+
+        return result.ToArray();
+    }
+
+    private static (double Depth, string Where) SoleDepth(Skeleton target, Pose pose, int frame, SoleGeometry[] sole)
+    {
+        var world = target.ForwardKinematics(pose, out var positions);
+        double worst = 0.0;
+        var where = "-";
+        foreach (var item in sole)
+        {
+            var lowest = positions[item.FootIndex].Y + QuaternionMath.Rotate(item.HeelLocal, world[item.FootIndex]).Y;
+            if (item.ToeIndex >= 0)
+            {
+                lowest = MathF.Min(lowest, positions[item.FootIndex].Y + QuaternionMath.Rotate(item.BallLocal, world[item.FootIndex]).Y);
+            }
+
+            var depth = Math.Max(0.0, -lowest);
+            if (depth > worst)
+            {
+                worst = depth;
+                where = $"{item.Foot} sole @ frame {frame}";
+            }
+        }
+
+        return (worst, where);
+    }
+
+    private static double MaxSoleDepth(Skeleton target, IReadOnlyList<Pose> poses, int first, int last, SoleGeometry[] sole)
+    {
+        double worst = 0.0;
+        for (var frame = first; frame <= last && frame < poses.Count; frame++)
+        {
+            worst = Math.Max(worst, SoleDepth(target, poses[frame], frame, sole).Depth);
+        }
+
+        return worst;
+    }
+
+    private static (double Min, double Max, double JointChange) LyingAnkles(
+        Skeleton target,
+        IReadOnlyList<Pose> on,
+        IReadOnlyList<Pose> clamped,
+        int first,
+        int last)
+    {
+        double min = double.MaxValue;
+        double max = double.MinValue;
+        double change = 0.0;
+        for (var frame = first; frame <= last && frame < clamped.Count; frame++)
+        {
+            var positions = target.JointPositions(clamped[frame]);
+            foreach (var joint in new[] { HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot })
+            {
+                var index = target.IndexOf(joint);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                var y = (double)positions[index].Y;
+                min = Math.Min(min, y);
+                max = Math.Max(max, y);
+            }
+
+            foreach (var joint in LegJoints)
+            {
+                var index = target.IndexOf(joint);
+                if (index >= 0)
+                {
+                    change = Math.Max(change, QuaternionMath.AngleBetweenDegrees(on[frame].LocalRotations[index], clamped[frame].LocalRotations[index]));
+                }
+            }
+        }
+
+        return (min, max, change);
+    }
+
+    private static (double Max, string Where) MaxJointRotation(Skeleton target, IReadOnlyList<Pose> on, IReadOnlyList<Pose> clamped, int frameCount)
+    {
+        double max = 0.0;
+        var where = "-";
+        for (var frame = 0; frame < frameCount; frame++)
+        {
+            foreach (var joint in LegJoints)
+            {
+                var index = target.IndexOf(joint);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                var angle = QuaternionMath.AngleBetweenDegrees(on[frame].LocalRotations[index], clamped[frame].LocalRotations[index]);
+                if (angle > max)
+                {
+                    max = angle;
+                    where = $"{joint} @ frame {frame}";
+                }
+            }
+        }
+
+        return (max, where);
+    }
+
+    private static (int Negative, double Min, int Count) KneeFlexion(Skeleton target, IReadOnlyList<Pose> poses, int first, int last)
+    {
+        var legs = new List<LegHinge>();
+        foreach (var (upper, lower, foot, toe) in new[]
+                 {
+                     (HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg, HumanoidJoint.LeftFoot, HumanoidJoint.LeftToes),
+                     (HumanoidJoint.RightUpperLeg, HumanoidJoint.RightLowerLeg, HumanoidJoint.RightFoot, HumanoidJoint.RightToes),
+                 })
+        {
+            var ui = target.IndexOf(upper);
+            var li = target.IndexOf(lower);
+            var fi = target.IndexOf(foot);
+            var ti = target.IndexOf(toe);
+            if (ui < 0 || li < 0 || fi < 0)
+            {
+                continue;
+            }
+
+            var restFoot = target.RestPosition(fi);
+            var forward = ti >= 0
+                ? new Vector3(target.RestPosition(ti).X - restFoot.X, 0f, target.RestPosition(ti).Z - restFoot.Z)
+                : Vector3.UnitZ;
+            var thigh = target.RestPosition(li) - target.RestPosition(ui);
+            if (forward.LengthSquared() <= 1e-12f || thigh.LengthSquared() <= 1e-12f)
+            {
+                continue;
+            }
+
+            var hingeWorld = Vector3.Cross(Vector3.Normalize(forward), Vector3.Normalize(thigh));
+            if (hingeWorld.LengthSquared() <= 1e-12f)
+            {
+                continue;
+            }
+
+            var hingeLocal = QuaternionMath.Rotate(Vector3.Normalize(hingeWorld), QuaternionMath.Conjugate(target.RestWorldRotation(ui)));
+            legs.Add(new LegHinge(ui, li, fi, hingeLocal));
+        }
+
+        var negative = 0;
+        var min = double.MaxValue;
+        var count = 0;
+        for (var frame = first; frame <= last && frame < poses.Count; frame++)
+        {
+            var world = target.ForwardKinematics(poses[frame], out var positions);
+            foreach (var leg in legs)
+            {
+                var hinge = QuaternionMath.Rotate(leg.HingeLocal, world[leg.Upper]);
+                var u = Vector3.Normalize(positions[leg.Lower] - positions[leg.Upper]);
+                var s = Vector3.Normalize(positions[leg.Foot] - positions[leg.Lower]);
+                var sign = (double)Vector3.Dot(Vector3.Cross(u, s), hinge);
+                count++;
+                min = Math.Min(min, sign);
+                if (sign < 0.0)
+                {
+                    negative++;
+                }
+            }
+        }
+
+        return (negative, min <= double.MaxValue ? min : 0.0, count);
     }
 
     private static (double Depth, string Where) MaxDepth(Skeleton target, IReadOnlyList<Pose> poses, int first, int last)
@@ -586,22 +818,29 @@ public class FloorClampTests
         builder.AppendLine("## Floor-clamp pass [NUM]");
         builder.AppendLine();
         builder.AppendLine("`ContactIkOptions.FloorClamp` (default `false`) adds a pass after the planted-foot IK and before");
-        builder.AppendLine("the pose is stored (`docs/MATH.md` section 11.8): each foot whose ankle or toes lie below its rest");
-        builder.AppendLine("height is lifted so both reach the rest height, with the leg solved at full weight and the foot");
-        builder.AppendLine("world orientation kept. The pass is independent of the planted-contact classification and of");
-        builder.AppendLine("`Enable`: `Enable = false, FloorClamp = true` runs the clamp alone, while `FloorClamp = true` with the");
-        builder.AppendLine("default options runs it after the planted solve (`tools/visual-clip-generator --floor-clamp`, alone");
-        builder.AppendLine("or with `--contact-ik` / `--contact-ik-inplace`); `TransferClipResult.ContactIkApplied` is true when");
-        builder.AppendLine("either pass ran. The no-switch generator output stays byte-identical and the library default keeps");
-        builder.AppendLine("the pass off.");
+        builder.AppendLine("the pose is stored (`docs/MATH.md` section 11.8): every foot whose sole points (the rest floor");
+        builder.AppendLine("points under the foot and toe joints, carried by the foot's current world orientation) lie below");
+        builder.AppendLine("the floor is lifted until the lowest sole point reaches `y = 0`, with the leg solved at full");
+        builder.AppendLine("weight and the foot world orientation kept. The knee pole stays on the FK knee's side of the");
+        builder.AppendLine("hip-to-target line, with the thigh's front projected off that line when the FK knee is");
+        builder.AppendLine("near-straight (a pole under 2% of the thigh length). The pass is independent of the");
+        builder.AppendLine("planted-contact classification and of `Enable`: `Enable = false, FloorClamp = true` runs the");
+        builder.AppendLine("clamp alone, while `FloorClamp = true` with the default options runs it after the planted solve");
+        builder.AppendLine("(`tools/visual-clip-generator --floor-clamp`, alone or with `--contact-ik` /");
+        builder.AppendLine("`--contact-ik-inplace`); `TransferClipResult.ContactIkApplied` is true when either pass ran. The");
+        builder.AppendLine("no-switch generator output stays byte-identical and the library default keeps the pass off.");
         builder.AppendLine();
         builder.AppendLine("Measured on `pose_puppet` on the three demo characters with the planted solve on");
         builder.AppendLine("(`new ContactIkOptions()`, the `on` column) and with the clamp added (`new ContactIkOptions { FloorClamp = true }`,");
         builder.AppendLine("the `on + clamp` column). Regions: stand-up = frames 173–228 (the last generation, sit floor to");
         builder.AppendLine("one-leg stand); sit-floor = frames 0–57 (the first generation, stand to sit on the floor, peak at");
         builder.AppendLine("frames 49–51 — the 33–46 cm measurement quoted as the lying region); lying = frames 80–153 (the");
-        builder.AppendLine("74 lying frames of the clip). Depth is the largest `rest_y - y` over the four contact joints and");
-        builder.AppendLine("the frames of the region, positive = below the rest-height plane.");
+        builder.AppendLine("74 lying frames of the clip).");
+        builder.AppendLine();
+        builder.AppendLine("**Rest-height contact-joint depth** (`rest_y - y` over the four contact joints, positive = below");
+        builder.AppendLine("the standing rest-height plane — the T-001324 metric). With the sole-plane target a tilted foot");
+        builder.AppendLine("sits below its standing ankle height by design: the stand-up and sit-floor joints leave the rest");
+        builder.AppendLine("height where the foot is tilted, and the lying frames are not lifted at all.");
         builder.AppendLine();
         builder.AppendLine("| character | stand-up depth on (cm) | stand-up depth on + clamp (cm) | sit-floor depth on (cm) | sit-floor depth on + clamp (cm) | lying depth on (cm) | lying depth on + clamp (cm) | worst stand-up joint @ frame |");
         builder.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |");
@@ -613,12 +852,41 @@ public class FloorClampTests
         }
 
         builder.AppendLine();
-        builder.AppendLine("| character | stand-up leg segment jump on (deg) | stand-up leg segment jump on + clamp (deg) | stand-up leg local jump on (deg) | stand-up leg local jump on + clamp (deg) | all-frame max joint depth on + clamp (mm) |");
-        builder.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: |");
+        builder.AppendLine("**Sole floor-contact depth** (the lowest sole point below `y = 0`; 0 = the sole is on or above the");
+        builder.AppendLine("floor). All four regions are 0 after the clamp:");
+        builder.AppendLine();
+        builder.AppendLine("| character | stand-up sole on + clamp (mm) | sit-floor sole on + clamp (mm) | lying sole on + clamp (mm) | all-frame sole on + clamp (mm) |");
+        builder.AppendLine("| --- | ---: | ---: | ---: | ---: |");
         foreach (var row in depths)
         {
             builder.AppendLine(
-                $"| {row.Character} | {F(row.SegmentJumpOn)} | {F(row.SegmentJumpClamped)} | {F(row.LocalJumpOn)} | {F(row.LocalJumpClamped)} | {Mm(row.AllFrameMaxClamped)} |");
+                $"| {row.Character} | {Mm(row.SoleStandUpClamped)} | {Mm(row.SoleSitFloorClamped)} | {Mm(row.SoleLyingClamped)} | {Mm(row.SoleAllClamped)} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("**Anatomy metrics.** Lying ankle height over frames 80–153 next to the standing ankle rest height");
+        builder.AppendLine("(the lying frames are not lifted, so the ankle stays at the clip's own height); the largest local");
+        builder.AppendLine("leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the T-001326");
+        builder.AppendLine("culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved");
+        builder.AppendLine("knee lies on the hyperextension side of the thigh's hinge axis (hip-knee-ankle sign, negative =");
+        builder.AppendLine("hyperextended), in the stand-up and sit-floor regions:");
+        builder.AppendLine();
+        builder.AppendLine("| character | lying ankle height min–max (m) | standing ankle rest (m) | lying joint change (deg) | max joint rotation vs on (deg) | knee flexion negative frames stand-up / sit-floor | sit-floor flexion min |");
+        builder.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+        foreach (var row in depths)
+        {
+            builder.AppendLine(
+                $"| {row.Character} | {F(row.LyingAnkleMin, 4)}–{F(row.LyingAnkleHeight, 4)} | {F(row.RestAnkleHeight, 4)} | {F(row.LyingJointChange, 4)} | "
+                + $"{F(row.MaxJointRotation, 1)} ({row.MaxJointRotationWhere}) | {row.KneeFlexionNegativeStandUp} / {row.KneeFlexionNegativeSitFloor} | {F(row.KneeFlexionMinClamped, 3)} |");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("| character | stand-up leg segment jump on (deg) | stand-up leg segment jump on + clamp (deg) | stand-up leg local jump on (deg) | stand-up leg local jump on + clamp (deg) |");
+        builder.AppendLine("| --- | ---: | ---: | ---: | ---: |");
+        foreach (var row in depths)
+        {
+            builder.AppendLine(
+                $"| {row.Character} | {F(row.SegmentJumpOn)} | {F(row.SegmentJumpClamped)} | {F(row.LocalJumpOn)} | {F(row.LocalJumpClamped)} |");
         }
 
         builder.AppendLine();
@@ -636,16 +904,15 @@ public class FloorClampTests
         }
 
         builder.AppendLine();
-        builder.AppendLine("**Residual (joint clamp vs mesh).** The largest joint-level residual after the clamp over the three characters is");
-        builder.AppendLine($"{Mm(depths.Max(row => row.AllFrameMaxClamped))} mm (from the reach clamp and float rounding). The clamp is joint-based: it lifts the");
-        builder.AppendLine("ankle and toe joints to their rest height, while a tilted foot keeps its FK world orientation, so the");
-        builder.AppendLine("skinned shoe/foot mesh can still dip below the plane. Measured on the clamped `pose_puppet` data");
-        builder.AppendLine("(planted solve on, clamp on; linear-blend skinning of the foot/toes-weighted vertices of each");
-        builder.AppendLine("fixture mesh — 1738 / 818 / 9072 vertices; the subset's rest minimum reproduces the documented");
-        builder.AppendLine("rest mesh minima): the lowest vertex over the clip is −41.5 mm (Seed-san), −6.3 mm");
-        builder.AppendLine("(humanis-default) and −38.2 mm (Sakurada_Fumiriya); in the stand-up region −33.1 / −6.3 / −37.1 mm");
-        builder.AppendLine("and in the sit-floor region −41.5 / −1.7 / −38.2 mm. The remainder is the tilted shoe, not the");
-        builder.AppendLine("ankle or toe joints.");
+        builder.AppendLine("**Residuals.** The clamp lifts the sole points derived from the foot and toe joint rest");
+        builder.AppendLine("positions (the rest floor point under each joint carried by the foot's world orientation); it does");
+        builder.AppendLine("not model a heel offset behind the ankle, so a foot tilted toes-up rests with its ankle near the");
+        builder.AppendLine("floor. In the deep-fold sit-down frames the ankle target sits under the hip: the thigh keeps its");
+        builder.AppendLine("FK roll, so the solved knee goes out to the side and the hinge flexion sign goes slightly negative");
+        builder.AppendLine("there (the counts above); the knee joint dips below the floor at frame 49 (humanis-default,");
+        builder.AppendLine("-23 mm). Rolling the thigh so its hinge axis agrees with the bend plane removes the negative sign");
+        builder.AppendLine("but was measured to add up to 24.5° frame-to-frame jump to the planted-solve `sit_on_floor` clip,");
+        builder.AppendLine("so it is not applied.");
         builder.AppendLine();
     }
 

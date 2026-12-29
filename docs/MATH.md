@@ -1702,21 +1702,26 @@ planted-foot IK loop and before the pose is stored; it is independent of the pla
 classification. With the frame's local rotations `local` and root `root` after the planted solve,
 for each foot `f` in `{LeftFoot, RightFoot}` (a foot whose chain `u = UpperLegOf(f)`,
 `l = LowerLegOf(f)`, `b = f` is missing on the target is skipped) the pass runs forward kinematics
-on the current pose, `(W, P) = FK(local, root)`, and computes
-`lift = max(0, t_b_y − P_b_y, t_t_y − P_t_y)` over the foot joint `b` and its toe joint `t` when
-the toe exists (`t_b`, `t_t` are the target's rest positions, so the plane is each joint's rest
-height); when `lift > 0` the leg is solved by the two-bone IK above with ankle target
-`T_b = P_b + (0, lift, 0)`, the foot's world orientation kept at its FK value `W_b`, weight 1 and
-`MinKneeBendDegrees`: `SolveLeg(u, l, b, T_b, W_b, 1, MinKneeBendDegrees)`. The forward kinematics is
-re-run before each foot, so the second foot is clamped against the pose the first produced. The
+on the current pose, `(W, P) = FK(local, root)`, and builds the foot's sole geometry from the rest
+pose: the foot-local heel point `h = R_b^{-1}(0, -y_b, 0)` and, when the toe joint `t` exists, the
+ball point `q = R_b^{-1}(x_t - x_b, -y_b, z_t - z_b)` (`y_b` the foot joint's rest height, `R_b` its
+rest world orientation). The lowest sole point in the current pose is
+`m = min(P_b_y + (W_b h)_y, P_b_y + (W_b q)_y)` and the lift is `lift = max(0, -m)`: the target
+plane is the floor `y = 0`, reached by the foot's own sole points, not the standing rest height of
+the ankle or toe joints. When `lift > 0` the leg is solved by the two-bone IK above with ankle
+target `T_b = P_b + (0, lift, 0)`, the foot's world orientation kept at its FK value `W_b`, weight 1
+and `MinKneeBendDegrees`: `SolveLeg(u, l, b, T_b, W_b, 1, MinKneeBendDegrees)`, with the knee pole on
+the FK knee's side of the hip-to-target line (`k - hip` projected off the line) and, when the FK
+knee's pole is under 2% of the thigh length, the thigh's flexion direction (the rest foot forward
+`(x_t - x_b, 0, z_t - z_b)` carried by the upper leg) projected off the line. The forward kinematics
+is re-run before each foot, so the second foot is clamped against the pose the first produced. The
 option is independent of the planted-solve master switch: `Enable = false, FloorClamp = true` runs
 the clamp alone (`TransferClipResult.ContactIkApplied` is true when either pass ran);
 `FloorClamp = true` with the default options runs it after the planted solve, and
-`FloorClamp = false` (the default) leaves the solve unchanged. Because the clamp is joint-based and
-keeps the FK foot orientation, a tilted foot's shoe mesh can still dip below the rest-height plane;
-the measured joint residual (at most 0.3 mm) and the mesh minima (up to 41.5 mm on the demo
-characters) are in [`docs/validation/foot-contact.md`](validation/foot-contact.md) section
-"Floor-clamp pass".
+`FloorClamp = false` (the default) leaves the solve unchanged. The measured sole depth (zero in
+every region), lying ankle height, knee flexion side, largest joint rotation against the unclamped
+pose and the residual knee dip in the deep-fold sit-down frames are in
+[`docs/validation/foot-contact.md`](validation/foot-contact.md) section "Floor-clamp pass".
 
 The measured report (28 root-motion rows, IK off as the baseline) is in
 [`docs/MATH-EVIDENCE.md` §11.8](MATH-EVIDENCE.md) and
@@ -1778,8 +1783,10 @@ ground alignment policy (default, E32): Δ = −min_{j∈C} gap_j over C = {PLAN
 foot-contact solve (opt-in, §11.8): E31 fallback hysteresis 0.001 m / 0.005 m/s; blend 5 frames (3–5);
   root-height low-pass α = 0.6 forward + backward; minimum knee bend 4°; height target toe offset δ = half the
   toe mismatch (full on a toe-only plant, half-life decay otherwise); per-foot intervals = foot ∪ toes planted frames
-floor-clamp pass (opt-in, §11.8): ContactIkOptions.FloorClamp default false; lift = max(0, rest_foot_y − P_foot_y,
-  rest_toe_y − P_toe_y) per foot; full-weight leg solve with the FK foot world orientation kept; FK re-run before each foot
+floor-clamp pass (opt-in, §11.8): ContactIkOptions.FloorClamp default false; sole points heel/ball from the rest
+  foot/toe geometry carried by the foot world orientation; lift = max(0, −min sole y) to the floor y = 0; knee pole =
+  FK knee's side of the hip-to-target line, thigh front projected off the line when the pole is under 2% of the thigh
+  length; full-weight leg solve with the FK foot world orientation kept; FK re-run before each foot
 root scaling policy (E19–E21): hip-height ratio (VRM Animation guidance; alternatives §7.4)
 6D orthonormalisation guards, in order: any NaN/±Infinity value → R = I; |x_raw|² < 1e-24 (zero first column) → x = (1,0,0);
   |x × y_raw| < 1e-8 (parallel columns) → deterministic perpendicular; degenerate flag set
