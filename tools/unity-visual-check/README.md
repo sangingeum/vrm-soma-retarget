@@ -1722,6 +1722,28 @@ the compliance (0.02 / 0.01 / 0.005 / 0) or radius (0.20 / 0.10 / 0.05 at compli
 fixes the seated drape without failing the lying drape floor guard or raising skin penetration and
 stretch; the defaults stay unchanged and the sweep numbers are in the doc section.
 
+### Cloth and body friction sweep (T-001332)
+
+The local Obi rig assigns no `ObiCollisionMaterial` to the cloth or to any collider, so every
+contact combines to Obi's default collision-material struct (all zeros: friction and stickiness
+0) and is a frictionless normal projection. These switches set a material for the sweep without
+changing the production defaults (all default off; see the T-001332 section of
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md)):
+
+- `-vcClothFriction <f>` (0..2) — an `ObiCollisionMaterial` on the cloth actor with static and
+  dynamic friction `f`, so it applies to the cloth's body contacts and floor contacts alike;
+- `-vcClothStaticFriction <f>` / `-vcClothDynamicFriction <f>` (0..2) — set the static or the
+  dynamic friction of that cloth material apart (default: the `-vcClothFriction` value);
+- `-vcClothStickiness <s>` (0..1) and `-vcClothStickDistance <m>` (0..0.1) — the cloth
+  material's adhesion and its reach;
+- `-vcBodyFriction <f>` (0..2) — the same material on the body capsules only (the cloth and the
+  floor obstacle keep their zero-friction default), so cloth–body friction can be measured
+  apart from cloth–floor friction.
+
+The report carries the effective values as `clothFriction` (the static value),
+`clothStaticFriction`, `clothDynamicFriction`, `clothStickiness`, `clothStickDistance` and
+`bodyFriction`; a value the sweep did not set is `NaN` (null in the JSON).
+
 ### Memory instrumentation (T-001297)
 
 Each `characters[]` entry in `sequence-report.json` carries the clip's process memory numbers,

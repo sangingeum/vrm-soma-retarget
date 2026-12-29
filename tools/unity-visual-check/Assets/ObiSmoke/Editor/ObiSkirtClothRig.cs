@@ -179,6 +179,12 @@ namespace UnityVisualCheck.Editor
         /// <summary>Skin constraint compliance: the sweep override (-vcSkinCompliance) when set, else SkinCompliance.</summary>
         private static float SkinComplianceValue => float.IsNaN(SkirtCloth.SkinComplianceOverride) ? SkinCompliance : SkirtCloth.SkinComplianceOverride;
 
+        /// <summary>Static friction of the cloth material (-vcClothStaticFriction when set, else -vcClothFriction): NaN when the sweep leaves the cloth without a collision material.</summary>
+        private static float ClothStaticFrictionValue => float.IsNaN(SkirtCloth.ClothStaticFrictionOverride) ? SkirtCloth.ClothFrictionOverride : SkirtCloth.ClothStaticFrictionOverride;
+
+        /// <summary>Dynamic friction of the cloth material (-vcClothDynamicFriction when set, else -vcClothFriction): NaN when the sweep leaves the cloth without a collision material.</summary>
+        private static float ClothDynamicFrictionValue => float.IsNaN(SkirtCloth.ClothDynamicFrictionOverride) ? SkirtCloth.ClothFrictionOverride : SkirtCloth.ClothDynamicFrictionOverride;
+
         /// <summary>Solver steps run at the clip's first frame before frame 0 is measured or drawn (1/30 s each: 2 s of settling on the frame-0 pose).</summary>
         public const int WarmupSteps = 60;
 
@@ -456,6 +462,8 @@ namespace UnityVisualCheck.Editor
         private readonly ObiSkinnedClothRenderer _clothRenderer;
         private readonly ObiSkinnedClothBlueprint _blueprint;
         private ObiSkinConstraintsBatch _skinBatch;
+        private ObiCollisionMaterial _clothMaterial;
+        private ObiCollisionMaterial _bodyMaterial;
         private float _currentSkinRadius = SkinRadiusM;
         private float _skinRadiusRestoreAppliedMin = float.PositiveInfinity;
         private int _skinRadiusRestoreAppliedMinFrame = -1;
@@ -1365,6 +1373,11 @@ namespace UnityVisualCheck.Editor
             _cloth.surfaceCollisions = SkirtCloth.SurfaceCollisions;
             _solver.particleCollisionConstraintParameters.iterations = ParticleCollisionIterations;
 
+            // Cloth friction material (T-001332 sweep): the rig has no collision material anywhere,
+            // so every cloth contact combines to Obi's zero-friction default struct. A material
+            // here applies to all of the cloth's contacts (body capsules and floor alike).
+            ApplyClothCollisionMaterial();
+
             var skinConstraints = _blueprint.GetConstraintsByType(Oni.ConstraintType.Skin) as ObiConstraints<ObiSkinConstraintsBatch>;
             if (skinConstraints == null || skinConstraints.batchCount == 0)
             {
@@ -1587,6 +1600,7 @@ namespace UnityVisualCheck.Editor
             _baseColliderCount = _colliders.Count;
             AddJointProxies(humanoid);
             AddCollisionProfile(humanoid);
+            ApplyBodyCollisionMaterial();
             _profileSurfaceByPrimitive = new long[_profileColliders.Count];
             _profileSurfaceMaxByPrimitive = new float[_profileColliders.Count];
             _profilePrevCentre = new Vector3[_profileColliders.Count];
@@ -2210,6 +2224,60 @@ namespace UnityVisualCheck.Editor
             }
 
             return float.PositiveInfinity;
+        }
+
+        /// <summary>Cloth friction material (T-001332 sweep): an ObiCollisionMaterial with the swept static/dynamic friction and adhesion put on the cloth actor, so every cloth contact uses it (the colliders carry no material of their own). Does nothing when the sweep sets none of the friction options.</summary>
+        private void ApplyClothCollisionMaterial()
+        {
+            var staticFriction = ClothStaticFrictionValue;
+            var dynamicFriction = ClothDynamicFrictionValue;
+            if (float.IsNaN(staticFriction) && float.IsNaN(dynamicFriction) && SkirtCloth.ClothStickiness <= 0f && SkirtCloth.ClothStickDistance <= 0f)
+            {
+                return;
+            }
+
+            var material = ScriptableObject.CreateInstance<ObiCollisionMaterial>();
+            material.name = "SkirtClothFriction";
+            material.staticFriction = float.IsNaN(staticFriction) ? 0f : staticFriction;
+            material.dynamicFriction = float.IsNaN(dynamicFriction) ? 0f : dynamicFriction;
+            material.stickiness = SkirtCloth.ClothStickiness;
+            material.stickDistance = SkirtCloth.ClothStickDistance;
+            material.UpdateMaterial();
+            _clothMaterial = material;
+            _cloth.collisionMaterial = material;
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH cloth collision material: static friction {0:0.###}, dynamic friction {1:0.###}, stickiness {2:0.###} over {3:0.###} m",
+                material.staticFriction,
+                material.dynamicFriction,
+                material.stickiness,
+                material.stickDistance));
+        }
+
+        /// <summary>Body capsule friction material (T-001332 sweep): the same material put on every body collider (the cloth and the floor obstacle keep their zero-friction default), so a cloth-body contact combines to this material and a cloth-floor contact stays frictionless. Does nothing when -vcBodyFriction is not given.</summary>
+        private void ApplyBodyCollisionMaterial()
+        {
+            if (float.IsNaN(SkirtCloth.BodyFrictionOverride))
+            {
+                return;
+            }
+
+            var material = ScriptableObject.CreateInstance<ObiCollisionMaterial>();
+            material.name = "SkirtBodyFriction";
+            material.staticFriction = SkirtCloth.BodyFrictionOverride;
+            material.dynamicFriction = SkirtCloth.BodyFrictionOverride;
+            material.UpdateMaterial();
+            _bodyMaterial = material;
+            for (var i = 0; i < _colliders.Count; i++)
+            {
+                _colliders[i].Collider.CollisionMaterial = material;
+            }
+
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH body collision material: static/dynamic friction {0:0.###} on {1} colliders",
+                SkirtCloth.BodyFrictionOverride,
+                _colliders.Count));
         }
 
         private void AddCollider(string name, Transform head, Transform tail, float radius, float headFraction, Transform tailDirection = null, float fixedTailLength = 0f, float thickness = ColliderThicknessM, float tailExtension = 0f)
@@ -8635,6 +8703,12 @@ namespace UnityVisualCheck.Editor
                 skinRadiusM = SkinRadiusValue,
                 skinBackstopRadiusM = SkinBackstopRadiusM,
                 skinCompliance = SkinComplianceValue,
+                clothFriction = ClothStaticFrictionValue,
+                clothStaticFriction = ClothStaticFrictionValue,
+                clothDynamicFriction = ClothDynamicFrictionValue,
+                clothStickiness = SkirtCloth.ClothStickiness,
+                clothStickDistance = SkirtCloth.ClothStickDistance,
+                bodyFriction = SkirtCloth.BodyFrictionOverride,
                 skinRadiusRestore = SkinRadiusRestoreText(),
                 skinRadiusRestoreStartFrame = SkirtCloth.SkinRadiusRestoreFrames > 0 ? SkirtCloth.SkinRadiusRestoreStart : -1,
                 skinRadiusRestoreFrames = SkirtCloth.SkinRadiusRestoreFrames,

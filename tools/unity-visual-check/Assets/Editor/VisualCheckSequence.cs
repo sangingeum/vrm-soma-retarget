@@ -589,7 +589,108 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.SkinRadiusOverride = skinRadius;
             }
 
-            // Material sweep switches (T-001325): the distance-constraint compression allowance
+            // Cloth and body friction options (T-001332): the local rig assigns no collision
+            // material, so both sides of every contact combine to Obi's zero-friction default
+            // struct. -vcClothFriction puts a friction material on the cloth (it then applies to
+            // the body contacts and the floor contacts alike), -vcBodyFriction puts it on the
+            // body capsules only (cloth-body contacts, the cloth and the floor stay frictionless),
+            // and the static / dynamic pair and the adhesion can be set apart. All default off.
+            SkirtCloth.ClothFrictionOverride = float.NaN;
+            SkirtCloth.ClothStaticFrictionOverride = float.NaN;
+            SkirtCloth.ClothDynamicFrictionOverride = float.NaN;
+            SkirtCloth.ClothStickiness = 0f;
+            SkirtCloth.ClothStickDistance = 0f;
+            SkirtCloth.BodyFrictionOverride = float.NaN;
+            if (options.TryGetValue("-vcClothFriction", out var clothFrictionOption))
+            {
+                if (!float.TryParse(clothFrictionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var clothFriction)
+                    || float.IsNaN(clothFriction)
+                    || float.IsInfinity(clothFriction)
+                    || clothFriction < 0f
+                    || clothFriction > 2f)
+                {
+                    Console.WriteLine("invalid -vcClothFriction '" + clothFrictionOption + "'; expected 0..2");
+                    return 2;
+                }
+
+                SkirtCloth.ClothFrictionOverride = clothFriction;
+            }
+
+            if (options.TryGetValue("-vcClothStaticFriction", out var clothStaticFrictionOption))
+            {
+                if (!float.TryParse(clothStaticFrictionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var clothStaticFriction)
+                    || float.IsNaN(clothStaticFriction)
+                    || float.IsInfinity(clothStaticFriction)
+                    || clothStaticFriction < 0f
+                    || clothStaticFriction > 2f)
+                {
+                    Console.WriteLine("invalid -vcClothStaticFriction '" + clothStaticFrictionOption + "'; expected 0..2");
+                    return 2;
+                }
+
+                SkirtCloth.ClothStaticFrictionOverride = clothStaticFriction;
+            }
+
+            if (options.TryGetValue("-vcClothDynamicFriction", out var clothDynamicFrictionOption))
+            {
+                if (!float.TryParse(clothDynamicFrictionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var clothDynamicFriction)
+                    || float.IsNaN(clothDynamicFriction)
+                    || float.IsInfinity(clothDynamicFriction)
+                    || clothDynamicFriction < 0f
+                    || clothDynamicFriction > 2f)
+                {
+                    Console.WriteLine("invalid -vcClothDynamicFriction '" + clothDynamicFrictionOption + "'; expected 0..2");
+                    return 2;
+                }
+
+                SkirtCloth.ClothDynamicFrictionOverride = clothDynamicFriction;
+            }
+
+            if (options.TryGetValue("-vcClothStickiness", out var clothStickinessOption))
+            {
+                if (!float.TryParse(clothStickinessOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var clothStickiness)
+                    || float.IsNaN(clothStickiness)
+                    || float.IsInfinity(clothStickiness)
+                    || clothStickiness < 0f
+                    || clothStickiness > 1f)
+                {
+                    Console.WriteLine("invalid -vcClothStickiness '" + clothStickinessOption + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.ClothStickiness = clothStickiness;
+            }
+
+            if (options.TryGetValue("-vcClothStickDistance", out var clothStickDistanceOption))
+            {
+                if (!float.TryParse(clothStickDistanceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var clothStickDistance)
+                    || float.IsNaN(clothStickDistance)
+                    || float.IsInfinity(clothStickDistance)
+                    || clothStickDistance < 0f
+                    || clothStickDistance > 0.1f)
+                {
+                    Console.WriteLine("invalid -vcClothStickDistance '" + clothStickDistanceOption + "'; expected 0..0.1 m");
+                    return 2;
+                }
+
+                SkirtCloth.ClothStickDistance = clothStickDistance;
+            }
+
+            if (options.TryGetValue("-vcBodyFriction", out var bodyFrictionOption))
+            {
+                if (!float.TryParse(bodyFrictionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var bodyFriction)
+                    || float.IsNaN(bodyFriction)
+                    || float.IsInfinity(bodyFriction)
+                    || bodyFriction < 0f
+                    || bodyFriction > 2f)
+                {
+                    Console.WriteLine("invalid -vcBodyFriction '" + bodyFrictionOption + "'; expected 0..2");
+                    return 2;
+                }
+
+                SkirtCloth.BodyFrictionOverride = bodyFriction;
+            }
+
             // (-vcMaxCompression) and the tether scale (-vcTetherScale, positive enables the
             // tethers). Both default to the compiled-in production values.
             SkirtCloth.MaxCompressionOverride = float.NaN;

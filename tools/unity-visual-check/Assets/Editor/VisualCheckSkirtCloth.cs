@@ -326,6 +326,36 @@ namespace UnityVisualCheck.Editor
         /// particle closer to its rigid skinned position.</summary>
         public static float SkinRadiusOverride = 0f;
 
+        /// <summary>Cloth collision-material friction override for the T-001332 sweep
+        /// (-vcClothFriction, Coulomb coefficient >= 0): an Obi collider material assigned to the
+        /// cloth actor with this static and dynamic friction. The rig otherwise leaves the cloth
+        /// and every collider without a collision material, which is Obi's zero-friction default
+        /// struct, so every cloth-body and cloth-floor contact is frictionless. NaN keeps the rig
+        /// unchanged.</summary>
+        public static float ClothFrictionOverride = float.NaN;
+
+        /// <summary>Static friction of the cloth material (-vcClothStaticFriction): NaN keeps the
+        /// ClothFrictionOverride value (set apart so the static and the dynamic friction can be
+        /// swept separately).</summary>
+        public static float ClothStaticFrictionOverride = float.NaN;
+
+        /// <summary>Dynamic friction of the cloth material (-vcClothDynamicFriction): NaN keeps the
+        /// ClothFrictionOverride value.</summary>
+        public static float ClothDynamicFrictionOverride = float.NaN;
+
+        /// <summary>Adhesion of the cloth material (-vcClothStickiness, 0 = none): Obi's sticky
+        /// contact pull, active within <see cref="ClothStickDistance"/> metres of the collider.</summary>
+        public static float ClothStickiness = 0f;
+
+        /// <summary>Reach of the cloth material's adhesion (-vcClothStickDistance, metres).</summary>
+        public static float ClothStickDistance = 0f;
+
+        /// <summary>Body capsule collision-material friction override (-vcBodyFriction, Coulomb
+        /// coefficient >= 0): the same material put on the body capsules only (the cloth and the
+        /// floor keep their zero-friction default), so the sweep separates cloth-body friction
+        /// from cloth-floor friction. NaN keeps the rig unchanged.</summary>
+        public static float BodyFrictionOverride = float.NaN;
+
         /// <summary>Distance-constraint compression allowance override (-vcMaxCompression, 0..1):
         /// NaN keeps the compiled-in MaxCompression (1.0). Smaller values resist edge shortening more
         /// (Obi's 0 treats the cloth as an incompressible shell; 1 lets an edge shorten freely).</summary>
@@ -373,6 +403,12 @@ namespace UnityVisualCheck.Editor
         public float skinRadiusM;
         public float skinBackstopRadiusM;
         public float skinCompliance;
+        public float clothFriction;
+        public float clothStaticFriction;
+        public float clothDynamicFriction;
+        public float clothStickiness;
+        public float clothStickDistance;
+        public float bodyFriction;
         public float particleCollisionRadiusM;
         public float colliderThicknessM;
         public float stretchCompliance;
