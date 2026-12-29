@@ -2791,3 +2791,84 @@ report fields `lapContactByFrame` / `floorContactByFrame` stay in the local rig.
 clip-side route (the seated poses sink the body 0.0296 m into the floor) or a cloth-side one (a
 skin constraint stiff enough to hold the cloth to the thigh-following skinned skirt — the window's
 0.05 compliance is what leaves the cloth 0.17 m below it).
+
+## pose_puppet seated skirt: skin-constraint compliance and the grounded sit_floor clip (T-001331)
+
+Two levers left open by T-001330 were measured on the seated skirt: a stiffer skin constraint and a
+clip-side grounding of the `sit_floor` pose. **Neither moves the seated drape onto the lap without
+failing another guard: the committed clip, media, sequence report and production cloth
+configuration are unchanged.** The local rig carries two new sweep switches for the compliance and
+radius values (`-vcSkinCompliance`, `-vcSkinRadius`; defaults unchanged, see the tool README), and
+the report's `skinRadiusM` / `skinCompliance` fields now carry the effective values.
+
+**Why compliance alone is weak.** The local Obi 7.2 Burst skin constraint (`BurstSkinConstraintsBatch`)
+clamps only the part of the skin distance beyond the radius,
+`constraint = max(0, d - radius)`, with `compliance` time-scaled by `1 / dt^2` (`dt = 1/360 s`, so
+0.05 becomes 6480): at radius 0.50 m a soft constraint barely corrects a violation, while
+compliance 0 is a hard limit at the radius. With the skirt particles 0.17–0.34 m from their rigid
+skinned positions at the seated hold, the radius-0.50 m leash is therefore nearly inert unless
+compliance is 0.
+
+**Lever sweep.** Each row is one `-vcEvery 1000` run (humanis-default, the T-001329 clip data, the
+same options; reports and logs under `artifacts/`, not committed). The baseline run reproduces the
+T-1329 summary numbers exactly (skin-layer inside 24 103 / worst 0.0510 m @ 31, drape lap 9.73 % /
+floor 84.56 %, stretch 13.58× @ 35); the seated means are frames 60–140 and 270–340 and the drape
+numbers the lying frames 152–259:
+
+| config | seated lap / floor 60–140 | seated lap / floor 270–340 | drape lap / floor | skin inside / worst | stretch | hem lift @ 104 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline (compliance 0.05, radius 0.50) | 4.62 / 89.10 % | 2.29 / 90.28 % | 9.73 / 84.56 % | 24 103 / 0.0510 @ 31 | 13.58× @ 35 | −0.174 m |
+| `-vcSkinCompliance 0.02` | 6.73 / 89.16 % | 2.09 / 90.29 % | 13.83 / 84.77 % | 20 092 / 0.0531 @ 31 | 13.66× @ 35 | −0.174 m |
+| `-vcSkinCompliance 0.01` | 6.26 / 89.08 % | 1.82 / 90.30 % | 11.35 / 84.67 % | 18 274 / 0.0541 @ 31 | 14.21× @ 35 | −0.175 m |
+| `-vcSkinCompliance 0.005` | 5.22 / 88.92 % | 1.66 / 90.32 % | 11.25 / 84.60 % | 27 460 / 0.0512 @ 30 | 10.72× @ 35 | −0.174 m |
+| `-vcSkinCompliance 0` | 23.15 / 51.31 % | 37.41 / 53.99 % | 38.94 / 51.06 % | 114 535 / 0.0528 @ 31 | 14.85× @ 35 | −0.123 m |
+| `-vcSkinCompliance 0 -vcSkinRadius 0.20` | 19.82 / 47.20 % | 33.52 / 49.36 % | 33.80 / 53.77 % | 218 815 / 0.0748 @ 37 | 21.22× @ 39 | −0.009 m |
+| `-vcSkinCompliance 0 -vcSkinRadius 0.10` | 19.54 / 38.59 % | 24.08 / 41.92 % | 21.41 / 50.35 % | 89 842 / 0.0693 @ 323 | 20.55× @ 41 | −0.018 m |
+| `-vcSkinCompliance 0 -vcSkinRadius 0.05` | 8.21 / 42.56 % | 11.21 / 39.66 % | 6.17 / 45.01 % | 76 279 / 0.0753 @ 322 | 17.48× @ 73 | −0.009 m |
+| grounded `sit_floor` clip (compliance 0.05, radius 0.50) | 0.18 / 85.39 % | 0.40 / 86.93 % | 11.42 / 84.71 % | 17 771 / 0.0510 @ 31 | 13.58× @ 35 | −0.202 m |
+
+Reading:
+
+- **Compliance 0.02 / 0.01 / 0.005 do not move the seat drape.** The first-hold lap contact stays
+  5–7 % and the second-hold 1.7–2.1 %, with 89–90 % on the floor and the hem 0.174–0.175 m below its
+  rigid skinned height; the only visible changes are on the transient frames where a particle is
+  more than 0.50 m from its skinned position (skin-layer inside 18–27 k, stretch 10.7–14.2×).
+- **Compliance 0 at radius 0.50 is the first setting that lifts the seated drape** (lap 23.2 / 37.4 %,
+  floor 51.3 / 54.0 %, hem −0.123 m) **but it fails the lying drape floor guard** (51.06 % against
+  the 57 % bar), raises the skin-layer inside samples 4.8× (114 535 / worst 0.0528 m) and the
+  whole-body inside samples to 358 814 (baseline 235 883), and raises the stretch to 14.85×.
+- **Pairing a smaller radius with compliance 0 pulls the hem onto the rigid skinned height**
+  (−0.009 / −0.018 / −0.009 m) and holds 8–34 % of the free particles within 1 cm of the thighs and
+  40–49 % on the floor — still not the skirt on the lap — while the skin-layer inside samples rise
+  up to 9× (218 815 / 89 842 / 76 279, worst depth 0.0748 / 0.0693 / 0.0753 m against 0.0510 m), the
+  whole-body inside counts rise to 721 874 / 303 115 / 212 495, the edge stretch rises to
+  21.22 / 20.55 / 17.48× with 544 / 425 / 402 edges over 2× (baseline 95) and 973–1 007 over 1.5×
+  (baseline 376), and the lying drape floor falls to 53.77 / 50.35 / 45.01 %, all below the 57 %
+  bar. The hard limit drags the cloth against the body capsules, and the collision projection
+  stretches the mesh: the rigid skinned skirt shape is not itself collision-consistent at the
+  seated pose.
+- **Grounded `sit_floor` clip.** Raising the `sit_floor` pose from y −0.872 to −0.842 (+0.03 m) in a
+  scratch copy of `tools/motionbricks-demo/generate.py` and regenerating `pose_puppet.json` with the
+  MotionBricks model (two runs byte-identical; separate measurements in
+  [motionbricks-demos.md](motionbricks-demos.md#grounded-sit_floor-pose_puppet-clip-t-001331))
+  lifts the humanis-default hips joint at frame 104 from 0.1196 to 0.1477 m (+0.028 m; finger tips
+  −0.0089 → +0.0191 m, so the body sink −0.0296 m becomes −0.0016 m). The clip's smoothness, step
+  boundary and foot depth are as good or better (max leg jump 10.04° @ 102 against 10.11°, foot dip
+  5.6–15.7 cm against 7.3–17.3 cm, demo-clip-checks 13 pass / 7 fail / 4 n/a unchanged), and the
+  T-1329 cloth numbers improve (skin-layer inside 17 771, whole-body 204 453, worst 0.0510 m @ 31,
+  stretch 13.58× @ 35). **The seated drape still lies on the floor and its lap contact drops**
+  (0.18 / 0.40 %, floor 85.39 / 86.93 %, hem −0.202 m): with the body above the floor the falling
+  skirt stays beside the legs instead of settling over them, so the grounding alone does not solve
+  the owner's complaint.
+
+**Decision.** No lever fixes the seated skirt: every configuration that lifts the skirt off the
+floor fails the lying drape floor guard (≤ 53.8 % against 57 %) and raises the skin-layer inside
+counts and edge stretch, and the grounded clip lowers the seated lap contact to 0.2–0.4 %. No
+production default is changed, the committed `pose_puppet.json`, media and sequence report are
+unchanged, and the `sit_floor` pose in `generate.py` stays at −0.872. The `-vcSkinCompliance` /
+`-vcSkinRadius` sweep switches and the effective-value report fields stay in the local rig. What
+the numbers point to next is a seated-lap support: the cloth leaves the rigid skinned skirt for the
+floor because nothing supports it over the gap beside the thighs, while clamping it to the skinned
+skirt fights the body colliders; a collision-aware skin target, a seated-lap collider surface, or a
+blend toward the skinned skirt at the seated hold is the next thing to measure.
+

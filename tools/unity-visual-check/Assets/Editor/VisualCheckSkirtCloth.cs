@@ -315,6 +315,17 @@ namespace UnityVisualCheck.Editor
         /// default 0.08 m): must be > 0 and <= SkinRadiusM.</summary>
         public static float SkinRadiusRestoreMinM = 0.08f;
 
+        /// <summary>Skin-constraint compliance override for the T-001331 sweep (-vcSkinCompliance,
+        /// Obi compliance units): NaN keeps the rig's compiled-in SkinCompliance (0.05). The solver
+        /// time-scales it by the substep (compliance / dt^2), so a smaller value is a stiffer tie
+        /// to the rigid skinned skirt shape and 0 is a hard limit at the radius.</summary>
+        public static float SkinComplianceOverride = float.NaN;
+
+        /// <summary>Skin-constraint radius override for the T-001331 sweep (-vcSkinRadius, metres):
+        /// 0 keeps the rig's compiled-in SkinRadiusM (0.50 m). A smaller radius confines every
+        /// particle closer to its rigid skinned position.</summary>
+        public static float SkinRadiusOverride = 0f;
+
         /// <summary>Distance-constraint compression allowance override (-vcMaxCompression, 0..1):
         /// NaN keeps the compiled-in MaxCompression (1.0). Smaller values resist edge shortening more
         /// (Obi's 0 treats the cloth as an incompressible shell; 1 lets an edge shorten freely).</summary>

@@ -556,6 +556,39 @@ namespace UnityVisualCheck.Editor
                 return 2;
             }
 
+            // Skin-constraint sweep options (T-001331): compliance and radius. Both default to
+            // the rig's compiled-in values (0.05, 0.50 m), so the production rig is unchanged.
+            SkirtCloth.SkinComplianceOverride = float.NaN;
+            if (options.TryGetValue("-vcSkinCompliance", out var skinComplianceOption))
+            {
+                if (!float.TryParse(skinComplianceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var skinCompliance)
+                    || float.IsNaN(skinCompliance)
+                    || float.IsInfinity(skinCompliance)
+                    || skinCompliance < 0f)
+                {
+                    Console.WriteLine("invalid -vcSkinCompliance '" + skinComplianceOption + "'; expected a compliance >= 0");
+                    return 2;
+                }
+
+                SkirtCloth.SkinComplianceOverride = skinCompliance;
+            }
+
+            SkirtCloth.SkinRadiusOverride = 0f;
+            if (options.TryGetValue("-vcSkinRadius", out var skinRadiusOption))
+            {
+                if (!float.TryParse(skinRadiusOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var skinRadius)
+                    || float.IsNaN(skinRadius)
+                    || float.IsInfinity(skinRadius)
+                    || skinRadius <= 0f
+                    || skinRadius > 0.5f)
+                {
+                    Console.WriteLine("invalid -vcSkinRadius '" + skinRadiusOption + "'; expected 0 < radius <= 0.5 m");
+                    return 2;
+                }
+
+                SkirtCloth.SkinRadiusOverride = skinRadius;
+            }
+
             // Material sweep switches (T-001325): the distance-constraint compression allowance
             // (-vcMaxCompression) and the tether scale (-vcTetherScale, positive enables the
             // tethers). Both default to the compiled-in production values.

@@ -1705,6 +1705,23 @@ sequence report also carries
 `clothObstacleSkip` and `skinRadiusRestore` strings. On the measured parkour clip none of the
 switches removes the fold; the defaults are unchanged (the numbers are in the doc section).
 
+### Skin-constraint compliance and radius sweep (T-001331)
+
+Two sweep switches expose the local Obi rig's skin constraint without changing the production
+defaults (see the T-001331 section of
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md#pose_puppet-seated-skirt-skin-constraint-compliance-and-the-grounded-sit_floor-clip-t-001331)):
+
+- `-vcSkinCompliance <c>` — overrides `SkinCompliance` (default 0.05; `c >= 0`). The Burst skin
+  constraint clamps only the distance beyond the radius (`constraint = max(0, d - radius)`) and
+  scales the compliance by `1 / dt^2`, so 0.05 is a soft leash and 0 is a hard limit at the radius;
+- `-vcSkinRadius <m>` — overrides `SkinRadiusM` (default 0.50 m; `0 < m <= 0.5`).
+
+The report's `skinRadiusM` and `skinCompliance` fields carry the effective values (the
+`skinRadiusRestore` window ramps from the effective radius, not the compiled-in constant). None of
+the compliance (0.02 / 0.01 / 0.005 / 0) or radius (0.20 / 0.10 / 0.05 at compliance 0) settings
+fixes the seated drape without failing the lying drape floor guard or raising skin penetration and
+stretch; the defaults stay unchanged and the sweep numbers are in the doc section.
+
 ### Memory instrumentation (T-001297)
 
 Each `characters[]` entry in `sequence-report.json` carries the clip's process memory numbers,

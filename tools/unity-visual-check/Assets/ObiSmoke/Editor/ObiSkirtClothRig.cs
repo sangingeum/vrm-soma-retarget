@@ -173,6 +173,12 @@ namespace UnityVisualCheck.Editor
         /// <summary>Contact passes per 1/30 s clip step (-vcClothContactPasses, default 1): Obi generates collider contacts once per StartSimulation call, from the positions at its start, and keeps them fixed through the substeps; with one pass a free-falling skirt hem (2.2 m/s while the seated pose meets the floor) is 3 cm deep in the floor for a frame. Two passes run the clip step as two half-steps of Substeps / 2 substeps (same 12 substeps and 1/360 s substep) and refresh the contacts mid-step.</summary>
         private static int ContactPasses => Math.Max(1, SkirtCloth.ContactPasses);
 
+        /// <summary>Skin constraint radius: the sweep override (-vcSkinRadius) when set, else SkinRadiusM.</summary>
+        private static float SkinRadiusValue => SkirtCloth.SkinRadiusOverride > 0f ? SkirtCloth.SkinRadiusOverride : SkinRadiusM;
+
+        /// <summary>Skin constraint compliance: the sweep override (-vcSkinCompliance) when set, else SkinCompliance.</summary>
+        private static float SkinComplianceValue => float.IsNaN(SkirtCloth.SkinComplianceOverride) ? SkinCompliance : SkirtCloth.SkinComplianceOverride;
+
         /// <summary>Solver steps run at the clip's first frame before frame 0 is measured or drawn (1/30 s each: 2 s of settling on the frame-0 pose).</summary>
         public const int WarmupSteps = 60;
 
@@ -1368,13 +1374,13 @@ namespace UnityVisualCheck.Editor
             _skinBatch = skinConstraints.batches[0];
             for (var i = 0; i < _skinBatch.activeConstraintCount; i++)
             {
-                _skinBatch.skinRadiiBackstop[i * 3] = SkinRadiusM;
+                _skinBatch.skinRadiiBackstop[i * 3] = SkinRadiusValue;
                 _skinBatch.skinRadiiBackstop[i * 3 + 1] = SkinBackstopRadiusM;
                 _skinBatch.skinRadiiBackstop[i * 3 + 2] = 0f;
-                _skinBatch.skinCompliance[i] = SkinCompliance;
+                _skinBatch.skinCompliance[i] = SkinComplianceValue;
             }
 
-            _currentSkinRadius = SkinRadiusM;
+            _currentSkinRadius = SkinRadiusValue;
 
             _cloth.SetConstraintsDirty(Oni.ConstraintType.Skin);
 
@@ -3381,13 +3387,13 @@ namespace UnityVisualCheck.Editor
             var start = SkirtCloth.SkinRadiusRestoreStart;
             if (frames <= 0 || start < 0 || frame < start || frame >= start + frames)
             {
-                return SkinRadiusM;
+                return SkinRadiusValue;
             }
 
             var t = frames > 1 ? (frame - start) / (float)(frames - 1) : 0.5f;
             var phase = 1f - Mathf.Abs(2f * t - 1f);
             var eased = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * phase);
-            return Mathf.Lerp(SkinRadiusM, SkirtCloth.SkinRadiusRestoreMinM, eased);
+            return Mathf.Lerp(SkinRadiusValue, SkirtCloth.SkinRadiusRestoreMinM, eased);
         }
 
         /// <summary>
@@ -8626,9 +8632,9 @@ namespace UnityVisualCheck.Editor
                 warmupFrames = _warmupFrames,
                 gravityY = GravityY,
                 damping = SolverDamping,
-                skinRadiusM = SkinRadiusM,
+                skinRadiusM = SkinRadiusValue,
                 skinBackstopRadiusM = SkinBackstopRadiusM,
-                skinCompliance = SkinCompliance,
+                skinCompliance = SkinComplianceValue,
                 skinRadiusRestore = SkinRadiusRestoreText(),
                 skinRadiusRestoreStartFrame = SkirtCloth.SkinRadiusRestoreFrames > 0 ? SkirtCloth.SkinRadiusRestoreStart : -1,
                 skinRadiusRestoreFrames = SkirtCloth.SkinRadiusRestoreFrames,
@@ -9607,7 +9613,7 @@ namespace UnityVisualCheck.Editor
                 return string.Format(
                     CultureInfo.InvariantCulture,
                     "off (skin radius {0:0.00} m on every frame; global value unchanged)",
-                    SkinRadiusM);
+                    SkinRadiusValue);
             }
 
             return string.Format(
@@ -9616,7 +9622,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.SkinRadiusRestoreStart,
                 SkirtCloth.SkinRadiusRestoreStart + SkirtCloth.SkinRadiusRestoreFrames - 1,
                 SkirtCloth.SkinRadiusRestoreFrames,
-                SkinRadiusM,
+                SkinRadiusValue,
                 SkirtCloth.SkinRadiusRestoreMinM);
         }
 

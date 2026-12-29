@@ -930,6 +930,36 @@ Sakurada −0.0592 @ 207), 0 magenta pixels, viewport margin 0.132 / 0.122 / 0.1
 and `docs/media/motionbricks-pose-puppet.mp4` 1,749,131 bytes (1080p, humanis-default); the
 sequence report was rewritten. Parkour and moving_chair media are unchanged.
 
+## Grounded `sit_floor` pose_puppet clip (T-001331)
+
+The T-001330 diagnosis measured the clip's seated body sinking 0.0296 m below the floor at
+`sit_floor`. As a measured alternative, the `sit_floor` pose in `pose_table()` was raised from
+y −0.872 to −0.842 (+0.03 m) in a scratch copy of `generate.py` and `pose_puppet.json` regenerated
+with the MotionBricks model (`--floor-clamp` clip data for the three characters, as in T-001329):
+
+- **Generated clip** — 385 frames, two runs byte-identical (sha256
+  `701c47aa5c637b68480d26b8309bfe6ca2d8d74723cd6ba71199924fa7821d06`), keyframe round trip
+  0.000234° / 5.1e-5 m; the capture frames are unchanged (start 0, first_transition_mid 24,
+  knees_up 47, sit_floor 104, to_recline 143, lying 200, to_recover 247, sit_floor 304, knees_up
+  327, one_leg 384). The humanis-default hips joint at frame 104 rises from 0.1196 to 0.1477 m
+  (+0.028 m; finger tips −0.0089 → +0.0191 m), so the body sink −0.0296 m becomes −0.0016 m.
+- **Clip checks** — `tools/demo-clip-checks`: 24 checks, 13 pass / 7 fail / 4 not applicable (same
+  pattern as the committed clip); step boundary 96.1 / 99.3 / 97.8 / 96.2 % (SOMA / Seed-san /
+  humanis-default / Sakurada, was 96.2 / 96.7 / 95.6 / 93.4 %), foot dip 8.7 / 5.6 / 15.7 / 7.9 cm
+  (was 11.0 / 7.3 / 17.3 / 10.2 cm), air ratio 14.47 / 15.22 / none / 8.00× (was 11.66 / 12.18 /
+  none / 10.71×). Keyframe-FK smoothness: max leg frame-to-frame world rotation 10.04° @ 102
+  (was 10.11° @ 102).
+- **Cloth (humanis-default, the T-1330 measurement setup)** — the seated drape stays on the floor
+  and its lap contact drops: lap / floor 0.18 / 85.39 % over frames 60–140 and 0.40 / 86.93 % over
+  270–340 (committed clip 4.62 / 89.10 % and 2.29 / 90.28 %), hem lift at 104 −0.202 m (was
+  −0.174 m). The T-1329 cloth numbers improve (skin-layer inside 17 771 / worst 0.0510 m @ 31,
+  whole-body inside 204 453, drape lap 11.42 % / floor 84.71 %, stretch 13.58× @ 35).
+
+**Decision.** The grounded clip is not kept: the seated lap contact falls from 4.6 / 2.3 % to
+0.2 / 0.4 %, so the committed `pose_puppet.json`, its `sit_floor` y (−0.872) and the media are
+unchanged. Full record:
+[unity-visual.md](unity-visual.md#pose_puppet-seated-skirt-skin-constraint-compliance-and-the-grounded-sit_floor-clip-t-001331).
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view
