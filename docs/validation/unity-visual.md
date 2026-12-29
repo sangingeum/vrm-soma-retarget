@@ -608,7 +608,7 @@ unchanged from the T-001272 render. The table is that render:
 
 | Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.47 MB | 229 | 0.122 (Sakurada @ 142) | — (no props) | −0.6279 @ 98 / −0.1479 @ 51 / −0.1457 @ 49 | 0 |
+| pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.38 MB | 229 | 0.112 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.0878 @ 141 / −0.0883 @ 41 | 0 |
 | moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 4.76 MB | 280 | 0.077 (Sakurada @ 146) | 0.093 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
 | parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 4.84 MB | 411 | 0.130 (Seed-san @ 96) | −1.039 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
 
@@ -2607,3 +2607,77 @@ and `docs/media/motionbricks-parkour.mp4` 2,422,890 bytes (humanis-default, 1080
 The T-001325 switches stay in the local rig, default off / default values, and the production
 cloth configuration is unchanged; the parkour fold in the Obi path remains open for the
 clip-side or collision-coverage route recorded above.
+
+## Floor-clamp sole-plane pose_puppet re-render (T-001328)
+
+The owner reported the `pose_puppet` lying pose looked unnatural: the feet stayed above the floor
+but the legs "rotate backward" when the character lies down. Diagnosis from the T-001326 render
+data (`artifacts/unity-visual-t1326/verify_baseline` vs `pose_puppet_clamp`): the floor clamp
+targeted each ankle/toe joint's standing rest height (`rest_foot_y = 0.1352 m`, `rest_toe_y =
+0.0762 m` on humanis-default) instead of the floor contact of the foot, and lifted the ankle by
+the larger of the ankle and toe deficits. In the lying frames (80–153) the feet are almost
+vertical, so the clamp lifted the ankles to the standing rest height (0.069 → 0.135 m, toes
+0.158 → 0.224 m) — 6.6 cm above the clip's own lying foot; in the sit-down/stand-up deep folds
+(frames 44–52) the base ankle is −0.055 .. −0.277 m and the clamp lifted it by +0.20 .. +0.41 m
+(above its rest height), folding the knee to 8° interior with the knee going through the floor
+(knee y −0.029 m @ 48) and a 153.4° joint rotation against base (frame 51 rightLowerLeg). The
+clamp now lifts each foot until its **sole points** reach the floor: the rest floor point under
+the foot joint (heel) and under the toe joint (ball), carried by the foot's current world
+orientation, `lift = max(0, −min sole y)` to `y = 0` (MATH section 11.8). The knee pole stays on
+the FK knee's side of the hip-to-target line, with the thigh's front (rest foot forward carried
+by the upper leg) projected off the line when the FK pole is under 2% of the thigh length — no
+arbitrary `UnitZ` fallback.
+
+**Measured (three demo characters, `--floor-clamp` alone, clamped against the IK-off baseline):**
+
+| Character | sole depth stand-up / sit-floor / lying / all frames (mm) | lying ankle height min–max (m) | standing ankle rest (m) | max leg-joint rotation vs base (deg) | knee flexion negative frames stand-up / sit-floor | sit-floor flexion min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Seed-san | 0.00 / 0.00 / 0.00 / 0.00 | 0.0625–0.2199 | 0.0758 | 81.6 (LeftFoot @ 49) | 0 / 0 | 0.006 |
+| humanis-default | 0.00 / 0.00 / 0.00 / 0.00 | 0.0720–0.2087 | 0.1352 | 94.0 (LeftFoot @ 50) | 0 / 4 | −0.142 |
+| Sakurada_Fumiriya | 0.00 / 0.00 / 0.00 / 0.00 | 0.0824–0.2065 | 0.1213 | 85.5 (RightFoot @ 49) | 0 / 3 | −0.126 |
+
+The lying frames are not touched by the clamp at all (largest local rotation change 0.0000°; the
+lying ankle stays at the clip's own 0.072–0.209 m, no longer at the standing 0.135 m). The largest
+joint rotation against the unclamped pose is 94.0° (was 153.4° @ 51 rightLowerLeg); the knee stays
+on the flexion side in every stand-up frame; 4 (humanis, frames 47–50) and 3 (Sakurada) sit-floor
+leg-frames keep the FK knee side with a hinge flexion sign slightly negative where the clip puts
+the ankle target under the hip (knee joint dips −0.023 m @ 49 humanis-default). A thigh-roll
+alignment that removes those signs was measured and rejected: it adds up to 24.5° frame-to-frame
+jump to the planted-solve `sit_on_floor` clip. The four-bar regression rows and `FloorClampTests`
+stay green (469 tests).
+
+**Render.** The clip data was regenerated with the floor clamp alone:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/demo-clips/pose_puppet.json \
+  --characters Seed-san,humanis-default,Sakurada_Fumiriya --out <dir> --floor-clamp
+```
+
+and rendered with the committed pose_puppet camera and the same options as T-001326
+(`-vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`, `-vcSkirtCloth obi`,
+`-vcSpringBones on -vcSpringGravity 0.3 -vcStripes off`, `-job-worker-count 1`, 229 frames,
+1920 × 1080, 4× MSAA, Unity 6000.7.0f1 `OpenGLCore`/`llvmpipe` under `xvfb-run`; frames and log
+in `artifacts/unity-visual-t1328/`, local not committed). `SEQUENCE FAILURES: 3` (exit 1): 229
+frames per character, 0 magenta pixels, mean frame-to-frame delta 0.757 / 0.391 / 0.441, frame-0
+character pixels 79 557 / 59 756 / 67 030, minimum viewport margin 0.130 @ 54 / 0.129 @ 57 /
+0.112 @ 172 (Seed-san / humanis-default / Sakurada_Fumiriya). The mesh floor minimum moves from
+−0.6279 @ 98 / −0.1479 @ 51 / −0.1457 @ 49 to −0.6279 @ 98 / −0.0878 @ 141 / −0.0883 @ 41:
+Seed-san's is its moving hair tails (unchanged), and the two sit-floor body sinks are 6.0–5.7 cm
+shallower. humanis-default's Obi cloth (1848 particles, 212 pinned, 3468 solver steps): drape lap
+contact 42.62 % (was 35.25 %), floor contact 69.22 % (was 57.10 %), mean height 0.0332 m (was
+0.0548 m), min −0.0133 m (was −0.0498 m), max 0.2089 m (was 0.2635 m), skin-layer inside 123 269
+samples / worst 0.0703 m @ 55, whole-body inside 350 319 samples / worst 0.0703 m @ 55 (was
+452 626 / 0.0454 m @ 118), max particle displacement 0.662 m @ 226 (was 0.521 m @ 181), max edge
+stretch 19.31× @ 56 with 237 edges over 1.5× and 180 over 2× (was 13.73× @ 92) — the lying and
+sitting leg poses changed, so the skirt drapes over different knees; the cloth rig and defaults
+are unchanged. Media: `docs/validation/unity-visual/motionbricks-pose-puppet.gif` 4,380,661 bytes
+(960 × 480, 30 fps, 48 colours, 228 encoded frames from the 229 rendered; sha256
+`237eca91b0a23b86d836ea192ba1b30837de19edf04b6660b3a7fd2195cbf86f`) and
+`docs/media/motionbricks-pose-puppet.mp4` 1,091,065 bytes (humanis-default, 1080p; sha256
+`71b30e0b9284810ffffbb0b65819588725278cba88491b04bea5398d471de187`). The sequence report is
+`motionbricks-pose-puppet.sequence-report.json`. The parkour media are the T-001326 render,
+unchanged.
+
+The `--floor-clamp` switch, the option default (`false`) and the clamp-alone path are unchanged;
+`docs/validation/foot-contact.md` section "Floor-clamp pass" has the full tables.

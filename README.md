@@ -64,7 +64,8 @@ retarget with the library's opt-in foot-contact solve on (`--contact-ik`), which
 feet and passes all four foot-contact bars on all three characters; the three MotionBricks clips
 stay IK off (their stance foot holds its ground only roughly and slides slightly), with the
 `pose_puppet` media re-rendered from clip data regenerated with the opt-in floor-clamp pass
-(`--floor-clamp`, clamp alone: feet and toes lifted onto the rest-height plane). The solve
+(`--floor-clamp`, clamp alone: every foot lifted until its sole points reach the floor, the knee
+kept on the FK side of the hip-to-target line). The solve
 itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
 ContactIkOptions())`) is measured in
 [docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these

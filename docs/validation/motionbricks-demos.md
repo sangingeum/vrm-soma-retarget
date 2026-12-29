@@ -816,6 +816,33 @@ render. The sequence reports `motionbricks-pose-puppet.sequence-report.json` and
 `motionbricks-parkour.sequence-report.json` were rewritten with the runs; the walk media are
 unchanged.
 
+## Floor-clamp sole-plane pose_puppet re-render (T-001328)
+
+The `pose_puppet` media was re-rendered again on 2026-12-30 with the floor clamp corrected to the
+foot's sole plane (full numbers, commands and tables in
+[unity-visual.md](unity-visual.md#floor-clamp-sole-plane-pose_puppet-re-render-t-001328)):
+
+- **What was wrong** — the clamp lifted the ankle/toe joints to their standing rest height, which
+  lifted the lying legs ~6.6 cm and pushed the sit-floor deep folds above the rest height (a
+  153.4° joint rotation at frame 51 rightLowerLeg, knee through the floor). The clamp now lifts
+  each foot until its sole points (the rest floor points under the foot and toe joints, carried
+  by the foot's world orientation) reach the floor, and the knee pole stays on the FK knee's side
+  of the hip-to-target line with the thigh's front as the near-straight fallback.
+- **Measured** (`--floor-clamp` alone, three demo characters): sole depth 0.00 mm in stand-up,
+  sit-floor, lying and all frames; the lying frames are untouched (largest joint change 0.0000°,
+  lying ankle 0.072–0.209 m instead of the standing 0.135 m); max joint rotation against base
+  94.0 / 81.6 / 85.5° (was 153.4°); knee flexion negative frames 0 stand-up and 4 / 0 / 3
+  sit-floor; the four-bar regression rows and 469 tests stay green.
+- **Render** — 5.6 m committed camera, Obi skirt cloth on humanis-default, `-vcSpringBones on
+  -vcSpringGravity 0.3 -job-worker-count 1`, 229 frames each, exit 1 with the same 3 mesh-floor
+  failures: mesh min y −0.6279 @ 98 / −0.0878 @ 141 / −0.0883 @ 41 (the two sit-floor body sinks
+  are 6.0–5.7 cm shallower), 0 magenta pixels, viewport margin 0.130 / 0.129 / 0.112.
+
+Committed media after this re-render: `motionbricks-pose-puppet.gif` 4,380,661 bytes (228 encoded
+frames, 960 × 480, 30 fps, 48 colours) and `docs/media/motionbricks-pose-puppet.mp4` 1,091,065
+bytes (1080p, humanis-default); `motionbricks-pose-puppet.sequence-report.json` was rewritten
+with the run. The parkour and moving_chair media are unchanged.
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view
