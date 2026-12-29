@@ -458,6 +458,8 @@ namespace UnityVisualCheck.Editor
         private readonly List<float> _hemMeanRadialChangeByFrame = new List<float>();
         private readonly List<float> _hemMeanDisplacementByFrame = new List<float>();
         private readonly List<float> _hemMaxDisplacementByFrame = new List<float>();
+        private readonly List<float> _lapContactByFrame = new List<float>();
+        private readonly List<float> _floorContactByFrame = new List<float>();
         private int[] _hemParticles = new int[0];
         private float _hemRingRestHeightMin;
         private float _hemRingRestHeightMax;
@@ -3532,6 +3534,9 @@ namespace UnityVisualCheck.Editor
             var frameHandOverlap = false;
             var frameFreeHandOverlap = false;
             var framePropOverlap = false;
+            var frameLapContact = 0;
+            var frameFloorContact = 0;
+            var frameFreeParticles = 0;
             _frameSqueezedParticles = 0;
             _frameSqueezedPinnedParticles = 0;
             var hipsHeight = _hips.position.y;
@@ -3777,6 +3782,36 @@ namespace UnityVisualCheck.Editor
                     }
                 }
 
+                if (!_isPinned[i])
+                {
+                    var lapDistance = float.PositiveInfinity;
+                    for (var l = 0; l < _lapColliders.Count; l++)
+                    {
+                        var thigh = _colliders[_lapColliders[l]];
+                        if (thigh.Length < 1e-5f)
+                        {
+                            continue;
+                        }
+
+                        var distance = DistanceToSegment(p, thigh.HeadWorld, thigh.TailWorld) - (thigh.Radius + _particleRadius[i]);
+                        if (distance < lapDistance)
+                        {
+                            lapDistance = distance;
+                        }
+                    }
+
+                    frameFreeParticles++;
+                    if (lapDistance <= LapContactThresholdM)
+                    {
+                        frameLapContact++;
+                    }
+
+                    if (Mathf.Abs(p.y - _particleRadius[i]) <= FloorContactThresholdM)
+                    {
+                        frameFloorContact++;
+                    }
+                }
+
                 // Drape measurement over the clip's lying frames: every free particle's height
                 // above the floor, its height against its rigid skinned height, lap contact (the
                 // particle centre within 1 cm of a thigh capsule surface) and floor contact (the
@@ -3825,6 +3860,8 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
+            _lapContactByFrame.Add(frameFreeParticles > 0 ? frameLapContact / (float)frameFreeParticles : 0f);
+            _floorContactByFrame.Add(frameFreeParticles > 0 ? frameFloorContact / (float)frameFreeParticles : 0f);
             if (framePropOverlap)
             {
                 _propOverlapFrames++;
@@ -8612,6 +8649,8 @@ namespace UnityVisualCheck.Editor
                 hemMeanRadialChangeByFrame = _hemMeanRadialChangeByFrame.ToArray(),
                 hemMeanDisplacementByFrame = _hemMeanDisplacementByFrame.ToArray(),
                 hemMaxDisplacementByFrame = _hemMaxDisplacementByFrame.ToArray(),
+                lapContactByFrame = _lapContactByFrame.ToArray(),
+                floorContactByFrame = _floorContactByFrame.ToArray(),
                 particleCollisionRadiusM = ParticleCollisionRadiusM,
                 colliderThicknessM = ColliderThicknessM,
                 stretchCompliance = StretchCompliance,

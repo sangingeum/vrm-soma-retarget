@@ -1696,7 +1696,12 @@ Skirt-cloth report fields added: `skinRadiusRestore`, `skinRadiusRestoreStartFra
 (`hemRingParticles`, `hemRingRestHeightMinM` / `MaxM`, `hemMaxLiftM` / frame,
 `hemMinRadialChangeM` / frame, `hemTailFrames`, `hemTailMeanLiftM`, `hemTailMeanRadialChangeM` and
 the per-frame arrays `hemMeanLiftByFrame`, `hemMeanRadialChangeByFrame`,
-`hemMeanDisplacementByFrame`, `hemMaxDisplacementByFrame`). The sequence report also carries
+`hemMeanDisplacementByFrame`, `hemMaxDisplacementByFrame`). Two more per-frame arrays (T-001330),
+`lapContactByFrame` and `floorContactByFrame`, carry the same two contact tests the drape summary
+applies to the lying frames only: on every clip frame, the fraction of the free particles whose
+sphere is within 1 cm of either thigh capsule (`lapContactByFrame`) and within 1 cm of the floor
+plane (`floorContactByFrame`). The drape summary fields and the simulation are unchanged. The
+sequence report also carries
 `clothObstacleSkip` and `skinRadiusRestore` strings. On the measured parkour clip none of the
 switches removes the fold; the defaults are unchanged (the numbers are in the doc section).
 

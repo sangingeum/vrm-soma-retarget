@@ -389,6 +389,8 @@ namespace UnityVisualCheck.Editor
         public float hemTailMeanLiftM;
         public float hemTailMeanRadialChangeM;
         public float[] hemMeanLiftByFrame;
+        public float[] lapContactByFrame;
+        public float[] floorContactByFrame;
         public float[] hemMeanRadialChangeByFrame;
         public float[] hemMeanDisplacementByFrame;
         public float[] hemMaxDisplacementByFrame;

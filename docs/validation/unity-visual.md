@@ -2712,3 +2712,82 @@ unchanged. Media: `docs/validation/unity-visual/motionbricks-pose-puppet.gif` 4,
 sha256 `d96b133240fd58cf607d7785caa40551fd342171cf353c2654807d5c8a1905d6`). The sequence report is
 `motionbricks-pose-puppet.sequence-report.json` (rewritten). The parkour and moving_chair media are
 unchanged.
+
+## pose_puppet sitting: the skirt lies on the floor at the seated frames (T-001330)
+
+The owner reported on the T-001329 render that humanis-default's skirt goes below the thighs when
+she sits. This section records the diagnosis and the lever sweep. **No lever moved the seated
+drape: the media, the sequence report and the production cloth configuration are unchanged.**
+
+**A seated-frame measurement.** The drape summary samples only frames where the Hips and the Chest
+bone centres are both below 0.25 m (frames 152–259 of the 385-frame clip), so the seated frames
+had no per-frame contact number. The local rig now also records, on every clip frame and for
+every free particle, the two contact tests of the drape summary — the particle sphere within
+1 cm of either thigh capsule and within 1 cm of the floor plane — as the per-frame fractions
+`lapContactByFrame` / `floorContactByFrame` (385 entries; report fields, tool README "Obi cloth").
+The simulation and every existing report field are unchanged: the re-run baseline reproduces
+the T-001329 numbers exactly (skin-layer inside 24 103 / worst 0.0510 m @ 31, drape lap 9.73 % / floor
+84.56 %, mean height 0.0108 m, stretch 13.58× @ 35).
+
+**Diagnosis (baseline).** Runs are measurement-only (`-vcCharacter humanis-default -vcEvery 1000
+-vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, the T-001329 clip
+data, reports and logs under `artifacts/kira-t1330/`, local not committed).
+
+| frame span | pose | lap contact | floor contact |
+| --- | --- | ---: | ---: |
+| 0–40 | standing, sitting down | 11–32 % | 0 % |
+| 60–140 (mean) | seated, first sit_floor hold | 4.62 % | 89.09 % |
+| 270–340 (mean) | seated, second sit_floor hold | 2.32 % | 90.44 % |
+
+- **The cloth is on the floor, not on the thighs.** Over the seated holds 83–90 % of the free
+  particles are within 1 cm of the floor and 2–5 % within 1 cm of the thigh capsules: the skirt is
+  draped on the floor around the legs.
+- **It reaches the lap at each arrival and then slips off.** Lap contact rises through frames
+  98–104 (9.8 → 33.1 %) and falls to 0.4 % by frame 110; the second arrival 296–304 (3.1 → 26.4 %)
+  falls to 0 % by frame 310. The seated hold is the ~35 frames after the slide.
+- **The rigid skinned reference is above the cloth.** The hem ring sits 0.175 m below its rigid
+  skinned height at frame 104 (`hemMeanLiftByFrame[104]` = −0.175 m, mean hem displacement
+  0.241 m): the skirt chains that hang from the upper-leg bones leave the hem on the thighs; the
+  simulated cloth has left that shape for the floor.
+
+- **It is not a penetration and not a missing collider.** At the two sit_floor captures (104, 304)
+  the skin-penetration diagnostics report 0 skin-layer inside samples (241 / 249 clothing-layer
+  markers instead); over the clip 24 097 of the 24 103 skin-layer inside samples are "outside all
+  capsules" and 6 "inside a capsule but penetrated"; the mesh-surface capsule overlap is 100
+  samples (worst 0.0069 m). The skin-layer bursts are elsewhere: the sit-down bend (chest, frames
+  28–35, 993 samples @ 31, worst 0.0510 m @ 31), the hands on the floor beside the hips (arms,
+  65–149 and 250–294) and the recline recovery (pelvis / upper legs, 230–250).
+- **Rendered-frame check** (the T-001326 pixel classes on the committed 1920 × 1080 frames): at 104
+  the skirt is 5 073 px against 13 717 skin px with 1 745 skin px in the skirt's row span; at 304
+  5 171 / 13 713 / 1 736; the standing frame 0 8 808 / 12 784 / 2 186.
+- **The 11 capsules at the seated pose:** the upper-leg capsule starts 0.12 of the thigh below the
+  hip joint (a 4.3 cm crease gap), the pelvis capsule is off and the hips capsule runs hips →
+  spine (upwards); the thigh capsule (0.092 + 0.002 m) at the seated pose overlaps the floor plane
+  (the clip's own body sink is −0.0296 m at sit_floor).
+
+**Lever sweep.** Each row is one `-vcEvery 1000` run of the same clip data with the same options;
+the seated numbers are the means over frames 60–140 and 270–340, the drape numbers the
+lying-frame summary (152–259):
+
+| config | seated lap / floor 60–140 | seated lap / floor 270–340 | drape lap / floor | skin inside / worst | stretch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| baseline | 4.62 / 89.09 % | 2.32 / 90.44 % | 9.73 / 84.56 % | 24 103 / 0.0510 @ 31 | 13.58× @ 35 |
+| skin-radius window 44..164, min 0.10 (applied 0.100 @ 103) | 5.47 / 88.74 % | 1.90 / 90.44 % | 11.25 / 84.75 % | 26 897 / 0.0510 @ 31 | 13.58× @ 35 |
+| `-vcClothContactPasses 2` | 3.70 / 87.20 % | 3.10 / 88.74 % | 12.28 / 83.33 % | 23 428 / 0.0501 @ 31 | 4.94× @ 33 |
+| `-vcPelvisProxy p95` | 4.89 / 86.73 % | 5.19 / 88.08 % | 9.71 / 83.11 % | 20 418 / 0.0540 @ 31 | 20.49× @ 36 |
+| `-vcHipsRadius 0.13` | 5.82 / 83.56 % | 7.28 / 84.68 % | 10.50 / 80.46 % | 14 330 / 0.0396 @ 34 | 18.78× @ 42 |
+
+Reading: the skin-radius window tightens the hem's radial pull (−77 → −27 mm at frame 104) but not its
+height (lift −0.175 m in both); the contact passes cut the stretch (13.58× → 4.94×) and lower the
+skin-layer inside samples slightly without moving the seated drape; the pelvis capsule and the
+larger hips capsule lower the skin-layer inside samples (24 103 → 20 418 / 14 330) and raise the
+seated lap contact a little (4.6 → 4.9 / 5.8 % in the first hold, 2.3 → 5.2 / 7.3 % in the second)
+but leave 83–88 % of the cloth on the floor, and both raise the edge stretch to 18.8–20.5×.
+
+**Decision.** No lever fixes the skirt-below-the-thighs shape: the seated drape stays on the floor
+(83–89 % floor contact, 2–7 % lap contact) in every configuration measured, so no production
+default is changed, no media is re-rendered and the committed sequence report is unchanged. The
+report fields `lapContactByFrame` / `floorContactByFrame` stay in the local rig. Left open for a
+clip-side route (the seated poses sink the body 0.0296 m into the floor) or a cloth-side one (a
+skin constraint stiff enough to hold the cloth to the thigh-following skinned skirt — the window's
+0.05 compliance is what leaves the cloth 0.17 m below it).
