@@ -131,9 +131,10 @@ Worst rows with the solve on:
 `new ContactIkOptions()` to `TransferClip.Transfer` in place of the IK-off transfer. The switch is
 documented in `tools/visual-clip-generator/README.md`; with it absent, the tool's `.vrma` and
 `.expected.json` output is byte-identical to the transfer without options
-(`VisualClipGeneratorContactIkTests`). The committed demo media and
-`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the IK-off renders; the per-clip
-default recorded below leaves them as they are until the media refresh.
+(`VisualClipGeneratorContactIkTests`). Since the 2026-12-29 media refresh the committed walk demo
+data and media (`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and
+`docs/media/demo-walk.*`) are the `--contact-ik` render; the three MotionBricks clips stay IK off
+and their media are unchanged.
 
 The table is the same measurement restricted to the three demo characters (`humanis-default`,
 `Seed-san`, `Sakurada_Fumiriya`), plus the pose difference between the IK-off and IK-on clips.
@@ -235,10 +236,10 @@ target)` takes no options (IK off), `ContactIkOptionsFrom` returns `null` when n
 present (it passes `new ContactIkOptions()` only with `--contact-ik` and
 `new ContactIkOptions { InPlace = true }` only with `--contact-ik-inplace`, which implies
 `--contact-ik`), `ContactIkOptions.InPlace` stays `false` by default, and the no-switch output is
-pinned byte-identical by `VisualClipGeneratorContactIkTests`. The committed demo media and
-`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the IK-off renders; refreshing
-them to the per-clip default (walk demo with `--contact-ik`, the three MotionBricks demo clips IK
-off) is a separate change.
+pinned byte-identical by `VisualClipGeneratorContactIkTests`. Since the 2026-12-29 media refresh
+the committed walk demo data and media (`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and
+`docs/media/demo-walk.*`) are the `--contact-ik` render (the data files keep their names); the
+three MotionBricks demo clips stay IK off and their media are unchanged.
 
 ## Scenario clips and the repaired parkour clip [NUM]
 

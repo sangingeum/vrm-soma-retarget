@@ -204,10 +204,10 @@ for each committed clip:
 | `demo-clips/pose_puppet.json`, `moving_chair.json`, `parkour.json`, `parkour-repaired.json` | IK off |
 | `scenario-clips/stand_up.json` | IK off |
 
-Any clip not listed keeps the library default (IK off). The committed demo media and
-`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the IK-off renders; refreshing
-them to the per-clip default — the walk demo with `--contact-ik` and the three MotionBricks demo
-clips IK off — is a separate change. The measured IK-off vs IK-on numbers for the four demo
+Any clip not listed keeps the library default (IK off). Since the 2026-12-29 media refresh the
+committed walk demo data (`tools/unity-visual-check/Assets/VisualCheckDataDemo/`) and the README
+walk media are the `--contact-ik` output; the three MotionBricks demo clips stay IK off and their
+media are unchanged. The measured IK-off vs IK-on numbers for the four demo
 clips, the two scenario clips and the repaired parkour clip on the three demo characters, the
 in-place fixture on the three demo characters, the four bars and the per-clip basis are in
 [`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md).

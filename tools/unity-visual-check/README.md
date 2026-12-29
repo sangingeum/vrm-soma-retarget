@@ -115,8 +115,8 @@ xvfb-run -a -s "-screen 0 1280x720x24" \
 ```
 
 It reads `Assets/VisualCheckDataDemo/` by default (the walk demo clip written by
-`tools/visual-clip-generator --clip source-clip-demo.json --out .../VisualCheckDataDemo`) and
-writes `<out>/<character>/<character>_<frame:0000>.png` for every rendered frame of every
+`tools/visual-clip-generator --clip source-clip-demo.json --out .../VisualCheckDataDemo --contact-ik`)
+and writes `<out>/<character>/<character>_<frame:0000>.png` for every rendered frame of every
 character, plus `sequence-report.json` in `<out>`. It does not touch `Assets/VisualCheckData/`,
 the validation report or the 15 capture frames. The committed walk demo media is rendered with
 the spring-bone simulation on at the default 0.3 gravity (`-vcSpringBones on`, see "Spring-bone
@@ -215,7 +215,11 @@ The demo look (kept separate from the validation render, whose options are uncha
 The committed `docs/media/demo-walk.gif`, `demo-walk-single.gif`, `demo-walk.mp4` and
 `demo-walk-poster.png` are rendered at 4.2 m (crop x = 639) with the tuned `mtoon` look (key light
 0.95), the spring-bone simulation on, gravity 0.3 and the plain floor, and encoded with the same
-filenames and encoding commands as before. The comparison media under `docs/media/shader-compare/`
+filenames and encoding commands as before. Since the 2026-12-29 media refresh they are rendered
+from the walk demo clip data regenerated with `--contact-ik` (the per-clip default) and with the
+local Obi skirt cloth on humanis-default (`-vcSkirtCloth obi -job-worker-count 1`); the three
+MotionBricks demo clips stay IK off and their media and sequence reports are unchanged. The
+comparison media under `docs/media/shader-compare/`
 hold all six shader variants re-rendered under the same light at the earlier 4.4 m framing (crop
 x = 660, rigid spring bones): they are a separate comparison and were not re-encoded in this pass.
 
@@ -837,8 +841,8 @@ absent (`skirtClothRig` still describes the rig) and their renders are the sprin
 `-vcSkirtCloth off` (the default) is the spring-bone render for all three characters.
 - The spring-bone numbers of the same clips for comparison (skirt tail displacement 0.287 / 0.181 /
 0.248 m on pose_puppet / moving_chair / parkour, walk 0.171 m) are in
-[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md#motionbricks-demo-gifs).
-- The committed media of this round: `docs/media/demo-walk.gif` 4.75 MB (960 × 480, 90 frames),
+- The media committed in the T-001272 round: `docs/media/demo-walk.gif` 4.75 MB (960 × 480, 90
+frames), `demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.71 MB,
 `demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.71 MB,
 `demo-walk-poster.png` 0.38 MB; `docs/validation/unity-visual/motionbricks-pose-puppet.gif`
 4.34 MB (228 encoded frames = 229 clip frames, 960 × 480, 30 fps, 48 colours),
@@ -1969,7 +1973,8 @@ the local symbol file (`Assets/csc.rsp`) are git-ignored.
 
 See the "What it does and does not show" section of
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md). In short: one synthetic
-clip, three characters, one camera, a rest-pose contact reference, no foot IK in the clip, no
-cloth simulation in the committed renders (the sequence renderer steps the model's VRM spring
-bones by default; the validation harness does not; the local Obi cloth option is a solver smoke
-only, see "Obi cloth (local, not distributed)"), and no claim about naturalness.
+clip, three characters, one camera, a rest-pose contact reference, no foot IK in the check clip
+(the walk demo media use the opt-in `--contact-ik` solve), the committed renders step the model's
+VRM spring bones by default (the validation harness does not) and use the local Obi skirt-cloth
+option on humanis-default (a solver smoke only outside a local install, see "Obi cloth (local,
+not distributed)"), and no claim about naturalness.

@@ -827,9 +827,10 @@ media keep the earlier 4.4 m framing and were not re-encoded. Full numbers and m
 
 ## Regeneration notes
 
-- Regenerating the walk demo data (`--clip source-clip-demo.json --out .../VisualCheckDataDemo`)
-  reproduces the committed data to 7e-7 m (float last-digit formatting only; the working tree
-  changes were reverted so the diff stays on the regenerated demo clips).
+- Regenerating the walk demo data (`--clip source-clip-demo.json --out .../VisualCheckDataDemo
+  --contact-ik`, the per-clip default) reproduces the committed data to 7e-7 m (float last-digit
+  formatting only; the working tree changes were reverted so the diff stays on the regenerated
+  demo clips). Without `--contact-ik` the generator writes the IK-off transfer.
 - The three demo clips re-read through `tools/visual-clip-generator` (to `artifacts/`, not committed)
   with read-back 0.000001 m on all three characters.
 - Determinism: the generator is deterministic for a fixed model file.

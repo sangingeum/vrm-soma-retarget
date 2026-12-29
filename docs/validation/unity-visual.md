@@ -250,18 +250,21 @@ The README media (`docs/media/demo-walk.gif`, `demo-walk-single.gif`,
 `demo-walk.mp4`, `demo-walk-poster.png`) is encoded from those frames with the ffmpeg commands in
 the tool README, at the closer camera of the camera pass below (4.2 m, crop x = 639) with the
 spring-bone simulation on (`-vcSpringBones on`, gravity 0.3); the earlier media was a 4.4 m rigid
-render (`-vcSpringBones off` renders the spring-bone joints rigid). The media of this round are
+render (`-vcSpringBones off` renders the spring-bone joints rigid). The committed media are
 rendered with the local Obi skirt cloth on humanis-default (`-vcSkirtCloth obi`, see "Obi skirt
 cloth (local only)" below): the skirt is cloth, the sleeve, bust and hair spring bones stay on.
 
 ```sh
-# author and retarget the demo clip onto the three fixtures (writes Assets/VisualCheckDataDemo)
+# author and retarget the demo clip onto the three fixtures (writes Assets/VisualCheckDataDemo;
+# --contact-ik is the walk demo's per-clip default, see docs/validation/foot-contact.md)
 dotnet run --project tools/visual-clip-generator -c Release -- \
   --clip tools/visual-clip-generator/source-clip-demo.json \
-  --out tools/unity-visual-check/Assets/VisualCheckDataDemo
+  --out tools/unity-visual-check/Assets/VisualCheckDataDemo \
+  --contact-ik
 
 # render 1920 x 1080 PNG frames for all three characters (about a minute on llvmpipe; the
-# committed walk media use -vcDirection 0.80,0.10,0.60 -vcDistance 4.2 -vcStripes off)
+# committed walk media use -vcDirection 0.80,0.10,0.60 -vcDistance 4.2 -vcStripes off and, with
+# a local Obi 7.2 install, -vcSkirtCloth obi -job-worker-count 1)
 xvfb-run -a -s "-screen 0 1280x720x24" \
   Unity -batchmode -projectPath tools/unity-visual-check \
   -executeMethod UnityVisualCheck.Editor.Sequence.Run \
@@ -310,6 +313,34 @@ distance between a collider read-back — transform, `CapsuleCollider.bounds`, `
 `docs/media/demo-walk.gif` 4.75 MB (960 × 480, 90 frames), `demo-walk-single.gif` 1.82 MB,
 `demo-walk.mp4` 0.71 MB, `demo-walk-poster.png` 0.38 MB; the three MotionBricks GIFs and MP4s are
 byte-identical to the T-001272 encode (4.76 / 4.84 / 4.34 MB and 1.69 / 2.60 / 1.05 MB).
+
+Run of 2026-12-29 (walk demo media refresh to the per-clip default, IK on): exit 0,
+`SEQUENCE OK: 3 characters`, 91 frames each, rendered with `-vcSkirtCloth obi -vcSpringGravity 0.3
+-job-worker-count 1` at the same 4.2 m camera from the walk demo clip data regenerated with
+`--contact-ik` (`tools/visual-clip-generator --clip tools/visual-clip-generator/source-clip-demo.json
+--out tools/unity-visual-check/Assets/VisualCheckDataDemo --contact-ik`; the `.vrma` and
+`.expected.json` files keep their names, 91 samples each). The solve changes only the leg chains
+and the root height: root y shifts by −0.00063 to +0.00170 m (Seed-san), +0.00001 to +0.00280 m
+(humanis-default) and 0.00000 to +0.00302 m (Sakurada_Fumiriya), the root travel is unchanged, and
+the largest joint position change is 23.3 / 13.8 / 15.7 mm (frame 16 leftLowerLeg, frame 17
+leftLowerLeg, frame 85 rightFoot). Mesh minimum y −0.000375 m (Seed-san), −0.003877 m
+(humanis-default) and −0.005855 m (Sakurada_Fumiriya) (IK off: −0.00046 / −0.00509 / −0.00755 m),
+no magenta pixels, minimum viewport margin 0.031 / 0.045 / 0.039, frame 0 character pixels
+141 437 / 110 392 / 133 860, frame-0 silhouette 69.6 / 75.4 / 86.0 % of the 1080-px pane height.
+humanis-default's cloth: 1848 particles (212 held by dynamic pin constraints), 1812 solver steps,
+max particle displacement 0.234 m @ frame 48, p99 0.194 m, mean 0.101 m, 100 body overlap samples
+(worst simulated −0.015 m @ 14), mesh-surface overlap samples 250 (36 pinned / 214 simulated) in 7
+frames (13..84), 9 deeper than 1 cm (worst 0.0110 m @ 14 leftUpperLeg), 0 deeper than 2 cm, 0 hand
+or forearm samples, `syncStaleReads` 0 (`syncChecks` 1001, `syncMaxColliderToBoneM` 1.5e-8 m). The
+re-encoded media: `docs/media/demo-walk.gif` 4,787,177 bytes (960 × 480, 90 frames, 30 fps, sha256
+`7f7696d89e13ef584eb57bf2ead5dbabb002f76bb81b0d4084e7760993d7da5f`), `demo-walk-single.gif`
+1,825,780 bytes (960 × 540, 90 frames, sha256
+`4b7d8951e5665b35dfcd4b765dbbfb2907db3835e28a58e7e83f0cc7580e8294`), `demo-walk.mp4` 712,005
+bytes (1920 × 1080, 90 frames, sha256
+`653d0d5b5f0287c54f08d056f026f5c0badec6ecb63a241e410d0a17c7ed535a`) and `demo-walk-poster.png`
+384,054 bytes (1440 × 720, sha256
+`eb0714f1fe4c1f9e302f284a94ecaca569dc7d7b25fbf2860ec46289e0db0b82`). The three MotionBricks demo
+clips stay IK off: their GIFs, MP4s and sequence reports are unchanged (byte-identical).
 
 ## Validation scenarios for the Obi skirt cloth (T-001274)
 

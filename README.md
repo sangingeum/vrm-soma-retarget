@@ -28,11 +28,15 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 <img src="docs/media/demo-walk.gif" width="100%" alt="The same SOMA walk clip retargeted onto three VRM characters of different heights (Seed-san 1.58 m, humanis-default 1.70 m, Sakurada_Fumiriya 1.92 m), walking for two strides">
 
 *The same SOMA-space walk clip (`soma_walk_demo`: 3.0 s, 30 fps, two 1.20 m strides) retargeted
-through the library — VRM fixtures → `RetargetCore` → `.vrma` → UniVRM in Unity 6000.7.0f1 — onto
+through the library with the opt-in foot-contact solve on (`--contact-ik`, the walk demo's
+per-clip default) — VRM fixtures → `RetargetCore` → `.vrma` → UniVRM in Unity 6000.7.0f1 — onto
 three characters of different proportions, left to right: Seed-san (1.580 m), humanis-default
 (1.703 m) and Sakurada_Fumiriya (1.921 m). Rendered at 1920 × 1080 with the camera 4.2 m from the
 character and encoded to a 960 × 480 GIF; the camera follows the root, so the forward travel shows
-as the walk cycle rather than as motion across the frame. Higher resolution:
+as the walk cycle rather than as motion across the frame. The solve passes all four foot-contact
+bars on all three characters (planted-foot drift 0.00 mm, planted-foot height error 0.50–0.53 mm,
+leg segment direction change 2.164–3.894°, added frame-to-frame jump 2.836–4.522°;
+[docs/validation/foot-contact.md](docs/validation/foot-contact.md)). Higher resolution:
 [1080p MP4](docs/media/demo-walk.mp4) · [single-character GIF](docs/media/demo-walk-single.gif) ·
 [poster](docs/media/demo-walk-poster.png).*
 
@@ -54,12 +58,12 @@ package and is **not** distributed with this repository:
 a clean checkout renders the model's VRM spring-bone skirt (the repo default, `-vcSkirtCloth off`),
 and the cloth option needs a local Obi install (`-vcSkirtCloth obi`, see
 [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed)).
-What it is not: a quality benchmark or a naturalness score — the committed demo media are the
-IK-off renders of the clips (the stance foot holds its ground only roughly and slides slightly),
-and the lighting is deliberately plain. The recorded per-clip default applies the library's opt-in
-foot-contact solve to the walk demo (`--contact-ik`) and keeps the three MotionBricks clips IK
-off; refreshing the committed media to that default is a separate change. The solve itself
-(two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
+What it is not: a quality benchmark or a naturalness score — the lighting is deliberately plain,
+and the committed media follow the recorded per-clip default: the walk demo is rendered from the
+retarget with the library's opt-in foot-contact solve on (`--contact-ik`), which holds the planted
+feet and passes all four foot-contact bars on all three characters, while the three MotionBricks
+clips stay IK off (their stance foot holds its ground only roughly and slides slightly). The solve
+itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
 ContactIkOptions())`) is measured in
 [docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these
 renders stay in [docs/validation/unity-visual.md](docs/validation/unity-visual.md).*
@@ -197,10 +201,11 @@ recorded per-clip default is `--contact-ik` for the walk demo (`source-clip-demo
 `sit_on_floor` scenario clip, `--contact-ik-inplace` for the in-place walk fixture
 (`source-clip-demo-inplace.json`), and IK off for the other demo and scenario clips
 (`pose_puppet`, `moving_chair`, `parkour`, `parkour-repaired`, `stand_up`); the four bars and the
-measured basis are in [docs/validation/foot-contact.md](docs/validation/foot-contact.md). The
-committed demo media and `tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the
-IK-off renders; refreshing the media — the walk demo with `--contact-ik`, the three MotionBricks
-demo clips IK off — is a separate change.
+measured basis are in [docs/validation/foot-contact.md](docs/validation/foot-contact.md).
+Since the 2026-12-29 media refresh the committed walk demo data and media
+(`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and `docs/media/demo-walk.*`) are the
+`--contact-ik` render; the three MotionBricks demo clips stay IK off and their media are
+unchanged.
 
 The Unity sequence report (`sequence-report.json`) records per-character working-set and
 allocation fields from T-001297 on — `workingSetStartBytes`, `workingSetEndBytes`,
