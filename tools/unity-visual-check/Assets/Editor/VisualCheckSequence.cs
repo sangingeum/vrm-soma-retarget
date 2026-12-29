@@ -490,6 +490,108 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.CollisionMargin = collisionMargin;
             }
 
+            // Skirt hem fold after an obstacle (T-001325): leave a named obstacle out of the
+            // cloth colliders (-vcClothSkipObstacles), and the scheduled skin-radius restore
+            // window (-vcSkinRadiusRestoreStart / -vcSkinRadiusRestoreFrames /
+            // -vcSkinRadiusRestoreMin). All three default to the unchanged production rig.
+            SkirtCloth.ObstacleSkipNames = string.Empty;
+            if (options.TryGetValue("-vcClothSkipObstacles", out var clothSkipOption))
+            {
+                var trimmedSkip = clothSkipOption.Trim();
+                if (trimmedSkip.Length == 0)
+                {
+                    Console.WriteLine("invalid -vcClothSkipObstacles '" + clothSkipOption + "'; expected one or more comma-separated obstacle names");
+                    return 2;
+                }
+
+                SkirtCloth.ObstacleSkipNames = trimmedSkip;
+            }
+
+            SkirtCloth.SkinRadiusRestoreStart = -1;
+            SkirtCloth.SkinRadiusRestoreFrames = 0;
+            SkirtCloth.SkinRadiusRestoreMinM = 0.08f;
+            if (options.TryGetValue("-vcSkinRadiusRestoreFrames", out var skinRestoreFramesOption))
+            {
+                if (!int.TryParse(skinRestoreFramesOption, NumberStyles.Integer, CultureInfo.InvariantCulture, out var skinRestoreFrames)
+                    || skinRestoreFrames < 0
+                    || skinRestoreFrames > 120)
+                {
+                    Console.WriteLine("invalid -vcSkinRadiusRestoreFrames '" + skinRestoreFramesOption + "'; expected 0..120 (0 = off)");
+                    return 2;
+                }
+
+                SkirtCloth.SkinRadiusRestoreFrames = skinRestoreFrames;
+            }
+
+            if (options.TryGetValue("-vcSkinRadiusRestoreStart", out var skinRestoreStartOption))
+            {
+                if (!int.TryParse(skinRestoreStartOption, NumberStyles.Integer, CultureInfo.InvariantCulture, out var skinRestoreStart)
+                    || skinRestoreStart < 0)
+                {
+                    Console.WriteLine("invalid -vcSkinRadiusRestoreStart '" + skinRestoreStartOption + "'; expected a frame index >= 0");
+                    return 2;
+                }
+
+                SkirtCloth.SkinRadiusRestoreStart = skinRestoreStart;
+            }
+
+            if (options.TryGetValue("-vcSkinRadiusRestoreMin", out var skinRestoreMinOption))
+            {
+                if (!float.TryParse(skinRestoreMinOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var skinRestoreMin)
+                    || float.IsNaN(skinRestoreMin)
+                    || float.IsInfinity(skinRestoreMin)
+                    || skinRestoreMin <= 0f
+                    || skinRestoreMin > 0.5f)
+                {
+                    Console.WriteLine("invalid -vcSkinRadiusRestoreMin '" + skinRestoreMinOption + "'; expected 0 < min <= 0.5 m");
+                    return 2;
+                }
+
+                SkirtCloth.SkinRadiusRestoreMinM = skinRestoreMin;
+            }
+
+            if (SkirtCloth.SkinRadiusRestoreFrames > 0 && SkirtCloth.SkinRadiusRestoreStart < 0)
+            {
+                Console.WriteLine("-vcSkinRadiusRestoreFrames needs -vcSkinRadiusRestoreStart: the first clip frame of the skin-radius restore window");
+                return 2;
+            }
+
+            // Material sweep switches (T-001325): the distance-constraint compression allowance
+            // (-vcMaxCompression) and the tether scale (-vcTetherScale, positive enables the
+            // tethers). Both default to the compiled-in production values.
+            SkirtCloth.MaxCompressionOverride = float.NaN;
+            if (options.TryGetValue("-vcMaxCompression", out var maxCompressionOption))
+            {
+                if (!float.TryParse(maxCompressionOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var maxCompression)
+                    || float.IsNaN(maxCompression)
+                    || float.IsInfinity(maxCompression)
+                    || maxCompression < 0f
+                    || maxCompression > 1f)
+                {
+                    Console.WriteLine("invalid -vcMaxCompression '" + maxCompressionOption + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.MaxCompressionOverride = maxCompression;
+            }
+
+            SkirtCloth.TetherScale = 0f;
+            if (options.TryGetValue("-vcTetherScale", out var tetherScaleOption))
+            {
+                if (!float.TryParse(tetherScaleOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var tetherScale)
+                    || float.IsNaN(tetherScale)
+                    || float.IsInfinity(tetherScale)
+                    || tetherScale < 0f
+                    || (tetherScale > 0f && tetherScale < 0.1f)
+                    || tetherScale > 2f)
+                {
+                    Console.WriteLine("invalid -vcTetherScale '" + tetherScaleOption + "'; expected 0 (off) or 0.1..2");
+                    return 2;
+                }
+
+                SkirtCloth.TetherScale = tetherScale;
+            }
+
 
             // Character collision profile prototype options (T-001287): a character-specific
             // bone-local primitive profile loaded into the local Obi rig on top of its eleven
@@ -614,6 +716,12 @@ namespace UnityVisualCheck.Editor
                 + SkirtCloth.CollisionMargin.ToString("0.###", CultureInfo.InvariantCulture) + " m");
             Console.WriteLine("cloth debug visualisation: " + (debugCloth ? "on" : "off"));
             Console.WriteLine("penetration diagnostics: " + (penetrationDiagnostics ? "on" : "off"));
+            Console.WriteLine("skirt cloth obstacle skip: " + (SkirtCloth.ObstacleSkipNames.Length > 0 ? SkirtCloth.ObstacleSkipNames : "none"));
+            Console.WriteLine("skirt cloth skin radius restore: " + (SkirtCloth.SkinRadiusRestoreFrames > 0
+                ? string.Format(CultureInfo.InvariantCulture, "frames {0}..{1} ({2} frames), minimum {3:0.000} m", SkirtCloth.SkinRadiusRestoreStart, SkirtCloth.SkinRadiusRestoreStart + SkirtCloth.SkinRadiusRestoreFrames - 1, SkirtCloth.SkinRadiusRestoreFrames, SkirtCloth.SkinRadiusRestoreMinM)
+                : "off"));
+            Console.WriteLine("skirt cloth max compression: " + (float.IsNaN(SkirtCloth.MaxCompressionOverride) ? "default" : SkirtCloth.MaxCompressionOverride.ToString("0.000", CultureInfo.InvariantCulture)));
+            Console.WriteLine("skirt cloth tether scale: " + (SkirtCloth.TetherScale > 0f ? SkirtCloth.TetherScale.ToString("0.000", CultureInfo.InvariantCulture) : "off"));
 
             var expectedFiles = Directory.GetFiles(dataDirectory, "*.expected.json");
             Array.Sort(expectedFiles, StringComparer.Ordinal);
@@ -732,6 +840,10 @@ namespace UnityVisualCheck.Editor
                 skirtClothRig = skirtClothOn ? SkirtCloth.ObiDescription : SkirtCloth.OffDescription,
                 clothSelfCollisions = selfCollisions,
                 debugCloth = debugCloth,
+                clothObstacleSkip = SkirtCloth.ObstacleSkipNames,
+                skinRadiusRestore = SkirtCloth.SkinRadiusRestoreFrames > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "frames {0}..{1} ({2} frames), minimum {3:0.000} m", SkirtCloth.SkinRadiusRestoreStart, SkirtCloth.SkinRadiusRestoreStart + SkirtCloth.SkinRadiusRestoreFrames - 1, SkirtCloth.SkinRadiusRestoreFrames, SkirtCloth.SkinRadiusRestoreMinM)
+                    : "off",
                 characters = characters.ToArray(),
                 failures = failures.ToArray(),
             };
@@ -1021,6 +1133,29 @@ namespace UnityVisualCheck.Editor
                 // ObiCollider so the skirt collides with the chairs, the parkour course and the
                 // ground.
                 var clothObstacles = ClothObstacles.Collect(propInstances, stage.FloorCollider);
+                if (SkirtCloth.ObstacleSkipNames.Length > 0)
+                {
+                    var skipNames = new HashSet<string>(
+                        SkirtCloth.ObstacleSkipNames.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0),
+                        StringComparer.OrdinalIgnoreCase);
+                    var skipped = new List<string>();
+                    for (var i = clothObstacles.Count - 1; i >= 0; i--)
+                    {
+                        if (skipNames.Contains(clothObstacles[i].Name))
+                        {
+                            skipped.Add(clothObstacles[i].Name);
+                            clothObstacles.RemoveAt(i);
+                        }
+                    }
+
+                    skipped.Reverse();
+                    Console.WriteLine(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0}: cloth obstacles skipped: {1}; remaining obstacles: {2}",
+                        characterName,
+                        skipped.Count > 0 ? string.Join(", ", skipped) : "none",
+                        clothObstacles.Count > 0 ? string.Join(", ", clothObstacles.Select(o => o.Name)) : "none"));
+                }
 
                 // The local Obi skirt cloth rig (only when -vcSkirtCloth obi is available and
                 // requested): created at the model's rest pose, before any clip frame is applied,
@@ -1923,6 +2058,8 @@ namespace UnityVisualCheck.Editor
         public string skirtClothRig;
         public bool clothSelfCollisions;
         public bool debugCloth;
+        public string clothObstacleSkip;
+        public string skinRadiusRestore;
         public SequenceCharacterReport[] characters;
         public string[] failures;
     }

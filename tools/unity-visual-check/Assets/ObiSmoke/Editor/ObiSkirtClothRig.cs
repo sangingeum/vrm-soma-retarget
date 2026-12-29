@@ -449,6 +449,21 @@ namespace UnityVisualCheck.Editor
         private readonly ObiSkinnedCloth _cloth;
         private readonly ObiSkinnedClothRenderer _clothRenderer;
         private readonly ObiSkinnedClothBlueprint _blueprint;
+        private ObiSkinConstraintsBatch _skinBatch;
+        private float _currentSkinRadius = SkinRadiusM;
+        private float _skinRadiusRestoreAppliedMin = float.PositiveInfinity;
+        private int _skinRadiusRestoreAppliedMinFrame = -1;
+        private readonly List<int> _propOverlapFrameList = new List<int>();
+        private readonly List<float> _hemMeanLiftByFrame = new List<float>();
+        private readonly List<float> _hemMeanRadialChangeByFrame = new List<float>();
+        private readonly List<float> _hemMeanDisplacementByFrame = new List<float>();
+        private readonly List<float> _hemMaxDisplacementByFrame = new List<float>();
+        private int[] _hemParticles = new int[0];
+        private float _hemRingRestHeightMin;
+        private float _hemRingRestHeightMax;
+        private float _maxCompressionValue = MaxCompression;
+        private float _tetherScaleValue = 1f;
+        private bool _tethersValue = TethersEnabled;
         private readonly Transform _hips;
 
         private readonly int _particleCount;
@@ -1314,14 +1329,21 @@ namespace UnityVisualCheck.Editor
             _cloth.distanceConstraintsEnabled = true;
             _cloth.stretchingScale = 1f;
             _cloth.stretchCompliance = StretchCompliance;
-            _cloth.maxCompression = MaxCompression;
+            _maxCompressionValue = float.IsNaN(SkirtCloth.MaxCompressionOverride) ? MaxCompression : SkirtCloth.MaxCompressionOverride;
+            _tetherScaleValue = SkirtCloth.TetherScale > 0f ? SkirtCloth.TetherScale : 1f;
+            _tethersValue = SkirtCloth.TetherScale > 0f || TethersEnabled;
+            _cloth.maxCompression = _maxCompressionValue;
             _cloth.bendConstraintsEnabled = true;
             _cloth.bendCompliance = BendCompliance;
             _cloth.maxBending = MaxBending;
             _cloth.aerodynamicsEnabled = true;
             _cloth.drag = Drag;
             _cloth.lift = Lift;
-            _cloth.tetherConstraintsEnabled = TethersEnabled;
+            _cloth.tetherConstraintsEnabled = _tethersValue;
+            if (SkirtCloth.TetherScale > 0f)
+            {
+                _cloth.tetherScale = SkirtCloth.TetherScale;
+            }
             // Obi's ObiActor.SetSelfCollisions only writes the solver phases when
             // Application.isPlaying, so in this batch-mode edit-mode session the SelfCollide flag
             // is set on the particles' phases by hand further down (after _solverIndex is built).
@@ -1341,14 +1363,16 @@ namespace UnityVisualCheck.Editor
                 throw new InvalidOperationException("the skirt blueprint has no skin constraints");
             }
 
-            var skinBatch = skinConstraints.batches[0];
-            for (var i = 0; i < skinBatch.activeConstraintCount; i++)
+            _skinBatch = skinConstraints.batches[0];
+            for (var i = 0; i < _skinBatch.activeConstraintCount; i++)
             {
-                skinBatch.skinRadiiBackstop[i * 3] = SkinRadiusM;
-                skinBatch.skinRadiiBackstop[i * 3 + 1] = SkinBackstopRadiusM;
-                skinBatch.skinRadiiBackstop[i * 3 + 2] = 0f;
-                skinBatch.skinCompliance[i] = SkinCompliance;
+                _skinBatch.skinRadiiBackstop[i * 3] = SkinRadiusM;
+                _skinBatch.skinRadiiBackstop[i * 3 + 1] = SkinBackstopRadiusM;
+                _skinBatch.skinRadiiBackstop[i * 3 + 2] = 0f;
+                _skinBatch.skinCompliance[i] = SkinCompliance;
             }
+
+            _currentSkinRadius = SkinRadiusM;
 
             _cloth.SetConstraintsDirty(Oni.ConstraintType.Skin);
 
@@ -1497,6 +1521,42 @@ namespace UnityVisualCheck.Editor
                 // renderer loads the fixture at position zero, identity rotation): the rest position is world.
                 _pinOffsets[k] = hipsToLocal.MultiplyPoint3x4(_restPosition[_pinParticles[k]]);
             }
+
+            // Hem ring: the lowest 15% of the free particles in rest height. Its lift above the rigid
+            // skinned hem and its radial pull toward the hips axis are the rolled-in-hem signature.
+            var freeRestHeightMin = float.PositiveInfinity;
+            var freeRestHeightMax = float.NegativeInfinity;
+            for (var i = 0; i < _particleCount; i++)
+            {
+                if (_isPinned[i])
+                {
+                    continue;
+                }
+
+                freeRestHeightMin = Mathf.Min(freeRestHeightMin, _restPosition[i].y);
+                freeRestHeightMax = Mathf.Max(freeRestHeightMax, _restPosition[i].y);
+            }
+
+            _hemRingRestHeightMin = freeRestHeightMin;
+            _hemRingRestHeightMax = freeRestHeightMin + 0.15f * (freeRestHeightMax - freeRestHeightMin);
+            var hemList = new List<int>();
+            for (var i = 0; i < _particleCount; i++)
+            {
+                if (!_isPinned[i] && _restPosition[i].y <= _hemRingRestHeightMax)
+                {
+                    hemList.Add(i);
+                }
+            }
+
+            _hemParticles = hemList.ToArray();
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH hem ring: {0} free particles in the lowest 15% of the rest skirt height (rest height {1:0.000}..{2:0.000} m, free range {3:0.000}..{4:0.000} m)",
+                _hemParticles.Length,
+                _hemRingRestHeightMin,
+                _hemRingRestHeightMax,
+                freeRestHeightMin,
+                freeRestHeightMax));
 
             // --- limb mesh extents at rest (dominant-weight vertices) and the waistband ring radius ---
             MeasureLimbMeshExtents(instance.Humanoid, _waistbandRingVertex);
@@ -3306,6 +3366,63 @@ namespace UnityVisualCheck.Editor
                 worstCollider >= 0 ? _colliders[worstCollider].Name : "none"));
         }
 
+        /// <summary>
+        /// Skin-constraint radius of the scheduled post-obstacle restore for one clip frame:
+        /// SkinRadiusM outside the window, a triangular ramp from SkinRadiusM down to
+        /// SkirtCloth.SkinRadiusRestoreMinM at the window's midpoint and back to SkinRadiusM over
+        /// SkirtCloth.SkinRadiusRestoreFrames frames. The global SkinRadiusM is never changed, so a
+        /// clip with no window (the lying drape) keeps the loose radius.
+        /// </summary>
+        private float SkinRadiusForFrame(int frame)
+        {
+            var frames = SkirtCloth.SkinRadiusRestoreFrames;
+            var start = SkirtCloth.SkinRadiusRestoreStart;
+            if (frames <= 0 || start < 0 || frame < start || frame >= start + frames)
+            {
+                return SkinRadiusM;
+            }
+
+            var t = frames > 1 ? (frame - start) / (float)(frames - 1) : 0.5f;
+            var phase = 1f - Mathf.Abs(2f * t - 1f);
+            var eased = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * phase);
+            return Mathf.Lerp(SkinRadiusM, SkirtCloth.SkinRadiusRestoreMinM, eased);
+        }
+
+        /// <summary>
+        /// Applies the frame's skin-constraint radius to the blueprint's skin batch when it differs
+        /// from the current value and marks the skin constraints dirty so the solver rebuilds them
+        /// on the next StartSimulation (PushConstraints re-reads batch.skinRadiiBackstop).
+        /// </summary>
+        private void ApplySkinRadius(int frame)
+        {
+            if (_skinBatch == null)
+            {
+                return;
+            }
+
+            var radius = SkinRadiusForFrame(frame);
+            var frames = SkirtCloth.SkinRadiusRestoreFrames;
+            var start = SkirtCloth.SkinRadiusRestoreStart;
+            if (frames > 0 && start >= 0 && frame >= start && frame < start + frames && radius < _skinRadiusRestoreAppliedMin)
+            {
+                _skinRadiusRestoreAppliedMin = radius;
+                _skinRadiusRestoreAppliedMinFrame = frame;
+            }
+
+            if (Mathf.Abs(radius - _currentSkinRadius) < 1e-6f)
+            {
+                return;
+            }
+
+            for (var i = 0; i < _skinBatch.activeConstraintCount; i++)
+            {
+                _skinBatch.skinRadiiBackstop[i * 3] = radius;
+            }
+
+            _cloth.SetConstraintsDirty(Oni.ConstraintType.Skin);
+            _currentSkinRadius = radius;
+        }
+
         /// <summary>Advances the cloth one fixed clip step and records the frame's measurements.</summary>
         public void Step(int frame)
         {
@@ -3314,6 +3431,7 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
+            ApplySkinRadius(frame);
             UpdateColliders(frame);
             if (!_initialised)
             {
@@ -3370,6 +3488,43 @@ namespace UnityVisualCheck.Editor
             }
         }
 
+        /// <summary>Records the hem ring's mean lift above the rigid skinned hem, its mean radial change toward the hips vertical axis and its displacement from the skinned hem each frame (positive lift = hem above its skinned height; negative radial change = pulled inward).</summary>
+        private void MeasureHem(int frame)
+        {
+            if (_hemParticles.Length == 0)
+            {
+                return;
+            }
+
+            var hipsPosition = _hips.position;
+            var liftSum = 0f;
+            var radialSum = 0f;
+            var displacementSum = 0f;
+            var displacementMax = 0f;
+            for (var k = 0; k < _hemParticles.Length; k++)
+            {
+                var i = _hemParticles[k];
+                var pos = _solver.positions[_solverIndex[i]];
+                var p = new Vector3(pos.x, pos.y, pos.z);
+                var rigid = RigidTarget(i);
+                liftSum += p.y - rigid.y;
+                var radius = new Vector2(p.x - hipsPosition.x, p.z - hipsPosition.z).magnitude;
+                var rigidRadius = new Vector2(rigid.x - hipsPosition.x, rigid.z - hipsPosition.z).magnitude;
+                radialSum += radius - rigidRadius;
+                var displacement = Vector3.Distance(p, rigid);
+                displacementSum += displacement;
+                if (displacement > displacementMax)
+                {
+                    displacementMax = displacement;
+                }
+            }
+
+            _hemMeanLiftByFrame.Add(liftSum / _hemParticles.Length);
+            _hemMeanRadialChangeByFrame.Add(radialSum / _hemParticles.Length);
+            _hemMeanDisplacementByFrame.Add(displacementSum / _hemParticles.Length);
+            _hemMaxDisplacementByFrame.Add(displacementMax);
+        }
+
         private void Measure(int frame)
         {
             UpdateBoneDeform();
@@ -3393,6 +3548,7 @@ namespace UnityVisualCheck.Editor
                 _lyingLastFrame = frame;
             }
 
+            MeasureHem(frame);
             for (var i = 0; i < _particleCount; i++)
             {
                 var pos = _solver.positions[_solverIndex[i]];
@@ -3672,6 +3828,7 @@ namespace UnityVisualCheck.Editor
             if (framePropOverlap)
             {
                 _propOverlapFrames++;
+                _propOverlapFrameList.Add(frame);
                 if (_propOverlapFirstFrame < 0)
                 {
                     _propOverlapFirstFrame = frame;
@@ -8328,6 +8485,40 @@ namespace UnityVisualCheck.Editor
                     _gravityProbe.note));
             }
 
+            var hemMaxLift = 0f;
+            var hemMaxLiftFrame = -1;
+            var hemMinRadial = 0f;
+            var hemMinRadialFrame = -1;
+            for (var f = 0; f < _hemMeanLiftByFrame.Count; f++)
+            {
+                if (_hemMeanLiftByFrame[f] > hemMaxLift)
+                {
+                    hemMaxLift = _hemMeanLiftByFrame[f];
+                    hemMaxLiftFrame = f;
+                }
+
+                if (_hemMeanRadialChangeByFrame[f] < hemMinRadial)
+                {
+                    hemMinRadial = _hemMeanRadialChangeByFrame[f];
+                    hemMinRadialFrame = f;
+                }
+            }
+
+            var hemTail = Math.Min(60, _hemMeanLiftByFrame.Count);
+            var hemTailLift = 0f;
+            var hemTailRadial = 0f;
+            for (var f = _hemMeanLiftByFrame.Count - hemTail; f < _hemMeanLiftByFrame.Count; f++)
+            {
+                hemTailLift += _hemMeanLiftByFrame[f];
+                hemTailRadial += _hemMeanRadialChangeByFrame[f];
+            }
+
+            if (hemTail > 0)
+            {
+                hemTailLift /= hemTail;
+                hemTailRadial /= hemTail;
+            }
+
             var report = new SequenceSkirtClothReport
             {
                 enabled = true,
@@ -8401,15 +8592,36 @@ namespace UnityVisualCheck.Editor
                 skinRadiusM = SkinRadiusM,
                 skinBackstopRadiusM = SkinBackstopRadiusM,
                 skinCompliance = SkinCompliance,
+                skinRadiusRestore = SkinRadiusRestoreText(),
+                skinRadiusRestoreStartFrame = SkirtCloth.SkinRadiusRestoreFrames > 0 ? SkirtCloth.SkinRadiusRestoreStart : -1,
+                skinRadiusRestoreFrames = SkirtCloth.SkinRadiusRestoreFrames,
+                skinRadiusRestoreMinM = SkirtCloth.SkinRadiusRestoreMinM,
+                skinRadiusRestoreAppliedMinM = float.IsInfinity(_skinRadiusRestoreAppliedMin) ? float.NaN : _skinRadiusRestoreAppliedMin,
+                skinRadiusRestoreAppliedMinFrame = _skinRadiusRestoreAppliedMinFrame,
+                hemRingParticles = _hemParticles.Length,
+                hemRingRestHeightMinM = _hemRingRestHeightMin,
+                hemRingRestHeightMaxM = _hemRingRestHeightMax,
+                hemMaxLiftM = hemMaxLift,
+                hemMaxLiftFrame = hemMaxLiftFrame,
+                hemMinRadialChangeM = hemMinRadial,
+                hemMinRadialChangeFrame = hemMinRadialFrame,
+                hemTailFrames = hemTail,
+                hemTailMeanLiftM = hemTailLift,
+                hemTailMeanRadialChangeM = hemTailRadial,
+                hemMeanLiftByFrame = _hemMeanLiftByFrame.ToArray(),
+                hemMeanRadialChangeByFrame = _hemMeanRadialChangeByFrame.ToArray(),
+                hemMeanDisplacementByFrame = _hemMeanDisplacementByFrame.ToArray(),
+                hemMaxDisplacementByFrame = _hemMaxDisplacementByFrame.ToArray(),
                 particleCollisionRadiusM = ParticleCollisionRadiusM,
                 colliderThicknessM = ColliderThicknessM,
                 stretchCompliance = StretchCompliance,
-                maxCompression = MaxCompression,
+                maxCompression = _maxCompressionValue,
                 bendingCompliance = BendCompliance,
                 maxBending = MaxBending,
                 drag = Drag,
                 lift = Lift,
-                tethers = TethersEnabled,
+                tethers = _tethersValue,
+                tetherScale = _tetherScaleValue,
                 selfCollisions = SkirtCloth.SelfCollisions,
                 selfCollisionParticles = _selfCollisionParticles,
                 particleCollisionIterations = ParticleCollisionIterations,
@@ -8522,6 +8734,7 @@ namespace UnityVisualCheck.Editor
                 propOverlapFrames = _propOverlapFrames,
                 propOverlapFirstFrame = _propOverlapFirstFrame,
                 propOverlapLastFrame = _propOverlapLastFrame,
+                propOverlapFrameList = string.Join(", ", _propOverlapFrameList),
                 worstPropOverlapDepthM = _worstPropOverlapDepth,
                 worstPropOverlapFrame = _worstPropOverlapFrame,
                 worstPropOverlapParticle = _worstPropOverlapParticle,
@@ -8900,6 +9113,24 @@ namespace UnityVisualCheck.Editor
                 report.nonFiniteParticleSamples,
                 report.minParticleHeightM,
                 report.maxParticleHeightM));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH skin radius restore: {0}; applied minimum {1:0.000} m @ frame {2}; prop/floor overlap frames: {3}",
+                report.skinRadiusRestore,
+                report.skinRadiusRestoreAppliedMinM,
+                report.skinRadiusRestoreAppliedMinFrame,
+                report.propOverlapFrameList));
+            Console.WriteLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "SKIRT-CLOTH hem ring: {0} particles; max mean lift {1:0.000} m @ frame {2}, min mean radial change {3:0.000} m @ frame {4}; last {5} frames mean lift {6:0.000} m, radial change {7:0.000} m",
+                report.hemRingParticles,
+                report.hemMaxLiftM,
+                report.hemMaxLiftFrame,
+                report.hemMinRadialChangeM,
+                report.hemMinRadialChangeFrame,
+                report.hemTailFrames,
+                report.hemTailMeanLiftM,
+                report.hemTailMeanRadialChangeM));
             if (report.drapeLyingFrames > 0)
             {
                 Console.WriteLine(string.Format(
@@ -9328,6 +9559,26 @@ namespace UnityVisualCheck.Editor
             }
 
             return string.Join(", ", parts);
+        }
+
+        private static string SkinRadiusRestoreText()
+        {
+            if (SkirtCloth.SkinRadiusRestoreFrames <= 0 || SkirtCloth.SkinRadiusRestoreStart < 0)
+            {
+                return string.Format(
+                    CultureInfo.InvariantCulture,
+                    "off (skin radius {0:0.00} m on every frame; global value unchanged)",
+                    SkinRadiusM);
+            }
+
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "frames {0}..{1} ({2} frames): skin radius {3:0.00} m -> {4:0.00} m at the midpoint -> {3:0.00} m (cosine-eased ramp; the global {3:0.00} m is unchanged)",
+                SkirtCloth.SkinRadiusRestoreStart,
+                SkirtCloth.SkinRadiusRestoreStart + SkirtCloth.SkinRadiusRestoreFrames - 1,
+                SkirtCloth.SkinRadiusRestoreFrames,
+                SkinRadiusM,
+                SkirtCloth.SkinRadiusRestoreMinM);
         }
 
         private string ObstacleNames()

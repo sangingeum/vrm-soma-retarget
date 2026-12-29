@@ -2358,3 +2358,122 @@ torso and presses the skirt into it - that is the collision-coverage part (T-001
 is untouched. The keyframe edits, the geometric check table and the decision are in
 [motionbricks-demos.md](motionbricks-demos.md#proper-keyframe-parkour-repair-t-001295-local-obi-72-not-distributed);
 `parkour.json` stays the committed MotionBricks output, no media were re-rendered.
+
+## Skirt hem fold after the vault: cause check and skin-radius restore (T-001325)
+
+The parkour demo's skirt was reported to catch its rear hem on the vault box during the vault,
+stretch (one cloth edge at 14× rest length at frame 324) and stay rolled inward after release.
+This section records the cause check, the scheduled post-obstacle skin-radius restore and, after
+both failed, the material fallback, all measured on humanis-default with the production rig
+`-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi -vcSpringGravity 0.3
+-job-worker-count 1 -vcClothSelfCollisions off`, the four parkour props and the floor. The runs
+are dated 2026-12-29/30. The switches below were added to the local rig, all defaulting to the
+unchanged production values:
+
+- `-vcClothSkipObstacles <names>` leaves the named obstacle(s) out of the local Obi rig's cloth
+  colliders (the prop still renders and its viewport margin is still measured);
+- `-vcSkinRadiusRestoreStart <frame>` / `-vcSkinRadiusRestoreFrames <n>` / `-vcSkinRadiusRestoreMin <m>`
+  ramps the skin-constraint radius from the global 0.50 m down to `m` at the window midpoint and
+  back to 0.50 m over `n` frames (cosine-eased). Per frame the rig rewrites `skinRadiiBackstop[i * 3]`
+  on the skin batch and calls `SetConstraintsDirty(Oni.ConstraintType.Skin)`; the global
+  `SkinRadiusM` is never changed;
+- `-vcMaxCompression <0..1>` overrides the distance-constraint compression allowance (default 1.0)
+  and `-vcTetherScale <0.1..2>` enables the tether constraints at that scale (default off).
+
+The rig also records a hem-ring metric: the 124 free particles in the lowest 15 % of the rest
+skirt height (rest height 0.627..0.664 m against the free range 0.627..0.878 m), their mean lift
+above the rigid skinned hem, their mean radial change toward the Hips vertical axis, and their
+mean / max displacement from the skinned hem, per frame (`hemMeanLiftByFrame`,
+`hemMeanRadialChangeByFrame`, `hemMeanDisplacementByFrame`, `hemMaxDisplacementByFrame`; summaries
+`hemMaxLiftM` / frame, `hemMinRadialChangeM` / frame and the last-60-frame means). Positive lift
+is the hem above its skinned height; negative radial change is the hem pulled inward.
+
+**Cause check (step 1).** Removing `vault_box` from the cloth colliders (`-vcClothSkipObstacles
+vault_box`, report and 411 rendered frames under `artifacts/unity-visual-t1325/parkour_novault/`,
+local, not committed) leaves `duck_bar, duck_post_l, duck_post_r, floor` as the cloth obstacles and
+drops the prop/floor overlaps from 145 samples in 6 frames (280, 309, 310, 317, 318, 319) to 0;
+the stretch and the fold do not go away:
+
+| parkour (411 frames) | baseline | vault_box skipped |
+| --- | ---: | ---: |
+| cloth obstacles | 5 (4 props + floor) | 4 (3 props + floor) |
+| prop/floor overlap samples (frames) | 145 (6) | 0 (0) |
+| max edge stretch @ frame | 14.17× @ 324 | 13.00× @ 323 |
+| max deformed edge | 0.1606 m | 0.1692 m |
+| edges > 1.5× / > 2× at the max frame | 71 / 29 | 170 / 77 |
+| skin-layer inside samples | 26,071 | 27,788 |
+| skin > 1 cm / > 2 cm | 11,436 / 3,035 | 12,476 / 3,373 |
+| skin worst depth @ frame | 0.0631 m @ 312 | 0.0626 m @ 313 |
+| whole-body inside samples | 56,595 | 60,727 |
+| solve mean / max ms | 37.9 / 52.9 | 37.5 / 48.5 |
+
+Reading: the vault box is not the start of the fold. The max-stretch edge at frame 324 lies at
+(0.33, 0.92, 5.57) m — above the 0.80 m box top and about 0.2 m behind the hips (5.77 m) — and the
+same 13–14× stretch appears with the box removed. The body-frame logs over frames 319–325 show
+the mechanism: the tucked legs overlap in a 0.142 m capsule intersection (upper leg / lower leg)
+and the skirt is pinched against the body mesh (body-mesh inside samples 500–1,238 per frame; proxy
+surface samples up to 256). The rendered baseline and vault_box-skipped frames differ only in the
+hem after release (mean |ΔRGB| sum over the three channels 0.52 of 765 over frames 340–410), and
+the fold is present in both.
+
+**Skin-radius restore (step 2).** Two windows were measured with the switch; the report's
+`skinRadiusRestore` and `skinRadiusRestoreAppliedMin*` fields record the schedule and the smallest
+radius actually applied:
+
+| parkour (411 frames) | baseline | restore 320..339 (20 f) | restore 305..334 (30 f) |
+| --- | ---: | ---: | ---: |
+| applied skin radius min @ frame | — | 0.0829 m @ 329 | 0.0812 m @ 319 |
+| max edge stretch @ frame | 14.17× @ 324 | 14.17× @ 324 | 13.86× @ 321 |
+| edges > 1.5× / > 2× at the max frame | 71 / 29 | 71 / 29 | 210 / 110 |
+| skin-layer inside samples | 26,071 | 25,928 | 26,978 |
+| skin > 1 cm / > 2 cm | 11,436 / 3,035 | 11,289 / 3,022 | 11,735 / 3,145 |
+| skin worst depth @ frame | 0.0631 m @ 312 | 0.0631 m @ 312 | 0.0631 m @ 312 |
+| whole-body inside samples | 56,595 | 56,332 | 57,636 |
+| prop/floor overlap samples (frames) | 145 (6) | 145 (6) | 181 (7) |
+| hem max mean lift @ frame | 0.153 m @ 324 | — | 0.137 m @ 315 |
+| hem min mean radial change @ frame | −0.170 m @ 333 | — | −0.196 m @ 328 |
+| hem last-60-frames lift / radial change | −0.101 / −0.115 m | — | −0.103 / −0.115 m |
+| solve mean / max ms | 37.2 / 49.0 | 37.8 / 54.3 | 38.1 / 47.8 |
+
+(The 320..339 run predates the hem-ring instrumentation, so its hem cells are not available; its
+411 rendered frames are kept under `artifacts/unity-visual-t1325/parkour_restore320-20/`.) The
+320..339 window starts too late: at the 324 stretch peak the ramp has only reached about 0.34 m,
+so the peak and the edge counts are unchanged. Moving the window to 305..334 puts the minimum
+(0.081 m) at frame 319, in the pinch, and lowers the peak stretch to 13.86× @ 321, but skin
+penetration and prop overlaps rise and the hem lift and post-release hem state are unchanged (tail
+lift / radial within 0.002 m of the baseline). No window removes the fold.
+
+**Material fallback (step 3).** Two settings were measured on top of the production colliders and
+skin radius; no global default was changed:
+
+| parkour (411 frames) | baseline | MaxCompression 0.2 | MaxCompression 0.3 + TetherScale 1.2 |
+| --- | ---: | ---: | ---: |
+| max edge stretch @ frame | 14.17× @ 324 | 13.58× @ 325 | 13.30× @ 320 |
+| edges > 1.5× / > 2× at the max frame | 71 / 29 | 66 / 24 | 253 / 88 |
+| skin-layer inside samples | 26,071 | 23,938 | 25,249 |
+| skin > 1 cm / > 2 cm | 11,436 / 3,035 | 9,681 / 2,928 | 10,985 / 3,074 |
+| skin worst depth @ frame | 0.0631 m @ 312 | 0.0630 m @ 312 | 0.0627 m @ 312 |
+| whole-body inside samples | 56,595 | 51,264 | 52,141 |
+| prop/floor overlap samples (frames) | 145 (6) | 157 (6) | 152 (8) |
+| hem max mean lift @ frame | 0.153 m @ 324 | 0.149 m @ 315 | 0.179 m @ 316 |
+| hem min mean radial change @ frame | −0.170 m @ 333 | −0.161 m @ 333 | −0.208 m @ 327 |
+| hem last-60-frames lift / radial change | −0.101 / −0.115 m | −0.103 / −0.112 m | −0.099 / −0.112 m |
+| solve mean / max ms | 37.2 / 49.0 | 36.9 / 49.4 | 38.1 / 55.9 |
+
+`MaxCompression 0.2` lowers the skin-layer inside count by 2,133 samples and the whole-body count
+by 5,331, with the stretch at 13.58×, but the hem lift peak, the inward pull and the post-release
+hem state are unchanged (tail within 0.004 m of the baseline) and the prop overlaps rise slightly.
+`MaxCompression 0.3 + TetherScale 1.2` follows the same pattern with worse hem lift and more
+stretched edges. No setting removes the fold; none is accepted, and the production material stays
+at `MaxCompression 1.0`, tethers off, `SkinRadiusM 0.50`, backstop 0 and self collision off. No
+global value was changed, so the pose_puppet drape path (37.19 % lap / 59.67 % floor) is untouched
+and was not re-run. The spring-bone fallback (`-vcSkirtCloth off`, with its thigh-piercing check)
+was not taken.
+
+**Conclusion.** The cause check places the parkour hem fold at the body-tuck pinch during the vault
+(frames ~310–325), not at the vault box: removing the box removes all 145 prop overlaps but leaves
+a 13.00× stretch and the same fold. The post-obstacle skin-radius restore and the material fallback
+were measured; none removes the hem lift or the post-release state on this evidence. The switches
+stay in the local rig, default off / default values, and the production configuration is
+unchanged; render media were not re-rendered. The fold is left open for the clip-side or
+collision-coverage route already recorded in the T-001288 / T-001289 / T-001290 sections.

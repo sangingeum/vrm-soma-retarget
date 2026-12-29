@@ -1673,6 +1673,33 @@ The report's `colliderRadiiM` string carries the effective lower-leg radius and 
 `; hand capsule extended X m past its end` when the extension is non-zero; with the defaults it is
 unchanged.
 
+### Skirt hem fold after the vault: obstacle skip, skin-radius restore and material switches (T-001325)
+
+The switches below run the post-vault skirt test on the local Obi rig without changing the
+production defaults (see the T-001325 section of
+[docs/validation/unity-visual.md](../../docs/validation/unity-visual.md)):
+
+- `-vcClothSkipObstacles <names>` — comma-separated obstacle names left out of the cloth colliders
+  (the prop still renders and its viewport margin is still measured); empty keeps every obstacle;
+- `-vcSkinRadiusRestoreStart <frame>` / `-vcSkinRadiusRestoreFrames <n>` /
+  `-vcSkinRadiusRestoreMin <m>` — an `n`-frame window (cosine-eased, minimum at the midpoint) that
+  rewrites the skin constraint's radii from the global 0.50 m down to `m` (default 0.08 m) and back;
+  the start frame is required and `SkinRadiusM` is unchanged. Per frame the rig writes
+  `skinRadiiBackstop[i * 3]` on the skin batch and calls
+  `SetConstraintsDirty(Oni.ConstraintType.Skin)`;
+- `-vcMaxCompression <0..1>` — overrides the distance-constraint `maxCompression` (default 1.0);
+- `-vcTetherScale <0.1..2>` — enables the tether constraints at that scale (default off).
+
+Skirt-cloth report fields added: `skinRadiusRestore`, `skinRadiusRestoreStartFrame`,
+`skinRadiusRestoreFrames`, `skinRadiusRestoreMinM`, `skinRadiusRestoreAppliedMinM` /
+`skinRadiusRestoreAppliedMinFrame`, `propOverlapFrameList`, `tetherScale`, and the hem-ring fields
+(`hemRingParticles`, `hemRingRestHeightMinM` / `MaxM`, `hemMaxLiftM` / frame,
+`hemMinRadialChangeM` / frame, `hemTailFrames`, `hemTailMeanLiftM`, `hemTailMeanRadialChangeM` and
+the per-frame arrays `hemMeanLiftByFrame`, `hemMeanRadialChangeByFrame`,
+`hemMeanDisplacementByFrame`, `hemMaxDisplacementByFrame`). The sequence report also carries
+`clothObstacleSkip` and `skinRadiusRestore` strings. On the measured parkour clip none of the
+switches removes the fold; the defaults are unchanged (the numbers are in the doc section).
+
 ### Memory instrumentation (T-001297)
 
 Each `characters[]` entry in `sequence-report.json` carries the clip's process memory numbers,

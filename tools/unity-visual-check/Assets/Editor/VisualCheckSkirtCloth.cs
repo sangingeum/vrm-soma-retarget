@@ -289,6 +289,41 @@ namespace UnityVisualCheck.Editor
         /// <summary>Absolute output directory for the penetration diagnostics artefacts, set by the
         /// sequence renderer from -vcOut when -vcPenetrationDiagnostics is on.</summary>
         public static string OutputDirectory = string.Empty;
+
+        /// <summary>Cloth obstacle names left out of the local Obi rig's obstacle colliders
+        /// (-vcClothSkipObstacles, comma separated, e.g. vault_box): the prop still renders and is
+        /// measured for its viewport margin, but the cloth collides with the remaining boxes and
+        /// the floor only. Empty keeps every obstacle. Used to isolate one obstacle's contribution
+        /// to the cloth state.</summary>
+        public static string ObstacleSkipNames = string.Empty;
+
+        /// <summary>First clip frame of the scheduled skin-radius restore (-vcSkinRadiusRestoreStart,
+        /// -1 = off): from this frame a window of <see cref="SkinRadiusRestoreFrames"/> frames ramps
+        /// the skin-constraint radius from SkinRadiusM down to <see cref="SkinRadiusRestoreMinM"/> and
+        /// back to SkinRadiusM, pulling a stretched hem back toward its skinned position after it
+        /// leaves an obstacle. SkinRadiusM itself is never changed, so the lying drape keeps its
+        /// loose radius.</summary>
+        public static int SkinRadiusRestoreStart = -1;
+
+        /// <summary>Length of the scheduled skin-radius restore window in clip frames
+        /// (-vcSkinRadiusRestoreFrames, 0 = off): number of consecutive frames over which the skin
+        /// radius goes SkinRadiusM -> SkinRadiusRestoreMinM -> SkinRadiusM (triangular ramp, the
+        /// minimum at the window's midpoint).</summary>
+        public static int SkinRadiusRestoreFrames = 0;
+
+        /// <summary>Smallest skin-constraint radius of the restore window (-vcSkinRadiusRestoreMin,
+        /// default 0.08 m): must be > 0 and <= SkinRadiusM.</summary>
+        public static float SkinRadiusRestoreMinM = 0.08f;
+
+        /// <summary>Distance-constraint compression allowance override (-vcMaxCompression, 0..1):
+        /// NaN keeps the compiled-in MaxCompression (1.0). Smaller values resist edge shortening more
+        /// (Obi's 0 treats the cloth as an incompressible shell; 1 lets an edge shorten freely).</summary>
+        public static float MaxCompressionOverride = float.NaN;
+
+        /// <summary>Tether scale override (-vcTetherScale, 0.1..2; 0 = off): a positive value enables
+        /// the tether constraints at that scale (Obi's default is 1; the recorded 1.02 froze the hem,
+        /// 1.2 is the test value). 0 keeps the compiled-in TethersEnabled (off).</summary>
+        public static float TetherScale = 0f;
     }
 
     /// <summary>
@@ -336,6 +371,27 @@ namespace UnityVisualCheck.Editor
         public float drag;
         public float lift;
         public bool tethers;
+        public float tetherScale;
+        public string skinRadiusRestore;
+        public int skinRadiusRestoreStartFrame;
+        public int skinRadiusRestoreFrames;
+        public float skinRadiusRestoreMinM;
+        public float skinRadiusRestoreAppliedMinM;
+        public int skinRadiusRestoreAppliedMinFrame;
+        public int hemRingParticles;
+        public float hemRingRestHeightMinM;
+        public float hemRingRestHeightMaxM;
+        public float hemMaxLiftM;
+        public int hemMaxLiftFrame;
+        public float hemMinRadialChangeM;
+        public int hemMinRadialChangeFrame;
+        public int hemTailFrames;
+        public float hemTailMeanLiftM;
+        public float hemTailMeanRadialChangeM;
+        public float[] hemMeanLiftByFrame;
+        public float[] hemMeanRadialChangeByFrame;
+        public float[] hemMeanDisplacementByFrame;
+        public float[] hemMaxDisplacementByFrame;
         public bool selfCollisions;
         public int selfCollisionParticles;
         public int particleCollisionIterations;
@@ -443,6 +499,7 @@ namespace UnityVisualCheck.Editor
         public int propOverlapFrames;
         public int propOverlapFirstFrame;
         public int propOverlapLastFrame;
+        public string propOverlapFrameList;
         public float worstPropOverlapDepthM;
         public int worstPropOverlapFrame;
         public int worstPropOverlapParticle;
