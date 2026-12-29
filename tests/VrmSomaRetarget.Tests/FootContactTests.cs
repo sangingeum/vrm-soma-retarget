@@ -762,8 +762,11 @@ public class FootContactTests
         builder.AppendLine("  hysteresis margins and the producer labels are unchanged.");
         builder.AppendLine("- **Anchors** — an interval's anchor travels with the ground:");
         builder.AppendLine("  `anchor + groundVelocity * (frame - start) / fps` in the target rig's scale (the hip-height");
-        builder.AppendLine("  ratio of the retarget), blended between intervals the same way. The height target, the E32");
-        builder.AppendLine("  root-height correction, the two-bone IK and the blend are unchanged.");
+        builder.AppendLine("  ratio of the retarget), blended between intervals the same way. The E32 root-height");
+        builder.AppendLine("  correction, the two-bone IK and the linear blend are unchanged; on the blend frames the height");
+        builder.AppendLine("  target follows the source foot's ankle gap plus toe offset instead of holding the planted");
+        builder.AppendLine("  interval's height, so a blend-out does not pull a nearly straight leg toward a held low ankle");
+        builder.AppendLine("  while the source heel lifts (the root-motion path still holds the planted height).");
         builder.AppendLine();
         builder.AppendLine("The committed in-place fixture `tools/visual-clip-generator/source-clip-demo-inplace.json` is one");
         builder.AppendLine("stride (46 frames, 30 fps, exact loop) of the walk demo with the root's forward advance removed");
@@ -780,20 +783,23 @@ public class FootContactTests
         }
 
         builder.AppendLine("| 60-sample walk (not committed) | default rule (InPlace off) | 60 | — | 0 | 0 | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 | — | 0.000 | vacuous (no planted contact) |");
-        builder.AppendLine("| 60-sample walk (not committed) | derived | 60 | (0.006, −1.845) | 11 | 4 | 4.47 | 0.00 | 4.85 | 0.78 | 3.625 | LeftUpperLeg->LeftLowerLeg | 7.762 | **fail** (added jump) |");
+        builder.AppendLine("| 60-sample walk (not committed) | derived | 60 | (0.006, −1.845) | 11 | 4 | 4.47 | 0.00 | 4.85 | 0.78 | 3.602 | LeftUpperLeg->LeftLowerLeg | 4.862 | pass |");
         builder.AppendLine();
         builder.AppendLine("The last two rows are a 60-sample, 30 fps in-place walk on `humanis-default` (not committed to");
         builder.AppendLine("this repository; its poses were re-expressed on the SOMA skeleton with `RetargetCore.Transfer`).");
         builder.AppendLine("Its stance foot is authored by leg swing, so its horizontal speed is not a constant treadmill");
         builder.AppendLine("speed: it varies from about 0.2 to 1.9 m/s over the stance and slides laterally. A single");
         builder.AppendLine("derived ground velocity (1.845 m/s, the consensus) therefore matches the foot only around");
-        builder.AppendLine("mid-stance — 11 planted joint-frames in four short intervals. The solve clears the drift, height");
-        builder.AppendLine("and leg-change bars; the added frame-to-frame jump is 7.76 deg (frame 53, `RightLowerLeg`, the");
-        builder.AppendLine("first blend-out frame after a planted interval), over the 5 deg bar: that clip's stance knee is");
-        builder.AppendLine("nearly straight (4 deg base bend) and its heel lifts about 10 mm per frame, so the 5-frame");
-        builder.AppendLine("blend-out of the held planted height turns the leg further than the bar allows. Clearing that");
-        builder.AppendLine("bar on such a clip needs a longer or eased blend, or a clip whose stance foot moves at a");
-        builder.AppendLine("constant treadmill speed as the in-place fixture does.");
+        builder.AppendLine("mid-stance — 11 planted joint-frames in four short intervals. With the in-place blend frames");
+        builder.AppendLine("following the source ankle height the solve clears all four bars: the added frame-to-frame jump");
+        builder.AppendLine("is 4.862 deg at frame 38 `LeftLowerLeg`, the worst within-interval step of that short-interval");
+        builder.AppendLine("clip (down from 7.762 deg at frame 53 `RightLowerLeg`, the first blend-out frame after a planted");
+        builder.AppendLine("interval, when the height was held at the planted value). The clip's stance knee is nearly");
+        builder.AppendLine("straight (4 deg base bend) and its heel lifts about 10 mm per frame, so holding the planted");
+        builder.AppendLine("height across the 5-frame blend-out turned the leg further than the bar allowed; longer blends");
+        builder.AppendLine("(8, 10, 12 frames) were measured too (8.27–8.56 deg) and eased weight ramps over the 5 frames");
+        builder.AppendLine("(quadratic, cubic, smoothstep, cosine) gave 5.80–8.48 deg — all still over the 5 deg bar, so");
+        builder.AppendLine("the blend height target is what changed, not the blend length or ramp.");
         builder.AppendLine();
         builder.AppendLine("The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes");
         builder.AppendLine("the original code path.");
@@ -810,8 +816,9 @@ public class FootContactTests
         builder.AppendLine("  orientation over the interval and the toe-to-ankle gap offset of that mean orientation. The foot keeps");
         builder.AppendLine("  the FK orientation it landed with; it does not roll with the source while planted.");
         builder.AppendLine("- **Height target** — the source's ankle gap plus half the toe-to-ankle mismatch (the toe's own gap on");
-        builder.AppendLine("  a toe-only plant; a half-life decay otherwise), held at the interval's nearest planted value across the");
-        builder.AppendLine("  blend frames instead of following the source foot's swing.");
+        builder.AppendLine("  a toe-only plant; a half-life decay otherwise). Across the blend frames the root-motion path holds");
+        builder.AppendLine("  the interval's nearest planted value instead of following the source foot's swing; the in-place");
+        builder.AppendLine("  path follows the source ankle gap plus toe offset on the blend frames.");
         builder.AppendLine("- **Root height** — the E32 min-gap shift over the planted contacts (target gap minus source gap),");
         builder.AppendLine("  low-pass filtered forward and then backward (zero-phase, factor 0.6).");
         builder.AppendLine("- **IK** — analytic two-bone law of cosines for hip-knee-ankle; the knee pole comes from the FK knee; the");

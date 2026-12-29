@@ -1634,7 +1634,9 @@ of dropping when the toe lifts.
 
 On the blend frames around an interval the height target holds the interval's nearest planted
 value (the first planted frame before, the last planted frame after) instead of following the
-source foot's swing. `g_j = y_j − rest_y_j` is the source joint's contact gap.
+source foot's swing; in in-place mode (below) the blend frames keep the source's ankle gap plus
+toe offset instead, because the anchored foot has been released and the ground-frame anchor
+keeps travelling. `g_j = y_j − rest_y_j` is the source joint's contact gap.
 
 **Root height [DERIVED].** E32 (§11.3) applied to the planted contacts' height error:
 `raw[f] = −min_{j ∈ C_f} (targetGap_j − sourceGap_j) = Contact.MinGapShift(errors)` (a shift **up**
@@ -1686,8 +1688,10 @@ E31 speed of a contact joint is measured in the ground frame:
 gap band, the hysteresis margins and the producer labels are unchanged. An interval
 `[s, e]`'s anchor at frame `f` is `anchor + ρ g (f − s) / fps`, where `ρ = t_hip / s_hip` is the
 target-to-source hip-height ratio of the retarget (E19–E21); the ramp blend between intervals is
-evaluated on these moving anchors. The height target, the E32 root-height correction, the
-two-bone IK and the blend are unchanged. The validation metric
+evaluated on these moving anchors. The E32 root-height correction, the two-bone IK and the linear
+blend are unchanged; on the blend frames the height target follows the source foot's ankle gap
+plus toe offset (the root-motion path holds the planted height instead), so a blend-out does not
+pull a nearly straight leg toward a held low ankle while the source heel lifts. The validation metric
 `SourceRelativeMetrics.Evaluate` takes the same optional `groundVelocity` (m/s in the source
 frame): the planted-foot drift of the source is measured with `g` and that of the target with
 `ρ g`, and the E31 fallback speed subtracts `g`.

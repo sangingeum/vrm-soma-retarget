@@ -39,8 +39,10 @@ namespace VrmSomaRetarget.Retarget;
 /// ground velocity — the horizontal velocity of the ground in the model frame, explicit or
 /// derived from the clip (<see cref="ResolveGroundVelocity"/>) — and a planted interval's anchor
 /// travels with the ground, <c>anchor + groundVelocity * (f - intervalStart) / fps</c>, instead
-/// of staying at a fixed model-space point. The height target, the root-height correction, the IK
-/// and the blend are unchanged.
+/// of staying at a fixed model-space point. The root-height correction, the two-bone IK and the
+/// linear blend are unchanged; on the blend frames the height target follows the source foot's
+/// ankle gap plus toe offset instead of holding the planted interval's height, so a blend-out
+/// does not pull a nearly straight leg toward a held low ankle while the source heel lifts.
 /// </para>
 /// </remarks>
 public static class FootContactSolver
@@ -328,7 +330,8 @@ public static class FootContactSolver
                 target,
                 anchors[foot],
                 frameCount,
-                options.BlendFrames);
+                options.BlendFrames,
+                holdBlendHeight: !options.InPlace);
         }
 
         var solved = new List<Pose>(frameCount);
@@ -447,8 +450,10 @@ public static class FootContactSolver
     /// disagree by a mismatch c(f); the offset is half of c when both contact joints are planted
     /// (splitting the error between the two), the full c on a toe-only plant, and a half-life decay
     /// back to the ankle's own gap otherwise (so the target does not drop on the frame the toe
-    /// lifts). The blend frames hold the height of the interval's nearest planted frame instead of
-    /// following the source foot's swing.
+    /// lifts). The blend frames hold the height of the interval's nearest planted frame when
+    /// <paramref name="holdBlendHeight"/> is true (the root-motion path) and follow the source
+    /// foot's ankle gap plus the toe offset when it is false (the in-place path, where the anchor
+    /// keeps travelling with the ground while the source foot swings).
     /// </summary>
     private static float[] BuildHeightTargets(
         HumanoidJoint foot,
@@ -458,7 +463,8 @@ public static class FootContactSolver
         Skeleton target,
         List<FootAnchor> anchors,
         int frameCount,
-        int blendFrames)
+        int blendFrames,
+        bool holdBlendHeight)
     {
         var result = new float[frameCount];
         var sourceFoot = source.IndexOf(foot);
@@ -533,7 +539,7 @@ public static class FootContactSolver
             {
                 if (!isPlanted[frame])
                 {
-                    result[frame] = firstTarget;
+                    result[frame] = holdBlendHeight ? firstTarget : ankleGap[frame] + delta[frame];
                 }
             }
 
@@ -542,7 +548,7 @@ public static class FootContactSolver
             {
                 if (!isPlanted[frame])
                 {
-                    result[frame] = lastTarget;
+                    result[frame] = holdBlendHeight ? lastTarget : ankleGap[frame] + delta[frame];
                 }
             }
         }

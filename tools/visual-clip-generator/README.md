@@ -176,8 +176,9 @@ head, fingers and toes keep the FK pose.
 `--contact-ik-inplace` passes `new ContactIkOptions { InPlace = true }` instead: the ground-frame
 solve for an in-place clip, where the planted-contact rule is evaluated against the ground
 velocity (derived from the clip when `ContactIkOptions.GroundVelocity` is not set) and the planted
-foot anchors travel with the ground. Use it with the in-place fixture below; on a root-motion
-clip use `--contact-ik`.
+foot anchors travel with the ground. Its blend frames follow the source foot's ankle height
+instead of holding the planted height (the root-motion path still holds it). Use it with the
+in-place fixture below; on a root-motion clip use `--contact-ik`.
 
 The measured IK-off vs IK-on numbers for the four demo clips on the three demo characters, the
 four bars and the per-clip recommendation are in

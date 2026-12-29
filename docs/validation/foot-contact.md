@@ -226,8 +226,11 @@ rule and the anchors into the ground frame:
   hysteresis margins and the producer labels are unchanged.
 - **Anchors** — an interval's anchor travels with the ground:
   `anchor + groundVelocity * (frame - start) / fps` in the target rig's scale (the hip-height
-  ratio of the retarget), blended between intervals the same way. The height target, the E32
-  root-height correction, the two-bone IK and the blend are unchanged.
+  ratio of the retarget), blended between intervals the same way. The E32 root-height
+  correction, the two-bone IK and the linear blend are unchanged; on the blend frames the height
+  target follows the source foot's ankle gap plus toe offset instead of holding the planted
+  interval's height, so a blend-out does not pull a nearly straight leg toward a held low ankle
+  while the source heel lifts (the root-motion path still holds the planted height).
 
 The committed in-place fixture `tools/visual-clip-generator/source-clip-demo-inplace.json` is one
 stride (46 frames, 30 fps, exact loop) of the walk demo with the root's forward advance removed
@@ -236,23 +239,26 @@ and its lateral sway kept: the ground moves backwards at 0.80 m/s. Measured with
 
 | clip | option | frames | ground velocity (m/s) | planted joint-frames | foot intervals | drift off (mm) | drift on (mm) | height off (mm) | height on (mm) | leg segment change (deg) | worst segment | added jump (deg) | four bars |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
-| in-place fixture | derived | 46 | (-0.001, -0.814) | 29 | 2 | 12.77 | 0.00 | 3.69 | 0.77 | 2.376 | RightUpperLeg->RightLowerLeg | 3.323 | pass |
-| in-place fixture | explicit (0, 0, −0.80) | 46 | (0.000, -0.800) | 27 | 2 | 10.82 | 0.17 | 3.69 | 0.63 | 2.207 | RightUpperLeg->RightLowerLeg | 4.192 | pass |
+| in-place fixture | derived | 46 | (-0.001, -0.814) | 29 | 2 | 12.77 | 0.00 | 3.69 | 0.77 | 2.225 | RightLowerLeg->RightFoot | 1.555 | pass |
+| in-place fixture | explicit (0, 0, −0.80) | 46 | (0.000, -0.800) | 27 | 2 | 10.82 | 0.17 | 3.69 | 0.63 | 2.460 | RightLowerLeg->RightFoot | 1.440 | pass |
 | 60-sample walk (not committed) | default rule (InPlace off) | 60 | — | 0 | 0 | 0.00 | 0.00 | 0.00 | 0.00 | 0.000 | — | 0.000 | vacuous (no planted contact) |
-| 60-sample walk (not committed) | derived | 60 | (0.006, −1.845) | 11 | 4 | 4.47 | 0.00 | 4.85 | 0.78 | 3.625 | LeftUpperLeg->LeftLowerLeg | 7.762 | **fail** (added jump) |
+| 60-sample walk (not committed) | derived | 60 | (0.006, −1.845) | 11 | 4 | 4.47 | 0.00 | 4.85 | 0.78 | 3.602 | LeftUpperLeg->LeftLowerLeg | 4.862 | pass |
 
 The last two rows are a 60-sample, 30 fps in-place walk on `humanis-default` (not committed to
 this repository; its poses were re-expressed on the SOMA skeleton with `RetargetCore.Transfer`).
 Its stance foot is authored by leg swing, so its horizontal speed is not a constant treadmill
 speed: it varies from about 0.2 to 1.9 m/s over the stance and slides laterally. A single
 derived ground velocity (1.845 m/s, the consensus) therefore matches the foot only around
-mid-stance — 11 planted joint-frames in four short intervals. The solve clears the drift, height
-and leg-change bars; the added frame-to-frame jump is 7.76 deg (frame 53, `RightLowerLeg`, the
-first blend-out frame after a planted interval), over the 5 deg bar: that clip's stance knee is
-nearly straight (4 deg base bend) and its heel lifts about 10 mm per frame, so the 5-frame
-blend-out of the held planted height turns the leg further than the bar allows. Clearing that
-bar on such a clip needs a longer or eased blend, or a clip whose stance foot moves at a
-constant treadmill speed as the in-place fixture does.
+mid-stance — 11 planted joint-frames in four short intervals. With the in-place blend frames
+following the source ankle height the solve clears all four bars: the added frame-to-frame jump
+is 4.862 deg at frame 38 `LeftLowerLeg`, the worst within-interval step of that short-interval
+clip (down from 7.762 deg at frame 53 `RightLowerLeg`, the first blend-out frame after a planted
+interval, when the height was held at the planted value). The clip's stance knee is nearly
+straight (4 deg base bend) and its heel lifts about 10 mm per frame, so holding the planted
+height across the 5-frame blend-out turned the leg further than the bar allowed; longer blends
+(8, 10, 12 frames) were measured too (8.27–8.56 deg) and eased weight ramps over the 5 frames
+(quadratic, cubic, smoothstep, cosine) gave 5.80–8.48 deg — all still over the 5 deg bar, so
+the blend height target is what changed, not the blend length or ramp.
 
 The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes
 the original code path.
@@ -269,8 +275,9 @@ the original code path.
   orientation over the interval and the toe-to-ankle gap offset of that mean orientation. The foot keeps
   the FK orientation it landed with; it does not roll with the source while planted.
 - **Height target** — the source's ankle gap plus half the toe-to-ankle mismatch (the toe's own gap on
-  a toe-only plant; a half-life decay otherwise), held at the interval's nearest planted value across the
-  blend frames instead of following the source foot's swing.
+  a toe-only plant; a half-life decay otherwise). Across the blend frames the root-motion path holds
+  the interval's nearest planted value instead of following the source foot's swing; the in-place
+  path follows the source ankle gap plus toe offset on the blend frames.
 - **Root height** — the E32 min-gap shift over the planted contacts (target gap minus source gap),
   low-pass filtered forward and then backward (zero-phase, factor 0.6).
 - **IK** — analytic two-bone law of cosines for hip-knee-ankle; the knee pole comes from the FK knee; the

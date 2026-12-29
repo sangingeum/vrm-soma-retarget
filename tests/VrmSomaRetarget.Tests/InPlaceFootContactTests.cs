@@ -158,6 +158,44 @@ public class InPlaceFootContactTests
     }
 
     [Fact]
+    public void InPlaceSolve_BlendFramesFollowTheSourceAnkleHeight()
+    {
+        var clip = LoadFixture();
+        var soma = SomaAdapter.Skeleton;
+        var target = TestRigs.SkeletonFor(FixtureCharacter);
+        var sourcePoses = SampleSource(clip);
+        var options = new ContactIkOptions { InPlace = true };
+        var off = TransferClip.Transfer(clip, target);
+        var on = TransferClip.Transfer(clip, target, options);
+
+        // The fixture's two planted intervals end at frame 16 (left) and frame 38 (right). The
+        // first blend-out frame after each end is where the held planted height used to pin the
+        // ankle down while the source heel lifts: the in-place solve follows the source ankle gap
+        // on the blend frames instead (the root-motion path keeps the held height).
+        foreach (var (foot, intervalEnd) in new[]
+                 {
+                     (HumanoidJoint.LeftFoot, 16),
+                     (HumanoidJoint.RightFoot, 38),
+                 })
+        {
+            var sourceIndex = soma.IndexOf(foot);
+            var targetIndex = target.IndexOf(foot);
+            var endGap = soma.JointPositions(sourcePoses[intervalEnd])[sourceIndex].Y - soma.RestPosition(sourceIndex).Y;
+            var blendGap = soma.JointPositions(sourcePoses[intervalEnd + 1])[sourceIndex].Y - soma.RestPosition(sourceIndex).Y;
+            Assert.True(
+                blendGap > endGap + 0.003,
+                $"the fixture's {foot} source gap should lift after the planted interval ({Mm(endGap)} mm -> {Mm(blendGap)} mm)");
+
+            var rootShift = on.Poses[intervalEnd + 1].RootTranslation.Y - off.Poses[intervalEnd + 1].RootTranslation.Y;
+            var ikLift = (on.Poses[intervalEnd + 1].JointPositions![targetIndex].Y
+                - off.Poses[intervalEnd + 1].JointPositions![targetIndex].Y) - rootShift;
+            Assert.True(
+                ikLift > 0.001,
+                $"frame {intervalEnd + 1}: the {foot} blend-out ankle moved {Mm(ikLift)} mm off the FK height; holding the planted height leaves it near 0");
+        }
+    }
+
+    [Fact]
     public void ExplicitGroundVelocity_AgreesWithTheDerivedOne()
     {
         var derived = DerivedRow.Value.GroundVelocity;

@@ -64,7 +64,10 @@ public sealed class ContactIkOptions
     /// rule is evaluated in the ground frame — the contact-joint speed subtracts
     /// <see cref="GroundVelocity"/> — and the planted-foot anchors are held in that frame, moving
     /// with the ground. When <c>false</c> (the default) the solve keeps its root-motion behaviour:
-    /// speeds and anchors are measured in the fixed model-space frame.
+    /// speeds and anchors are measured in the fixed model-space frame. In this mode the blend
+    /// frames follow the source foot's ankle height rather than holding the planted interval's
+    /// height (the root-motion path still holds it), so a blend-out does not pull a nearly straight
+    /// leg toward a held low ankle while the source heel lifts.
     /// </summary>
     public bool InPlace { get; init; }
 
