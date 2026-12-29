@@ -180,8 +180,9 @@ foot anchors travel with the ground. Its blend frames follow the source foot's a
 instead of holding the planted height (the root-motion path still holds it). Use it with the
 in-place fixture below; on a root-motion clip use `--contact-ik`.
 
-The measured IK-off vs IK-on numbers for the four demo clips on the three demo characters, the
-four bars and the per-clip recommendation are in
+The measured IK-off vs IK-on numbers for the four demo clips, the two scenario clips and the repaired
+parkour clip on the three demo characters, the in-place fixture on the three demo characters, the
+four bars and the per-clip recommendation for the four demo clips are in
 [`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md).
 
 ## The in-place walk fixture

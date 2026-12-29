@@ -2,7 +2,11 @@
 
 Measured by `tests/VrmSomaRetarget.Tests/FootContactTests.cs` from the four committed clips in
 `tools/visual-clip-generator/` (`source-clip-demo.json`, `demo-clips/pose_puppet.json`,
-`demo-clips/moving_chair.json`, `demo-clips/parkour.json`) on all seven VRM fixtures.
+`demo-clips/moving_chair.json`, `demo-clips/parkour.json`) on all seven VRM fixtures, and from
+the two scenario clips (`scenario-clips/sit_on_floor.json`, `scenario-clips/stand_up.json`) and
+the repaired parkour clip (`demo-clips/parkour-repaired.json`) on the three demo characters. The
+in-place fixture (`source-clip-demo-inplace.json`) is measured on the three demo characters by
+`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs`.
 Each clip frame is sampled on the SOMA 30-joint skeleton and transferred to the fixture with
 `TransferClip.Transfer`; the solve is the opt-in second pass of
 `TransferClip.Transfer(clip, target, new ContactIkOptions())`
@@ -203,6 +207,82 @@ at the planted anchor plus the vertical root correction:
 The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is
 opt-in and the recommendation is left for the owner's decision.
 
+## Scenario clips and the repaired parkour clip [NUM]
+
+### Scenario clips [NUM]
+
+`tools/visual-clip-generator/scenario-clips/sit_on_floor.json` and `stand_up.json` are 61 frames
+at 30 fps each and carry no `phases` entries (no `phases[].planted` labels), so the solve falls
+back to the source's E31 classification with the hysteresis margins. Measured with
+`tests/VrmSomaRetarget.Tests/FootContactTests.cs` on the three demo characters, IK off vs IK on:
+
+| clip | character | frames | height err off (mm) | height err on (mm) | drift off (mm) | drift on (mm) | source drift (mm) | leg segment change (deg) | worst segment | added jump (deg) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| sit_on_floor | humanis-default | 61 | 30.88 | 0.25 | 7.44 | 0.00 | 8.78 | 5.604 | LeftUpperLeg->LeftLowerLeg | 3.086 |
+| sit_on_floor | Seed-san | 61 | 75.16 | 0.16 | 7.13 | 1.18 | 8.78 | 5.282 | LeftUpperLeg->LeftLowerLeg | 3.724 |
+| sit_on_floor | Sakurada_Fumiriya | 61 | 3.41 | 0.31 | 10.76 | 0.45 | 8.78 | 5.881 | RightLowerLeg->RightFoot | 4.330 |
+| stand_up | humanis-default | 61 | 30.88 | 0.77 | 10.36 | 5.61 | 12.21 | 2.835 | RightLowerLeg->RightFoot | 1.469 |
+| stand_up | Seed-san | 61 | 75.16 | 1.82 | 9.90 | 10.60 | 12.21 | 4.102 | LeftUpperLeg->LeftLowerLeg | 1.733 |
+| stand_up | Sakurada_Fumiriya | 61 | 3.41 | 1.93 | 14.81 | 11.60 | 12.21 | 1.228 | RightLowerLeg->RightFoot | 1.423 |
+
+| clip | character | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) | lowest sole foot off | lowest sole foot on |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| sit_on_floor | humanis-default | 42 | 6 | 8.768 | 8.768 | 4.729 | 6.756 | -23.0 | -4.0 | 6.4 | 14.2 | RightFoot | RightFoot |
+| sit_on_floor | Seed-san | 42 | 6 | 8.768 | 9.260 | 2.107 | 5.309 | -0.4 | -0.4 | 82.3 | 69.5 | LeftFoot | LeftFoot |
+| sit_on_floor | Sakurada_Fumiriya | 42 | 6 | 8.768 | 8.768 | 4.740 | 7.327 | -0.8 | -1.0 | 48.1 | 48.1 | LeftFoot | LeftFoot |
+| stand_up | humanis-default | 40 | 6 | 8.768 | 8.768 | 4.729 | 4.939 | -23.0 | -3.8 | 6.4 | 16.3 | RightFoot | RightFoot |
+| stand_up | Seed-san | 40 | 6 | 8.768 | 8.768 | 2.107 | 2.555 | -0.4 | -0.4 | 82.3 | 71.3 | LeftFoot | LeftFoot |
+| stand_up | Sakurada_Fumiriya | 40 | 6 | 8.768 | 8.768 | 4.740 | 4.740 | -0.8 | -0.9 | 48.1 | 48.1 | LeftFoot | LeftFoot |
+
+**Reading** — planted-set source: the source E31 classification (both clips carry no phase
+labels). Per row:
+
+- **sit_on_floor / humanis-default** — drift 0.00 mm pass, height 0.25 mm pass, leg segment change 5.604 deg pass (LeftUpperLeg->LeftLowerLeg), added jump 3.086 deg pass; all four bars pass.
+- **sit_on_floor / Seed-san** — drift 1.18 mm pass, height 0.16 mm pass, leg segment change 5.282 deg pass (LeftUpperLeg->LeftLowerLeg), added jump 3.724 deg pass; all four bars pass.
+- **sit_on_floor / Sakurada_Fumiriya** — drift 0.45 mm pass, height 0.31 mm pass, leg segment change 5.881 deg pass (RightLowerLeg->RightFoot), added jump 4.330 deg pass; all four bars pass.
+- **stand_up / humanis-default** — drift 5.61 mm FAIL, height 0.77 mm pass, leg segment change 2.835 deg pass (RightLowerLeg->RightFoot), added jump 1.469 deg pass; at least one bar fails.
+- **stand_up / Seed-san** — drift 10.60 mm FAIL, height 1.82 mm pass, leg segment change 4.102 deg pass (LeftUpperLeg->LeftLowerLeg), added jump 1.733 deg pass; at least one bar fails.
+- **stand_up / Sakurada_Fumiriya** — drift 11.60 mm FAIL, height 1.93 mm pass, leg segment change 1.228 deg pass (RightLowerLeg->RightFoot), added jump 1.423 deg pass; at least one bar fails.
+
+### Repaired parkour clip [NUM]
+
+`tools/visual-clip-generator/demo-clips/parkour-repaired.json` is the repaired variant of
+`parkour.json` (frames 268–327 re-authored). It is 411 frames at 30 fps, the same length
+frame for frame as `parkour.json`, with the same 12 captures, an empty `phases` list like
+`parkour.json` and the same props; only the vault keyframes differ, so the planted set is the
+source E31 classification on both clips, recomputed on the repaired poses.
+
+| clip | character | frames | height err off (mm) | height err on (mm) | drift off (mm) | drift on (mm) | source drift (mm) | leg segment change (deg) | worst segment | added jump (deg) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| parkour-repaired | humanis-default | 411 | 32.31 | 21.75 | 76.30 | 8.36 | 69.79 | 14.787 | RightUpperLeg->RightLowerLeg | 18.146 |
+| parkour-repaired | Seed-san | 411 | 15.12 | 15.09 | 63.04 | 4.82 | 69.79 | 14.198 | LeftLowerLeg->LeftFoot | 21.311 |
+| parkour-repaired | Sakurada_Fumiriya | 411 | 8.69 | 27.12 | 82.43 | 10.15 | 69.79 | 15.195 | LeftLowerLeg->LeftFoot | 18.597 |
+
+| clip | character | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) | lowest sole foot off | lowest sole foot on |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| parkour-repaired | humanis-default | 442 | 42 | 26.182 | 26.182 | 4.730 | 14.570 | -29.5 | -24.8 | 787.3 | 787.3 | RightFoot | LeftFoot |
+| parkour-repaired | Seed-san | 442 | 42 | 26.182 | 26.182 | 2.107 | 15.713 | -17.9 | -19.9 | 756.7 | 756.7 | RightFoot | RightFoot |
+| parkour-repaired | Sakurada_Fumiriya | 442 | 42 | 26.182 | 26.182 | 4.740 | 14.101 | -18.0 | -19.5 | 1025.3 | 1025.3 | RightFoot | RightFoot |
+
+**Comparable to the `parkour.json` rows: yes, frame for frame** (411 frames, 30 fps, frames 0–410,
+same captures and empty phase list, same planted-set source). The E31 planted sets differ where
+the re-authored vault poses differ:
+
+- humanis-default: 442 planted joint-frames in 42 intervals against 443 in 43 for `parkour.json`.
+- Seed-san: 442 planted joint-frames in 42 intervals against 443 in 43 for `parkour.json`.
+- Sakurada_Fumiriya: 442 planted joint-frames in 42 intervals against 443 in 43 for `parkour.json`.
+
+On all three characters the four gated bar values are unchanged from the `parkour.json` rows (the
+maxima still lie outside the re-authored frames 268–327).
+The clip's own max frame-to-frame jump is 26.182 deg against 14.069 deg on `parkour.json`, and the lowest sole max is
+787.3, 756.7, 1025.3 mm against 519.7, 475.7, 722.0 mm (humanis-default, Seed-san, Sakurada_Fumiriya).
+
+Per row, repaired against `parkour.json` (same four bars):
+
+- **humanis-default** — repaired: drift 8.36 mm FAIL, height 21.75 mm FAIL, leg segment change 14.787 deg FAIL (RightUpperLeg->RightLowerLeg), added jump 18.146 deg FAIL; parkour: drift 8.36 mm FAIL, height 21.75 mm FAIL, leg segment change 14.787 deg FAIL (RightUpperLeg->RightLowerLeg), added jump 18.146 deg FAIL.
+- **Seed-san** — repaired: drift 4.82 mm pass, height 15.09 mm FAIL, leg segment change 14.198 deg FAIL (LeftLowerLeg->LeftFoot), added jump 21.311 deg FAIL; parkour: drift 4.82 mm pass, height 15.09 mm FAIL, leg segment change 14.198 deg FAIL (LeftLowerLeg->LeftFoot), added jump 21.311 deg FAIL.
+- **Sakurada_Fumiriya** — repaired: drift 10.15 mm FAIL, height 27.12 mm FAIL, leg segment change 15.195 deg FAIL (LeftLowerLeg->LeftFoot), added jump 18.597 deg FAIL; parkour: drift 10.15 mm FAIL, height 27.12 mm FAIL, leg segment change 15.195 deg FAIL (LeftLowerLeg->LeftFoot), added jump 18.597 deg FAIL.
+
 ## In-place (ground-frame) clips [NUM]
 
 An in-place clip keeps the root fixed horizontally and the ground moves backwards under the
@@ -259,6 +339,20 @@ height across the 5-frame blend-out turned the leg further than the bar allowed;
 (8, 10, 12 frames) were measured too (8.27–8.56 deg) and eased weight ramps over the 5 frames
 (quadratic, cubic, smoothstep, cosine) gave 5.80–8.48 deg — all still over the 5 deg bar, so
 the blend height target is what changed, not the blend length or ramp.
+
+The same fixture with the derived ground velocity on the three demo characters (46 frames, 30 fps;
+the fixture's single `walk` phase carries an empty `planted` list, so the planted set is the
+ground-frame E31 classification):
+
+| character | frames | ground velocity (m/s) | planted joint-frames | foot intervals | drift off (mm) | drift on (mm) | height off (mm) | height on (mm) | leg segment change (deg) | worst segment | added jump (deg) | four bars |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| humanis-default | 46 | (-0.001, -0.814) | 29 | 2 | 12.77 | 0.00 | 3.69 | 0.77 | 2.225 | RightLowerLeg->RightFoot | 1.555 | pass |
+| Seed-san | 46 | (-0.001, -0.814) | 29 | 2 | 10.42 | 0.00 | 2.34 | 0.75 | 4.228 | LeftUpperLeg->LeftLowerLeg | 2.292 | pass |
+| Sakurada_Fumiriya | 46 | (-0.001, -0.814) | 29 | 2 | 10.88 | 0.10 | 3.77 | 0.78 | 2.337 | RightLowerLeg->RightFoot | 1.210 | pass |
+
+- **humanis-default** — drift 0.00 mm (pass), height 0.77 mm (pass), leg segment change 2.225 deg (pass, RightLowerLeg->RightFoot), added jump 1.555 deg (pass); four bars pass.
+- **Seed-san** — drift 0.00 mm (pass), height 0.75 mm (pass), leg segment change 4.228 deg (pass, LeftUpperLeg->LeftLowerLeg), added jump 2.292 deg (pass); four bars pass.
+- **Sakurada_Fumiriya** — drift 0.10 mm (pass), height 0.78 mm (pass), leg segment change 2.337 deg (pass, RightLowerLeg->RightFoot), added jump 1.210 deg (pass); four bars pass.
 
 The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes
 the original code path.

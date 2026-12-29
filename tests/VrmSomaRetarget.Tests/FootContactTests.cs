@@ -8,7 +8,8 @@ namespace VrmSomaRetarget.Tests;
 /// The foot-contact solve (MATH section 11.8): planted-foot drift and height error, the leg
 /// segment-direction change against the IK-off FK pose, the frame-to-frame jump the solve adds,
 /// and the opt-in surface of <see cref="ContactIkOptions"/>. Measured on the four clips x seven
-/// fixtures with <c>TransferClip.Transfer(clip, target)</c> (IK off) as the baseline. The gated
+/// fixtures, the two scenario clips and the repaired parkour clip on the three demo characters,
+/// with <c>TransferClip.Transfer(clip, target)</c> (IK off) as the baseline. The gated
 /// <c>FootContact_WriteReport_WhenRequested</c> writes <c>docs/validation/foot-contact.md</c>.
 /// </summary>
 public class FootContactTests
@@ -34,6 +35,21 @@ public class FootContactTests
         "parkour",
     };
 
+    private static readonly string[] ScenarioClipFiles =
+    {
+        "sit_on_floor.json",
+        "stand_up.json",
+    };
+
+    private static readonly string[] ScenarioClipNames =
+    {
+        "sit_on_floor",
+        "stand_up",
+    };
+
+    private const string RepairedParkourFile = "parkour-repaired.json";
+    private const string RepairedParkourName = "parkour-repaired";
+
     private static readonly string[] DemoFixtures =
     {
         "humanis-default",
@@ -58,6 +74,14 @@ public class FootContactTests
     };
 
     private static readonly Lazy<IReadOnlyList<Row>> Measured = new(MeasureAll);
+    private static readonly Lazy<IReadOnlyList<Row>> ScenarioMeasured = new(MeasureScenarioClips);
+    private static readonly Lazy<IReadOnlyList<Row>> RepairedMeasured = new(MeasureParkourRepaired);
+
+    /// <summary>The two scenario clips on the three demo characters: 6 rows.</summary>
+    private static IReadOnlyList<Row> ScenarioRows => ScenarioMeasured.Value;
+
+    /// <summary>The repaired parkour clip on the three demo characters: 3 rows.</summary>
+    private static IReadOnlyList<Row> RepairedRows => RepairedMeasured.Value;
 
     /// <summary>
     /// The bar tests gate the authored walk clip only. The three generated demo clips move faster
@@ -96,7 +120,9 @@ public class FootContactTests
         double MaxJointAngleChange,
         string MaxJointAngleAt,
         double MaxPositionChange,
-        string MaxPositionAt)
+        string MaxPositionAt,
+        string LowestSoleFootOff,
+        string LowestSoleFootOn)
     {
         public bool PassesFourBars =>
             DriftOn <= DriftBarMetres
@@ -179,6 +205,121 @@ public class FootContactTests
             var clipRows = rows.Where(row => row.Clip == clip).ToList();
             Assert.Equal(3, clipRows.Count);
             Assert.Contains(clipRows, row => !row.PassesFourBars);
+        }
+    }
+
+    // ---- Scenario clips and the repaired parkour clip -------------------------------------
+
+    [Fact]
+    public void ScenarioClips_CarryNoPlantedLabels_AndFallBackToTheSourceClassification()
+    {
+        var rows = ScenarioRows;
+        Assert.Equal(6, rows.Count);
+        foreach (var clipFile in ScenarioClipFiles)
+        {
+            var clip = LoadScenarioClip(clipFile);
+            Assert.Empty(clip.Phases);
+            Assert.Null(clip.ToSomaClip().ContactLabelsPerFrame);
+            Assert.Equal(61, clip.FrameCount);
+            Assert.Equal(30f, clip.Fps);
+        }
+
+        foreach (var clipName in ScenarioClipNames)
+        {
+            var clipRows = rows.Where(row => row.Clip == clipName).ToList();
+            Assert.Equal(DemoFixtures.Length, clipRows.Count);
+            foreach (var fixture in DemoFixtures)
+            {
+                var row = Assert.Single(clipRows, item => item.Fixture == fixture);
+                Assert.Equal(61, row.Frames);
+                Assert.True(row.PlantedFrames > 0, $"{row.Clip} / {row.Fixture}: the E31 classification found no planted joint-frame");
+            }
+        }
+    }
+
+    [Fact]
+    public void ScenarioClips_RecordTheMeasuredFourBars()
+    {
+        var rows = ScenarioRows;
+        var sit = rows.Where(row => row.Clip == "sit_on_floor").ToList();
+        Assert.Equal(DemoFixtures.Length, sit.Count);
+        foreach (var row in sit)
+        {
+            Assert.True(
+                row.PassesFourBars,
+                $"sit_on_floor / {row.Fixture}: {RowBarVerdicts(row)} (bars 5 mm, 5 mm, 10 deg, 5 deg)");
+            Assert.InRange(row.PlantedFrames, 1, int.MaxValue);
+            Assert.InRange(row.Intervals, 1, int.MaxValue);
+        }
+
+        // stand_up fails the planted-foot drift bar on every demo character; the other three bars pass.
+        var stand = rows.Where(row => row.Clip == "stand_up").ToList();
+        Assert.Equal(DemoFixtures.Length, stand.Count);
+        foreach (var row in stand)
+        {
+            Assert.True(
+                row.DriftOn > DriftBarMetres,
+                $"stand_up / {row.Fixture}: planted-foot drift {Mm(row.DriftOn)} mm met the 5 mm bar (the measured failure changed)");
+            Assert.True(row.HeightOn <= HeightBarMetres, $"stand_up / {row.Fixture}: height {Mm(row.HeightOn)} mm (bar 5 mm)");
+            Assert.True(row.SegmentChange <= SegmentChangeBarDegrees, $"stand_up / {row.Fixture}: leg segment change {F(row.SegmentChange)} deg ({row.WorstSegment}, bar 10 deg)");
+            Assert.True(row.AddedJump <= JumpBarDegrees, $"stand_up / {row.Fixture}: added jump {F(row.AddedJump)} deg (bar 5 deg)");
+            Assert.False(row.PassesFourBars, $"stand_up / {row.Fixture}: all four bars pass despite the drift failure");
+        }
+    }
+
+    [Fact]
+    public void RepairedParkourClip_IsFrameForFrameComparableToParkour()
+    {
+        var parkour = LoadClip("parkour.json");
+        var repaired = LoadClip(RepairedParkourFile);
+        Assert.Equal(411, repaired.FrameCount);
+        Assert.Equal(30f, repaired.Fps);
+        Assert.Equal(parkour.FrameCount, repaired.FrameCount);
+        Assert.Equal(parkour.Fps, repaired.Fps);
+        Assert.Equal(parkour.Captures, repaired.Captures);
+        Assert.Empty(parkour.Phases);
+        Assert.Empty(repaired.Phases);
+        Assert.Null(parkour.ToSomaClip().ContactLabelsPerFrame);
+        Assert.Null(repaired.ToSomaClip().ContactLabelsPerFrame);
+
+        // Only the vault keyframes 268-327 differ; every other keyframe is identical.
+        var differing = new List<int>();
+        Assert.Equal(parkour.Keyframes.Count, repaired.Keyframes.Count);
+        for (var i = 0; i < parkour.Keyframes.Count; i++)
+        {
+            var before = parkour.Keyframes[i];
+            var after = repaired.Keyframes[i];
+            Assert.Equal(before.Frame, after.Frame);
+            if (before.RootOffset != after.RootOffset || !SameRotations(before.Rotations, after.Rotations))
+            {
+                differing.Add(before.Frame);
+            }
+        }
+
+        Assert.NotEmpty(differing);
+        Assert.All(differing, frame => Assert.InRange(frame, 268, 327));
+        Assert.Contains(268, differing);
+        Assert.Contains(327, differing);
+    }
+
+    [Fact]
+    public void RepairedParkourClip_RecordsTheMeasuredRows()
+    {
+        var rows = RepairedRows;
+        Assert.Equal(DemoFixtures.Length, rows.Count);
+        foreach (var fixture in DemoFixtures)
+        {
+            var row = Assert.Single(rows, item => item.Fixture == fixture);
+            var parkour = Measured.Value.Single(item => item.Clip == "parkour" && item.Fixture == fixture);
+            Assert.Equal(RepairedParkourName, row.Clip);
+            Assert.Equal(411, row.Frames);
+            Assert.Equal(442, row.PlantedFrames);
+            Assert.Equal(42, row.Intervals);
+            Assert.True(row.HeightOn > HeightBarMetres, $"parkour-repaired / {fixture}: height {Mm(row.HeightOn)} mm meets the 5 mm bar");
+            Assert.True(row.SegmentChange > SegmentChangeBarDegrees, $"parkour-repaired / {fixture}: leg segment change {F(row.SegmentChange)} deg meets the 10 deg bar");
+            Assert.True(row.AddedJump > JumpBarDegrees, $"parkour-repaired / {fixture}: added jump {F(row.AddedJump)} deg meets the 5 deg bar");
+            Assert.Equal(fixture == "Seed-san", row.DriftOn <= DriftBarMetres);
+            Assert.Equal(parkour.PassesFourBars, row.PassesFourBars);
         }
     }
 
@@ -388,124 +529,193 @@ public class FootContactTests
     private static IReadOnlyList<Row> MeasureAll()
     {
         var rows = new List<Row>();
-        var soma = SomaAdapter.Skeleton;
         foreach (var clipFile in ClipFiles)
         {
             var clip = LoadClip(clipFile);
-            var somaClip = clip.ToSomaClip();
-            var sourcePoses = SampleSource(clip);
             foreach (var fixtureFile in TestRigs.AllFixtureFiles)
             {
-                var target = TestRigs.SkeletonFor(fixtureFile);
-                var off = TransferClip.Transfer(somaClip, target);
-                var on = TransferClip.Transfer(somaClip, target, new ContactIkOptions());
-                Assert.False(off.ContactIkApplied);
-                Assert.True(on.ContactIkApplied);
-
-                var reportOff = SourceRelativeMetrics.Evaluate(soma, target, sourcePoses, off.Poses, somaClip.ContactLabelsPerFrame, clip.Fps);
-                var reportOn = SourceRelativeMetrics.Evaluate(soma, target, sourcePoses, on.Poses, somaClip.ContactLabelsPerFrame, clip.Fps);
-
-                double maxSegmentChange = 0.0;
-                var worstSegment = "-";
-                for (var frame = 0; frame < clip.FrameCount; frame++)
-                {
-                    var errors = SourceRelativeMetrics.SegmentDirectionErrors(target, off.Poses[frame], target, on.Poses[frame]);
-                    foreach (var segment in LegSegments)
-                    {
-                        if (errors.TryGetValue(segment, out var value) && value > maxSegmentChange)
-                        {
-                            maxSegmentChange = value;
-                            worstSegment = segment.ToString();
-                        }
-                    }
-                }
-
-                double jumpOff = 0.0, jumpOn = 0.0, addedJump = 0.0;
-                var addedAt = "-";
-                for (var frame = 1; frame < clip.FrameCount; frame++)
-                {
-                    for (var joint = 0; joint < target.Count; joint++)
-                    {
-                        var offAngle = QuaternionMath.AngleBetweenDegrees(off.Poses[frame - 1].LocalRotations[joint], off.Poses[frame].LocalRotations[joint]);
-                        var onAngle = QuaternionMath.AngleBetweenDegrees(on.Poses[frame - 1].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]);
-                        if (offAngle > jumpOff)
-                        {
-                            jumpOff = offAngle;
-                        }
-
-                        if (onAngle > jumpOn)
-                        {
-                            jumpOn = onAngle;
-                        }
-
-                        if (onAngle - offAngle > addedJump)
-                        {
-                            addedJump = onAngle - offAngle;
-                            addedAt = $"frame {frame} {target.SemanticOf(joint)}";
-                        }
-                    }
-                }
-
-                double maxJointAngle = 0.0, maxPosition = 0.0;
-                var maxJointAngleAt = "-";
-                var maxPositionAt = "-";
-                for (var frame = 0; frame < clip.FrameCount; frame++)
-                {
-                    var offPositions = target.JointPositions(off.Poses[frame]);
-                    var onPositions = target.JointPositions(on.Poses[frame]);
-                    for (var joint = 0; joint < target.Count; joint++)
-                    {
-                        var angle = QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]);
-                        if (angle > maxJointAngle)
-                        {
-                            maxJointAngle = angle;
-                            maxJointAngleAt = $"frame {frame} {target.SemanticOf(joint)}";
-                        }
-
-                        var distance = (double)Vector3.Distance(offPositions[joint], onPositions[joint]);
-                        if (distance > maxPosition)
-                        {
-                            maxPosition = distance;
-                            maxPositionAt = $"frame {frame} {target.SemanticOf(joint)}";
-                        }
-                    }
-                }
-
-                rows.Add(new Row(
-                    clip.Name ?? clipFile,
-                    Path.GetFileNameWithoutExtension(fixtureFile),
-                    clip.FrameCount,
-                    reportOff.PlantedFootHeightErrorMetres,
-                    reportOn.PlantedFootHeightErrorMetres,
-                    reportOff.PlantedFootDriftMetres,
-                    reportOn.PlantedFootDriftMetres,
-                    reportOff.SourcePlantedFootDriftMetres,
-                    reportOff.PlantedJointFrameCount,
-                    reportOff.PlantedIntervalCount,
-                    maxSegmentChange,
-                    worstSegment,
-                    jumpOff,
-                    jumpOn,
-                    addedJump,
-                    addedAt,
-                    reportOff.MaxSegmentDirectionErrorDegrees,
-                    reportOn.MaxSegmentDirectionErrorDegrees,
-                    reportOff.LowestSoleGapMinMetres,
-                    reportOn.LowestSoleGapMinMetres,
-                    reportOff.LowestSoleGapMaxMetres,
-                    reportOn.LowestSoleGapMaxMetres,
-                    maxJointAngle,
-                    maxJointAngleAt,
-                    maxPosition,
-                    maxPositionAt));
+                rows.Add(MeasureRow(clip, clipFile, fixtureFile));
             }
         }
 
         return rows;
     }
 
+    private static IReadOnlyList<Row> MeasureScenarioClips()
+    {
+        var rows = new List<Row>();
+        foreach (var clipFile in ScenarioClipFiles)
+        {
+            var clip = LoadScenarioClip(clipFile);
+            foreach (var fixture in DemoFixtures)
+            {
+                rows.Add(MeasureRow(clip, clipFile, DemoFixtureFile(fixture)));
+            }
+        }
+
+        return rows;
+    }
+
+    private static IReadOnlyList<Row> MeasureParkourRepaired()
+    {
+        var clip = LoadClip(RepairedParkourFile);
+        var rows = new List<Row>();
+        foreach (var fixture in DemoFixtures)
+        {
+            rows.Add(MeasureRow(clip, RepairedParkourFile, DemoFixtureFile(fixture)));
+        }
+
+        return rows;
+    }
+
+    private static Row MeasureRow(SourceClip clip, string clipFile, string fixtureFile)
+    {
+        var soma = SomaAdapter.Skeleton;
+        var somaClip = clip.ToSomaClip();
+        var sourcePoses = SampleSource(clip);
+        var target = TestRigs.SkeletonFor(fixtureFile);
+        var off = TransferClip.Transfer(somaClip, target);
+        var on = TransferClip.Transfer(somaClip, target, new ContactIkOptions());
+        Assert.False(off.ContactIkApplied);
+        Assert.True(on.ContactIkApplied);
+
+        var reportOff = SourceRelativeMetrics.Evaluate(soma, target, sourcePoses, off.Poses, somaClip.ContactLabelsPerFrame, clip.Fps);
+        var reportOn = SourceRelativeMetrics.Evaluate(soma, target, sourcePoses, on.Poses, somaClip.ContactLabelsPerFrame, clip.Fps);
+
+        double maxSegmentChange = 0.0;
+        var worstSegment = "-";
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            var errors = SourceRelativeMetrics.SegmentDirectionErrors(target, off.Poses[frame], target, on.Poses[frame]);
+            foreach (var segment in LegSegments)
+            {
+                if (errors.TryGetValue(segment, out var value) && value > maxSegmentChange)
+                {
+                    maxSegmentChange = value;
+                    worstSegment = segment.ToString();
+                }
+            }
+        }
+
+        double jumpOff = 0.0, jumpOn = 0.0, addedJump = 0.0;
+        var addedAt = "-";
+        for (var frame = 1; frame < clip.FrameCount; frame++)
+        {
+            for (var joint = 0; joint < target.Count; joint++)
+            {
+                var offAngle = QuaternionMath.AngleBetweenDegrees(off.Poses[frame - 1].LocalRotations[joint], off.Poses[frame].LocalRotations[joint]);
+                var onAngle = QuaternionMath.AngleBetweenDegrees(on.Poses[frame - 1].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]);
+                if (offAngle > jumpOff)
+                {
+                    jumpOff = offAngle;
+                }
+
+                if (onAngle > jumpOn)
+                {
+                    jumpOn = onAngle;
+                }
+
+                if (onAngle - offAngle > addedJump)
+                {
+                    addedJump = onAngle - offAngle;
+                    addedAt = $"frame {frame} {target.SemanticOf(joint)}";
+                }
+            }
+        }
+
+        double maxJointAngle = 0.0, maxPosition = 0.0;
+        var maxJointAngleAt = "-";
+        var maxPositionAt = "-";
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            var offPositions = target.JointPositions(off.Poses[frame]);
+            var onPositions = target.JointPositions(on.Poses[frame]);
+            for (var joint = 0; joint < target.Count; joint++)
+            {
+                var angle = QuaternionMath.AngleBetweenDegrees(off.Poses[frame].LocalRotations[joint], on.Poses[frame].LocalRotations[joint]);
+                if (angle > maxJointAngle)
+                {
+                    maxJointAngle = angle;
+                    maxJointAngleAt = $"frame {frame} {target.SemanticOf(joint)}";
+                }
+
+                var distance = (double)Vector3.Distance(offPositions[joint], onPositions[joint]);
+                if (distance > maxPosition)
+                {
+                    maxPosition = distance;
+                    maxPositionAt = $"frame {frame} {target.SemanticOf(joint)}";
+                }
+            }
+        }
+
+        return new Row(
+            clip.Name ?? clipFile,
+            Path.GetFileNameWithoutExtension(fixtureFile),
+            clip.FrameCount,
+            reportOff.PlantedFootHeightErrorMetres,
+            reportOn.PlantedFootHeightErrorMetres,
+            reportOff.PlantedFootDriftMetres,
+            reportOn.PlantedFootDriftMetres,
+            reportOff.SourcePlantedFootDriftMetres,
+            reportOff.PlantedJointFrameCount,
+            reportOff.PlantedIntervalCount,
+            maxSegmentChange,
+            worstSegment,
+            jumpOff,
+            jumpOn,
+            addedJump,
+            addedAt,
+            reportOff.MaxSegmentDirectionErrorDegrees,
+            reportOn.MaxSegmentDirectionErrorDegrees,
+            reportOff.LowestSoleGapMinMetres,
+            reportOn.LowestSoleGapMinMetres,
+            reportOff.LowestSoleGapMaxMetres,
+            reportOn.LowestSoleGapMaxMetres,
+            maxJointAngle,
+            maxJointAngleAt,
+            maxPosition,
+            maxPositionAt,
+            LowestSoleFoot(target, off.Poses, reportOff.LowestSoleFrame),
+            LowestSoleFoot(target, on.Poses, reportOn.LowestSoleFrame));
+    }
+
+    /// <summary>The contact joint with the lowest gap on <paramref name="frame"/>.</summary>
+    private static string LowestSoleFoot(Skeleton target, IReadOnlyList<Pose> poses, int frame)
+    {
+        if (frame < 0 || frame >= poses.Count)
+        {
+            return "-";
+        }
+
+        var positions = target.JointPositions(poses[frame]);
+        double lowest = double.PositiveInfinity;
+        var foot = "-";
+        foreach (var contact in ContactJoints)
+        {
+            var index = target.IndexOf(contact);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            var gap = positions[index].Y - target.RestPosition(index).Y;
+            if (gap < lowest)
+            {
+                lowest = gap;
+                foot = contact.ToString();
+            }
+        }
+
+        return foot;
+    }
+
+    private static string DemoFixtureFile(string fixture) => fixture + ".vrm";
+
     private static SourceClip LoadClip(string file)
         => SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "demo-clips", file));
+
+    private static SourceClip LoadScenarioClip(string file)
+        => SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "scenario-clips", file));
 
     private static List<Pose> SampleSource(SourceClip clip)
     {
@@ -529,6 +739,26 @@ public class FootContactTests
         }
 
         return poses;
+    }
+
+    private static bool SameRotations(
+        IReadOnlyDictionary<HumanoidJoint, Quaternion> a,
+        IReadOnlyDictionary<HumanoidJoint, Quaternion> b)
+    {
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+
+        foreach (var (joint, rotation) in a)
+        {
+            if (!b.TryGetValue(joint, out var other) || other != rotation)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool Contains(IReadOnlyCollection<HumanoidJoint> set, HumanoidJoint joint)
@@ -562,7 +792,11 @@ public class FootContactTests
         builder.AppendLine();
         builder.AppendLine("Measured by `tests/VrmSomaRetarget.Tests/FootContactTests.cs` from the four committed clips in");
         builder.AppendLine("`tools/visual-clip-generator/` (`source-clip-demo.json`, `demo-clips/pose_puppet.json`,");
-        builder.AppendLine("`demo-clips/moving_chair.json`, `demo-clips/parkour.json`) on all seven VRM fixtures.");
+        builder.AppendLine("`demo-clips/moving_chair.json`, `demo-clips/parkour.json`) on all seven VRM fixtures, and from");
+        builder.AppendLine("the two scenario clips (`scenario-clips/sit_on_floor.json`, `scenario-clips/stand_up.json`) and");
+        builder.AppendLine("the repaired parkour clip (`demo-clips/parkour-repaired.json`) on the three demo characters. The");
+        builder.AppendLine("in-place fixture (`source-clip-demo-inplace.json`) is measured on the three demo characters by");
+        builder.AppendLine("`tests/VrmSomaRetarget.Tests/InPlaceFootContactTests.cs`.");
         builder.AppendLine("Each clip frame is sampled on the SOMA 30-joint skeleton and transferred to the fixture with");
         builder.AppendLine("`TransferClip.Transfer`; the solve is the opt-in second pass of");
         builder.AppendLine("`TransferClip.Transfer(clip, target, new ContactIkOptions())`");
@@ -739,6 +973,79 @@ public class FootContactTests
         builder.AppendLine("The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is");
         builder.AppendLine("opt-in and the recommendation is left for the owner's decision.");
         builder.AppendLine();
+        builder.AppendLine("## Scenario clips and the repaired parkour clip [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("### Scenario clips [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("`tools/visual-clip-generator/scenario-clips/sit_on_floor.json` and `stand_up.json` are 61 frames");
+        builder.AppendLine("at 30 fps each and carry no `phases` entries (no `phases[].planted` labels), so the solve falls");
+        builder.AppendLine("back to the source's E31 classification with the hysteresis margins. Measured with");
+        builder.AppendLine("`tests/VrmSomaRetarget.Tests/FootContactTests.cs` on the three demo characters, IK off vs IK on:");
+        builder.AppendLine();
+        AppendRowTable(builder, ScenarioRows);
+        builder.AppendLine();
+        AppendRowDetailTable(builder, ScenarioRows);
+        builder.AppendLine();
+        builder.AppendLine("**Reading** — planted-set source: the source E31 classification (both clips carry no phase");
+        builder.AppendLine("labels). Per row:");
+        builder.AppendLine();
+        foreach (var row in ScenarioRows)
+        {
+            builder.AppendLine($"- **{row.Clip} / {row.Fixture}** — {RowBarVerdicts(row)}; {(row.PassesFourBars ? "all four bars pass" : "at least one bar fails")}.");
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("### Repaired parkour clip [NUM]");
+        builder.AppendLine();
+        builder.AppendLine("`tools/visual-clip-generator/demo-clips/parkour-repaired.json` is the repaired variant of");
+        builder.AppendLine("`parkour.json` (frames 268–327 re-authored). It is 411 frames at 30 fps, the same length");
+        builder.AppendLine("frame for frame as `parkour.json`, with the same 12 captures, an empty `phases` list like");
+        builder.AppendLine("`parkour.json` and the same props; only the vault keyframes differ, so the planted set is the");
+        builder.AppendLine("source E31 classification on both clips, recomputed on the repaired poses.");
+        builder.AppendLine();
+        AppendRowTable(builder, RepairedRows);
+        builder.AppendLine();
+        AppendRowDetailTable(builder, RepairedRows);
+        builder.AppendLine();
+        builder.AppendLine("**Comparable to the `parkour.json` rows: yes, frame for frame** (411 frames, 30 fps, frames 0–410,");
+        builder.AppendLine("same captures and empty phase list, same planted-set source). The E31 planted sets differ where");
+        builder.AppendLine("the re-authored vault poses differ:");
+        builder.AppendLine();
+        foreach (var row in RepairedRows)
+        {
+            var parkour = rows.First(r => r.Clip == "parkour" && r.Fixture == row.Fixture);
+            builder.AppendLine($"- {row.Fixture}: {row.PlantedFrames} planted joint-frames in {row.Intervals} intervals against {parkour.PlantedFrames} in {parkour.Intervals} for `parkour.json`.");
+        }
+
+        var parkourRows = rows.Where(row => row.Clip == "parkour" && DemoFixtures.Contains(row.Fixture)).ToList();
+        var sameGated = RepairedRows.All(row =>
+        {
+            var parkour = parkourRows.First(item => item.Fixture == row.Fixture);
+            return Mm(row.DriftOn) == Mm(parkour.DriftOn)
+                && Mm(row.HeightOn) == Mm(parkour.HeightOn)
+                && F(row.SegmentChange) == F(parkour.SegmentChange)
+                && F(row.AddedJump) == F(parkour.AddedJump);
+        });
+        builder.AppendLine();
+        builder.AppendLine(sameGated
+            ? "On all three characters the four gated bar values are unchanged from the `parkour.json` rows (the"
+            : "The four gated bar values differ from the `parkour.json` rows on at least one character (see the");
+        builder.AppendLine(sameGated
+            ? "maxima still lie outside the re-authored frames 268–327)."
+            : "per-row lines above).");
+        builder.AppendLine($"The clip's own max frame-to-frame jump is {F(RepairedRows.Max(row => row.JumpOff))} deg against {F(parkourRows.Max(row => row.JumpOff))} deg on `parkour.json`, and the lowest sole max is");
+        builder.AppendLine($"{string.Join(", ", RepairedRows.Select(row => Mm1(row.LowestSoleMaxOff)))} mm against {string.Join(", ", parkourRows.Select(row => Mm1(row.LowestSoleMaxOff)))} mm (humanis-default, Seed-san, Sakurada_Fumiriya).");
+
+        builder.AppendLine();
+        builder.AppendLine("Per row, repaired against `parkour.json` (same four bars):");
+        builder.AppendLine();
+        foreach (var row in RepairedRows)
+        {
+            var parkour = rows.First(r => r.Clip == "parkour" && r.Fixture == row.Fixture);
+            builder.AppendLine($"- **{row.Fixture}** — repaired: {RowBarVerdicts(row)}; parkour: {RowBarVerdicts(parkour)}.");
+        }
+
+        builder.AppendLine();
         builder.AppendLine("## In-place (ground-frame) clips [NUM]");
         builder.AppendLine();
         builder.AppendLine("An in-place clip keeps the root fixed horizontally and the ground moves backwards under the");
@@ -801,6 +1108,30 @@ public class FootContactTests
         builder.AppendLine("(quadratic, cubic, smoothstep, cosine) gave 5.80–8.48 deg — all still over the 5 deg bar, so");
         builder.AppendLine("the blend height target is what changed, not the blend length or ramp.");
         builder.AppendLine();
+        builder.AppendLine("The same fixture with the derived ground velocity on the three demo characters (46 frames, 30 fps;");
+        builder.AppendLine("the fixture's single `walk` phase carries an empty `planted` list, so the planted set is the");
+        builder.AppendLine("ground-frame E31 classification):");
+        builder.AppendLine();
+        builder.AppendLine("| character | frames | ground velocity (m/s) | planted joint-frames | foot intervals | drift off (mm) | drift on (mm) | height off (mm) | height on (mm) | leg segment change (deg) | worst segment | added jump (deg) | four bars |");
+        builder.AppendLine("| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |");
+        foreach (var row in InPlaceFootContactTests.CharacterRows())
+        {
+            builder.AppendLine(
+                $"| {row.Character} | {InPlaceFootContactTests.FixtureFrameCount} | ({F(row.GroundVelocity.X, 3)}, {F(row.GroundVelocity.Z, 3)}) | {row.PlantedJointFrames} | {row.FootIntervals} | "
+                + $"{Mm(row.DriftOff)} | {Mm(row.DriftOn)} | {Mm(row.HeightOff)} | {Mm(row.HeightOn)} | {F(row.SegmentChange)} | {row.WorstSegment} | {F(row.AddedJump)} | {(row.PassesFourBars ? "pass" : "**fail**")} |");
+        }
+
+        builder.AppendLine();
+        foreach (var row in InPlaceFootContactTests.CharacterRows())
+        {
+            builder.AppendLine(
+                $"- **{row.Character}** — drift {Mm(row.DriftOn)} mm ({(row.DriftOn <= DriftBarMetres ? "pass" : "FAIL")}), "
+                + $"height {Mm(row.HeightOn)} mm ({(row.HeightOn <= HeightBarMetres ? "pass" : "FAIL")}), "
+                + $"leg segment change {F(row.SegmentChange)} deg ({(row.SegmentChange <= SegmentChangeBarDegrees ? "pass" : "FAIL")}, {row.WorstSegment}), "
+                + $"added jump {F(row.AddedJump)} deg ({(row.AddedJump <= JumpBarDegrees ? "pass" : "FAIL")}); {(row.PassesFourBars ? "four bars pass" : "at least one bar fails")}.");
+        }
+
+        builder.AppendLine();
         builder.AppendLine("The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes");
         builder.AppendLine("the original code path.");
         builder.AppendLine();
@@ -840,6 +1171,37 @@ public class FootContactTests
         builder.AppendLine();
         return builder.ToString();
     }
+
+    private static void AppendRowTable(StringBuilder builder, IReadOnlyList<Row> rows)
+    {
+        builder.AppendLine("| clip | character | frames | height err off (mm) | height err on (mm) | drift off (mm) | drift on (mm) | source drift (mm) | leg segment change (deg) | worst segment | added jump (deg) |");
+        builder.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |");
+        foreach (var row in rows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {row.Frames} | {Mm(row.HeightOff)} | {Mm(row.HeightOn)} | "
+                + $"{Mm(row.DriftOff)} | {Mm(row.DriftOn)} | {Mm(row.SourceDrift)} | {F(row.SegmentChange)} | {row.WorstSegment} | {F(row.AddedJump)} |");
+        }
+    }
+
+    private static void AppendRowDetailTable(StringBuilder builder, IReadOnlyList<Row> rows)
+    {
+        builder.AppendLine("| clip | character | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) | lowest sole foot off | lowest sole foot on |");
+        builder.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |");
+        foreach (var row in rows)
+        {
+            builder.AppendLine(
+                $"| {row.Clip} | {row.Fixture} | {row.PlantedFrames} | {row.Intervals} | {F(row.JumpOff)} | {F(row.JumpOn)} | "
+                + $"{F(row.SourceSegmentOff)} | {F(row.SourceSegmentOn)} | {Mm1(row.LowestSoleMinOff)} | {Mm1(row.LowestSoleMinOn)} | "
+                + $"{Mm1(row.LowestSoleMaxOff)} | {Mm1(row.LowestSoleMaxOn)} | {row.LowestSoleFootOff} | {row.LowestSoleFootOn} |");
+        }
+    }
+
+    private static string RowBarVerdicts(Row row)
+        => $"drift {Mm(row.DriftOn)} mm {(row.DriftOn <= DriftBarMetres ? "pass" : "FAIL")}, "
+        + $"height {Mm(row.HeightOn)} mm {(row.HeightOn <= HeightBarMetres ? "pass" : "FAIL")}, "
+        + $"leg segment change {F(row.SegmentChange)} deg {(row.SegmentChange <= SegmentChangeBarDegrees ? "pass" : "FAIL")} ({row.WorstSegment}), "
+        + $"added jump {F(row.AddedJump)} deg {(row.AddedJump <= JumpBarDegrees ? "pass" : "FAIL")}";
 
     private static string F(double value, int digits = 3)
         => value.ToString("F" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);

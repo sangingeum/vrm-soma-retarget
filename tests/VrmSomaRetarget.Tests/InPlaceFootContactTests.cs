@@ -19,6 +19,13 @@ public class InPlaceFootContactTests
 
     private const string FixtureFile = "source-clip-demo-inplace.json";
     private const string FixtureCharacter = "humanis-default.vrm";
+
+    private static readonly string[] DemoFixtures =
+    {
+        "humanis-default.vrm",
+        "Seed-san.vrm",
+        "Sakurada_Fumiriya.vrm",
+    };
     private const double DriftBarMetres = 0.005;
     private const double HeightBarMetres = 0.005;
     private const double SegmentChangeBarDegrees = 10.0;
@@ -34,6 +41,7 @@ public class InPlaceFootContactTests
     };
 
     private static readonly Lazy<Row> DerivedRow = new(() => Measure(new ContactIkOptions { InPlace = true }));
+    private static readonly Lazy<IReadOnlyList<Row>> CharacterDerivedRows = new(MeasureCharacters);
     private static readonly Lazy<Row> ExplicitRow = new(() => Measure(new ContactIkOptions
     {
         InPlace = true,
@@ -52,7 +60,8 @@ public class InPlaceFootContactTests
         double SegmentChange,
         string WorstSegment,
         double AddedJump,
-        string AddedJumpAt)
+        string AddedJumpAt,
+        string Character)
     {
         public bool PassesFourBars =>
             DriftOn <= DriftBarMetres
@@ -155,6 +164,46 @@ public class InPlaceFootContactTests
         Assert.True(row.HeightOn <= HeightBarMetres, $"planted-foot height error {Mm(row.HeightOn)} mm (bar 5 mm)");
         Assert.True(row.SegmentChange <= SegmentChangeBarDegrees, $"leg segment direction change {row.SegmentChange:F3} deg ({row.WorstSegment}, bar 10 deg)");
         Assert.True(row.AddedJump <= JumpBarDegrees, $"added frame-to-frame jump {row.AddedJump:F3} deg at {row.AddedJumpAt} (bar 5 deg)");
+    }
+
+    [Fact]
+    public void Fixture_CarriesNoPlantedLabels_AndUsesTheGroundFrameSourceClassification()
+    {
+        var source = SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "demo-clips", FixtureFile));
+        Assert.Single(source.Phases);
+        Assert.All(source.Phases, phase => Assert.Empty(phase.Planted));
+        var clip = source.ToSomaClip();
+        Assert.Null(clip.ContactLabelsPerFrame);
+
+        var soma = SomaAdapter.Skeleton;
+        var sourcePoses = SampleSource(clip);
+        var plantedDefault = FootContactSolver.ResolvePlantedContacts(clip, soma, sourcePoses);
+        var plantedInPlace = FootContactSolver.ResolvePlantedContacts(clip, soma, sourcePoses, new ContactIkOptions { InPlace = true });
+        Assert.Equal(0, plantedDefault.Sum(frame => frame.Count));
+        Assert.Equal(29, plantedInPlace.Sum(frame => frame.Count));
+    }
+
+    [Fact]
+    public void InPlaceSolve_DerivedGroundVelocity_CoversThreeDemoCharacters()
+    {
+        var rows = CharacterRows();
+        Assert.Equal(DemoFixtures.Length, rows.Count);
+        foreach (var fixture in DemoFixtures)
+        {
+            var character = Path.GetFileNameWithoutExtension(fixture);
+            var row = Assert.Single(rows, item => item.Character == character);
+            Assert.Equal(0f, row.GroundVelocity.Y);
+            Assert.InRange(row.GroundVelocity.X, -0.05f, 0.05f);
+            Assert.InRange(row.GroundVelocity.Z, -(ExpectedGroundSpeed + 0.05f), -(ExpectedGroundSpeed - 0.05f));
+            Assert.Equal(29, row.PlantedJointFrames);
+            Assert.Equal(2, row.FootIntervals);
+            Assert.True(row.DriftOff > DriftBarMetres, $"{character}: the IK-off drift {Mm(row.DriftOff)} mm already meets the 5 mm bar");
+            Assert.True(row.DriftOn <= DriftBarMetres, $"{character}: planted-foot drift {Mm(row.DriftOn)} mm (bar 5 mm)");
+            Assert.True(row.HeightOn <= HeightBarMetres, $"{character}: planted-foot height error {Mm(row.HeightOn)} mm (bar 5 mm)");
+            Assert.True(row.SegmentChange <= SegmentChangeBarDegrees, $"{character}: leg segment direction change {row.SegmentChange:F3} deg ({row.WorstSegment}, bar 10 deg)");
+            Assert.True(row.AddedJump <= JumpBarDegrees, $"{character}: added frame-to-frame jump {row.AddedJump:F3} deg at {row.AddedJumpAt} (bar 5 deg)");
+            Assert.True(row.PassesFourBars, $"{character}: the in-place row fails a bar");
+        }
     }
 
     [Fact]
@@ -269,6 +318,9 @@ public class InPlaceFootContactTests
         ("explicit (0, 0, −0.80)", ExplicitRow.Value),
     };
 
+    /// <summary>The derived-ground-velocity row on each of the three demo characters.</summary>
+    internal static IReadOnlyList<Row> CharacterRows() => CharacterDerivedRows.Value;
+
     private static SomaClip LoadFixture()
         => SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "demo-clips", FixtureFile)).ToSomaClip();
 
@@ -283,11 +335,14 @@ public class InPlaceFootContactTests
         return poses;
     }
 
-    private static Row Measure(ContactIkOptions options)
+    private static IReadOnlyList<Row> MeasureCharacters()
+        => DemoFixtures.Select(fixture => Measure(new ContactIkOptions { InPlace = true }, fixture)).ToList();
+
+    private static Row Measure(ContactIkOptions options, string fixtureFile = FixtureCharacter)
     {
         var clip = LoadFixture();
         var soma = SomaAdapter.Skeleton;
-        var target = TestRigs.SkeletonFor(FixtureCharacter);
+        var target = TestRigs.SkeletonFor(fixtureFile);
         var sourcePoses = SampleSource(clip);
         var planted = FootContactSolver.ResolvePlantedContacts(clip, soma, sourcePoses, options);
         var groundVelocity = FootContactSolver.ResolveGroundVelocity(clip, soma, sourcePoses, options);
@@ -363,7 +418,8 @@ public class InPlaceFootContactTests
             segmentChange,
             worstSegment,
             addedJump,
-            addedAt);
+            addedAt,
+            Path.GetFileNameWithoutExtension(fixtureFile));
     }
 
     private static string Mm(double metres) => (metres * 1000.0).ToString("F2", CultureInfo.InvariantCulture);
