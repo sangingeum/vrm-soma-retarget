@@ -2872,3 +2872,76 @@ floor because nothing supports it over the gap beside the thighs, while clamping
 skirt fights the body colliders; a collision-aware skin target, a seated-lap collider surface, or a
 blend toward the skinned skirt at the seated hold is the next thing to measure.
 
+## pose_puppet seated skirt: collision-material friction and a soft leash (T-001332)
+
+T-001330 and T-001331 left two mechanisms untouched: the local Obi rig assigns no
+`ObiCollisionMaterial` to the cloth or to any collider, so every contact combines to Obi's
+all-zero collision-material struct and is a frictionless normal projection, and the skin
+constraint's radius (0.50 m) is larger than the measured displacement (0.17–0.34 m) while its
+compliance (0.05) is 6480 after the solver divides it by the substep squared. This round adds
+the sweep switches for the collision material (cloth, body capsules only, static and dynamic
+friction apart, stickiness) and re-measures the seated drape with one variable at a time.
+**No lever fixes the seated drape without failing a guard: the committed clip, media, sequence
+report and production cloth configuration are unchanged.**
+
+The research note is
+[docs/research/garment-behavior.md](../research/garment-behavior.md); the tool side is the
+"Cloth and body friction sweep (T-001332)" section of the
+[unity-visual-check README](../../tools/unity-visual-check/README.md).
+
+**Sweep switches (local rig, defaults off).** `-vcClothFriction <f>` puts an
+`ObiCollisionMaterial` (static = dynamic = f) on the cloth actor; `-vcClothStaticFriction` /
+`-vcClothDynamicFriction` set the pair apart; `-vcClothStickiness` / `-vcClothStickDistance`
+the adhesion and its reach; `-vcBodyFriction <f>` puts the material on the body capsules only
+(the cloth and the floor stay frictionless). The report carries the effective values
+(`clothFriction`, `clothStaticFriction`, `clothDynamicFriction`, `clothStickiness`,
+`clothStickDistance`, `bodyFriction`; NaN when unset). The skin-radius/compliance switches of
+T-001331 are used for the leash row.
+
+**Lever sweep.** Each row is one `-vcEvery 1000` run on humanis-default (`-vcSkirtCloth obi
+-vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, the T-001329 clip data,
+`-vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`); the baseline row (new switches
+unset) reproduces the T-001331 numbers exactly. Seated means are frames 60–140 and 270–340; the
+drape numbers are the lying frames 152–259.
+
+| config | seated lap / floor 60–140 | seated lap / floor 270–340 | drape lap / floor | skin inside / worst | stretch / >2× | hem lift @104 | mesh > 1 cm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline (no collision material) | 4.62 / 89.10 % | 2.29 / 90.28 % | 9.73 / 84.56 % | 24 103 / 0.0510 m | 13.58× / 95 | −0.174 m | 0 |
+| `-vcClothFriction 0.30` | 2.79 / 88.09 % | 4.12 / 90.52 % | 5.67 / 84.78 % | 24 260 / 0.0742 m | 21.57× / 193 | −0.175 m | 49 |
+| `-vcClothFriction 0.80` | 2.80 / 89.42 % | 2.68 / 90.39 % | 3.91 / 85.34 % | 21 312 / 0.0596 m | 16.90× / 259 | −0.174 m | 57 |
+| `-vcClothFriction 1.50` | 30.69 / 0.86 % | 41.70 / 26.40 % | 39.71 / 23.17 % | 468 379 / 0.0756 m | 18.20× / 214 | −0.003 m | 314 |
+| `-vcClothStaticFriction 1.50 -vcClothDynamicFriction 0.60` | 45.11 / 24.98 % | 51.56 / 34.23 % | 46.38 / 39.33 % | 131 755 / 0.0664 m | 37.16× / 177 | −0.050 m | 12 945 |
+| `-vcSkinRadius 0.15 -vcSkinCompliance 0.0005` | 28.68 / 30.93 % | 32.84 / 47.50 % | 31.19 / 53.41 % | 105 107 / 0.0695 m | 24.67× / 147 | +0.001 m | 1 618 |
+
+`stretch` is `clothMeshMaxEdgeStretchRatio` (20× bar), `mesh > 1 cm`
+`meshSurfaceOverlapFreeDeeperThan1cm`, `skin inside` `bodyMeshSkinSurfaceInsideSamples`; the
+whole-body inside count is 235 883 baseline and 207 813 / 267 729 / 922 737 / 672 794 / 368 207
+in row order; mean solve 46.5–48.2 ms (50 ms bar). The drape bars are lap ≥ 35 % and floor ≥ 57 %:
+the baseline meets the floor and not the lap, and no new row meets both.
+
+Reading:
+
+- **Friction is the switch, with a threshold between 0.8 and 1.5.** 0.3 and 0.8 leave the drape
+  where it was (seated lap 2.8 %, hem −0.174 m) and cost stretch and mesh samples; 1.5 lifts the
+  hem to its skinned height (−0.003 m) and holds the seated lap at 30.7 / 41.7 %. At 0.8 the
+  slide is slower (lap by frame 104→112: 35 → 17 → 7 → 4 → 3 → 2 → 1 %, baseline 33 → 8 → 3 →
+  2 %) but not stopped.
+- **At 1.5 the hold is bought against the body:** skin-layer inside 19×, stretch 18.2×, mesh
+  samples deeper than 1 cm 0 → 314, the lying floor share 23.2 % (the skirt stays on the legs
+  when the character lies down). Static 1.5 / dynamic 0.6 holds further (45.1 / 51.6 %) at
+  37.16× stretch and 12 945 mesh samples.
+- **The soft leash** (radius 0.15 m, compliance 0.0005 = 64.8 after the 1/dt² scaling) is the
+  graded form of the T-001331 clamp: hem at the skinned height (+0.001 m), seated lap
+  28.7 / 32.8 %, but skin inside 4.4×, stretch 24.67×, mesh samples 1 618 and the lying floor
+  share 53.4 % (below the 57 % bar). Radius 0.50 m is inert for every particle (0.17–0.34 m
+  displacement) and the 0.005–0.02 compliance values of T-001331 were inert too.
+- **A measurement caveat:** at frame 104 the thigh capsule bottom is −0.012 m (the clip's
+  sit_floor sink) so the lap-contact test counts a ±5.25 cm floor strip beside the thigh; the lap
+  fraction is an upper bound and the hem lift is the clean statement (see the research note).
+
+**Decision.** No production default is changed, the committed clip, media and sequence report
+are unchanged; the new sweep switches and report fields stay in the local rig. The seated
+skirt's mechanism and the ranked hypotheses are in the research note; the next measurements are
+the body-only friction, the stickiness switches, the friction values 0.8–1.5 and the combined
+leash + friction + pelvis collider configuration.
+
