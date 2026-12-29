@@ -6,10 +6,11 @@ cells) whose matrix is the section "Targeted capsule refinements from the skin-p
 diagnostics (T-001290)" in [`docs/validation/unity-visual.md`](../validation/unity-visual.md),
 with the reports under `artifacts/unity-visual-t1290/sweep/` (local, not committed).
 
-It is a proposal only: no production configuration, threshold, guard or report is changed, and
-the T-001290 decision stands (no candidate passes the existing guard; the eleven production
-capsules and their values are unchanged). The owner ratifies the model before it is applied to
-any round.
+**Status: ratified by the owner on 2026-12-29.** The model applies to acceptance rounds from
+that date. The ratification changes no production configuration, threshold, guard or report:
+the T-001290 decision stands (no candidate passes the model either; the eleven production
+capsules and their values are unchanged). The two prerequisites of section 4.1.6 and the two
+parkour baseline defects of section 4.1.7 are recorded as open items.
 
 The model answers a point raised in a review of the validation approach (2026-12-28): the guard
 is binary - a candidate fails if any metric rises by even one sample on any clip - and while a
