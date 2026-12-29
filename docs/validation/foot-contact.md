@@ -132,7 +132,8 @@ Worst rows with the solve on:
 documented in `tools/visual-clip-generator/README.md`; with it absent, the tool's `.vrma` and
 `.expected.json` output is byte-identical to the transfer without options
 (`VisualClipGeneratorContactIkTests`). The committed demo media and
-`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are generated without it.
+`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the IK-off renders; the per-clip
+default recorded below leaves them as they are until the media refresh.
 
 The table is the same measurement restricted to the three demo characters (`humanis-default`,
 `Seed-san`, `Sakurada_Fumiriya`), plus the pose difference between the IK-off and IK-on clips.
@@ -187,25 +188,57 @@ The table is the same measurement restricted to the three demo characters (`huma
 correction and the leg IK). The solve changes only the two leg chains and the root height: every
 other joint keeps its IK-off local rotation, so its position moves only with the root and the leg.
 
-| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | all four bars | recommendation |
+| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | all four bars | per-clip default |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-| soma_walk_demo | 3/3 | 3/3 | 3/3 | 3/3 | yes | use `--contact-ik` |
-| pose_puppet | 1/3 | 3/3 | 0/3 | 0/3 | no | keep IK off |
-| moving_chair | 3/3 | 3/3 | 1/3 | 1/3 | no | keep IK off |
-| parkour | 1/3 | 0/3 | 0/3 | 0/3 | no | keep IK off |
+| soma_walk_demo | 3/3 | 3/3 | 3/3 | 3/3 | yes | `--contact-ik` |
+| pose_puppet | 1/3 | 3/3 | 0/3 | 0/3 | no | IK off |
+| moving_chair | 3/3 | 3/3 | 1/3 | 1/3 | no | IK off |
+| parkour | 1/3 | 0/3 | 0/3 | 0/3 | no | IK off |
 
 The four bars are the gated bars of `FootContactTests`; the source-relative segment error and the
-lowest sole gap are reported above, not gated. The recommendation is `use --contact-ik` only when
-all four bars pass on all three demo characters. The visible change is the leg and foot being held
-at the planted anchor plus the vertical root correction:
+lowest sole gap are reported above, not gated. The rule is `--contact-ik` only when all four bars
+pass on all three demo characters. The visible change is the leg and foot being held at the
+planted anchor plus the vertical root correction:
 
 - **soma_walk_demo** — all four bars pass on all three characters; max joint angle change 5.52 deg at frame 61 LeftLowerLeg (Seed-san), max joint position change 23.25 mm at frame 16 LeftLowerLeg (Seed-san).
 - **pose_puppet** — at least one bar fails on the three characters; max joint angle change 30.06 deg at frame 102 LeftLowerLeg (humanis-default), max joint position change 144.93 mm at frame 98 LeftLowerLeg (humanis-default).
 - **moving_chair** — at least one bar fails on the three characters; max joint angle change 15.13 deg at frame 45 LeftFoot (Sakurada_Fumiriya), max joint position change 179.62 mm at frame 45 LeftFoot (Sakurada_Fumiriya).
 - **parkour** — at least one bar fails on the three characters; max joint angle change 26.22 deg at frame 68 LeftLowerLeg (Seed-san), max joint position change 121.02 mm at frame 38 LeftFoot (Sakurada_Fumiriya).
 
-The committed demo media, the tool default and `VisualCheckDataDemo/` are not changed: the switch is
-opt-in and the recommendation is left for the owner's decision.
+**Recorded per-clip default (2026-12-29).** The evidence-backed recommendation above is adopted
+as the per-clip default and is reversible:
+
+- **`--contact-ik`** — `soma_walk_demo` and the `sit_on_floor` scenario clip: all four bars pass on
+  3/3 demo characters (walk: drift 0.00 mm, height 0.50–0.53 mm, leg segment change
+  2.164–3.894 deg, added jump 2.836–4.522 deg; `sit_on_floor` is in the scenario table below).
+- **`--contact-ik-inplace`** — the in-place fixture `source-clip-demo-inplace.json`: all four bars
+  pass on 3/3 demo characters (drift 0.00–0.10 mm, height 0.75–0.78 mm, leg segment change
+  2.225–4.228 deg, added jump 1.210–2.292 deg).
+- **IK off** — `pose_puppet`, `moving_chair`, `parkour`, `parkour-repaired` and `stand_up`, each
+  failing at least one bar with the solve on; the measured basis:
+  - `pose_puppet` — leg segment change 0/3 (12.522–17.940 deg against the 10 deg bar) and added
+    jump 0/3 (6.426–41.690 deg against 5 deg); planted-foot drift 1/3 (5.65 and 5.96 mm against
+    5 mm); height 3/3.
+  - `moving_chair` — leg segment change 1/3 (9.640–13.066 deg) and added jump 1/3 (4.951–5.939
+    deg); drift and height 3/3.
+  - `parkour` — planted-foot drift 1/3 (8.36 and 10.15 mm fail, 4.82 mm passes), height error 0/3
+    (15.09–27.12 mm), leg segment change 0/3 (14.198–15.195 deg), added jump 0/3 (18.146–21.311
+    deg).
+  - `parkour-repaired` — the same four bar values as `parkour` on all three characters (drift
+    8.36/4.82/10.15 mm, height 21.75/15.09/27.12 mm, leg segment change 14.787/14.198/15.195 deg,
+    added jump 18.146/21.311/18.597 deg).
+  - `stand_up` — planted-foot drift 0/3 (5.61, 10.60 and 11.60 mm against the 5 mm bar); height,
+    leg segment change and added jump 3/3.
+
+The library default and the tool's no-switch path stay unchanged: `TransferClip.Transfer(clip,
+target)` takes no options (IK off), `ContactIkOptionsFrom` returns `null` when neither switch is
+present (it passes `new ContactIkOptions()` only with `--contact-ik` and
+`new ContactIkOptions { InPlace = true }` only with `--contact-ik-inplace`, which implies
+`--contact-ik`), `ContactIkOptions.InPlace` stays `false` by default, and the no-switch output is
+pinned byte-identical by `VisualClipGeneratorContactIkTests`. The committed demo media and
+`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the IK-off renders; refreshing
+them to the per-clip default (walk demo with `--contact-ik`, the three MotionBricks demo clips IK
+off) is a separate change.
 
 ## Scenario clips and the repaired parkour clip [NUM]
 
@@ -243,6 +276,15 @@ labels). Per row:
 - **stand_up / humanis-default** — drift 5.61 mm FAIL, height 0.77 mm pass, leg segment change 2.835 deg pass (RightLowerLeg->RightFoot), added jump 1.469 deg pass; at least one bar fails.
 - **stand_up / Seed-san** — drift 10.60 mm FAIL, height 1.82 mm pass, leg segment change 4.102 deg pass (LeftUpperLeg->LeftLowerLeg), added jump 1.733 deg pass; at least one bar fails.
 - **stand_up / Sakurada_Fumiriya** — drift 11.60 mm FAIL, height 1.93 mm pass, leg segment change 1.228 deg pass (RightLowerLeg->RightFoot), added jump 1.423 deg pass; at least one bar fails.
+
+| clip | drift <= 5 mm | height <= 5 mm | leg change <= 10 deg | added jump <= 5 deg | per-clip default |
+| --- | ---: | ---: | ---: | ---: | --- |
+| sit_on_floor | 3/3 | 3/3 | 3/3 | 3/3 | `--contact-ik` |
+| stand_up | 0/3 | 3/3 | 3/3 | 3/3 | IK off |
+
+**Per-clip default** — `sit_on_floor` passes all four bars on all three demo characters and takes
+`--contact-ik`; `stand_up` fails the planted-foot drift bar on all three characters (5.61, 10.60
+and 11.60 mm against the 5 mm bar) and keeps IK off.
 
 ### Repaired parkour clip [NUM]
 
@@ -282,6 +324,10 @@ Per row, repaired against `parkour.json` (same four bars):
 - **humanis-default** — repaired: drift 8.36 mm FAIL, height 21.75 mm FAIL, leg segment change 14.787 deg FAIL (RightUpperLeg->RightLowerLeg), added jump 18.146 deg FAIL; parkour: drift 8.36 mm FAIL, height 21.75 mm FAIL, leg segment change 14.787 deg FAIL (RightUpperLeg->RightLowerLeg), added jump 18.146 deg FAIL.
 - **Seed-san** — repaired: drift 4.82 mm pass, height 15.09 mm FAIL, leg segment change 14.198 deg FAIL (LeftLowerLeg->LeftFoot), added jump 21.311 deg FAIL; parkour: drift 4.82 mm pass, height 15.09 mm FAIL, leg segment change 14.198 deg FAIL (LeftLowerLeg->LeftFoot), added jump 21.311 deg FAIL.
 - **Sakurada_Fumiriya** — repaired: drift 10.15 mm FAIL, height 27.12 mm FAIL, leg segment change 15.195 deg FAIL (LeftLowerLeg->LeftFoot), added jump 18.597 deg FAIL; parkour: drift 10.15 mm FAIL, height 27.12 mm FAIL, leg segment change 15.195 deg FAIL (LeftLowerLeg->LeftFoot), added jump 18.597 deg FAIL.
+
+**Per-clip default** — IK off, the same failures as `parkour.json` on all three characters:
+planted-foot drift 1/3 (8.36 and 10.15 mm fail), height error 0/3 (15.09–27.12 mm), leg segment
+change 0/3 (14.198–15.195 deg), added jump 0/3 (18.146–21.311 deg).
 
 ## In-place (ground-frame) clips [NUM]
 
@@ -353,6 +399,11 @@ ground-frame E31 classification):
 - **humanis-default** — drift 0.00 mm (pass), height 0.77 mm (pass), leg segment change 2.225 deg (pass, RightLowerLeg->RightFoot), added jump 1.555 deg (pass); four bars pass.
 - **Seed-san** — drift 0.00 mm (pass), height 0.75 mm (pass), leg segment change 4.228 deg (pass, LeftUpperLeg->LeftLowerLeg), added jump 2.292 deg (pass); four bars pass.
 - **Sakurada_Fumiriya** — drift 0.10 mm (pass), height 0.78 mm (pass), leg segment change 2.337 deg (pass, RightLowerLeg->RightFoot), added jump 1.210 deg (pass); four bars pass.
+
+**Per-clip default: `--contact-ik-inplace`.** The in-place fixture passes all four bars on all
+three demo characters (drift 0.00–0.10 mm, height 0.75–0.78 mm, leg segment change 2.225–4.228 deg,
+added jump 1.210–2.292 deg); the option stays opt-in (`ContactIkOptions.InPlace` default `false`),
+and the root-motion clips keep `--contact-ik` or IK off as recorded above.
 
 The 28 root-motion rows above are unchanged: with `InPlace` off (the default) the solve takes
 the original code path.

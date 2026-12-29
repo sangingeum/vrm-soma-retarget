@@ -57,12 +57,14 @@ dotnet run --project tools/visual-clip-generator -c Release -- \
   --author-demo tools/visual-clip-generator/source-clip-demo.json
 ```
 
-and the retargeted demo data for the Unity sequence render is written to a separate directory:
+and the retargeted demo data for the Unity sequence render is written to a separate directory
+(with the recorded per-clip default `--contact-ik`, see "Foot-contact IK (opt-in)" below):
 
 ```sh
 dotnet run --project tools/visual-clip-generator -c Release -- \
   --clip tools/visual-clip-generator/source-clip-demo.json \
-  --out tools/unity-visual-check/Assets/VisualCheckDataDemo
+  --out tools/unity-visual-check/Assets/VisualCheckDataDemo \
+  --contact-ik
 ```
 
 Every joint angle is a periodic function of the gait phase `p` (0 = left heel strike, 1 = the next
@@ -76,12 +78,14 @@ world pitch. The root height of every keyframe is solved from the skeleton's own
 kinematics so that the lowest sole proxy (heel or toe tip of either foot) rests on the ground
 plane, and the root sways ±1.8 cm sideways toward the stance leg.
 
-**The default demo has no foot IK.** As with the check clip the stance foot is only held roughly: the
-flat-stance ankle slides about 0.04 m/s against the 0.80 m/s root speed on the SOMA skeleton, the
-heel and toe roll over their contact points, and the retargeted stride scales with each
-character's hip height (1.909 m / 2.243 m / 2.753 m of travel over the 3.0 s for Seed-san /
-humanis-default / Sakurada_Fumiriya). The clip is procedural authoring, not motion capture and not
-model-generated.
+**The walk demo's per-clip default is `--contact-ik`.** The clip is authored without foot IK — as
+with the check clip the stance foot is only held roughly: the flat-stance ankle slides about
+0.04 m/s against the 0.80 m/s root speed on the SOMA skeleton, the heel and toe roll over their
+contact points, and the retargeted stride scales with each character's hip height (1.909 m /
+2.243 m / 2.753 m of travel over the 3.0 s for Seed-san / humanis-default / Sakurada_Fumiriya) —
+and the recorded per-clip default applies the opt-in foot-contact solve when it is retargeted
+(`--contact-ik`, command above); without the switch the output is the IK-off transfer. The clip
+is procedural authoring, not motion capture and not model-generated.
 
 ## The MotionBricks demo clips
 
@@ -95,6 +99,10 @@ with:
 dotnet run --project tools/visual-clip-generator -c Release -- \
   --clip tools/visual-clip-generator/demo-clips/<clip>.json --out artifacts/unity-visual-demo/<clip>
 ```
+
+The per-clip foot-contact default for these three clips and `parkour-repaired.json` is IK off:
+with the solve on, each fails at least one of the four foot-contact bars on the three demo
+characters ([docs/validation/foot-contact.md](../../docs/validation/foot-contact.md)).
 
 Each clip has a sibling `<clip>.props.json` with the primitive prop boxes the Unity demo sequence
 renderer draws for it (`name`, `size`, `position`, `rotation` yaw in degrees, `visibleFrom`,
@@ -163,6 +171,10 @@ dotnet run --project tools/visual-clip-generator -c Release -- \
   --characters humanis-default --out artifacts/unity-visual-scenarios/<clip>
 ```
 
+The recorded per-clip foot-contact default is `--contact-ik` for `sit_on_floor` (all four bars
+pass on the three demo characters) and IK off for `stand_up` (planted-foot drift fails on all
+three); the other two scenario clips keep the library default (IK off).
+
 ## Foot-contact IK (opt-in)
 
 Pass `--contact-ik` to apply the library's opt-in foot-contact solve
@@ -180,9 +192,24 @@ foot anchors travel with the ground. Its blend frames follow the source foot's a
 instead of holding the planted height (the root-motion path still holds it). Use it with the
 in-place fixture below; on a root-motion clip use `--contact-ik`.
 
-The measured IK-off vs IK-on numbers for the four demo clips, the two scenario clips and the repaired
-parkour clip on the three demo characters, the in-place fixture on the three demo characters, the
-four bars and the per-clip recommendation for the four demo clips are in
+**Per-clip default (recorded 2026-12-29).** The library default and the no-switch tool path stay
+unchanged (IK off, byte-identical output); the recorded per-clip default is which switch to pass
+for each committed clip:
+
+| clip | per-clip default |
+| --- | --- |
+| `source-clip-demo.json` (`soma_walk_demo`) | `--contact-ik` |
+| `scenario-clips/sit_on_floor.json` | `--contact-ik` |
+| `source-clip-demo-inplace.json` | `--contact-ik-inplace` |
+| `demo-clips/pose_puppet.json`, `moving_chair.json`, `parkour.json`, `parkour-repaired.json` | IK off |
+| `scenario-clips/stand_up.json` | IK off |
+
+Any clip not listed keeps the library default (IK off). The committed demo media and
+`tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the IK-off renders; refreshing
+them to the per-clip default — the walk demo with `--contact-ik` and the three MotionBricks demo
+clips IK off — is a separate change. The measured IK-off vs IK-on numbers for the four demo
+clips, the two scenario clips and the repaired parkour clip on the three demo characters, the
+in-place fixture on the three demo characters, the four bars and the per-clip basis are in
 [`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md).
 
 ## The in-place walk fixture

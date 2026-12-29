@@ -54,10 +54,12 @@ package and is **not** distributed with this repository:
 a clean checkout renders the model's VRM spring-bone skirt (the repo default, `-vcSkirtCloth off`),
 and the cloth option needs a local Obi install (`-vcSkirtCloth obi`, see
 [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed)).
-What it is not: a quality benchmark or a naturalness score — the demo clips are
-retargeted without the library's opt-in foot-contact solve (the default), so the stance foot holds
-its ground only roughly and slides slightly, and the lighting is deliberately plain. The solve
-itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
+What it is not: a quality benchmark or a naturalness score — the committed demo media are the
+IK-off renders of the clips (the stance foot holds its ground only roughly and slides slightly),
+and the lighting is deliberately plain. The recorded per-clip default applies the library's opt-in
+foot-contact solve to the walk demo (`--contact-ik`) and keeps the three MotionBricks clips IK
+off; refreshing the committed media to that default is a separate change. The solve itself
+(two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
 ContactIkOptions())`) is measured in
 [docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these
 renders stay in [docs/validation/unity-visual.md](docs/validation/unity-visual.md).*
@@ -166,7 +168,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  456-test suite.
+  462-test suite.
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 
@@ -188,6 +190,17 @@ Kimodo sample (NVlabs/ProtoMotions), documented in
 `fixtures/producers/motionbricks-pred-global-motions.npz` lets the decoder tests run without the
 model. The full validation record is in [docs/validation/status.md](docs/validation/status.md);
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the CI commands.
+
+The library's foot-contact solve stays opt-in (`TransferClip.Transfer(clip, target)` passes no
+options) and the generator applies it only with `--contact-ik` or `--contact-ik-inplace`. The
+recorded per-clip default is `--contact-ik` for the walk demo (`source-clip-demo.json`) and the
+`sit_on_floor` scenario clip, `--contact-ik-inplace` for the in-place walk fixture
+(`source-clip-demo-inplace.json`), and IK off for the other demo and scenario clips
+(`pose_puppet`, `moving_chair`, `parkour`, `parkour-repaired`, `stand_up`); the four bars and the
+measured basis are in [docs/validation/foot-contact.md](docs/validation/foot-contact.md). The
+committed demo media and `tools/unity-visual-check/Assets/VisualCheckDataDemo/` are still the
+IK-off renders; refreshing the media — the walk demo with `--contact-ik`, the three MotionBricks
+demo clips IK off — is a separate change.
 
 The Unity sequence report (`sequence-report.json`) records per-character working-set and
 allocation fields from T-001297 on — `workingSetStartBytes`, `workingSetEndBytes`,
