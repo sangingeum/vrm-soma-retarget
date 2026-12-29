@@ -16,7 +16,7 @@ onnxruntime and numpy, not part of CI).
 | --- | ---: | ---: | --- |
 | `moving_chair.json` | 280 | 9.33 | `1feb815de1c3112887594f3d19acb681f78b468322818915161cdec358cd436d` |
 | `parkour.json` | 411 | 13.70 | `2a225b1fda2a63f985895657a5f008eab65fd3e2dadb6f71a03dca79e33b54bd` |
-| `pose_puppet.json` | 229 | 7.60 | `f1fde2409a630f27f220a3244530573a9d5768180d35187015f12cf8daa725fb` |
+| `pose_puppet.json` | 385 | 12.83 | `96ebb149f1450b043beb5109bd8cdc9766f7492ae305b85b8c22bf0d99d9561a` |
 
 ## What each generation asks the model
 
@@ -80,17 +80,23 @@ floor to that edge, and `vault_box` at (0, 0.4, 5.5) with size (1.2, 0.8, 0.3).
 A repaired variant of this clip (`parkour-repaired.json`, same course with the vault keyframes
 re-authored) is described under [Proper-keyframe parkour repair](#proper-keyframe-parkour-repair-t-001295-local-obi-72-not-distributed).
 
-### `pose_puppet` - stand, sit on the floor, lie, sit on the floor, one-leg stand (229 frames, 4 generations)
+### `pose_puppet` - stand, sit on the floor, lie, sit on the floor, one-leg stand (385 frames, 8 generations)
 
 | # | Step | Target | Early | Tokens | Valid |
 | ---: | --- | --- | ---: | ---: | ---: |
-| 1 | `stand_to_sit_floor` | `sit_floor` (1 pose, stop) | 0 | 16 | 58 |
-| 2 | `sit_floor_to_lying` | `lying` | 0 | 16 | 58 |
-| 3 | `lying_to_sit_floor` | `sit_floor` | 0 | 16 | 58 |
-| 4 | `sit_floor_to_one_leg` | `one_leg` | 0 | 16 | 58 |
+| 1 | `to_knees` | `knees_up` (1 pose, stop) | 10 | 16 | 58 |
+| 2 | `sit_floor` | `sit_floor` (1 pose, stop) | 0 | 16 | 58 |
+| 3 | `to_recline` | 4-pose window anchored at `recline`, velocity toward `lying` | 10 | 14 | 50 |
+| 4 | `lying` | `lying` (1 pose, stop) | 0 | 16 | 58 |
+| 5 | `to_recover` | 4-pose window anchored at `recline`, velocity toward `sit_floor` | 10 | 16 | 58 |
+| 6 | `sit_floor_up` | `sit_floor` (1 pose, stop) | 0 | 16 | 58 |
+| 7 | `to_knees_up` | `knees_up` (1 pose, stop) | 10 | 10 | 34 |
+| 8 | `one_leg` | `one_leg` (1 pose, stop) | 0 | 16 | 58 |
 
-The `sit_floor` target (legs extended forward, hands on the floor beside the hips) was added in both
-directions by the earlier generator change; this is the first regeneration that includes it.
+Captures: start 0, first_transition_mid 24, knees_up 47, sit_floor 104, to_recline 143, lying 200,
+to_recover 247, sit_floor 304, knees_up 327, one_leg 384. The intermediate poses `knees_up` (sitting
+on the floor with the feet flat near the hips) and `recline` (hips -50 deg, hands propping beside the
+hips) were added in T-001329 to split each transition; see [Smoother pose_puppet keyframes](#smoother-pose_puppet-keyframes-t-001329).
 
 ## The geometric clip checks (review section 9.3)
 
@@ -118,14 +124,14 @@ before both feet are within 5 cm of their final place never, hand on the vault b
 | humanis-default | FAIL 18 | FAIL 8.31x (1.000 s vs 0.120 s) | PASS 79.7% | FAIL 2.6 cm | PASS 0 | FAIL 0 (closest 0.117 m) |
 | Sakurada_Fumiriya | FAIL 27 | FAIL Infinityx (0.033 s over 145..145 vs 0.000 s) | PASS 86.4% | FAIL 1.7 cm | PASS 0 | FAIL 0 (closest 0.146 m) |
 
-**`pose_puppet`** (229 frames)
+**`pose_puppet`** (385 frames)
 
 | Subject | centreline | air / ballistic | step boundary | foot dip | hips early | hand on the box |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| SOMA | PASS 0 | FAIL 11.20x (1.600 s over 84-131 vs 0.143 s) | FAIL 67.8% @ 57 | FAIL 42.0 cm (RightToes @ 49) | PASS 0 | - |
-| Seed-san | PASS 0 | FAIL 14.09x (0.933 s vs 0.066 s) | PASS 80.4% | FAIL 32.4 cm | PASS 0 | - |
-| humanis-default | PASS 0 | PASS none | FAIL 67.8% @ 57 | FAIL 42.7 cm | PASS 0 | - |
-| Sakurada_Fumiriya | PASS 0 | PASS none | FAIL 71.8% @ 57 | FAIL 45.1 cm | PASS 0 | - |
+| SOMA | PASS 0 | FAIL 11.66x (1.100 s over 238-270 vs 0.094 s) | PASS 96.2% | FAIL 11.0 cm (RightFoot @ 78) | PASS 0 | - |
+| Seed-san | PASS 0 | FAIL 12.18x (1.067 s over 195-226 vs 0.088 s) | PASS 96.7% | FAIL 7.3 cm | PASS 0 | - |
+| humanis-default | PASS 0 | PASS none | PASS 95.6% | FAIL 17.3 cm | PASS 0 | - |
+| Sakurada_Fumiriya | PASS 0 | FAIL 10.71x (0.300 s over 212-220 vs 0.028 s) | PASS 93.4% | FAIL 10.2 cm | PASS 0 | - |
 
 ## What passes, what fails, and why
 
@@ -148,8 +154,10 @@ feet are off the ground for 1.03 s, so the ballistic time for the hip rise and d
 (7.8x). An extra anchor pose `vault_apex` (hips at 1.32 m over the box) was tried as a separate step
 and made the flight longer (2.97 s) and broke the character step boundaries, so it was removed.
 Sakurada `parkour` has a 1-frame air interval with no hip rise at all (ratio Infinity). `pose_puppet`
-holds the `lying` pose with all four foot joints up to 27 cm above rest for 1.6 s (11.2x), and the
-generated fall drives the toe joints 32 to 45 cm below their rest height at frames 49 to 51.
+holds the `lying` pose with all four foot joints up to 27 cm above rest (1.10 s over frames 238-270
+on SOMA, 11.66x; 1.07 s over 195-226 on Seed-san, 12.18x; a 0.30 s hop over 212-220 on Sakurada,
+10.71x), and the feet reach 7 to 17 cm below their rest height (deepest RightFoot @ 78 on SOMA and
+Seed-san, @ 72 on humanis-default, @ 87 on Sakurada).
 
 **Centreline.** `moving_chair` is clean on SOMA; on the three characters it is 1 frame
 (`chair_a_leg_1` / `RightFoot` @ 170 Seed-san, @ 169 humanis-default and Sakurada_Fumiriya).
@@ -166,19 +174,19 @@ listed for SOMA only in the review table; the character numbers are information.
 
 **Step boundary.** Moving chair passes on all four subjects after the reshape (90.1 / 80.4 / 79.2 /
 83.1%). Parkour passes on SOMA, humanis-default and Sakurada (85.7 / 79.7 / 86.4%) and Seed-san fails
-at 73.4% (walk-to-walk boundaries 75.2% and 76.5% just under the bar). Pose puppet fails at 57
-(67.8 / 80.4 / 67.8 / 71.8%).
+at 73.4% (walk-to-walk boundaries 75.2% and 76.5% just under the bar). Pose puppet passes on all four subjects after
+its intermediate keyframes (96.2 / 96.7 / 95.6 / 93.4%).
 
 ## Foot-contact bars
 
-The regenerated clips move faster than the foot-contact bars of MATH section 11.8 allow: with the
-contact solve on, planted-foot height error reaches 27 mm on `parkour` (bar 5 mm), leg segment
-direction change 17.9 degrees (bar 10; [foot-contact.md](foot-contact.md) `:108`, `:118`), added
-frame-to-frame jump 41.7 degrees on `pose_puppet` (bar 5,
-the raw clip itself jumps that far) and planted-foot drift 10 mm (bar 5). The four bar tests now gate
-the authored walk clip `source-clip-demo.json` only (its numbers still meet them); the generated
-clips stay in the report as information. `docs/validation/foot-contact.md` was regenerated in D-4 for
-the 229 / 280 / 411-frame clips; its bar counts and worst rows now carry the regenerated clips'
+The generated clips still miss the foot-contact bars of MATH section 11.8 with the contact solve on:
+planted-foot height error reaches 27 mm on `parkour` (bar 5 mm), leg segment direction change 25.4
+degrees on `pose_puppet` / humanis-default (bar 10; [foot-contact.md](foot-contact.md) `:108`,
+`:118`), added frame-to-frame jump 21.3 degrees on `parkour` / Seed-san (bar 5; the pose_puppet clip's
+own jump is 8.8 degrees after the T-001329 keyframes) and planted-foot drift 10 mm (bar 5). The four
+bar tests gate the authored walk clip `source-clip-demo.json` only (its numbers still meet them); the
+generated clips stay in the report as information. `docs/validation/foot-contact.md` was regenerated
+for the 385 / 280 / 411-frame clips; its bar counts and worst rows carry the generated clips'
 numbers.
 
 ## Generator, pose and prop changes in this round (D-3)
@@ -842,6 +850,85 @@ Committed media after this re-render: `motionbricks-pose-puppet.gif` 4,380,661 b
 frames, 960 × 480, 30 fps, 48 colours) and `docs/media/motionbricks-pose-puppet.mp4` 1,091,065
 bytes (1080p, humanis-default); `motionbricks-pose-puppet.sequence-report.json` was rewritten
 with the run. The parkour and moving_chair media are unchanged.
+
+## Smoother pose_puppet keyframes (T-001329)
+
+The `pose_puppet` leg transition still looked sudden after the sole-plane floor clamp. Measured on
+the committed 229-frame clip (world-space rotation between consecutive frames from the keyframe FK):
+
+| metric | before (229 f) | after (385 f) |
+| --- | ---: | ---: |
+| max frame-to-frame world rotation (all joints) | 154.54° (RightFoot @ 50) | 10.11° (LeftToeBase @ 102) |
+| mean / p95 frame-to-frame world rotation | 6.61° / 13.12° | 4.02° / 7.72° |
+| leg-only max, stand → sit floor | 154.5° | 10.1° |
+| leg-only max, sit floor → lying | 6.6° | 4.4° |
+| leg-only max, lying → sit floor | 5.4° | 5.0° |
+| leg-only max, sit floor → one leg | 20.2° | 5.0° |
+| deepest foot joint below its rest height | 0.420 m (RightToeBase @ 49) | 0.110 m (RightFoot @ 78) |
+| retargeted `humanis-default` max leg rotation jump (IK off) | 136.7° @ 50 | 8.8° @ 307 |
+| retargeted `humanis-default` deepest contact below floor (IK off) | 0.3448 m @ 49 | 0.0909 m @ 70 |
+| `demo-clip-checks` step boundary | FAIL 3/4 (SOMA 67.8%, humanis 67.8%, Sakurada 71.8%) | PASS 4/4 (96.2 / 96.7 / 95.6 / 93.4%) |
+| `demo-clip-checks` foot dip | 32.4–45.1 cm | 7.3–17.3 cm |
+| `demo-clip-checks` air ratio (SOMA / Seed-san / Sakurada) | 11.20x / 14.09x / none | 11.66x / 12.18x / 10.71x |
+
+**Keyframe change.** Two intermediate poses were added to `pose_table()`: `knees_up` (sitting on the
+floor with the feet flat near the hips: hips -10° about X, hip 145°, knee 140°, at the `y = -0.872`
+sitting height) and `recline` (hips -50°, knees bent, hands propping beside the hips). The clip plan
+went from 4 stop-target generations to 8 (`generate.py` `build_clips`):
+
+| # | Step | Target | Early | Tokens | Valid |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 1 | `to_knees` | `knees_up` (1 pose, stop) | 10 | 16 | 58 |
+| 2 | `sit_floor` | `sit_floor` (1 pose, stop) | 0 | 16 | 58 |
+| 3 | `to_recline` | 4-pose window anchored at `recline`, velocity toward `lying` | 10 | 14 | 50 |
+| 4 | `lying` | `lying` (1 pose, stop) | 0 | 16 | 58 |
+| 5 | `to_recover` | 4-pose window anchored at `recline`, velocity toward `sit_floor` | 10 | 16 | 58 |
+| 6 | `sit_floor_up` | `sit_floor` (1 pose, stop) | 0 | 16 | 58 |
+| 7 | `to_knees_up` | `knees_up` (1 pose, stop) | 10 | 10 | 34 |
+| 8 | `one_leg` | `one_leg` (1 pose, stop) | 0 | 16 | 58 |
+
+The end states (`stand`, `sit_floor`, `lying`, `one_leg`) are unchanged; the `sit_floor` / `lying` /
+`one_leg` poses stay grounded as before. Captures: start 0, first_transition_mid 24, knees_up 47,
+sit_floor 104, to_recline 143, lying 200, to_recover 247, sit_floor 304, knees_up 327, one_leg 384.
+`pose_puppet.json` is 385 frames (12.83 s) with sha256
+`96ebb149f1450b043beb5109bd8cdc9766f7492ae305b85b8c22bf0d99d9561a`; two generator runs are
+byte-identical and the keyframe round trip is 0.000229° / 5.1e-5 m.
+
+**Designs tried** (same model, same manifests, only the `pose_puppet` keyframes changed):
+
+- a `crouch` (deep squat) intermediate with windows on all four transitions: 397 frames, max jump
+  125.6° and foot depth 0.483 m — the crouch-to-sit-floor pass still whipped the feet; rejected.
+- pass-through windows on all four intermediate steps (early 10): 381 frames, max jump 10.65°,
+  depth 0.112 m, but the SOMA step boundary failed at 73.5% (a speed dip at the `to_knees_up`
+  hand-over) and the air ratio was 10.86x / 11.69x on SOMA / Seed-san.
+- **chosen**: stop targets for the two `knees_up` steps with early 10, and pass-through windows for
+  the two `recline` steps (early 10): 385 frames, max jump 10.11°, depth 0.110 m, step boundary
+  93.4–96.7% on all four subjects, air 11.66x / 12.18x / 10.71x.
+- stop targets on all four intermediate steps (early 10): 365 frames, max jump 10.11°, step
+  boundary 93.4–97.1%, but the air ratio rose to 33.1x / 21.9x on SOMA / Seed-san (the feet stay up
+  through the whole lying pass).
+- `early` sweep 0–18 on the window steps: max jump stayed 10.4–11.7° and the depth 0.10–0.14 m;
+  early 10 is kept (the moving_chair `to_sit_a` value).
+
+**Floor clamp on the new clip** (three demo characters, planted solve on, regions stand-up 306–384,
+sit-floor 0–104, lying 185–229; full tables in [foot-contact.md](foot-contact.md)): the rest-height
+stand-up depth before the clamp is 3.50 / 13.69 / 7.39 cm (Seed-san / humanis-default /
+Sakurada_Fumiriya) and the sit-floor depth 8.16 / 18.34 / 11.43 cm (was 20.36 / 31.07 / 30.07 and
+33.21 / 43.68 / 46.32 cm on the 229-frame clip); the sole depth is 0.00 mm in every region after the
+clamp, the lying frames are untouched by it (lying joint change 0.0000°), the largest leg-joint
+rotation against the unclamped pose is 45.6° (was 153.4°), the knee flexion negative-frame counts
+are 0 / 0 (was 0 / 4 on humanis-default), and the stand-up leg segment jump is 4.98° before and
+5.61–6.67° with the clamp (was 10.64°).
+
+**Render and media.** Rendered at the committed 5.6 m camera with the Obi skirt cloth on
+humanis-default, `-vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, 385 frames each
+(full numbers in
+[unity-visual.md](unity-visual.md#smoother-keyframe-pose_puppet-re-render-t-001329)): exit 1 with
+the same 3 mesh-floor failures (Seed-san −0.6301 @ 177 hair tails, humanis-default −0.0870 @ 41,
+Sakurada −0.0592 @ 207), 0 magenta pixels, viewport margin 0.132 / 0.122 / 0.102. Committed media:
+`motionbricks-pose-puppet.gif` 4,948,554 bytes (960 × 480, 20 fps, 48 colours, 256 encoded frames)
+and `docs/media/motionbricks-pose-puppet.mp4` 1,749,131 bytes (1080p, humanis-default); the
+sequence report was rewritten. Parkour and moving_chair media are unchanged.
 
 ## Camera pass (T-001266)
 

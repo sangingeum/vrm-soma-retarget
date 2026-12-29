@@ -65,7 +65,9 @@ feet and passes all four foot-contact bars on all three characters; the three Mo
 stay IK off (their stance foot holds its ground only roughly and slides slightly), with the
 `pose_puppet` media re-rendered from clip data regenerated with the opt-in floor-clamp pass
 (`--floor-clamp`, clamp alone: every foot lifted until its sole points reach the floor, the knee
-kept on the FK side of the hip-to-target line). The solve
+kept on the FK side of the hip-to-target line), with the transitions split by the knees-up and
+recline intermediate keyframes (the largest frame-to-frame joint rotation fell from 154.5° to
+10.1°). The solve
 itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
 ContactIkOptions())`) is measured in
 [docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these
@@ -73,7 +75,7 @@ renders stay in [docs/validation/unity-visual.md](docs/validation/unity-visual.m
 
 <img src="docs/validation/unity-visual/motionbricks-pose-puppet.gif" width="100%" alt="Pose puppet: the same character stands, sits on the floor, lies on its back, sits up again and rises to a one-leg stand, retargeted onto the three VRM characters">
 
-*Pose puppet — stand, sit on the floor, lie on the back, sit up and rise to a one-leg stand.*
+*Pose puppet — stand, sit down on the floor with the knees up, recline and lie on the back, sit up again and rise to a one-leg stand.*
 
 <img src="docs/validation/unity-visual/motionbricks-moving-chair.gif" width="100%" alt="Moving chair: the same character stands, sits on chair A, stands up, side-steps to chair B and sits again, seen from a three-quarter front-right view">
 

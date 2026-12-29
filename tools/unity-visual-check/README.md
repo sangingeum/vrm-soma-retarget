@@ -1949,7 +1949,7 @@ colours; `parkour` 720 x 360 at 20 fps with 40 colours (a larger character chang
 per frame than the earlier distant framing did):
 
 ```sh
-# $CLIP = pose_puppet | moving_chair | parkour; $N = 229 | 280 | 411; $X = 672 | 559 | 616
+# $CLIP = pose_puppet | moving_chair | parkour; $N = 385 | 280 | 411; $X = 672 | 559 | 616
 # $FPS / $W x $H / $COLORS = 30 / 960 x 480 / 48 | 20 / 960 x 480 / 48 | 20 / 720 x 360 / 40
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
@@ -1963,8 +1963,8 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   docs/media/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.47 MB,
-4,465,491 bytes, 228 encoded frames, 960 x 480, 30 fps, 48 colours),
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.95 MB,
+4,948,554 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
 `motionbricks-moving-chair.gif` (4.76 MB, 186 frames at 20 fps, 960 x 480, 48 colours) and
 `motionbricks-parkour.gif` (4.84 MB, 4,836,926 bytes, 273 frames at 20 fps, 720 x 360, 40
 colours); their measured report numbers are in

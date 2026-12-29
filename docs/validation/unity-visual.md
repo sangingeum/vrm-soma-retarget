@@ -2681,3 +2681,34 @@ unchanged.
 
 The `--floor-clamp` switch, the option default (`false`) and the clamp-alone path are unchanged;
 `docs/validation/foot-contact.md` section "Floor-clamp pass" has the full tables.
+
+## Smoother-keyframe pose_puppet re-render (T-001329)
+
+`pose_puppet` was re-rendered on 2026-12-30 from the re-authored 385-frame clip (the knees-up and
+recline intermediate keyframes, see
+[motionbricks-demos.md](motionbricks-demos.md#smoother-pose_puppet-keyframes-t-001329)). The clip
+data for the three characters was regenerated with `--floor-clamp` alone (command as in T-001328),
+and rendered with the same 5.6 m camera and options as the T-001328 run
+(`-vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`, `-vcSkirtCloth obi`,
+`-vcSpringBones on -vcSpringGravity 0.3 -vcStripes off`, `-job-worker-count 1`, 385 frames,
+1920 × 1080, 4× MSAA, Unity 6000.7.0f1 `OpenGLCore`/`llvmpipe` under `xvfb-run`; frames and log
+in `artifacts/kira-t1329/`, local not committed). `SEQUENCE FAILURES: 3` (exit 1), the same three
+mesh-floor failures: Seed-san −0.6301 @ 177 (its moving hair tails; T-001328 −0.6279 @ 98),
+humanis-default −0.0870 @ 41 (T-001328 −0.0878 @ 141), Sakurada −0.0592 @ 207 (T-001328 −0.0883 @
+41); 385 frames per character, 0 magenta pixels, mean frame-to-frame delta 0.571 / 0.307 / 0.336,
+frame-0 character pixels 79 557 / 59 756 / 67 030, minimum viewport margin 0.132 @ 95 / 0.122 @
+236 / 0.102 @ 235 (Seed-san / humanis-default / Sakurada_Fumiriya). humanis-default's Obi cloth
+(1848 particles, 212 pinned, 5340 solver steps): drape lap contact 9.73 % (was 42.62 %), floor
+contact 84.56 % (was 69.22 %), mean height 0.0108 m (was 0.0332 m), min −0.0055 m (was −0.0133 m),
+max 0.1265 m (was 0.2089 m), skin-layer inside 24 103 samples / worst 0.0510 m @ 31, whole-body
+inside 235 883 samples / worst 0.0510 m @ 31 (was 350 319 / 0.0703 m @ 55), max particle
+displacement 0.679 m @ 41 (was 0.662 m @ 226), max edge stretch 13.58× @ 35 with 376 edges over
+1.5× and 95 over 2× (was 19.31× @ 56) — the lying span is now 108 frames (152–259) and the legs
+move through it more slowly, so the skirt drapes longer and flatter; the cloth rig and defaults are
+unchanged. Media: `docs/validation/unity-visual/motionbricks-pose-puppet.gif` 4,948,554 bytes
+(960 × 480, 20 fps, 48 colours, 256 encoded frames from the 385 rendered; sha256
+`d799ab14e5e8297e85c56f8337e3a2037145e37db1a4a3eed8e985801f4ae948`) and
+`docs/media/motionbricks-pose-puppet.mp4` 1,749,131 bytes (humanis-default, 1080p, 385 frames;
+sha256 `d96b133240fd58cf607d7785caa40551fd342171cf353c2654807d5c8a1905d6`). The sequence report is
+`motionbricks-pose-puppet.sequence-report.json` (rewritten). The parkour and moving_chair media are
+unchanged.

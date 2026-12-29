@@ -26,7 +26,9 @@ The script does three things:
    `stand`, `sit` (chair, hands on the thighs), `lean` (the half-way pose of sitting down and
    standing up: hips +24 deg about X, spine lean 36, hip 110, knee 110, ankle 24 - feet flat,
    hips at 0.58 m, centre of mass about 4 cm behind the heels), `duck`, `vault`, `lying`,
-   `one_leg`, `sit_floor`, plus the moved chair `sit_moved` (yaw 25 deg, +0.85 m), `lean_b`
+   `one_leg`, `sit_floor`, plus the pose_puppet transition poses `knees_up` (sitting on the floor
+   with the feet flat near the hips) and `recline` (hips -50 deg, hands propping beside the hips),
+   the moved chair `sit_moved` (yaw 25 deg, +0.85 m), `lean_b`
    and `stand_at_b`. A pass-through target is a window of four poses 1/30 s apart: walking
    targets take four frames of `tools/visual-clip-generator/source-clip-demo.json`, the others
    four samples of a short key-pose sequence (rest-normalised slerp between the keys) that
@@ -45,8 +47,9 @@ The script does three things:
    orientations), `N(j) = Delta(parent)^T Delta(j)`, axis-angle in degrees; `rootOffset =
    P(Hips) - P_rest(Hips)`. Readback is measured against the decoded frames (`measure_conversion`).
 
-Clips (`--out` directory): `pose_puppet.json` (stand -> sit on the floor -> lying -> sit on the
-floor -> one-leg stand), `moving_chair.json` (stand -> lean over chair A -> sit -> stand at A ->
+Clips (`--out` directory): `pose_puppet.json` (stand -> sit on the floor through the `knees_up`
+stop target -> `recline` window -> lying -> `recline` window -> sit on the floor -> `knees_up` stop
+target -> one-leg stand), `moving_chair.json` (stand -> lean over chair A -> sit -> stand at A ->
 side-step -> stand at chair B -> lean over its seat -> sit; the chair moves 0.85 m
 sideways and yaws 25 deg), `parkour.json` (the long course: walk in, duck under the bar at z 2.0, run up, vault the box
 at z 5.5 with a hand on its top, land and stop near z 7; no seat). Results, generation
