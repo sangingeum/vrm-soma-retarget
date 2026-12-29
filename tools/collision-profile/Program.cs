@@ -21,6 +21,20 @@ internal static class Program
         try
         {
             var options = ParseArguments(args);
+            if (options.ProbePelvis)
+            {
+                if (string.IsNullOrEmpty(options.VrmPath))
+                {
+                    Console.Error.WriteLine("usage: collision-profile --vrm <file.vrm> [--fixture <name>] --probe-pelvis");
+                    return 2;
+                }
+
+                var probeVrm = VrmFile.Load(options.VrmPath);
+                var probeMesh = probeVrm.ReadBodyMesh();
+                PelvisEnvelopeProbe.Run(probeVrm, probeMesh, options.Fixture ?? Path.GetFileNameWithoutExtension(options.VrmPath));
+                return 0;
+            }
+
             if (options.BatchRoot != null)
             {
                 return RunBatch(options);
@@ -33,7 +47,7 @@ internal static class Program
                 return 2;
             }
 
-            var result = Generate(options.VrmPath, options.Fixture ?? Path.GetFileNameWithoutExtension(options.VrmPath), options.FitOptions, options.EmitHull);
+            var result = Generate(options.VrmPath, options.Fixture ?? Path.GetFileNameWithoutExtension(options.VrmPath), options.FitOptions, options.EmitHull, null, options.PelvisEnvelopeBox);
             result.Document.Save(options.OutputPath);
             Console.WriteLine(result.Summary);
             if (!string.IsNullOrEmpty(options.ReportPath))
@@ -57,7 +71,7 @@ internal static class Program
         {
             var vrmPath = Path.Combine(options.BatchRoot!, fixture.RelativePath);
             var profilePath = Path.Combine(options.BatchRoot!, "fixtures", fixture.Name, fixture.Name + ".collision-profile.json");
-            var result = Generate(vrmPath, fixture.Name, options.FitOptions, options.EmitHull, options.BatchRoot);
+            var result = Generate(vrmPath, fixture.Name, options.FitOptions, options.EmitHull, options.BatchRoot, options.PelvisEnvelopeBox);
             result.Document.Save(profilePath);
             result.OutputPath = "fixtures/" + fixture.Name + "/" + fixture.Name + ".collision-profile.json";
             results.Add(result);
@@ -80,6 +94,8 @@ internal static class Program
         public string? ReportPath;
         public string? BatchRoot;
         public bool EmitHull;
+        public bool ProbePelvis;
+        public bool PelvisEnvelopeBox;
         public CollisionFitOptions FitOptions = new();
     }
 
@@ -109,6 +125,8 @@ internal static class Program
                 case "--report": options.ReportPath = Next(); break;
                 case "--batch": options.BatchRoot = Next(); break;
                 case "--hull": options.EmitHull = true; break;
+                case "--probe-pelvis": options.ProbePelvis = true; break;
+                case "--pelvis-envelope-box": options.PelvisEnvelopeBox = true; break;
                 case "--capsule-percentile": options.FitOptions.CapsulePercentile = double.Parse(Next() ?? "1", System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--capsule-margin": options.FitOptions.CapsuleMarginM = float.Parse(Next() ?? "0.003", System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--thickness": options.FitOptions.ThicknessM = float.Parse(Next() ?? "0.002", System.Globalization.CultureInfo.InvariantCulture); break;
@@ -161,7 +179,7 @@ internal static class Program
         File.WriteAllText(path, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }) + "\n");
     }
 
-    private static GenerationResult Generate(string vrmPath, string fixture, CollisionFitOptions fit, bool emitHull, string? repoRoot = null)
+    private static GenerationResult Generate(string vrmPath, string fixture, CollisionFitOptions fit, bool emitHull, string? repoRoot = null, bool emitPelvisEnvelopeBox = false)
     {
         var vrm = VrmFile.Load(vrmPath);
         var mesh = vrm.ReadBodyMesh();
@@ -296,6 +314,27 @@ internal static class Program
                 document.Primitives.Add(hull);
                 result.ProfileSummaries.Add(SummaryLine(hull));
             }
+
+            if (emitPelvisEnvelopeBox)
+            {
+                var envelope = new List<Vector3>();
+                foreach (var v in hipsVerts)
+                {
+                    if (mesh.IsSkin[v])
+                    {
+                        envelope.Add(ToLocal(hipsNode, mesh.VertexWorld[v]));
+                    }
+                }
+
+                if (envelope.Count >= 8)
+                {
+                    var note = string.Format(System.Globalization.CultureInfo.InvariantCulture, "pelvis/hip skin envelope: all {0} Hips-dominant skin vertices (central band and both lateral lobes together); principal-axis box at the {1:0.00} quantile per axis", envelope.Count, fit.BoxPercentile);
+                    var envelopeBox = CollisionProfileFitter.FitBox("hips_pelvis_envelope_box", "pelvis", "hips", envelope, fit, note);
+                    ApplyFalseCollision(envelopeBox, hipsNode, mesh);
+                    document.Primitives.Add(envelopeBox);
+                    result.ProfileSummaries.Add(SummaryLine(envelopeBox));
+                }
+            }
         }
 
         // --- torso: per-bone boxes fitted to body-skin vertices only (the open blouse is left out) ---
@@ -377,7 +416,7 @@ internal static class Program
         return result;
     }
 
-    private static Vector3 ToLocal(VrmNode node, Vector3 world)
+    internal static Vector3 ToLocal(VrmNode node, Vector3 world)
     {
         var local = Vector3.Transform(world - node.WorldPosition, Quaternion.Conjugate(node.WorldRotation));
         var sx = MathF.Abs(node.WorldScale.X) > 1e-9f ? node.WorldScale.X : 1f;

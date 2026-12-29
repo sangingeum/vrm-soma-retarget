@@ -378,7 +378,9 @@ PNG: legend swatches 140 px per region colour, capsule cyan 3,200-4,510 px, skin
 Nothing below was implemented: the eleven capsules and `-vcCollisionProfile off` are
 unchanged. Each candidate names the measured cluster, the nearest existing capsule(s), the
 coverage cause and how many samples and how deep the cluster is. Earlier rejected candidates
-(T-001283 pelvis/torso proxies, T-001287 pelvis boxes and torso boxes, T-001288 re-test)
+(T-001283 pelvis/torso proxies, T-001287 pelvis boxes and torso boxes, T-001288 re-test, and the
+T-001321 pelvis/hip skin-envelope box fitted to the whole pelvis skin cloud; see
+[collision-profile.md](collision-profile.md))
 remain rejected; every candidate here would have to pass the same guards (skin inside / > 2 cm /
 worst depth, parkour proxy > 1 cm and free > 1 cm, arm-end run, stretch, solve <= 50 ms,
 pose_puppet drape lap/floor).
@@ -395,7 +397,12 @@ pose_puppet drape lap/floor).
    and fails the pose_puppet drape guard (the T-001287 pelvis boxes overlapped the hips capsule
    by up to 0.165 m and dropped the floor contact 59.67 -> 56.13-57.74 %). This diagnostic
    shows where the surface is missing (outside the current capsule surface, 6-9 mm at the
-   worst samples, up to 4.6-5.2 cm inside the skin) rather than proposing a radius.
+   worst samples, up to 4.6-5.2 cm inside the skin) rather than proposing a radius. The
+   T-001321 round fitted and swept one such candidate (a single oriented box over the whole
+   pelvis skin cloud): it cuts the pose_puppet skin-layer inside count 137,814 -> 11,882 and
+   parkour 26,071 -> 18,272 but fails a tiered major guard on walk, moving_chair and
+   pose_puppet and drops the pose_puppet drape floor to 54.11 % against the 57 % bar; the
+   numbers are in [collision-profile.md](collision-profile.md).
 2. **Torso (chest and abdomen) coverage.** 16,731 samples (10.0 % of all skin penetration):
    chest 8,424 (all parkour, max 6.31 cm - the deepest of all clips - p95 4.22 cm, 2,146
    > 2 cm, 100 % outside all capsules, nearest capsule leftUpperLeg 4,337 / hips 4,087, only

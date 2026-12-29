@@ -63,6 +63,14 @@ dotnet run --project tools/collision-profile -- \
   --batch . --report docs/validation/collision-profile/fitting-report.json
 ```
 
+Two opt-in options serve the pelvis/hip candidate work and leave the default output unchanged:
+`--pelvis-envelope-box` appends one `hips_pelvis_envelope_box` primitive fitted to all
+Hips-dominant skin vertices (principal-axis box at the 95th percentile per axis; see the
+T-001321 section below), and `--probe-pelvis` prints the read-only envelope probe (bone-local
+frame, radial extents about the vertical and lateral segments, vertical slices, candidate fits)
+without writing a profile. `--thickness` and `--box-percentile` set the shared fit options as
+before.
+
 ## Fitting numbers (three bodies)
 
 Generated profiles: `fixtures/<character>/<character>.collision-profile.json`. The full evidence
@@ -436,3 +444,166 @@ logged in the report geometry text).
   passed the acceptance guards in this round; keep the eleven capsules and the default off
   path, and record the geometric obstruction (blouse bowl + pelvis/base-capsule overlap) for a
   future round once the body-mesh metric separates the blouse-bowl winding band.
+
+## Pelvis/hip skin-envelope box candidate and guarded sweep (T-001321)
+
+Swept 2026-12-29 on the clips and rig flags of the T-001288/T-001290 matrices. The largest
+measured collision gap is the pelvis/hip skin envelope
+([penetration-diagnostics.md](penetration-diagnostics.md) `:386-395`: 133,750 pelvis samples,
+80.0 % of all skin penetration, 133,282 of them outside all capsules). This round fitted ONE
+pelvis/hip primitive to the rest-pose skin envelope (not to the bone radius) and swept it under
+the ratified tiered guard model ([acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md)).
+**Decision: rejected; the production collider configuration stays the eleven capsules with
+`-vcCollisionProfile off`, no threshold is relaxed, and the committed profiles, fitting report,
+sequence reports and images are unchanged.** The candidate cuts the pelvis skin penetration
+sharply (pose_puppet skin-layer inside 137,814 -> 11,882, parkour 26,071 -> 18,272) but fails a
+major-regression guard on `walk`, `moving_chair` and `pose_puppet` and drops the pose_puppet
+drape floor below its 57 % bar.
+
+### The candidate: one oriented box on the hips bone
+
+| Field | Value |
+| --- | --- |
+| id / region / bone | `hips_pelvis_envelope_box` / `pelvis` / `hips` |
+| shape | oriented box (`box`), a closed primitive the schema and the local Obi adapter both support |
+| fit cloud | the 258 Hips-dominant **skin** vertices of the rest-pose body mesh (central band and both lateral lobes together; the mesh has 363 Hips-dominant vertices and 1,994 non-skin body vertices) |
+| fit target | 95th percentile per principal axis of the cloud (principal axes of the cloud, symmetric percentile bounds; thickness 0.002 m) |
+| centre, hips-local (glTF, right-handed) | (0.000, 0.003, -0.004) m |
+| half extents | 0.140 / 0.089 / 0.090 m (lateral / depth / vertical) |
+| local rotation | (0.000, 0.720, 0.694, 0.000): 180 degrees about an axis in the local YZ plane, so box X -> -lateral, Y -> +depth, Z -> +vertical |
+| extents in the hips frame | lateral +-0.140 m (skin +-0.150), depth -0.094..+0.085 m (skin -0.097..+0.091), vertical -0.087..+0.093 m (skin -0.088..+0.124) |
+| coverage of the fit cloud | 84.9 % at the geometric surface, 90.3 % at the effective surface; fit error 0.027 m; over-cover median 0.013 m, max 0.042 m |
+| non-skin vertices inside | 14 of 1,994 (0.70 %) |
+| overlap with the existing hips capsule | minimum effective gap -0.184 m (the box contains the hips capsule axis; overlap in every frame of every clip: 91/91 walk, 280/280 moving_chair, 411/411 parkour, 229/229 pose_puppet) |
+| capsule count | unchanged at 11: the candidate is a profile box added through `-vcCollisionProfile <profile> -vcCollisionProfilePrimitives hips_pelvis_envelope_box`; the production rig is not modified |
+| volume | 0.0090 m3, against the hips capsule's 0.0052 m3 |
+
+**Why a box and not a capsule.** The rest-pose pelvis skin envelope is 0.30 m wide laterally,
+0.19 m deep fore-aft and 0.21 m tall, and the measured radial extents show the same anisotropy:
+about the vertical hips -> spine segment p50 0.097 / p95 0.145 / max 0.154 m, about the lateral
+hip-joint segment p50 0.088 / p95 0.137 / max 0.172 m. Fitted to the same 258 vertices at p95, a
+capsule on the vertical hips -> spine segment needs radius 0.146 m (effective 0.148) and a
+capsule on the lateral hip-joint segment needs radius 0.138 m (effective 0.140); each over-covers
+the 0.095 m fore-aft depth by 4-5 cm and its bottom sits 0.146 m / 0.179 m below the hips bone
+(0.148 m / 0.181 m at the effective surface) against a skin bottom of -0.088 m, i.e. below the
+floor in the lying frames (the rejected
+T-001283 0.11-0.13 m hips-radius hazard). A sphere at the skin centroid is the same hazard
+(distance p95 0.154 m, max 0.171 m). The oriented box is the only supported closed shape that
+follows the envelope's anisotropy: its bottom is at the skin bottom (-0.087 m), its sides at
++-0.140 m and its depth at -0.094..+0.085 m. The probe (`--probe-pelvis`) prints these fits; on
+the 174-vertex pelvis band the same probe reproduces the T-001287 `hips_box` fit exactly (half
+0.091 / 0.079 / 0.072 m, centre (0.000, -0.014, -0.005) m, rotation (-0.129, 0.695, 0.129,
+0.695), minimum gap to the hips capsule -0.165 m).
+
+**Reproduce.** `dotnet run --project tools/collision-profile -- --vrm fixtures/humanis-default/humanis-default.vrm --fixture humanis-default --out <profile.json> --pelvis-envelope-box`
+writes the committed 14-primitive profile (the primitives are identical to
+`fixtures/humanis-default/humanis-default.collision-profile.json`, same mesh sha256
+`6a7d4156...`) plus the candidate as its 15th primitive; the default `--batch` output is
+unchanged. The same flag on the other two fixtures (the sweep is humanis-default, as the
+T-001288/T-001290 matrices were): Seed-san half extents 0.141 / 0.101 / 0.112 m, centre
+(0.000, 0.082, 0.028) m in its own hips frame, 85.7 % effective coverage, fit error 0.080 m;
+Sakurada_Fumiriya half extents 0.141 / 0.125 / 0.130 m, centre (-0.001, -0.001, -0.010) m,
+87.8 % effective, fit error 0.041 m. The guard sweep is humanis-default only: the other two
+demo characters carry no skirt-weighted triangles in the current rig (the report logs `no
+skirt-weighted triangles on this character` and the Obi skirt cloth rig is not created for
+them), so a walk run on them produces no skirt cloth and no guard numbers.
+
+### Sweep and tiered verdict
+
+Setup per run: `-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi -vcSpringGravity 0.3
+-job-worker-count 1 -vcClothSelfCollisions off`, clips `walk`, `moving_chair`, `parkour` and
+`pose_puppet` (the T-001288/T-001290 matrix), profile
+`artifacts/unity-visual-t1321/humanis-default.collision-profile.json` (15 primitives, selection
+`hips_pelvis_envelope_box`, one primitive enabled). Coarse runs: one rendered frame in 1000,
+every clip frame solved; the report failure list is the two render-stride entries of every
+coarse run plus the parkour prop-margin entry, unchanged in the candidate cells. Reports under
+`artifacts/unity-visual-t1321/sweep/<clip>_{base,envelope_box}/` (local, not committed).
+
+- **Base reproduction.** `moving_chair`, `parkour` and `pose_puppet` bases reproduce the
+  T-001290 base runs exactly (field-by-field comparison, solve timing aside: 0 differing leaves
+  of 8,021 / 11,773 / 7,867; the T-001297 memory fields are the only new leaves). `walk` base
+  moved with the walk demo data regenerated in T-001322 (per-clip foot-contact default): skin
+  inside 734 -> 746, worst 0.0056 m @ 7 -> 0.0061 m @ 52, proxy deeper than 1 cm 0 -> 9. The
+  guards are scored against the fresh base run of the same build and clip data.
+- **Sync proof.** The profile primitive's own counters are clean in every cell: 0 stale reads,
+  max |collider - bone| 0 m, Unity bounds 1.2e-7 m, Obi AABB 1.2e-7 m; combined sync max 6.1e-8 m
+  (pose_puppet), 0 stale reads. Non-finite samples 0, mesh floor +0.0004 m, gravity probe
+  9.807 m/s2, failure set unchanged.
+- **Coverage.** At rest the candidate box contains 295 of the 6,642 body vertices at its
+  effective surface (269 at the geometric surface): 247 of the 363 Hips-dominant vertices
+  (68.0 %, against 223 / 363 = 61.4 % for the T-001287 three-box pelvis set), 44 upper-leg
+  vertices and 4 torso vertices.
+
+| Clip | Cell | Skin inside | Skin > 1 cm | Skin > 2 cm | Skin worst @ frame | Whole | Proxy > 1 cm | Free > 1 cm | Arm run | Stretch | Solve ms | Drape lap / floor % | Sweep crossings | Failures | Verdict |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| walk | base | 746 | 0 | 0 | 0.0061 @ 52 | 746 | 9 | 9 | 0 | 1.57 | 35.3 | 0.00 / 0.00 | 0 | 2 | baseline |
+| walk | envelope_box | 776 | 0 | 0 | 0.0061 @ 8 | 776 | 33 | 33 | 0 | 1.57 | 35.6 | 0.00 / 0.00 | 0 | 2 | FAIL |
+| moving_chair | base | 3,229 | 0 | 0 | 0.0096 @ 114 | 8,663 | 52 | 43 | 19 | 5.92 | 38.9 | 0.00 / 0.00 | 0 | 2 | baseline |
+| moving_chair | envelope_box | 3,300 | 2 | 0 | 0.0103 @ 112 | 8,577 | 59 | 52 | 19 | 5.91 | 39.3 | 0.00 / 0.00 | 0 | 2 | FAIL |
+| parkour | base | 26,071 | 11,436 | 3,035 | 0.0631 @ 312 | 56,595 | 555 | 184 | 29 | 14.17 | 37.0 | 0.00 / 0.00 | 58 | 3 | baseline |
+| parkour | envelope_box | 18,272 | 7,777 | 2,596 | 0.0627 @ 312 | 42,773 | 380 | 121 | 30 | 12.90 | 37.3 | 0.00 / 0.00 | 31 | 3 | WARN |
+| pose_puppet | base | 137,814 | 60,802 | 23,060 | 0.0456 @ 110 | 449,968 | 0 | 0 | 0 | 7.63 | 45.4 | 37.19 / 59.67 | 0 | 2 | baseline |
+| pose_puppet | envelope_box | 11,882 | 317 | 3 | 0.0221 @ 145 | 207,519 | 51 | 51 | 0 | 8.09 | 48.2 | 43.24 / 54.11 | 0 | 2 | FAIL |
+
+**Verdict, per metric (tiered model; candidate against the fresh base of the same clip).**
+
+- **walk - FAIL.** Major: proxy > 1 cm 9 -> 33 (+24), free > 1 cm 9 -> 33 (+24), skin-layer
+  inside 746 -> 776 (+30, +4.02 %) beyond the 10-sample / 1 % band, whole-body inside 746 -> 776
+  (+30). Performance: working-set rise 202.1 -> 238.6 MB (+18.1 %) above the 5 % rule. Skin
+  worst depth 0.0061 -> 0.0061 m @ 8, stretch 1.57, solve 35.3 -> 35.6 ms, no new failure.
+- **moving_chair - FAIL.** Major: skin-layer > 1 cm 0 -> 2 (a zero baseline has no relative
+  allowance), skin worst depth 0.0096 -> 0.0103 m (+0.0007 m, +7.70 %), proxy > 1 cm 52 -> 59
+  (+7), free > 1 cm 43 -> 52 (+9), skin-layer inside 3,229 -> 3,300 (+71, +2.20 %) beyond the
+  band. Whole-body inside fell 8,663 -> 8,577; arm run 19, stretch 5.92 -> 5.91, solve 38.9 ->
+  39.3 ms.
+- **parkour - WARN.** Minor variation: arm run 29 -> 30 (+1 frame, inside the ceil(1 %) band of
+  1). Every other guard improved: skin-layer inside 26,071 -> 18,272 (-29.9 %), > 1 cm 11,436 ->
+  7,777, > 2 cm 3,035 -> 2,596, worst depth 0.0631 -> 0.0627 m @ 312, whole-body 56,595 ->
+  42,773, proxy > 1 cm 555 -> 380, free > 1 cm 184 -> 121, stretch 14.17 -> 12.90, sweep
+  crossings 58 -> 31; arm-end substep 1.344 x particle radius and 0.506 x rest edge unchanged;
+  solve 37.0 -> 37.3 ms. No critical breach.
+- **pose_puppet - FAIL.** Major: proxy > 1 cm 0 -> 51 and free > 1 cm 0 -> 51 (570 overlap
+  samples, none deeper than 2 cm). Quality: drape floor contact 59.67 -> 54.11 %, below the 57 %
+  bar (drape lap rose 37.19 -> 43.24 %). Performance: solve 45.36 -> 48.24 ms (+6.4 %, above the
+  5 % warning line, inside the 50 ms bar). The body-mesh side improved by an order of magnitude:
+  skin-layer inside 137,814 -> 11,882 (-91.4 %), > 1 cm 60,802 -> 317, > 2 cm 23,060 -> 3,
+  worst depth 0.0456 -> 0.0221 m @ 145, whole-body 449,968 -> 207,519, stretch 7.63 -> 8.09,
+  failures unchanged.
+
+**Decision: rejected; production unchanged (eleven capsules, `-vcCollisionProfile off`).** No
+critical-safety predicate is broken in any cell (no non-finite sample, mesh floor +0.0004 m,
+unchanged failure set, stretch <= 20x, solve <= 50 ms, arm-end substep not risen, sweep
+crossings not risen, sync stale reads 0, gravity probe 9.807 m/s2), and the candidate cuts the
+dominant pelvis skin cluster hard (pose_puppet skin-layer inside -91.4 %, parkour -29.9 %,
+parkour > 1 cm -32.0 %, parkour proxy > 1 cm -31.5 %, sweep crossings 58 -> 31). It fails the
+major-regression guard on three of the four clips: the added volume pushes cloth out of the
+pelvis skin into the body capsules (pose_puppet proxy > 1 cm 0 -> 51, moving_chair 52 -> 59,
+walk 9 -> 33) and into the pinned waistband skin (walk skin 746 -> 776, moving_chair 3,229 ->
+3,300), and it lifts the skirt off the floor in the lying frames (pose_puppet floor 59.67 ->
+54.11 %, below the 57 % bar) - the T-001287 hazard in milder form: the single envelope box
+overlaps the hips capsule just as deeply (minimum effective gap -0.184 m against -0.165 m for
+`hips_box`) and its volume is 1.7x the hips capsule's. No threshold is relaxed.
+
+The T-001297 memory fields carried by the fresh reports, per character and clip:
+
+| Clip | Cell | Start MB | End MB | Rise MB | Peak MB | Unity allocated MB | Unity reserved MB | GC MB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| walk | base | 1185.9 | 1388.1 | 202.1 | 1428.6 | 230.6 | 725.4 | 36.1 |
+| walk | envelope_box | 1139.8 | 1378.4 | 238.6 | 1382.1 | 230.7 | 725.4 | 44.6 |
+| moving_chair | base | 1108.2 | 1363.9 | 255.7 | 1380.7 | 231.0 | 725.4 | 37.8 |
+| moving_chair | envelope_box | 1139.6 | 1387.3 | 247.7 | 1405.9 | 231.1 | 725.4 | 32.4 |
+| parkour | base | 1132.9 | 1382.9 | 250.0 | 1402.7 | 230.9 | 725.4 | 37.8 |
+| parkour | envelope_box | 1145.3 | 1375.5 | 230.2 | 1392.9 | 231.0 | 725.4 | 38.2 |
+| pose_puppet | base | 1135.1 | 1373.6 | 238.5 | 1392.9 | 230.9 | 725.4 | 32.1 |
+| pose_puppet | envelope_box | 1167.1 | 1372.1 | 205.1 | 1392.3 | 231.7 | 725.4 | 32.5 |
+
+The working-set rise is 205-256 MB in every cell and its start value varies run to run
+(1,108-1,186 MB), so the 5 % rule reads only walk as a warning (202.1 -> 238.6 MB, +18.1 %; its
+peak is lower than the base, 1,382.1 against 1,428.6 MB); moving_chair -3.1 %, parkour -7.9 %,
+pose_puppet -14.0 %. `unityAllocatedBytes` (~231 MB) and `unityReservedBytes` (725.4 MB) are
+identical across the eight runs.
+
+Tests and compile checks: `dotnet test -v q` is unchanged at 462 passing (the change is in
+`tools/collision-profile`, which the test project does not reference; the library is untouched);
+Unity batchmode with `OBI_PRESENT` and without Obi (`csc.rsp` hidden) compiles with no
+`error CS`; the committed sequence reports and images are unchanged.

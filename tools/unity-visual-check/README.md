@@ -1639,6 +1639,15 @@ solve and sweep-crossings guards still reject every candidate. Details in the `T
 paragraph above and in
 [docs/validation/collision-profile.md](../../docs/validation/collision-profile.md).
 
+The pelvis/hip skin-envelope candidate (T-001321) is the same prototype path with one oriented
+box on the `hips` bone fitted to all 258 Hips-dominant skin vertices (95th percentile per
+principal axis; generator flag `--pelvis-envelope-box`, selection
+`-vcCollisionProfilePrimitives hips_pelvis_envelope_box`). It was swept on the T-001288/T-001290
+clips and rejected under the tiered guard model (walk, moving_chair and pose_puppet fail a major
+guard; the pose_puppet drape floor falls below 57 %), so the prototype stays off by default and
+the eleven capsules are unchanged. The record is the T-001321 section of
+[docs/validation/collision-profile.md](../../docs/validation/collision-profile.md).
+
 ### Targeted capsule refinements from the skin-penetration diagnostics (T-001290)
 
 Two sweep switches were added to the local Obi rig on top of the existing `-vcHipsRadius`:

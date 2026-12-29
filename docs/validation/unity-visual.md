@@ -2316,6 +2316,12 @@ The tiered guard model proposed in T-001294 is in
 the 50 candidate cells of this matrix (21 PASS / 5 WARN / 24 FAIL against the 21 PASS / 29 FAIL
 above, with no candidate accepted) and changes no threshold, configuration or decision.
 
+The pelvis/hip skin-envelope box candidate fitted from the rest-pose skin cloud and swept under
+the tiered model on `walk`, `moving_chair`, `parkour` and `pose_puppet` is recorded in the
+T-001321 section of [`collision-profile.md`](collision-profile.md): rejected (major regressions
+on walk, moving_chair and pose_puppet; the pose_puppet drape floor falls to 54.11 % against the
+57 % bar), production unchanged.
+
 ## Proper-keyframe parkour repair: production-rig re-measure (T-001295)
 
 A repaired variant of the parkour clip
