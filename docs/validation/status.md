@@ -4,7 +4,7 @@
 doc-type: record
 owner: maintainers
 last-verified: 2026-12-30
-verified-against: 4a18d56e4f0080ce212f205e9d5f6f0483b16137
+verified-against: 0c14abcd5cad98825ea71860695dbc6c22d5b693
 related-code: src/VrmSomaRetarget/, tools/visual-clip-generator/, tools/unity-visual-check/, docs/validation/, .github/workflows/ci.yml
 -->
 
@@ -60,10 +60,13 @@ says it was not re-run after the T-001251/T-001255 clip-data regeneration
 ([unity-visual.md](unity-visual.md) `:11-24`); the harness applies the plain transfer without
 the contact solve (`:210-212`). The demo clips, the four scenarios, penetration diagnostics and
 the collision-profile sweep are separate later sections with their own dates.
-- **Collision geometry.** Diagnostics and candidate sweeps are complete (T-001283 to T-001290),
-and every candidate was rejected; nothing is implemented
-([penetration-diagnostics.md](penetration-diagnostics.md) `:376-384`,
-[collision-profile.md](collision-profile.md) `:434-438`).
+- **Collision geometry (closed as rejected for 1.0 cloth rig).** Diagnostics and candidate sweeps
+are complete (T-001283 to T-001290, T-001321), and all six candidate families were formally closed
+as rejected under the ratified tiered guard on 2026-12-30
+([penetration-diagnostics.md](penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30),
+[collision-profile.md](collision-profile.md#closed-disposition-2026-12-30)); production stays at
+the eleven capsules with `-vcCollisionProfile off`, while closed-primitive body–environment
+collision awareness landed in the core library (`CollisionAwarenessSolver`, `EnvironmentObstacle`).
 - **Local-only validation layers.** The Unity visual check, the Obi skirt cloth, the scenario
 renders, the MotionBricks demo generator and the ONNX inference check run locally and are not
 in CI (see the CI-covered table below).
@@ -79,8 +82,14 @@ accepted in `945e133` (T-001298) with the parkour demo keeping the spring-bone s
 override, a Unity package/adapter, Mixamo/BVH adapters (`README.md:109`), and a NuGet package
 (`README.md:164`).
 - **Collision-geometry candidates** from [penetration-diagnostics.md](penetration-diagnostics.md)
-`:386-441` (pelvis/hip, torso, hand, lower-leg, solver-limited, other) are unimplemented; no
-mesh collider and no signed-distance field exists in the library.
+`:386-441` (pelvis/hip, torso, hand, lower-leg, solver-limited, other): **closed as rejected
+(2026-12-30)** under the ratified tiered guard (see the [Reconciliation at tip](#reconciliation-at-tip-2026-12-30)
+and [penetration-diagnostics.md](penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30)).
+The Unity/Obi cloth rig keeps the eleven production capsules with `-vcCollisionProfile off`.
+Closed-primitive SDFs now exist in `VrmSomaRetarget.Collision` (`CollisionPrimitiveGeometry`,
+`EnvironmentObstacle`) for kinematic body–environment collision awareness
+(`CollisionAwarenessSolver`), while skinned-mesh colliders and runtime mesh SDFs remain explicitly
+out of scope for the core library.
 - **Reusable character-physics core** is a research track only: the profile contract v2 note
 lists the code changes an implementation round would make and states they are not in that
 round ([profile-contract-v2.md](../research/profile-contract-v2.md) `:505-540`); the framework
@@ -100,7 +109,7 @@ note (`character-physics-validation-framework.md`) states the cell matrix and it
 
 | Layer | Coverage |
 | --- | --- |
-| CI `build-and-test` | `.github/workflows/ci.yml`: .NET 10.0.x, `dotnet restore`, `dotnet build -c Release`, `dotnet test -c Release` - the 550-test suite, including `PublicApiContractTests`, `AssemblyVersionTests`, `ReadmeQuickStartContractTests`, `GoldenDatasetTests` (7-fixture golden regression dataset), `RuntimePoseBufferTests`, `RuntimeAnimationBlendingTests`, `CharacterProfileTests`, `FootContactTests`, `InPlaceFootContactTests`, `VisualClipGeneratorContactIkTests`, `SourceRelativeMetricsTests`, `CollisionProfileTests`, `DemoClipPropsTests`, `UnityVisualCheckDataTests`. |
+| CI `build-and-test` | `.github/workflows/ci.yml`: .NET 10.0.x, `dotnet restore`, `dotnet build -c Release`, `dotnet test -c Release` - the 619-test suite, including `PublicApiContractTests`, `AssemblyVersionTests`, `ReadmeQuickStartContractTests`, `GoldenDatasetTests` (7-fixture golden regression dataset), `RuntimePoseBufferTests`, `RuntimeAnimationBlendingTests`, `CharacterProfileTests`, `RuntimeDiagnosticsTests`, `HandContactIkTests`, `TwoHandCoordinationTests`, `JointLimitTests`, `MotionSmoothingTests`, `ContactBlendingTests`, `FootContactStabilizationTests`, `BodyOrientationTests`, `CollisionAwarenessTests`, `FootContactTests`, `InPlaceFootContactTests`, `VisualClipGeneratorContactIkTests`, `SourceRelativeMetricsTests`, `CollisionProfileTests`, `DemoClipPropsTests`, `UnityVisualCheckDataTests`. |
 | CI `validate-exports` | `.github/workflows/ci.yml`: Node 22; Khronos glTF Validator over every `.vrma` in the repository (`tools/gltf-validate/validate.mjs:1-2`, fails on any error or warning); three-vrm playback of every `.vrma` against its sibling `.expected.json`, bar 1e-5 m (`tools/three-vrm-check/check.mjs:1-15`). |
 | CI `pack-and-nuget-smoke` | `.github/workflows/ci.yml`: .NET 10.0.x; `dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg` (dual-TFM `netstandard2.1` + `net10.0`) and `./tools/nuget-smoke.sh` (isolated external console consumer referencing only the packed `.nupkg`), uploading the `.nupkg` artifact. |
 | CI `python-tool-tests` | `.github/workflows/ci.yml`: Python 3.12 + `uv`; `uv run --with pytest --with numpy pytest -v tools/motionbricks-demo/test_generate.py` (21 model-free unit tests; no ONNX model). |
@@ -269,6 +278,7 @@ sweep and the seated-garment behaviour track landed:
 | Input hardening and boundary stabilization | **Completed.** Nine boundary defects fixed and pinned in `InputHardeningAndSolverBoundaryTests` (non-finite VRMA channels, non-finite exporter sample rate, `FootContactSolver` on partial-leg rigs, non-finite `Contact.Classify`, undefined `SomaRestReference`, non-finite MotionBricks endpoint guides, `SourceClip` zero-axis/short-vector validation, duplicate node indices in VRM 0.x/1.0 `humanBones`, and CLI keyframe failure report options), plus GLB chunk alignment, accessor byte offset and cycle detection in Unity's `VrmaClipData`. | T-001334 |
 | README demo media rebuild, stale imagery prune and history shrink | **Completed.** Re-rendered walk (`--contact-ik`), `pose_puppet` (`--floor-clamp`) and `moving_chair` (unclamped) at the tip (walk and `moving_chair` reproduced byte-identically; `pose_puppet` refreshed to `4,948,549` bytes; sequence reports updated); removed all 32 non-README media files and `shader-compare/README.md`, leaving only the 7 README media files under `docs/`. | T-001337 |
 | SOMA-30 → SOMA-77 expansion and VRM finger-chain retarget | **Completed.** Added `Soma77Pose`, `Soma77Clip`, `Soma77Adapter` (Kimodo `to_SOMASkeleton77` template fill using Apache-2.0 `relaxed_hands_rest_pose.npy`, commit `e1c219c`, SHA-256 `64a3828e...`, plus 77-tree BVH T-pose FK and 4→6 foot contact expansion), direct 30-finger retargeting onto `HumanoidJoint`, `KimodoNpzResult.Clip77`, and `--soma77` in `visual-clip-generator` and `retarget-cli` (existing 30-joint path unchanged). Added 22 tests in `Soma77ExpansionTests` (**503 passed, 0 failed**, warn-clean across `netstandard2.1` and `net10.0`; `gltf-validator` 6/6 valid; `three-vrm-check` 6/6 pass, worst `2.49e-6 m`). Regenerated `VisualCheckDataDemo` (`--contact-ik --soma77`) and re-rendered all four README demos (`demo-walk.*`, `motionbricks-pose-puppet.gif`, `motionbricks-moving-chair.gif`, `motionbricks-parkour.gif`) + sequence reports; finger curl moved from `0.00°` to `6.34°–34.22°` (mean `16.33°`) across all 30 finger bones. | 2026-12-30 |
+| P2-a / P2-b / P2-c Collision-geometry candidates decision | **Closed (all 6 families rejected for 1.0 production cloth rig).** Re-assessed all six families from [penetration-diagnostics.md](penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30) (`pelvis/hip`, `torso`, `hand`, `lower-leg`, `solver-limited`, `other`) against the ratified tiered guard ([acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md)) and the opt-in retargeting passes landed through `0c14abc` (`619` tests, `100` public types: hand IK, two-hand constraints, joint limits, motion smoothing, contact blending, foot stabilization, body orientation, and body–environment collision awareness). Every cloth-collider candidate family still fails Tier-1 Critical (`parkour` arm-end substep tunnelling `1.363x`/`1.382x` for `he010`/`he020`; `armSweepCrossings` `58 -> 70` for `torso` and `58 -> 62` for `ll065`) or Tier-2 Major / drape-floor guards (`hips_pelvis_envelope_box` fails `walk`, `moving_chair`, and `pose_puppet` drape floor `54.11 % < 57 %`; `ll055`/`ll075`/`ll085` fail 2–3 clips each; Obi solver/behaviour overrides fail `drapeLap` `19.07 % < 35 %` or solve cost; `other` is 0.4 % ankle/foot boundary). Production stays at the eleven capsules with `-vcCollisionProfile off`. Closed-primitive SDFs now live in `VrmSomaRetarget.Collision` (`CollisionPrimitiveGeometry`, `EnvironmentObstacle`) for kinematic body–environment `CollisionAwarenessSolver`; no skinned-mesh collider or runtime mesh SDF will be added to the core library. | `0c14abc`, [penetration-diagnostics.md](penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30), [collision-profile.md](collision-profile.md#closed-disposition-2026-12-30) |
 
 ## Related documents
 

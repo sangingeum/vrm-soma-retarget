@@ -604,3 +604,15 @@ Tests and compile checks: `dotnet test -v q` is unchanged at 462 passing (the ch
 `tools/collision-profile`, which the test project does not reference; the library is untouched);
 Unity batchmode with `OBI_PRESENT` and without Obi (`csc.rsp` hidden) compiles with no
 `error CS`; the committed sequence reports and images are unchanged.
+
+## Closed disposition (2026-12-30)
+
+Re-assessed at `0c14abc` alongside all six candidate families in
+[`penetration-diagnostics.md`](penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30)
+and [`status.md`](status.md): **the rejection stands and the collision-geometry candidate question
+is closed for 1.0.** The Unity/Obi production collider configuration stays at the eleven capsules
+with `-vcCollisionProfile off`, and no skinned-mesh collider or runtime mesh SDF will be added to
+the core library. Meanwhile, `CollisionProfileDocument` and `CollisionPrimitiveGeometry` are now
+directly reused by the core library's opt-in `CollisionAwarenessSolver` against host-supplied
+`EnvironmentObstacle` primitives (`Plane`, `Floor`, `Box`, `Capsule`) for kinematic
+body–environment collision avoidance.

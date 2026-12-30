@@ -213,6 +213,16 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   `RETARGET_COLLISION_PENETRATION_RESIDUAL`, `TransferClip` with Foot IK + floor + wall reaches
   `0.00 mm` residual without fighting Foot IK, and `ResolveBuffer` allocates `0` bytes across 1,000
   clear and active-resolution iterations; bit-identical when disabled.
+- **Collision-geometry candidates decision (2026-12-30):** Re-assessed all six Obi skirt-cloth
+  collision-geometry candidate families from
+  [`docs/validation/penetration-diagnostics.md`](docs/validation/penetration-diagnostics.md)
+  (`pelvis/hip`, `torso`, `hand`, `lower-leg`, `solver-limited`, `other`) under the ratified tiered
+  guard and closed all six as rejected for the 1.0 production cloth configuration (eleven
+  production capsules, `-vcCollisionProfile off`; no skinned-mesh collider or runtime mesh SDF
+  added to the core library). Recorded in
+  [`docs/validation/penetration-diagnostics.md`](docs/validation/penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30),
+  [`docs/validation/collision-profile.md`](docs/validation/collision-profile.md#closed-disposition-2026-12-30),
+  and [`docs/validation/status.md`](docs/validation/status.md).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at
