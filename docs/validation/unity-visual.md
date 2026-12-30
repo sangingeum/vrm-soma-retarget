@@ -1083,10 +1083,10 @@ pose_puppet fall; the `propOverlapFreeSamples` / `worstFreePropOverlapDepthM` fi
 simulated cloth's.
 
 **Mesh floor limit.** `Sequence.MeshPenetrationLimit = 0.02 m` (added with the geometric clip
-checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): the sequence
+checks of [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks-review-section-93)): the sequence
 renderer fails a run when the skinned mesh dips more than 2 cm below the ground plane. The
 regenerated clips still dip below it — the foot dips the geometric checks record
-([motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)): moving_chair
+([motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks-review-section-93)): moving_chair
 `humanis-default` −0.036 m @ 118 and `Sakurada_Fumiriya` −0.021 m @ 163 (Seed-san −0.0198 m,
 inside the limit); parkour −0.025 to −0.029 m (Seed-san @ 392, humanis-default @ 135, Sakurada @
 327); pose_puppet −0.41 to −0.63 m during the fall and get-up. The frames are written and the GIFs
@@ -1162,7 +1162,7 @@ MotionBricks SOMA ONNX model (NVIDIA Open Model Agreement; our own authored targ
 pinned model download are the only inputs, and no weights or raw tensor dumps are committed), and
 **they still fail some of the review's section 9.3 geometric checks** (the vault-box centreline
 and glide air, the foot dips, the hips-early frames and the hand-on-box bar; the per-subject table
-is in [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks)). The props are
+is in [motionbricks-demos.md](motionbricks-demos.md#the-geometric-clip-checks-review-section-93)). The props are
 **simple primitives placed for orientation, not real furniture**, and there is **no prop-contact
 assertion or character–prop simulation**: the hands reach toward the vault-box height, the parkour
 clip's

@@ -1,7 +1,7 @@
 # Demo clip checks
 
 The six geometric checks of the demo clips (see
-[`docs/validation/motionbricks-demos.md`](../../docs/validation/motionbricks-demos.md#the-geometric-clip-checks)):
+[`docs/validation/motionbricks-demos.md`](../../docs/validation/motionbricks-demos.md#the-geometric-clip-checks-review-section-93)):
 they read only the clip JSON, the prop spec next to it and the three VRM fixtures, so they run
 without the ONNX model, without Unity and without a network.
 

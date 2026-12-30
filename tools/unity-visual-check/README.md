@@ -842,7 +842,6 @@ absent (`skirtClothRig` still describes the rig) and their renders are the sprin
 0.248 m on pose_puppet / moving_chair / parkour, walk 0.171 m) are in
 - The media committed in the T-001272 round: `docs/media/demo-walk.gif` 4.75 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.71 MB,
-`demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4` 0.71 MB,
 `demo-walk-poster.png` 0.38 MB; `docs/validation/unity-visual/motionbricks-pose-puppet.gif`
 4.34 MB (228 encoded frames = 229 clip frames, 960 × 480, 30 fps, 48 colours),
 `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48 colours),
@@ -1749,7 +1748,7 @@ Three separate one-variable experiments on the local Obi rig; every switch defau
 rig's compiled-in values are unchanged. The measurements are in the T-001333 section of
 [docs/validation/unity-visual.md](../../docs/validation/unity-visual.md); the metric definitions
 and the reusable garment profile structure are in
-[docs/research/garment-behavior.md](../research/garment-behavior.md).
+[docs/research/garment-behavior.md](../../docs/research/garment-behavior.md).
 
 Experiment A — the garment behaviour map (`-vcBehaviourMap off|ramp|step`, default `off`):
 
@@ -2077,13 +2076,13 @@ these 16:9 frames and scaled every reported x offset.
 Encode the three-up GIF (Seed-san | humanis-default | Sakurada_Fumiriya) with the same filter as
 the walk demo, the per-clip crop offset (pose_puppet 672, moving_chair 559, parkour 616; 720 x
 1080 panes) and the resolution, frame rate and colour count each clip needs to stay under 5 MB:
-`pose_puppet` 960 x 480 at 30 fps with 48 colours; `moving_chair` 960 x 480 at 20 fps with 48
+`pose_puppet` 960 x 480 at 20 fps with 48 colours; `moving_chair` 960 x 480 at 20 fps with 48
 colours; `parkour` 720 x 360 at 20 fps with 40 colours (a larger character changes more pixels
 per frame than the earlier distant framing did):
 
 ```sh
 # $CLIP = pose_puppet | moving_chair | parkour; $N = 385 | 280 | 411; $X = 672 | 559 | 616
-# $FPS / $W x $H / $COLORS = 30 / 960 x 480 / 48 | 20 / 960 x 480 / 48 | 20 / 720 x 360 / 40
+# $FPS / $W x $H / $COLORS = 20 / 960 x 480 / 48 | 20 / 960 x 480 / 48 | 20 / 720 x 360 / 40
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \

@@ -4,7 +4,7 @@
     <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
     <RootNamespace>VrmSomaRetarget</RootNamespace>
     <AssemblyName>VrmSomaRetarget</AssemblyName>
-    <Description>Bidirectional pose retargeting between VRM 1.0 humanoid avatars and the NVIDIA SOMA 30-joint motion representation.</Description>
+    <Description>Bidirectional pose retargeting between VRM 1.0 and 0.x humanoid avatars and the NVIDIA SOMA 30-joint motion representation.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <IsPackable>true</IsPackable>
   </PropertyGroup>

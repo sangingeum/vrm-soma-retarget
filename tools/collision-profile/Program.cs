@@ -21,6 +21,11 @@ internal static class Program
         try
         {
             var options = ParseArguments(args);
+            if (options.ShowHelp)
+            {
+                PrintUsage(Console.Out);
+                return 0;
+            }
             if (options.ProbePelvis)
             {
                 if (string.IsNullOrEmpty(options.VrmPath))
@@ -96,7 +101,15 @@ internal static class Program
         public bool EmitHull;
         public bool ProbePelvis;
         public bool PelvisEnvelopeBox;
+        public bool ShowHelp;
         public CollisionFitOptions FitOptions = new();
+    }
+
+    private static void PrintUsage(TextWriter output)
+    {
+        output.WriteLine("usage: collision-profile --vrm <file.vrm> --fixture <name> --out <profile.json> [--report <report.json>] [--hull] [--pelvis-envelope-box]");
+        output.WriteLine("   or: collision-profile --batch <repo-root> --report <report.json> [--hull] [--pelvis-envelope-box]");
+        output.WriteLine("   or: collision-profile --vrm <file.vrm> [--fixture <name>] --probe-pelvis");
     }
 
     private sealed class GenerationResult
@@ -119,6 +132,8 @@ internal static class Program
             string? Next() => i + 1 < args.Length ? args[++i] : null;
             switch (arg)
             {
+                case "-h":
+                case "--help": options.ShowHelp = true; break;
                 case "--vrm": options.VrmPath = Next(); break;
                 case "--fixture": options.Fixture = Next(); break;
                 case "--out": options.OutputPath = Next(); break;

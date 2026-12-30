@@ -23,6 +23,14 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        if (Array.IndexOf(args, "-h") >= 0 || Array.IndexOf(args, "--help") >= 0)
+        {
+            Console.WriteLine("usage: visual-clip-generator [--clip <clip.json>] [--fixtures <dir>] [--out <dir>] [--characters a,b,c]");
+            Console.WriteLine("                             [--contact-ik | --contact-ik-inplace] [--floor-clamp]");
+            Console.WriteLine("   or: visual-clip-generator --author-demo <path> | --author-demo-inplace <path> | --author-scenarios <dir>");
+            return 0;
+        }
+
         var repoRoot = FindRepositoryRoot();
         if (Option(args, "--author-demo") is string demoClipPath)
         {
