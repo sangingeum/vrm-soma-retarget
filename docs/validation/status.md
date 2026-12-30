@@ -291,3 +291,4 @@ sweep and the seated-garment behaviour track landed:
 - [collision-profile.md](collision-profile.md) - character collision profile prototype
 - [source-metrics.md](source-metrics.md), [cross-rig.md](cross-rig.md), [producers.md](producers.md), [motionbricks.md](motionbricks.md)
 - [acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md) - ratified tiered guard model
+- [nvidia-humanoid-works.md](../research/nvidia-humanoid-works.md) - NVIDIA humanoid & SOMA ecosystem technical survey, licence matrix, adoption decisions, and 6–12 month watchlist (2026-12-31)
