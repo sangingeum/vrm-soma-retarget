@@ -160,6 +160,7 @@ tools/                       retarget-cli (the command-line tool), visual-clip-g
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 41 `DiagnosticCodes`, common failure remedies, and known 1.0 limits |
 | [docs/RELEASING.md](docs/RELEASING.md) | Single-source SemVer versioning, release checklist, and NuGet packaging / publishing steps |
 | [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) | Canonical local runbook for Unity 6000.7.0f1 + UniVRM and MotionBricks ONNX reproduction |
+| [docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md) | Tested-vs-expected compatibility matrix across Unity 6000.x, UniVRM versions, and Mono / IL2CPP |
 | [docs/LICENSES.md](docs/LICENSES.md) | Complete licence and provenance audit of all fixtures, producer slices, demo media, and third-party dependencies |
 | [docs/DESIGN.md](docs/DESIGN.md) | Original v0.1 design document, ecosystem licence notes, and VRM ↔ SOMA mapping table |
 | [docs/MATH.md](docs/MATH.md) / [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md) | Normative mathematical specification, rest-pose tables, and worked measurements |

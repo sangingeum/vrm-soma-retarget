@@ -39,6 +39,11 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   [`docs/LICENSES.md`](docs/LICENSES.md) and root [`NOTICE`](NOTICE) (including Apache-2.0
   upstream attributions and the required `Seed-san` VRM Public License 1.0 credit), fixed
   `fixtures/README.md` producer fixture count (3 → 4), and recorded open NOMA/VRM-PL1 questions.
+- **Unity compatibility matrix:** Added tested-vs-expected compatibility record
+  [`docs/UNITY-COMPATIBILITY.md`](docs/UNITY-COMPATIBILITY.md) covering Unity 6000.x, UniVRM
+  versions, Mono / IL2CPP (including the `CollisionProfileDocument` reflection-serializer stripping
+  caveat and `netstandard2.1` `System.Text.Json` dependency closure), project requirements, and
+  row-verification steps.
 
 ## [0.1.0] - 2026-12-30
 

@@ -182,3 +182,4 @@ flowchart LR
 - **Design rationale & VRM ↔ SOMA mapping table:** [`docs/DESIGN.md`](DESIGN.md)
 - **Normative equations & pass bars:** [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](MATH-EVIDENCE.md)
 - **Local Unity / ONNX reproduction runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)
+- **Unity 6000.x / UniVRM / Mono & IL2CPP compatibility matrix:** [`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md)

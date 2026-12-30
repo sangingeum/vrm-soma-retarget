@@ -237,8 +237,8 @@ dual-TFM NuGet packaging with the external-project smoke test (`tools/nuget-smok
 the extended five-job CI pipeline (`.github/workflows/ci.yml`, `T-001349`), the consumer-facing
 release documentation ([`docs/ARCHITECTURE.md`](ARCHITECTURE.md),
 [`docs/API-REFERENCE.md`](API-REFERENCE.md), [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md),
-`T-001350`), and the asset licence audit ([`docs/LICENSES.md`](LICENSES.md), `T-001351`) are
-landed. Next production-readiness milestones:
+`T-001350`), the asset licence audit ([`docs/LICENSES.md`](LICENSES.md), `T-001351`), and the Unity
+compatibility matrix ([`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md), `T-001352`) are
+landed. Next production-readiness milestone:
 
-- **Unity compatibility matrix (`T-001352`)** — consumer Unity version / backend compatibility notes.
 - **Golden dataset (`T-001353`)** — pinned regression reference corpus.
