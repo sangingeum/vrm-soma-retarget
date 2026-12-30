@@ -44,6 +44,11 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   versions, Mono / IL2CPP (including the `CollisionProfileDocument` reflection-serializer stripping
   caveat and `netstandard2.1` `System.Text.Json` dependency closure), project requirements, and
   row-verification steps.
+- **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
+  disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
+  License 1.0 English text is archived at
+  [`fixtures/VRM-Public-License-1.0.txt`](fixtures/VRM-Public-License-1.0.txt) and linked from
+  the two fixture licence files.
 
 ## [0.1.0] - 2026-12-30
 
