@@ -22,9 +22,13 @@ namespace VrmSomaRetarget.Unity
         private RuntimeClipCrossfader _crossfader;
         private RuntimePoseBuffer _poseBuffer;
         private HumanoidBoneBinding _boneBinding;
+        private UnityCharacterProfile _characterProfile;
         private Action<RuntimePoseBuffer> _customApplier;
         private Transform _rootReference;
         private bool _isPlaying;
+
+        /// <summary>The bound character profile, or null when bound directly without a profile.</summary>
+        public UnityCharacterProfile CharacterProfile => _characterProfile;
 
         /// <summary>The active primary runtime clip player, or null before a clip is bound.</summary>
         public RuntimeClipPlayer Player => _crossfader != null ? _crossfader.CurrentClip : null;
@@ -233,6 +237,86 @@ namespace VrmSomaRetarget.Unity
             }
 
             _crossfader.CrossfadeTo(nextPlayer, durationSeconds, nextLoop, nextPlaybackSpeed, nextStartTime);
+            _isPlaying = true;
+            ApplyCurrentSample();
+        }
+
+        /// <summary>
+        /// Binds a <see cref="UnityCharacterProfile"/> once (reusing its cached rest pose,
+        /// <see cref="HumanoidBoneBinding"/>, <see cref="CharacterRetargetConfig"/>, and clip registry).
+        /// </summary>
+        public void BindProfile(UnityCharacterProfile characterProfile)
+        {
+            if (characterProfile == null)
+            {
+                throw new ArgumentNullException(nameof(characterProfile));
+            }
+
+            _characterProfile = characterProfile;
+            EnsureBuffers(characterProfile.Skeleton);
+            _boneBinding = characterProfile.BoneBinding;
+            _customApplier = null;
+            _rootReference = characterProfile.RootTransform != null ? characterProfile.RootTransform : transform;
+            _poseBuffer.WriteFrom(characterProfile.CachedRestPose, 0f);
+            _isPlaying = false;
+            ApplyBufferToRig();
+        }
+
+        /// <summary>
+        /// Retargets and plays a <see cref="SomaClip"/> using the bound <see cref="CharacterProfile"/>'s
+        /// cached skeleton and <see cref="CharacterRetargetConfig"/>.
+        /// </summary>
+        public void PlayClip(SomaClip clip, CharacterRetargetConfig configOverride = null)
+        {
+            if (_characterProfile == null)
+            {
+                throw new InvalidOperationException("Call BindProfile before PlayClip.");
+            }
+
+            var player = _characterProfile.Profile.CreatePlayer(clip, configOverride);
+            _crossfader.Play(player, loop, playbackSpeed, 0f);
+            _isPlaying = playOnBind;
+            ApplyCurrentSample();
+        }
+
+        /// <summary>Plays a clip registered on <see cref="CharacterProfile"/> by its <paramref name="clipId"/>.</summary>
+        public void PlayRegisteredClip(string clipId, bool? loopOverride = null, float? speedOverride = null, float startTime = 0f)
+        {
+            if (_characterProfile == null)
+            {
+                throw new InvalidOperationException("Call BindProfile before PlayRegisteredClip.");
+            }
+
+            _crossfader.PlayClip(
+                _characterProfile.Profile,
+                clipId,
+                loopOverride.HasValue ? loopOverride.Value : loop,
+                speedOverride.HasValue ? speedOverride.Value : playbackSpeed,
+                startTime);
+            _isPlaying = playOnBind;
+            ApplyCurrentSample();
+        }
+
+        /// <summary>Crossfades to a clip registered on <see cref="CharacterProfile"/> by its <paramref name="clipId"/>.</summary>
+        public void CrossfadeToRegisteredClip(
+            string clipId,
+            float durationSeconds,
+            bool nextLoop = true,
+            float nextPlaybackSpeed = 1f,
+            float nextStartTime = 0f)
+        {
+            if (_characterProfile == null)
+            {
+                throw new InvalidOperationException("Call BindProfile before CrossfadeToRegisteredClip.");
+            }
+
+            _crossfader.CrossfadeToClip(
+                _characterProfile.Profile,
+                clipId,
+                durationSeconds,
+                nextLoop,
+                nextPlaybackSpeed,
+                nextStartTime);
             _isPlaying = true;
             ApplyCurrentSample();
         }

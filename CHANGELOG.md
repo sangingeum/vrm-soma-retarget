@@ -79,6 +79,18 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   crossfade steps (`RuntimeAnimationBlendingTests`) and exact start/midpoint/end transitions in
   headless Unity `6000.7.0f1` (`VerifyCrossfade`: `diffADeg=7.67e-16`, `diffBlendDeg=1.28e-15`,
   `diffBDeg=1.95e-15`, `completed=True`, `vrmaFilesCreated=0`).
+- **Character profile integration (rest-pose cache & per-character retarget configuration):** Added
+  `CharacterRetargetConfig` (`ContactIk`, `UseSoma77Expansion`, `ApplyRootMotion`,
+  `RestReferenceOverride`) and `CharacterRetargetProfile` (cached canonical rest pose, proportion
+  metrics, named clip registry seam) plus `RuntimeClipPlayer.FromProfile` and
+  `RuntimeClipCrossfader.FromProfile` / `PlayClip` / `CrossfadeToClip` (80 public types across 10
+  namespaces; updated `PublicApi.snapshot.txt`, `docs/API.md`, `docs/API-REFERENCE.md`, and synced
+  UPM plugin). Added `UnityCharacterProfile`, `SomaClipPlayerBehaviour.BindProfile` /
+  `PlayRegisteredClip` / `CrossfadeToRegisteredClip`, and optional
+  `UniVrmRetargetBridge.CreateCharacterProfile`. Verified exact `TransferClip` parity across all
+  7 fixtures (`CharacterProfileTests`) and in headless Unity `6000.7.0f1` (`VerifyCharacterProfile`:
+  `restCached=True`, `transferParityMaxRotDeg=2.92e-15`, `transferParityMaxPosM=0.00`,
+  `switchedByClipId=True`, `vrmaFilesCreated=0`).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

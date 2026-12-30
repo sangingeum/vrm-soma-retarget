@@ -321,6 +321,127 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode verification entry point for <see cref="UnityCharacterProfile"/>, cached rest
+        /// pose reuse, per-character <see cref="CharacterRetargetConfig"/>, clip registry playback,
+        /// and exact parity with <see cref="TransferClip"/> inside Unity 6000.7.0f1.
+        /// </summary>
+        public static void VerifyCharacterProfile()
+        {
+            GameObject rootObj = null;
+            try
+            {
+                var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                var vrmaBefore = Directory.GetFiles(projectRoot, "*.vrma", SearchOption.AllDirectories).Length;
+
+                var soma = SomaAdapter.Skeleton;
+                var miniVrm = BuildMinimalVrmSkeleton();
+                var clipWalk = BuildAnimatedSomaClip(soma);
+                var clipCounter = BuildCounterPoseSomaClip(soma);
+
+                rootObj = new GameObject("SomaCharacterProfileSmokeRig");
+                var bones = new Dictionary<HumanoidJoint, Transform>(miniVrm.Count);
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    var semantic = miniVrm.SemanticOf(i);
+                    var go = new GameObject(semantic.ToString());
+                    var parentIndex = miniVrm.ParentOf(i);
+                    go.transform.SetParent(parentIndex < 0 ? rootObj.transform : bones[miniVrm.SemanticOf(parentIndex)], false);
+                    go.transform.localPosition = UnityCoordinateBridge.ToUnityPosition(miniVrm.RestLocalPosition(i));
+                    go.transform.localRotation = UnityCoordinateBridge.ToUnityRotation(miniVrm.RestLocalRotation(i));
+                    bones[semantic] = go.transform;
+                }
+
+                var config = new CharacterRetargetConfig
+                {
+                    ContactIk = new ContactIkOptions { Enable = false, FloorClamp = true },
+                    UseSoma77Expansion = false,
+                    ApplyRootMotion = true,
+                };
+
+                var charProfile = UnityCharacterProfile.FromResolver(
+                    "upm-smoke-hero",
+                    miniVrm,
+                    j => bones.TryGetValue(j, out var tr) ? tr : null,
+                    config,
+                    rootObj.transform);
+
+                // Register two clips on the profile's animation library seam.
+                charProfile.RegisterClip("walk", clipWalk);
+                charProfile.RegisterClip("counter", clipCounter);
+
+                var restPoseRef1 = charProfile.CachedRestPose;
+                var behaviour = rootObj.AddComponent<SomaClipPlayerBehaviour>();
+                behaviour.Loop = true;
+                behaviour.BindProfile(charProfile);
+                behaviour.PlayRegisteredClip("walk", startTime: 0.50f);
+
+                // Compare profile playback at frame 15 (t = 0.50s) directly against TransferClip.Transfer.
+                var directTransfer = TransferClip.Transfer(clipWalk, miniVrm, config.ContactIk);
+                var expectedPose15 = directTransfer.Poses[15];
+                var expectedPos15 = miniVrm.JointPositions(expectedPose15);
+                var actualBuf = behaviour.CurrentBuffer;
+
+                double maxRotDiffDeg = 0.0;
+                double maxPosDiffM = 0.0;
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    var rDiff = QuaternionMath.AngleBetweenDegrees(expectedPose15.LocalRotations[i], actualBuf.GetLocalRotation(i));
+                    var pDiff = NumVector3.Distance(expectedPos15[i], actualBuf.GetWorldPosition(i));
+                    if (rDiff > maxRotDiffDeg) maxRotDiffDeg = rDiff;
+                    if (pDiff > maxPosDiffM) maxPosDiffM = pDiff;
+                }
+
+                // Crossfade by registered clip ID and verify cached rest pose reference was reused.
+                behaviour.CrossfadeToRegisteredClip("counter", durationSeconds: 0.30f);
+                behaviour.AdvanceBy(0.30f);
+                var restReused = ReferenceEquals(restPoseRef1, charProfile.CachedRestPose);
+                var switchedToCounter = !behaviour.IsCrossfading &&
+                    charProfile.TryGetClip("counter", out var counterPlayer) &&
+                    ReferenceEquals(behaviour.Player, counterPlayer);
+
+                var vrmaAfter = Directory.GetFiles(projectRoot, "*.vrma", SearchOption.AllDirectories).Length;
+                var vrmaCreated = vrmaAfter - vrmaBefore;
+
+                if (!restReused || !switchedToCounter || maxRotDiffDeg > 1e-3 || maxPosDiffM > 1e-5 || vrmaCreated != 0)
+                {
+                    throw new InvalidOperationException(
+                        "Character profile verification failed: restReused=" + restReused +
+                        ", switchedToCounter=" + switchedToCounter +
+                        ", maxRotDiffDeg=" + maxRotDiffDeg + ", maxPosDiffM=" + maxPosDiffM +
+                        ", vrmaCreated=" + vrmaCreated);
+                }
+
+                var summary =
+                    "VRM-SOMA-RETARGET CHARACTER PROFILE OK: " +
+                    "id=" + charProfile.CharacterId +
+                    " bones=" + charProfile.BoundBoneCount +
+                    " hipH=" + charProfile.HipHeightMetres.ToString("F3", CultureInfo.InvariantCulture) + "m" +
+                    " clips=" + charProfile.RegisteredClipIds.Count +
+                    " restCached=" + restReused +
+                    " transferParityMaxRotDeg=" + maxRotDiffDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                    " transferParityMaxPosM=" + maxPosDiffM.ToString("E2", CultureInfo.InvariantCulture) +
+                    " switchedByClipId=" + switchedToCounter +
+                    " vrmaFilesCreated=" + vrmaCreated +
+                    " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+
+                EmitSummaryAndExit(summary);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET CHARACTER PROFILE FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                if (rootObj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(rootObj);
+                }
+            }
+        }
+
         private static double MaxRotationDiffDegrees(RuntimePoseBuffer expected, RuntimePoseBuffer actual)
         {
             double maxDeg = 0.0;

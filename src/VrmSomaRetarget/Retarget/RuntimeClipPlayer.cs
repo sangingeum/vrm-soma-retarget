@@ -145,6 +145,32 @@ public sealed class RuntimeClipPlayer
         => new(vrmaClip);
 
     /// <summary>
+    /// Creates a <see cref="RuntimeClipPlayer"/> for a 30-joint <see cref="SomaClip"/> using
+    /// <paramref name="profile"/>'s cached skeleton and <see cref="CharacterRetargetConfig"/>.
+    /// </summary>
+    public static RuntimeClipPlayer FromProfile(
+        CharacterRetargetProfile profile,
+        SomaClip clip,
+        CharacterRetargetConfig? configOverride = null)
+    {
+        Guard.NotNull(profile);
+        return profile.CreatePlayer(clip, configOverride);
+    }
+
+    /// <summary>
+    /// Creates a <see cref="RuntimeClipPlayer"/> for a native 77-joint <see cref="Soma77Clip"/>
+    /// using <paramref name="profile"/>'s cached skeleton and <see cref="CharacterRetargetConfig"/>.
+    /// </summary>
+    public static RuntimeClipPlayer FromProfile(
+        CharacterRetargetProfile profile,
+        Soma77Clip clip,
+        CharacterRetargetConfig? configOverride = null)
+    {
+        Guard.NotNull(profile);
+        return profile.CreatePlayer(clip, configOverride);
+    }
+
+    /// <summary>
     /// Samples the clip at <paramref name="timeSeconds"/> (frame-rate independent) and writes the
     /// interpolated pose into <paramref name="destination"/> without allocating.
     /// </summary>

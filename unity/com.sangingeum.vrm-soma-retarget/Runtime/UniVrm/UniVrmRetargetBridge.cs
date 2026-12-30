@@ -166,6 +166,21 @@ namespace VrmSomaRetarget.Unity.UniVrm
         }
 
         /// <summary>
+        /// Creates a <see cref="UnityCharacterProfile"/> bound to a loaded <see cref="Vrm10Instance"/>
+        /// (caching both the canonical rest pose and UniVRM bone transforms once).
+        /// </summary>
+        public static UnityCharacterProfile CreateCharacterProfile(
+            string characterId,
+            Vrm10Instance instance,
+            Skeleton canonicalSkeleton,
+            CharacterRetargetConfig config = null)
+        {
+            var binding = CreateBoneBinding(instance, canonicalSkeleton);
+            var profile = new CharacterRetargetProfile(characterId, canonicalSkeleton, config);
+            return new UnityCharacterProfile(profile, binding, instance.transform);
+        }
+
+        /// <summary>
         /// Applies a <see cref="RuntimePoseBuffer"/> directly onto a <see cref="Vrm10Instance"/>
         /// using a pre-bound <see cref="HumanoidBoneBinding"/> (zero per-frame allocations, no
         /// <c>.vrma</c> file required).

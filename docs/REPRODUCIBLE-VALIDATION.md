@@ -13,7 +13,7 @@ split across [`tools/unity-visual-check/README.md`](../tools/unity-visual-check/
 
 | Validation layer | Runs in CI? | Why |
 | --- | --- | --- |
-| `.NET` build (`netstandard2.1` + `net10.0`), 534 xUnit tests (incl. public-API contract, version coherence, README smoke, 7-fixture golden regression dataset, runtime playback / blending / crossfade, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
+| `.NET` build (`netstandard2.1` + `net10.0`), 550 xUnit tests (incl. public-API contract, version coherence, README smoke, 7-fixture golden regression dataset, runtime playback / blending / crossfade / character profile, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
 | Khronos glTF Validator (`tools/gltf-validate`) + `@pixiv/three-vrm-animation` playback (`tools/three-vrm-check`) | **Yes** (`validate-exports`) | Pure Node 22 over the committed `.vrma` files. |
 | NuGet dual-TFM pack & external-project smoke (`tools/nuget-smoke.sh`) | **Yes** (`pack-and-nuget-smoke`) | Pure `.NET` SDK + Python stdlib, offline-safe; uploads `.nupkg` artifact. |
 | MotionBricks demo unit tests (`tools/motionbricks-demo/test_generate.py`) | **Yes** (`python-tool-tests`) | `uv` + `pytest` + `numpy` only (21 tests); does **not** require the ONNX model. |
@@ -54,7 +54,7 @@ dotnet test -c Release --no-build --logger "console;verbosity=normal"
 Expected baseline results:
 
 - `dotnet build -c Release`: 0 warnings, 0 errors across `netstandard2.1` and `net10.0`.
-- `dotnet test -c Release`: 534 passed, 0 failed, 0 skipped (including `GoldenDatasetTests`, `RuntimePoseBufferTests`, and `RuntimeAnimationBlendingTests`).
+- `dotnet test -c Release`: 550 passed, 0 failed, 0 skipped (including `GoldenDatasetTests`, `RuntimePoseBufferTests`, `RuntimeAnimationBlendingTests`, and `CharacterProfileTests`).
 
 ### 3.1 Golden Regression Dataset (Seven Fixtures)
 

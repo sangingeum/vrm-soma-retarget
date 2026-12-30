@@ -32,6 +32,48 @@ public sealed class RuntimeClipCrossfader
         _toBuffer = new RuntimePoseBuffer(target);
     }
 
+    /// <summary>Creates a crossfader bound to <paramref name="profile"/>'s cached target skeleton.</summary>
+    public static RuntimeClipCrossfader FromProfile(CharacterRetargetProfile profile)
+    {
+        Guard.NotNull(profile);
+        return new RuntimeClipCrossfader(profile.Skeleton);
+    }
+
+    /// <summary>Plays a clip registered on <paramref name="profile"/> by its <paramref name="clipId"/>.</summary>
+    public void PlayClip(
+        CharacterRetargetProfile profile,
+        string clipId,
+        bool loop = true,
+        float playbackSpeed = 1f,
+        float startTime = 0f)
+    {
+        Guard.NotNull(profile);
+        if (!profile.TryGetClip(clipId, out var clip) || clip is null)
+        {
+            throw new KeyNotFoundException($"Clip '{clipId}' is not registered on profile '{profile.CharacterId}'.");
+        }
+
+        Play(clip, loop, playbackSpeed, startTime);
+    }
+
+    /// <summary>Crossfades to a clip registered on <paramref name="profile"/> by its <paramref name="clipId"/>.</summary>
+    public void CrossfadeToClip(
+        CharacterRetargetProfile profile,
+        string clipId,
+        float durationSeconds,
+        bool loop = true,
+        float playbackSpeed = 1f,
+        float nextStartTime = 0f)
+    {
+        Guard.NotNull(profile);
+        if (!profile.TryGetClip(clipId, out var clip) || clip is null)
+        {
+            throw new KeyNotFoundException($"Clip '{clipId}' is not registered on profile '{profile.CharacterId}'.");
+        }
+
+        CrossfadeTo(clip, durationSeconds, loop, playbackSpeed, nextStartTime);
+    }
+
     /// <summary>The target skeleton shared by all clips played through this crossfader.</summary>
     public Skeleton Target { get; }
 

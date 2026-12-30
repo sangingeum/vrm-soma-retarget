@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (9 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (11 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -971,6 +971,58 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
 
 ## `VrmSomaRetarget.Retarget`
 
+### `CharacterRetargetConfig`
+
+Per-character retarget configuration reused across all clips played through a `CharacterRetargetProfile`.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CharacterRetargetConfig()` |  |
+| `public ContactIkOptions? ContactIk { get; init; }` | Optional foot-contact IK / in-place / sole-plane floor-clamp options. `null` keeps pure forward-kinematics retargeting. |
+| `public SomaRestReference? RestReferenceOverride { get; init; }` | Optional override for the SOMA rest reference used when interpreting 30-joint `SomaClip` frames. `null` honours each clip's own `SomaClip.RestReference`. |
+| `public bool ApplyRootMotion { get; init; }` | When `true` (default), root horizontal translation from the clip is preserved (scaled by hip-height ratio). When `false`, horizontal root X/Z is locked to the character's rest hips X/Z while preserving vertical root height (Y) and all joint rotations. |
+| `public bool UseSoma77Expansion { get; init; }` | When `true`, 30-joint `SomaClip` inputs are expanded onto the 77-joint SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate. Defaults to `false`. |
+| `public static CharacterRetargetConfig Default { get; }` | Default configuration: pure FK retargeting, root motion enabled, 30-joint SOMA path. |
+
+### `CharacterRetargetProfile`
+
+Per-character retargeting profile that binds a character's canonical `CharacterRetargetProfile.Skeleton`, caches its rest pose once, stores its `CharacterRetargetConfig`, and provides a lightweight named clip registry (the seam for an external Animation Library).
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CharacterRetargetProfile(string characterId, Skeleton skeleton, CharacterRetargetConfig? config = null)` | Creates a character profile for `skeleton`, caching its rest pose and proportion metrics once for reuse across all clips and frames. |
+| `public CharacterRetargetConfig Config { get; }` | Default per-character retarget configuration applied to clips played on this profile. |
+| `public IReadOnlyCollection<string> RegisteredClipIds { get; }` | Identifiers of all clips currently registered on this profile's clip registry. |
+| `public IReadOnlyList<Quaternion> RestLocalRotations { get; }` | Cached per-joint rest local rotations. |
+| `public IReadOnlyList<Quaternion> RestWorldRotations { get; }` | Cached per-joint rest world rotations. |
+| `public IReadOnlyList<Vector3> RestLocalPositions { get; }` | Cached per-joint rest local positions in metres. |
+| `public IReadOnlyList<Vector3> RestWorldPositions { get; }` | Cached per-joint rest world positions in metres. |
+| `public Pose CachedRestPose { get; }` | Cached canonical rest pose computed once at profile creation. |
+| `public Skeleton Skeleton { get; }` | Canonical target skeleton bound to this character. |
+| `public float HeightMetres { get; }` | Character height in metres from the canonical skeleton definition. |
+| `public float HipHeightMetres { get; }` | Character rest hips height above ground in metres. |
+| `public float SomaRootScale { get; }` | Target-to-SOMA hip height ratio (`HipHeightMetres / SomaAdapter.Skeleton.HipHeight`). |
+| `public string CharacterId { get; }` | Stable identifier for this character profile. |
+| `public RuntimeClipCrossfader CreateCrossfader()` | Allocates a `RuntimeClipCrossfader` bound to this character's skeleton. |
+| `public RuntimeClipPlayer CreatePlayer(Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Retargets a 30-joint `SomaClip` onto this character using `CharacterRetargetProfile.Config` (or `configOverride`) and returns a ready-to-sample `RuntimeClipPlayer`. |
+| `public RuntimeClipPlayer CreatePlayer(SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Retargets a native 77-joint `Soma77Clip` onto this character using `CharacterRetargetProfile.Config` (or `configOverride`) and returns a ready-to-sample `RuntimeClipPlayer`. |
+| `public RuntimeClipPlayer RegisterClip(string clipId, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Retargets and registers a 30-joint `SomaClip` in this profile's clip registry. |
+| `public RuntimeClipPlayer RegisterClip(string clipId, SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Retargets and registers a native 77-joint `Soma77Clip` in this profile's clip registry. |
+| `public RuntimeClipPlayer RegisterClip(string clipId, VrmaClip vrmaClip)` | Registers an imported `VrmaClip` in this profile's clip registry. |
+| `public RuntimePoseBuffer CreatePoseBuffer()` | Allocates a reusable `RuntimePoseBuffer` sized for this character's skeleton. |
+| `public bool RemoveClip(string clipId)` | Removes a clip from this profile's registry. Returns true if it was present. |
+| `public bool TryGetClip(string clipId, out RuntimeClipPlayer? player)` | Looks up a previously registered clip player by `clipId`. |
+| `public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)` | Creates a `CharacterRetargetProfile` directly from a valid `VrmModel` loaded by `VrmAdapter`. |
+| `public void ClearClips()` | Clears all clips registered on this profile. |
+
 ### `ContactIkOptions`
 
 Options for the optional foot-contact solve: the two-bone leg IK (hip-knee-ankle), the planted-foot anchor, the E32 root-height correction (low-pass filtered) and the blend in and out.
@@ -1069,9 +1121,12 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
 | `public float CrossfadeElapsed { get; }` | Elapsed time in seconds of the active crossfade (0 when not crossfading). |
 | `public float CurrentTime { get; }` | Current playback cursor of `RuntimeClipCrossfader.CurrentClip` in seconds. |
 | `public float NextTime { get; }` | Current playback cursor of `RuntimeClipCrossfader.NextClip` in seconds (0 when not crossfading). |
+| `public static RuntimeClipCrossfader FromProfile(CharacterRetargetProfile profile)` | Creates a crossfader bound to `profile`'s cached target skeleton. |
 | `public void Advance(float deltaTimeSeconds, RuntimePoseBuffer destination)` | Advances playback clocks by `deltaTimeSeconds` (must be finite and >= 0), completes the crossfade cleanly when `CrossfadeElapsed >= CrossfadeDuration`, and writes the resulting pose into `destination` with zero heap allocations. |
 | `public void CrossfadeTo(RuntimeClipPlayer nextClip, float durationSeconds, bool loop = true, float playbackSpeed = 1f, float nextStartTime = 0f)` | Starts a crossfade from `RuntimeClipCrossfader.CurrentClip` to `nextClip` over `durationSeconds`. If `durationSeconds` is <= 0 or no clip is currently playing, switches immediately to `nextClip`. |
+| `public void CrossfadeToClip(CharacterRetargetProfile profile, string clipId, float durationSeconds, bool loop = true, float playbackSpeed = 1f, float nextStartTime = 0f)` | Crossfades to a clip registered on `profile` by its `clipId`. |
 | `public void Play(RuntimeClipPlayer clip, bool loop = true, float playbackSpeed = 1f, float startTime = 0f)` | Immediately switches playback to `clip`, cancelling any active crossfade. |
+| `public void PlayClip(CharacterRetargetProfile profile, string clipId, bool loop = true, float playbackSpeed = 1f, float startTime = 0f)` | Plays a clip registered on `profile` by its `clipId`. |
 | `public void Sample(RuntimePoseBuffer destination)` | Samples the current clip or active crossfade blend into `destination` without advancing playback clocks and without allocating. |
 
 ### `RuntimeClipPlayer`
@@ -1094,6 +1149,8 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public float RootScale { get; }` | Target-to-source hip height ratio applied to root displacement (1 for imported VRMA clips). |
 | `public int FrameCount { get; }` | Number of keyframes in the clip. |
 | `public string? ClipName { get; }` | Optional name of the source clip. |
+| `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a 30-joint `SomaClip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
+| `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a native 77-joint `Soma77Clip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |

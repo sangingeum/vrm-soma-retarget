@@ -1,0 +1,39 @@
+using VrmSomaRetarget.Soma;
+
+namespace VrmSomaRetarget.Retarget;
+
+/// <summary>
+/// Per-character retarget configuration reused across all clips played through a
+/// <see cref="CharacterRetargetProfile"/>.
+/// </summary>
+public sealed class CharacterRetargetConfig
+{
+    /// <summary>Default configuration: pure FK retargeting, root motion enabled, 30-joint SOMA path.</summary>
+    public static CharacterRetargetConfig Default { get; } = new();
+
+    /// <summary>
+    /// Optional foot-contact IK / in-place / sole-plane floor-clamp options. <c>null</c> keeps
+    /// pure forward-kinematics retargeting.
+    /// </summary>
+    public ContactIkOptions? ContactIk { get; init; }
+
+    /// <summary>
+    /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
+    /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
+    /// Defaults to <c>false</c>.
+    /// </summary>
+    public bool UseSoma77Expansion { get; init; }
+
+    /// <summary>
+    /// When <c>true</c> (default), root horizontal translation from the clip is preserved (scaled
+    /// by hip-height ratio). When <c>false</c>, horizontal root X/Z is locked to the character's
+    /// rest hips X/Z while preserving vertical root height (Y) and all joint rotations.
+    /// </summary>
+    public bool ApplyRootMotion { get; init; } = true;
+
+    /// <summary>
+    /// Optional override for the SOMA rest reference used when interpreting 30-joint
+    /// <see cref="SomaClip"/> frames. <c>null</c> honours each clip's own <see cref="SomaClip.RestReference"/>.
+    /// </summary>
+    public SomaRestReference? RestReferenceOverride { get; init; }
+}

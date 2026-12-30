@@ -543,6 +543,40 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
   public ReadOnlySpan<float> Row(int rawFrame)
   public float[] ToArray()
 
+public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
+  public CharacterRetargetConfig()
+  public ContactIkOptions? ContactIk { get; init; }
+  public SomaRestReference? RestReferenceOverride { get; init; }
+  public bool ApplyRootMotion { get; init; }
+  public bool UseSoma77Expansion { get; init; }
+  public static CharacterRetargetConfig Default { get; }
+
+public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
+  public CharacterRetargetProfile(string characterId, Skeleton skeleton, CharacterRetargetConfig? config = null)
+  public CharacterRetargetConfig Config { get; }
+  public IReadOnlyCollection<string> RegisteredClipIds { get; }
+  public IReadOnlyList<Quaternion> RestLocalRotations { get; }
+  public IReadOnlyList<Quaternion> RestWorldRotations { get; }
+  public IReadOnlyList<Vector3> RestLocalPositions { get; }
+  public IReadOnlyList<Vector3> RestWorldPositions { get; }
+  public Pose CachedRestPose { get; }
+  public Skeleton Skeleton { get; }
+  public float HeightMetres { get; }
+  public float HipHeightMetres { get; }
+  public float SomaRootScale { get; }
+  public string CharacterId { get; }
+  public RuntimeClipCrossfader CreateCrossfader()
+  public RuntimeClipPlayer CreatePlayer(Soma77Clip clip, CharacterRetargetConfig? configOverride = null)
+  public RuntimeClipPlayer CreatePlayer(SomaClip clip, CharacterRetargetConfig? configOverride = null)
+  public RuntimeClipPlayer RegisterClip(string clipId, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)
+  public RuntimeClipPlayer RegisterClip(string clipId, SomaClip clip, CharacterRetargetConfig? configOverride = null)
+  public RuntimeClipPlayer RegisterClip(string clipId, VrmaClip vrmaClip)
+  public RuntimePoseBuffer CreatePoseBuffer()
+  public bool RemoveClip(string clipId)
+  public bool TryGetClip(string clipId, out RuntimeClipPlayer? player)
+  public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)
+  public void ClearClips()
+
 public sealed class VrmSomaRetarget.Retarget.ContactIkOptions
   public ContactIkOptions()
   public ContactTolerances Tolerances { get; init; }
@@ -585,9 +619,12 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
   public float CrossfadeElapsed { get; }
   public float CurrentTime { get; }
   public float NextTime { get; }
+  public static RuntimeClipCrossfader FromProfile(CharacterRetargetProfile profile)
   public void Advance(float deltaTimeSeconds, RuntimePoseBuffer destination)
   public void CrossfadeTo(RuntimeClipPlayer nextClip, float durationSeconds, bool loop = true, float playbackSpeed = 1f, float nextStartTime = 0f)
+  public void CrossfadeToClip(CharacterRetargetProfile profile, string clipId, float durationSeconds, bool loop = true, float playbackSpeed = 1f, float nextStartTime = 0f)
   public void Play(RuntimeClipPlayer clip, bool loop = true, float playbackSpeed = 1f, float startTime = 0f)
+  public void PlayClip(CharacterRetargetProfile profile, string clipId, bool loop = true, float playbackSpeed = 1f, float startTime = 0f)
   public void Sample(RuntimePoseBuffer destination)
 
 public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
@@ -601,6 +638,8 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public float RootScale { get; }
   public int FrameCount { get; }
   public string? ClipName { get; }
+  public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)
+  public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
   public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)

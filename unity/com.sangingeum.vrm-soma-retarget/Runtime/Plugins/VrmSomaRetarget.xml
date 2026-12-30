@@ -1116,6 +1116,132 @@
             by shortest-arc slerp.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig">
+            <summary>
+            Per-character retarget configuration reused across all clips played through a
+            <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetProfile"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.Default">
+            <summary>Default configuration: pure FK retargeting, root motion enabled, 30-joint SOMA path.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.ContactIk">
+            <summary>
+            Optional foot-contact IK / in-place / sole-plane floor-clamp options. <c>null</c> keeps
+            pure forward-kinematics retargeting.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.UseSoma77Expansion">
+            <summary>
+            When <c>true</c>, 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> inputs are expanded onto the 77-joint
+            SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
+            Defaults to <c>false</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.ApplyRootMotion">
+            <summary>
+            When <c>true</c> (default), root horizontal translation from the clip is preserved (scaled
+            by hip-height ratio). When <c>false</c>, horizontal root X/Z is locked to the character's
+            rest hips X/Z while preserving vertical root height (Y) and all joint rotations.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.RestReferenceOverride">
+            <summary>
+            Optional override for the SOMA rest reference used when interpreting 30-joint
+            <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> frames. <c>null</c> honours each clip's own <see cref="P:VrmSomaRetarget.Soma.SomaClip.RestReference"/>.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.CharacterRetargetProfile">
+            <summary>
+            Per-character retargeting profile that binds a character's canonical <see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Skeleton"/>,
+            caches its rest pose once, stores its <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig"/>, and provides a
+            lightweight named clip registry (the seam for an external Animation Library).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.#ctor(System.String,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>
+            Creates a character profile for <paramref name="skeleton"/>, caching its rest pose and
+            proportion metrics once for reuse across all clips and frames.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.FromVrmModel(VrmSomaRetarget.Vrm.VrmModel,System.String,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>
+            Creates a <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetProfile"/> directly from a valid <see cref="T:VrmSomaRetarget.Vrm.VrmModel"/>
+            loaded by <see cref="T:VrmSomaRetarget.Vrm.VrmAdapter"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CharacterId">
+            <summary>Stable identifier for this character profile.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Skeleton">
+            <summary>Canonical target skeleton bound to this character.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Config">
+            <summary>Default per-character retarget configuration applied to clips played on this profile.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CachedRestPose">
+            <summary>Cached canonical rest pose computed once at profile creation.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.HeightMetres">
+            <summary>Character height in metres from the canonical skeleton definition.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.HipHeightMetres">
+            <summary>Character rest hips height above ground in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.SomaRootScale">
+            <summary>Target-to-SOMA hip height ratio (<c>HipHeightMetres / SomaAdapter.Skeleton.HipHeight</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RestLocalPositions">
+            <summary>Cached per-joint rest local positions in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RestLocalRotations">
+            <summary>Cached per-joint rest local rotations.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RestWorldPositions">
+            <summary>Cached per-joint rest world positions in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RestWorldRotations">
+            <summary>Cached per-joint rest world rotations.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RegisteredClipIds">
+            <summary>Identifiers of all clips currently registered on this profile's clip registry.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreatePoseBuffer">
+            <summary>Allocates a reusable <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> sized for this character's skeleton.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreateCrossfader">
+            <summary>Allocates a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipCrossfader"/> bound to this character's skeleton.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreatePlayer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto this character using <see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Config"/>
+            (or <paramref name="configOverride"/>) and returns a ready-to-sample <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreatePlayer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto this character using <see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Config"/>
+            (or <paramref name="configOverride"/>) and returns a ready-to-sample <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RegisterClip(System.String,VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>Retargets and registers a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> in this profile's clip registry.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RegisterClip(System.String,VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>Retargets and registers a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> in this profile's clip registry.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RegisterClip(System.String,VrmSomaRetarget.Vrm.VrmaClip)">
+            <summary>Registers an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> in this profile's clip registry.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.TryGetClip(System.String,VrmSomaRetarget.Retarget.RuntimeClipPlayer@)">
+            <summary>Looks up a previously registered clip player by <paramref name="clipId"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RemoveClip(System.String)">
+            <summary>Removes a clip from this profile's registry. Returns true if it was present.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.ClearClips">
+            <summary>Clears all clips registered on this profile.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.ContactIkOptions">
             <summary>
             Options for the optional foot-contact solve: the two-bone leg IK (hip-knee-ankle), the planted-foot
@@ -1485,6 +1611,15 @@
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.#ctor(VrmSomaRetarget.Canonical.Skeleton)">
             <summary>Creates a crossfader with pre-allocated scratch buffers for <paramref name="target"/>.</summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.FromProfile(VrmSomaRetarget.Retarget.CharacterRetargetProfile)">
+            <summary>Creates a crossfader bound to <paramref name="profile"/>'s cached target skeleton.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.PlayClip(VrmSomaRetarget.Retarget.CharacterRetargetProfile,System.String,System.Boolean,System.Single,System.Single)">
+            <summary>Plays a clip registered on <paramref name="profile"/> by its <paramref name="clipId"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CrossfadeToClip(VrmSomaRetarget.Retarget.CharacterRetargetProfile,System.String,System.Single,System.Boolean,System.Single,System.Single)">
+            <summary>Crossfades to a clip registered on <paramref name="profile"/> by its <paramref name="clipId"/>.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Target">
             <summary>The target skeleton shared by all clips played through this crossfader.</summary>
         </member>
@@ -1605,6 +1740,18 @@
             <summary>
             Wraps an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> (from <see cref="T:VrmSomaRetarget.Vrm.VrmaReader"/>) so it can be
             sampled, blended, and crossfaded through the same <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> pipeline.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromProfile(VrmSomaRetarget.Retarget.CharacterRetargetProfile,VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>
+            Creates a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/> for a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> using
+            <paramref name="profile"/>'s cached skeleton and <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromProfile(VrmSomaRetarget.Retarget.CharacterRetargetProfile,VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
+            <summary>
+            Creates a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/> for a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/>
+            using <paramref name="profile"/>'s cached skeleton and <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig"/>.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)">
