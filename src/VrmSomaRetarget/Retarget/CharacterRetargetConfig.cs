@@ -40,13 +40,21 @@ public sealed class CharacterRetargetConfig
     /// pose using onset/release ramps and weights. <c>null</c> (default) keeps unblended solves.
     /// </summary>
     public ContactBlendOptions? ContactBlend { get; init; }
+
+    /// <summary>
+    /// Optional upper-body and pelvis orientation coordination pass
+    /// (<see cref="BodyOrientationCoordinator"/>) that distributes spine twist and aligns or caps
+    /// pelvis-to-chest yaw while preserving upper-body facing. <c>null</c> (default) leaves
+    /// pelvis and spine rotations unchanged.
+    /// </summary>
+    public BodyOrientationOptions? BodyOrientation { get; init; }
+
     /// <summary>
     /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
     /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
     /// Defaults to <c>false</c>.
     /// </summary>
     public bool UseSoma77Expansion { get; init; }
-
     /// <summary>
     /// When <c>true</c> (default), root horizontal translation from the clip is preserved (scaled
     /// by hip-height ratio). When <c>false</c>, horizontal root X/Z is locked to the character's

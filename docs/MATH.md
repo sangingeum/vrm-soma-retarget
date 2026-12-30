@@ -2068,11 +2068,76 @@ Raw Transfer -> Foot Contact IK -> Hand Contact IK -> Contact-aware Blending -> 
   ramps (`70.4%` reduction), while interior plateau frames `[14..21]` hold the `0.30 m` two-hand
   span within `< 1e-4 m` and inactive frames / non-contact limbs stay exact raw (`< 1e-5°`).
 - Single-pose `BlendPose(0 / 0.5 / 1)` matches raw, exact shortest-arc `QuaternionMath.Slerp` +
-  `Vector3.Lerp`, and solved poses to `< 1e-5°` / `< 1e-6 m`.
 - Live `BlendBuffer` (uniform + per-joint span, including destination aliasing) + `StepWeight` +
   `EvaluateCurve`: `0` bytes allocated across 1,000 iterations.
 
+### 11.14 Body orientation (upper-body and pelvis twist coordination) [SPEC]
+
+`src/VrmSomaRetarget/Retarget/BodyOrientationCoordinator.cs` (`BodyOrientationOptions`,
+`BodyOrientationCoordinator`) provides an opt-in, deterministic pass that coordinates pelvis and
+upper-body axial yaw in canonical rest-normalised space (`Δ(b) = W_m(b) · O(b)ᵀ`,
+`N(b) = O(p) · A(b) · O(b)ᵀ`). Disabled by default (`BodyOrientationOptions` is `null` or
+`Enable = false`), leaving transferred poses bit-identical.
+
+**Canonical facing yaw and swing-twist decomposition [DERIVED].** For any rest-normalised world
+delta `Δ`, the horizontal facing yaw `ψ(Δ)` is `atan2((Δ · e_z)_x, (Δ · e_z)_z)` (canonical `+Z`
+forward is `0°`, `+X` left is `+90°`, matching E3 heading), falling back to axial twist about `+Y`
+when pitched vertically. Each spine joint's canonical local rotation decomposes into swing times
+axial twist about `+Y`: `N(b) = S(b) · R_y(θ_b)` where `R_y(θ_b) = normalize(0, N_y, 0, N_w)`
+(sign-aligned so `N_w >= 0`) and `S(b) = N(b) · R_y(−θ_b)`.
+
+**Three-stage coordination rule [SPEC]:**
+
+1. **Pelvis yaw alignment or torso-twist capping:** Let `Δψ = wrap(ψ(Δ_top) − ψ(Δ_hips))` where
+   `top` is the highest present spine joint (`UpperChest`, or `Chest` if `UpperChest` is absent).
+   - If `DesiredPelvisYawDegrees` is supplied, the pelvis turns by
+     `δ_hips = FacingBlendWeight · wrap(ψ_desired − ψ(Δ_hips))`.
+   - Otherwise, `PelvisFollowUpperBodyWeight` turns `Hips` by `w_p · Δψ`, and if
+     `MaxTorsoTwistDegrees` is exceeded (`|Δψ − δ_hips| > ψ_max`), `Hips` absorbs the excess yaw
+     so the torso never twists past `ψ_max`.
+   - Updating `W'_m(Hips) = R_y(δ_hips) · W_m(Hips)` rotates the pelvis cleanly; when
+     `PreserveLegWorldOrientation = true`, `LeftUpperLeg` and `RightUpperLeg` locals are
+     counter-rotated by `W'_m(Hips)⁻¹ · W_old(leg)` to keep legs world-stationary.
+2. **Weighted spine twist redistribution preserving exact upper-body facing:** When
+   `PreserveUpperBodyFacing = true` (default), `Δ_target(top) = Δ_old(top)`; otherwise
+   `Δ_target(top) = R_y(δ_hips) · Δ_old(top)`. Let the present spine joints `[Spine, Chest, UpperChest]`
+   have normalized anatomical weights `w_1, ..., w_k` (default `0.25 / 0.40 / 0.35`, re-normalized
+   to `0.3846 / 0.6154` on 2-bone rigs lacking `UpperChest`). With total axial twist
+   `θ_total = wrap(∑ θ_i − (PreserveUpperBodyFacing ? δ_hips : 0))`:
+   - Lower spine joints `1 .. k-1` receive `N'_i = S_i · R_y(w_i · θ_total)`.
+   - The top spine joint `k` closes the exact residual
+     `N'_k = Δ'(k−1)⁻¹ · Δ_target(top)`, guaranteeing **exact (`0°` error)** world orientation
+     preservation on `UpperChest`/`Chest`, `Neck`, `Head`, and shoulders even under simultaneous
+     pitch/roll bending where swing and twist do not commute.
+3. **Optional head-to-chest yaw cap (`MaxHeadYawFromChestDegrees`):** Clamps excessive axial yaw
+   of `Head` relative to `top`, splitting the correction evenly across `Neck` and `Head` when
+   `Neck` is present.
+
+**Pipeline order [SPEC].** Inside `TransferClip`, body-orientation coordination runs right after
+raw `RetargetCore` transfer and **before** Foot IK and Hand IK so subsequent contact solves track
+the coordinated pelvis and upper body without introducing contact drift:
+
+```
+Raw Transfer -> Body Orientation -> Foot IK -> Hand IK -> Contact Blending -> Motion Smoothing -> Joint Limits -> Sign Continuity
+```
+
+**Measured evidence (`BodyOrientationTests`) [NUM]:**
+
+- `60°` collapsed twist on 3-bone spine (`humanis-default`): redistributed to exact
+  `15.00° / 24.00° / 21.00°` (`-60.0%` peak per-joint twist), `Hips`/`UpperChest`/`Head` world
+  drift `< 1e-4°` (including under compound `25°` bend + `60°` twist).
+- `60°` collapsed twist on 2-bone spine (`Seed-san`, no `UpperChest`): redistributed to exact
+  `23.08° / 36.92°` (`-38.5%` peak twist), `< 1e-4°` world drift.
+- Real clip `pose_puppet.json` (`humanis-default`, 385 frames): peak single-spine-joint twist
+  reduced from `4.88°` to `1.66°` (`-66.0%`), with max world drift `Hips = 4.44e-16°`,
+  `UpperChest = 1.49e-5°`, `Head = 1.92e-5°`.
+- Live `ApplyBuffer`: matches `ApplyPose` to `< 1e-4°` with `0` bytes allocated across 1,000
+  iterations.
+
 </br>
+
+## 12. Implementation contract
+
 ### 12.1 Canonical types: which space each field is in
 
 | Field / type | Space and units | Notes |

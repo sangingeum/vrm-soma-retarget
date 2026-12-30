@@ -179,6 +179,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   `0.00 mm` drift; `sit_on_floor` drift drops `1.18 -> 0.00 mm`; and `parkour` (running + vault
   landing) drops height error `27.12 -> 6.91 mm` (`-74.5%`) and added jump `21.31° -> 12.15°`
   (`-43.0%`) with chatter filtering and foot roll enabled.
+- **Body orientation coordination (`BodyOrientationCoordinator`):** Added opt-in, deterministic
+  upper-body and pelvis twist coordination (`BodyOrientationOptions`, `BodyOrientationCoordinator`:
+  `ExtractYawDegrees`, `ApplyPose`, zero-allocation `ApplyBuffer`, and `ApplyClip`; 96 public
+  types across 10 namespaces; updated `PublicApi.snapshot.txt`, `docs/MATH.md` §11.14,
+  `docs/API.md`, `docs/API-REFERENCE.md`, and synced UPM plugin). Wired into `TransferClip`
+  (before Foot/Hand IK so contacts solve against the coordinated torso),
+  `TransferClipResult.BodyOrientationApplied`, `CharacterRetargetConfig.BodyOrientation`,
+  `CharacterRetargetProfile`, and `RuntimeClipPlayer`. Verified in .NET xUnit
+  (`BodyOrientationTests`, 612 tests passing): `60°` collapsed twist redistributes to exact
+  `15.00° / 24.00° / 21.00°` on 3-bone spines (`-60.0%` peak) and `23.08° / 36.92°` on 2-bone
+  spines (`-38.5%` peak) with `< 1e-4°` upper-body/head drift; `pose_puppet.json` peak
+  single-spine-joint twist drops `4.88° -> 1.66°` (`-66.0%`) with max world drift `<= 1.92e-5°`;
+  `0` bytes allocated across 1,000 live `ApplyBuffer` calls; bit-identical when disabled.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at
