@@ -41,9 +41,9 @@ into four distinct assembly boundaries:
 | Assembly / Plugin | Path | Depends on | Purpose |
 | --- | --- | --- | --- |
 | `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`SimdQuaternionMath`, `VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `MixamoAdapter`, `BvhReader`, `CustomSkeletonAdapter`, `CustomSkeletonMapping`, `AutoBoneMapper`, `BoneMappingOverride`, `RetargetCore`, `TransferClip`, `BatchRetargeter`, `SkeletonCache`, `RestPoseCache`, `PoseCache`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, `RuntimeDiagnosticsCollector`, `CharacterRetargetProfile`, `CharacterRetargetConfig`, `BodyOrientationCoordinator`, `FootContactSolver`, `HandContactSolver`, `ContactBlender`, `CollisionAwarenessSolver`, `MotionSmoother`, `JointLimitSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision incl. `EnvironmentObstacle`). |
-| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Unity Humanoid adapter (`UnityHumanoidAdapter`, `UnityHumanoidRig`, `UnityHumanoidOptions`), coordinate conversion (`UnityCoordinateBridge` incl. `ToCanonicalHandTarget` & `ToCanonicalTwoHandConstraint`), 55-bone `HumanBodyBones` ↔ `HumanoidJoint` ↔ VRM 1.0 bone-name table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
+| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Unity Humanoid adapter (`UnityHumanoidAdapter`, `UnityHumanoidRig`, `UnityHumanoidOptions`), coordinate conversion (`UnityCoordinateBridge` incl. `ToCanonicalHandTarget` & `ToCanonicalTwoHandConstraint`), 55-bone `HumanBodyBones` ↔ `HumanoidJoint` ↔ VRM 1.0 bone-name table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), opt-in Unity Job System pose sampler (`UnityJobPoseSampler`, `SamplePoseParallelJob`, `SampleSinglePoseJob`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor`, no `com.unity.collections`, no Burst, and no UniVRM dependency.** |
 | `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` (`CreateCharacterProfile`, `CreateBoneBinding`, `ApplyPoseBuffer`, `ApplyRestNormalizedPose`) for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
-| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`, `VerifyHandContactIk`, `VerifyTwoHandConstraint`, `VerifyUnityHumanoidAdapter`). |
+| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`, `VerifyHandContactIk`, `VerifyTwoHandConstraint`, `VerifyUnityHumanoidAdapter`, `VerifyJobSystem`). |
 
 ### Why Precompiled `netstandard2.1` Plugins Are Shipped
 
@@ -285,14 +285,64 @@ player.BindProfile(profile);
 player.PlayRegisteredClip("walk");
 ```
 
+## Unity Job System Integration (Opt-In, Pure C#)
+
+The managed `RuntimeClipPlayer` / `SomaClipPlayerBehaviour` path remains the default. For
+multi-character scenes that want off-main-thread pose sampling scheduled through Unity's Job
+System, `VrmSomaRetarget.Unity.Runtime` provides an opt-in `UnityJobPoseSampler`:
+
+- **Core Unity APIs only (zero extra UPM dependencies):** Uses only `Unity.Jobs` (`IJob`,
+  `IJobParallelFor`, `JobHandle`) and `Unity.Collections.NativeArray<T>` built into
+  `UnityEngine.CoreModule`. Requires **no** `com.unity.collections`, **no** `com.unity.burst`,
+  and **no** UniVRM package; `src/VrmSomaRetarget` stays completely engine-agnostic.
+- **No Burst assumed:** `UnityJobPoseSampler.IsBurstCompiled` returns `false`. Both
+  `SamplePoseParallelJob` (`IJobParallelFor`, batches N characters across worker threads) and
+  `SampleSinglePoseJob` (`IJob`, single character for custom dependency chains) run as pure C#
+  Unity jobs so real workload cost is measured before considering Burst or GPU paths.
+- **Parity and lifecycle:** Shortest-arc quaternion slerp, root lerp, forward kinematics, and
+  rest-normalized world deltas match sequential `RuntimeClipPlayer.Sample` to `< 1e-3 deg` and
+  `< 1e-5 m` (verified in Unity `6000.7.0f1` at `1.58e-15 deg` / `6.66e-8 m` / `0.00 deg`
+  Transform diff across 32 characters × 19 joints, 0 `NativeArray` leaks). Always call
+  `sampler.Dispose()` (e.g. in `OnDestroy`) to release persistent native buffers.
+
+```csharp
+using Unity.Jobs;
+using UnityEngine;
+using VrmSomaRetarget.Retarget;
+using VrmSomaRetarget.Unity;
+
+// 1. Register transferred clip(s) and character slots once:
+var sampler = new UnityJobPoseSampler();
+var clipId = sampler.RegisterClip(runtimeClipPlayer);
+var char0 = sampler.AddCharacter(clipId, initialTime: 0f, loop: true, playbackSpeed: 1f);
+var char1 = sampler.AddCharacter(clipId, initialTime: 0.25f, loop: true, playbackSpeed: 1f);
+
+// 2. Each frame, update character times and schedule parallel sampling off the main thread:
+sampler.SetCharacterSample(char0, Time.time, loop: true);
+sampler.SetCharacterSample(char1, Time.time + 0.25f, loop: true);
+JobHandle handle = sampler.Schedule(innerLoopBatchCount: 4);
+
+// ... do other main-thread work ...
+
+handle.Complete();
+sampler.Complete();
+
+// 3. Apply sampled world deltas directly to Unity transforms (zero per-frame heap allocations):
+sampler.ApplyToBinding(char0, binding0, root0);
+sampler.ApplyToBinding(char1, binding1, root1);
+
+// 4. Release persistent NativeArray buffers on teardown:
+sampler.Dispose();
+```
+
 ## Headless Verification
 
 To verify the package compiles, loads `VrmSomaRetarget.dll`, plays a `SomaClip` directly,
 crossfades two clips, runs `UnityCharacterProfile`, exercises all four runtime diagnostic cases,
-solves two-handed `HandContactSolver` targets, and verifies `UnityHumanoidAdapter` (55-bone
-reflection bijection, rest + posed round-trip with rotated root and intermediate node, cross-rig
-retarget, profile playback, and diagnostics) in Unity 6000.7.0f1 without creating any `.vrma`
-file:
+solves two-handed `HandContactSolver` targets, verifies `UnityHumanoidAdapter`, and schedules
+`UnityJobPoseSampler` (`IJobParallelFor` + `IJob`, verifying parity with sequential
+`RuntimeClipPlayer.Sample` and 0 `NativeArray` leaks) in Unity 6000.7.0f1 without creating any
+`.vrma` file:
 
 ```bash
 Unity -batchmode -nographics -quit \
@@ -334,19 +384,27 @@ Unity -batchmode -nographics -quit \
   -projectPath /path/to/unity-project \
   -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyUnityHumanoidAdapter \
   -logFile unity-humanoid.log
+
+Unity -batchmode -nographics -quit \
+  -projectPath /path/to/unity-project \
+  -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyJobSystem \
+  -logFile job-system.log
 ```
 
 A healthy `VerifyCrossfade` run exits `0` and logs `VRM-SOMA-RETARGET CROSSFADE OK:` confirming
 start == clip A (`wStart=0.00`), midpoint == weighted blend (`wMid=0.50`), clean completion onto
-clip B (`completed=True`), and `vrmaFilesCreated=0`.
+clip B (`completed=True`), and `vrmaFilesCreated=0`. A healthy `VerifyJobSystem` run exits `0`
+and logs `VRM-SOMA-RETARGET JOB SYSTEM OK:` with `burst=False`, parity errors `< 1e-3 deg` /
+`< 1e-5 m`, and zero `NativeArray` leak warnings.
 
 ## What Is In vs Out
 
 - **In:** Precompiled `VrmSomaRetarget` `netstandard2.1` library + XML docs + `link.xml`,
   `System.Text.Json` BCL plugins, `UnityHumanoidAdapter` / `UnityHumanoidRig`,
   `UnityCoordinateBridge`, `HumanoidBoneMap`, `HumanoidBoneBinding`, `UnityCharacterProfile`,
-  `UnityDiagnosticsSink`, `SomaClipPlayerBehaviour`, `VrmSomaRetargetRuntimeInfo`, optional
-  `UniVrmRetargetBridge`, and Editor info/smoke tooling.
+  `UnityDiagnosticsSink`, `SomaClipPlayerBehaviour`, `UnityJobPoseSampler` (`IJobParallelFor` /
+  `IJob`, pure C#), `VrmSomaRetargetRuntimeInfo`, optional `UniVrmRetargetBridge`, and Editor
+  info/smoke tooling.
 - **Out (kept outside the UPM package):** VRM avatar fixtures (`fixtures/`), producer `.npz`
   slices, demo media, ONNX models, paid Obi Cloth 7.2 assets, and the visual-check harness
   (`tools/unity-visual-check/`).

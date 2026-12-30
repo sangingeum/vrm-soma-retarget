@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using UnityEngine;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Retarget;
@@ -210,6 +211,54 @@ namespace VrmSomaRetarget.Unity
                 if (i == rootIndex)
                 {
                     var localHipsPos = UnityCoordinateBridge.ToUnityPosition(buffer.RootTranslation);
+                    bone.position = rootReference != null
+                        ? rootReference.TransformPoint(localHipsPos)
+                        : localHipsPos;
+                }
+            }
+
+            return applied;
+        }
+
+        internal int ApplyCanonicalWorldDeltas(
+            NativeArray<Quaternion> canonicalWorldDeltas,
+            int offset,
+            int jointCount,
+            Vector3 canonicalRootTranslation,
+            Transform rootReference)
+        {
+            if (jointCount != _bones.Length)
+            {
+                throw new ArgumentException(
+                    "Job output joint count (" + jointCount +
+                    ") does not match binding (" + _bones.Length + ").",
+                    nameof(jointCount));
+            }
+
+            var rootIndex = _skeleton.RootIndex;
+            var applied = 0;
+
+            for (var i = 0; i < _bones.Length; i++)
+            {
+                if (!_bound[i])
+                {
+                    continue;
+                }
+
+                var bone = _bones[i];
+                if (bone == null)
+                {
+                    continue;
+                }
+
+                var d = canonicalWorldDeltas[offset + i];
+                var unityDelta = new Quaternion(d.x, -d.y, -d.z, d.w);
+                bone.rotation = unityDelta * _restWorldRotations[i];
+                applied++;
+
+                if (i == rootIndex)
+                {
+                    var localHipsPos = new Vector3(-canonicalRootTranslation.x, canonicalRootTranslation.y, canonicalRootTranslation.z);
                     bone.position = rootReference != null
                         ? rootReference.TransformPoint(localHipsPos)
                         : localHipsPos;

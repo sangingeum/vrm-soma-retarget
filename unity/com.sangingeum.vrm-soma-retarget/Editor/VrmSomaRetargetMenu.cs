@@ -1091,6 +1091,221 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode verification hook for Unity Job System integration: schedules 32 parallel
+        /// character pose jobs (<see cref="SamplePoseParallelJob"/>) and a single-character
+        /// <see cref="SampleSinglePoseJob"/>, verifies exact parity against sequential
+        /// <see cref="RuntimeClipPlayer.Sample(float, RuntimePoseBuffer, bool, float)"/> across
+        /// every joint, verifies Unity transform application parity via
+        /// <see cref="UnityJobPoseSampler.ApplyToBinding"/>, and disposes all native buffers cleanly.
+        /// </summary>
+        public static void VerifyJobSystem()
+        {
+            GameObject seqRoot = null;
+            GameObject jobRoot = null;
+            string summary = null;
+            try
+            {
+                const int characterCount = 32;
+                const int timedTicks = 10;
+                var soma = SomaAdapter.Skeleton;
+                var vrm = BuildMinimalVrmSkeleton();
+                var clip = BuildAnimatedSomaClip(soma);
+                var player = RuntimeClipPlayer.FromSomaClip(clip, vrm);
+
+                using (var sampler = new UnityJobPoseSampler())
+                {
+                    var clipId = sampler.RegisterClip(player);
+                    var times = new float[characterCount];
+                    var loops = new bool[characterCount];
+                    var speeds = new float[characterCount];
+
+                    for (var c = 0; c < characterCount; c++)
+                    {
+                        times[c] = (c * 0.047f) + 0.013f;
+                        loops[c] = (c % 3) != 0;
+                        speeds[c] = (c % 5) == 0 ? 1.5f : 1.0f;
+                        sampler.AddCharacter(clipId, times[c], loops[c], speeds[c]);
+                    }
+
+                    // 1. Warm up native buffers & JIT, then verify IJobParallelFor parity across all 32 characters.
+                    var handle = sampler.Schedule(innerLoopBatchCount: 4);
+                    handle.Complete();
+                    sampler.Complete();
+
+                    var seqBuffer = new RuntimePoseBuffer(vrm);
+                    double maxLocalDeg = 0.0;
+                    double maxDeltaDeg = 0.0;
+                    double maxPosErrM = 0.0;
+                    double maxRootErrM = 0.0;
+
+                    for (var c = 0; c < characterCount; c++)
+                    {
+                        player.Sample(times[c], seqBuffer, loops[c], speeds[c]);
+
+                        var jobRootPos = sampler.GetOutputRootTranslation(c);
+                        var rootErr = NumVector3.Distance(seqBuffer.RootTranslation, jobRootPos);
+                        if (rootErr > maxRootErrM)
+                        {
+                            maxRootErrM = rootErr;
+                        }
+
+                        for (var j = 0; j < vrm.Count; j++)
+                        {
+                            var localErr = QuaternionMath.AngleBetweenDegrees(
+                                seqBuffer.GetLocalRotation(j),
+                                sampler.GetOutputLocalRotation(c, j));
+                            if (localErr > maxLocalDeg)
+                            {
+                                maxLocalDeg = localErr;
+                            }
+
+                            var deltaErr = QuaternionMath.AngleBetweenDegrees(
+                                seqBuffer.GetWorldDelta(j),
+                                sampler.GetOutputWorldDelta(c, j));
+                            if (deltaErr > maxDeltaDeg)
+                            {
+                                maxDeltaDeg = deltaErr;
+                            }
+
+                            var posErr = NumVector3.Distance(
+                                seqBuffer.GetWorldPosition(j),
+                                sampler.GetOutputWorldPosition(c, j));
+                            if (posErr > maxPosErrM)
+                            {
+                                maxPosErrM = posErr;
+                            }
+                        }
+                    }
+
+                    // 2. Measure steady-state sampling over 10 ticks (parallel jobs vs sequential).
+                    var swJob = System.Diagnostics.Stopwatch.StartNew();
+                    for (var tick = 0; tick < timedTicks; tick++)
+                    {
+                        var h = sampler.Schedule(innerLoopBatchCount: 4);
+                        h.Complete();
+                        sampler.Complete();
+                    }
+
+                    swJob.Stop();
+
+                    var swSeq = System.Diagnostics.Stopwatch.StartNew();
+                    for (var tick = 0; tick < timedTicks; tick++)
+                    {
+                        for (var c = 0; c < characterCount; c++)
+                        {
+                            player.Sample(times[c], seqBuffer, loops[c], speeds[c]);
+                        }
+                    }
+
+                    swSeq.Stop();
+
+                    // 3. Exercise single-character IJob scheduling with updated timestamp.
+                    const int singleIdx = 7;
+                    const float updatedTime = 0.412f;
+                    sampler.SetCharacterSample(singleIdx, updatedTime, loop: true, playbackSpeed: 1.0f);
+                    var singleHandle = sampler.ScheduleSingle(singleIdx);
+                    singleHandle.Complete();
+                    sampler.Complete();
+
+                    player.Sample(updatedTime, seqBuffer, loop: true, playbackSpeed: 1.0f);
+                    double singleIJobMaxDeg = 0.0;
+                    for (var j = 0; j < vrm.Count; j++)
+                    {
+                        var err = QuaternionMath.AngleBetweenDegrees(
+                            seqBuffer.GetLocalRotation(j),
+                            sampler.GetOutputLocalRotation(singleIdx, j));
+                        if (err > singleIJobMaxDeg)
+                        {
+                            singleIJobMaxDeg = err;
+                        }
+                    }
+
+                    // 4. Verify Unity Transform application parity (ApplyToBinding vs HumanoidBoneBinding.Apply).
+                    seqRoot = new GameObject("JobVerifySeqRig");
+                    jobRoot = new GameObject("JobVerifyJobRig");
+                    var seqBones = BuildUnityHumanoidHierarchy(seqRoot.transform, vrm, 1.0f, insertIntermediateWrapper: false);
+                    var jobBones = BuildUnityHumanoidHierarchy(jobRoot.transform, vrm, 1.0f, insertIntermediateWrapper: false);
+
+                    var seqBinding = HumanoidBoneBinding.FromResolver(
+                        vrm,
+                        j => HumanoidBoneMap.TryToUnityBone(j, out var bone) && seqBones.TryGetValue(bone, out var tr) ? tr : null);
+                    var jobBinding = HumanoidBoneBinding.FromResolver(
+                        vrm,
+                        j => HumanoidBoneMap.TryToUnityBone(j, out var bone) && jobBones.TryGetValue(bone, out var tr) ? tr : null);
+
+                    var seqApplied = seqBinding.Apply(seqBuffer, seqRoot.transform);
+                    var jobApplied = sampler.ApplyToBinding(singleIdx, jobBinding, jobRoot.transform);
+
+                    double maxTransformDeg = 0.0;
+                    foreach (var kv in seqBones)
+                    {
+                        var diff = Quaternion.Angle(kv.Value.rotation, jobBones[kv.Key].rotation);
+                        if (diff > maxTransformDeg)
+                        {
+                            maxTransformDeg = diff;
+                        }
+                    }
+
+                    if (maxLocalDeg > 1e-3
+                        || maxDeltaDeg > 1e-3
+                        || maxPosErrM > 1e-5
+                        || maxRootErrM > 1e-5
+                        || singleIJobMaxDeg > 1e-3
+                        || maxTransformDeg > 1e-3
+                        || seqApplied != vrm.Count
+                        || jobApplied != vrm.Count)
+                    {
+                        throw new InvalidOperationException(
+                            "Unity Job System parity bar failed: maxLocalDeg=" + maxLocalDeg +
+                            " maxDeltaDeg=" + maxDeltaDeg +
+                            " maxPosErrM=" + maxPosErrM +
+                            " maxRootErrM=" + maxRootErrM +
+                            " singleIJobMaxDeg=" + singleIJobMaxDeg +
+                            " maxTransformDeg=" + maxTransformDeg +
+                            " applied=" + seqApplied + "/" + jobApplied);
+                    }
+
+                    summary =
+                        "VRM-SOMA-RETARGET JOB SYSTEM OK: " +
+                        "characters=" + characterCount +
+                        " joints=" + vrm.Count +
+                        " maxLocalDeg=" + maxLocalDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                        " maxDeltaDeg=" + maxDeltaDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                        " maxPosErrM=" + maxPosErrM.ToString("E2", CultureInfo.InvariantCulture) +
+                        " maxRootErrM=" + maxRootErrM.ToString("E2", CultureInfo.InvariantCulture) +
+                        " singleIJobMaxDeg=" + singleIJobMaxDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                        " transformDiffDeg=" + maxTransformDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                        " appliedBones=" + jobApplied +
+                        " jobTickMs=" + (swJob.Elapsed.TotalMilliseconds / timedTicks).ToString("F3", CultureInfo.InvariantCulture) +
+                        " seqTickMs=" + (swSeq.Elapsed.TotalMilliseconds / timedTicks).ToString("F3", CultureInfo.InvariantCulture) +
+                        " burst=" + UnityJobPoseSampler.IsBurstCompiled +
+                        " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET JOB SYSTEM FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+                return;
+            }
+            finally
+            {
+                if (seqRoot != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(seqRoot);
+                }
+
+                if (jobRoot != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(jobRoot);
+                }
+            }
+
+            EmitSummaryAndExit(summary);
+        }
+
         private static Dictionary<HumanBodyBones, Transform> BuildUnityHumanoidHierarchy(
             Transform rootTransform,
             Skeleton template,

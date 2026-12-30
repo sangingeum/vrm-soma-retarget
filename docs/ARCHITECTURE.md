@@ -219,4 +219,4 @@ flowchart LR
 - **Local Unity / ONNX reproduction runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)
 - **1–500 character CPU scaling & profiling record:** [`docs/validation/benchmarks.md`](validation/benchmarks.md) ([`tools/benchmarks/README.md`](../tools/benchmarks/README.md))
 - **Unity 6000.x / UniVRM / Mono & IL2CPP compatibility matrix:** [`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md)
-- **Unity UPM package (`com.sangingeum.vrm-soma-retarget`):** [`unity/README.md`](../unity/README.md) — keeps `VrmSomaRetarget.dll` engine-agnostic and separates `VrmSomaRetarget.Unity.Runtime`, optional `VrmSomaRetarget.Unity.UniVrm` (`versionDefines`), and `VrmSomaRetarget.Unity.Editor`.
+- **Unity UPM package (`com.sangingeum.vrm-soma-retarget`):** [`unity/README.md`](../unity/README.md) — keeps `VrmSomaRetarget.dll` engine-agnostic and separates `VrmSomaRetarget.Unity.Runtime` (including `UnityHumanoidAdapter`, `UnityCharacterProfile`, `SomaClipPlayerBehaviour`, and opt-in pure-C# Unity Job System sampling via `UnityJobPoseSampler`), optional `VrmSomaRetarget.Unity.UniVrm` (`versionDefines`), and `VrmSomaRetarget.Unity.Editor`.

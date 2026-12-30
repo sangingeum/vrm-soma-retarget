@@ -15,6 +15,23 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Opt-in Unity Job System integration (`VrmSomaRetarget.Unity` UPM Runtime):** Added pure-C#
+  Unity Job System multi-character pose sampling and FK evaluation (`UnityJobPoseSampler`,
+  `SamplePoseParallelJob : IJobParallelFor`, `SampleSinglePoseJob : IJob`,
+  `RetargetJobCharacterInput`, `RetargetJobClipDescriptor`, and zero-alloc
+  `HumanoidBoneBinding.ApplyCanonicalWorldDeltas`) inside `unity/com.sangingeum.vrm-soma-retarget/Runtime/`
+  while keeping `src/VrmSomaRetarget` engine-agnostic (`145` public types / `13` namespaces
+  unchanged). Uses only `Unity.Jobs` and `Unity.Collections.NativeArray<T>` built into
+  `UnityEngine.CoreModule` (no `com.unity.collections`, no `com.unity.burst`, no UniVRM
+  dependency; `UnityJobPoseSampler.IsBurstCompiled == false`; managed `RuntimeClipPlayer` /
+  `SomaClipPlayerBehaviour` remains the default). Verified headlessly in Unity `6000.7.0f1` via
+  `VrmSomaRetargetMenu.VerifyJobSystem` (32 characters × 19 joints, 10 timed ticks, 0 CS errors,
+  0 `NativeArray` leaks): `maxLocalDeg=1.58e-15`, `maxDeltaDeg=7.95e-16`, `maxPosErrM=6.66e-8 m`,
+  `maxRootErrM=0.00 m`, `singleIJobMaxDeg=1.13e-15`, `transformDiffDeg=0.00 deg`,
+  `appliedBones=19`, `burst=False`, `jobTickMs=0.190` / `seqTickMs=0.216` (`uniVrmAdapter=absent`,
+  minimal manifest without `com.unity.collections`/`com.unity.burst`/`com.vrmc.vrm`) and
+  `jobTickMs=0.387` / `seqTickMs=0.218` (`uniVrmAdapter=loaded`, UniVRM `v0.131.4`). Updated
+  `unity/README.md`, `docs/UNITY-COMPATIBILITY.md`, `docs/ARCHITECTURE.md`, and `README.md`.
 - **Skeleton, rest-pose, and pose caches (`VrmSomaRetarget.Retarget`):** Added caller-owned,
   opt-in, thread-safe caching (`SkeletonCache`, `RestPoseCache`, `CachedRestPoseData`, `PoseCache`,
   `CacheStatistics`; 145 public types across 13 namespaces; updated `PublicApi.snapshot.txt`,
