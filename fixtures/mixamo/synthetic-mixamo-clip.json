@@ -1,0 +1,60 @@
+{
+  "name": "synthetic_mixamo_arm_raise_cm",
+  "fps": 30,
+  "skeleton": {
+    "name": "SyntheticMixamoCm",
+    "unitScale": 0.01,
+    "coordinateSpace": "RightHandedYUpZForward",
+    "normalizeRestPose": true,
+    "restPoseThresholdDegrees": 10,
+    "bones": [
+      { "name": "mixamorig:Hips", "localRestPosition": [0, 95, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:Spine", "parent": "mixamorig:Hips", "localRestPosition": [0, 11, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:Spine1", "parent": "mixamorig:Spine", "localRestPosition": [0, 13, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:Spine2", "parent": "mixamorig:Spine1", "localRestPosition": [0, 14, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:Neck", "parent": "mixamorig:Spine2", "localRestPosition": [0, 15, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:Head", "parent": "mixamorig:Neck", "localRestPosition": [0, 8, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:HeadTop_End", "parent": "mixamorig:Head", "localRestPosition": [0, 18, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:LeftShoulder", "parent": "mixamorig:Spine2", "localRestPosition": [5, 11, 0], "localRestRotation": [0, 0, -0.70710677, 0.70710677] },
+      { "name": "mixamorig:LeftArm", "parent": "mixamorig:LeftShoulder", "localRestPosition": [0, 11, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:LeftForeArm", "parent": "mixamorig:LeftArm", "localRestPosition": [0, 27, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:LeftHand", "parent": "mixamorig:LeftForeArm", "localRestPosition": [0, 25, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:RightShoulder", "parent": "mixamorig:Spine2", "localRestPosition": [-5, 11, 0], "localRestRotation": [0, 0, 0.70710677, 0.70710677] },
+      { "name": "mixamorig:RightArm", "parent": "mixamorig:RightShoulder", "localRestPosition": [0, 11, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:RightForeArm", "parent": "mixamorig:RightArm", "localRestPosition": [0, 27, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:RightHand", "parent": "mixamorig:RightForeArm", "localRestPosition": [0, 25, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:LeftUpLeg", "parent": "mixamorig:Hips", "localRestPosition": [9.5, -5, 0], "localRestRotation": [0, 0, 1, 0] },
+      { "name": "mixamorig:LeftLeg", "parent": "mixamorig:LeftUpLeg", "localRestPosition": [0, 43, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:LeftFoot", "parent": "mixamorig:LeftLeg", "localRestPosition": [0, 41, 0], "localRestRotation": [0, 0.70710677, -0.70710677, 0] },
+      { "name": "mixamorig:LeftToeBase", "parent": "mixamorig:LeftFoot", "localRestPosition": [0, 13, -6], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:LeftToe_End", "parent": "mixamorig:LeftToeBase", "localRestPosition": [0, 6, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:RightUpLeg", "parent": "mixamorig:Hips", "localRestPosition": [-9.5, -5, 0], "localRestRotation": [0, 0, 1, 0] },
+      { "name": "mixamorig:RightLeg", "parent": "mixamorig:RightUpLeg", "localRestPosition": [0, 43, 0], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:RightFoot", "parent": "mixamorig:RightLeg", "localRestPosition": [0, 41, 0], "localRestRotation": [0, 0.70710677, -0.70710677, 0] },
+      { "name": "mixamorig:RightToeBase", "parent": "mixamorig:RightFoot", "localRestPosition": [0, 13, -6], "localRestRotation": [0, 0, 0, 1] },
+      { "name": "mixamorig:RightToe_End", "parent": "mixamorig:RightToeBase", "localRestPosition": [0, 6, 0], "localRestRotation": [0, 0, 0, 1] }
+    ]
+  },
+  "frames": [
+    {
+      "rootMotionMode": "HipsAbsolute",
+      "hipsTranslation": [0, 95, 0],
+      "localRotations": {}
+    },
+    {
+      "rootMotionMode": "HipsAbsolute",
+      "hipsTranslation": [0, 95, 15],
+      "localRotations": {
+        "mixamorig:LeftArm": [0, 0, 0.38268343, 0.9238795],
+        "mixamorig:RightForeArm": [0.70710677, 0, 0, 0.70710677]
+      }
+    },
+    {
+      "rootMotionMode": "HipsAbsolute",
+      "hipsTranslation": [0, 100, 30],
+      "localRotations": {
+        "mixamorig:LeftArm": [0, 0, 0.70710677, 0.70710677]
+      }
+    }
+  ]
+}

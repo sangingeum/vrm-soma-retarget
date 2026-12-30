@@ -223,6 +223,18 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   [`docs/validation/penetration-diagnostics.md`](docs/validation/penetration-diagnostics.md#final-disposition-under-the-ratified-tiered-guard-2026-12-30),
   [`docs/validation/collision-profile.md`](docs/validation/collision-profile.md#closed-disposition-2026-12-30),
   and [`docs/validation/status.md`](docs/validation/status.md).
+- **Mixamo source adapter (`VrmSomaRetarget.Mixamo`):** Added Mixamo humanoid adapter
+  (`MixamoMapping`, `MixamoAdapter`, `MixamoRig`, `MixamoSkeletonInput`, `MixamoBoneDefinition`,
+  `MixamoPose`, `MixamoClip`, `MixamoCoordinateSpace`, `MixamoRootMotionMode`; 6 new diagnostic
+  codes `MIXAMO_*`, 54 codes total, 109 public types across 11 namespaces; updated
+  `PublicApi.snapshot.txt`, `docs/MIXAMO.md`, `docs/API.md`, `docs/API-REFERENCE.md`,
+  `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `docs/LICENSES.md`, and synced UPM plugin).
+  Maps all 52 Mixamo bones (`mixamorig:*` and prefix variants, ignoring 13 leaf end markers),
+  converts centimetre/metre units and coordinate spaces (`+Z`/`-Z`/left-handed), preserves
+  non-identity `+Y`-along-bone rest frames, composes intermediate non-humanoid nodes, normalizes
+  A-pose limbs to canonical T-pose, and handles `HipsAbsolute` / `HipsDeltaFromRest` / `InPlace`
+  root motion. Added 100% synthetic Apache-2.0 fixture `fixtures/mixamo/synthetic-mixamo-clip.json`
+  and `MixamoAdapterTests` (624 tests passing).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

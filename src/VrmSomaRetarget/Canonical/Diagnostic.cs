@@ -89,4 +89,12 @@ public static class DiagnosticCodes
     public const string RuntimeMissingBone = "RUNTIME_MISSING_BONE";
     public const string RuntimeInvalidPose = "RUNTIME_INVALID_POSE";
     public const string RuntimeContactFailure = "RUNTIME_CONTACT_FAILURE";
+
+    // Mixamo adapter.
+    public const string MixamoMissingRequiredBone = "MIXAMO_MISSING_REQUIRED_BONE";
+    public const string MixamoMissingOptionalBone = "MIXAMO_MISSING_OPTIONAL_BONE";
+    public const string MixamoUnknownBone = "MIXAMO_UNKNOWN_BONE";
+    public const string MixamoInvalidHierarchy = "MIXAMO_INVALID_HIERARCHY";
+    public const string MixamoNonFinitePose = "MIXAMO_NON_FINITE_POSE";
+    public const string MixamoRestPoseNormalized = "MIXAMO_REST_POSE_NORMALIZED";
 }

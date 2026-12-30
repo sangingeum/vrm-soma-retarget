@@ -55,6 +55,12 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE"
   public const string MissingVrmExtension = "VRM_MISSING_EXTENSION"
   public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION"
+  public const string MixamoInvalidHierarchy = "MIXAMO_INVALID_HIERARCHY"
+  public const string MixamoMissingOptionalBone = "MIXAMO_MISSING_OPTIONAL_BONE"
+  public const string MixamoMissingRequiredBone = "MIXAMO_MISSING_REQUIRED_BONE"
+  public const string MixamoNonFinitePose = "MIXAMO_NON_FINITE_POSE"
+  public const string MixamoRestPoseNormalized = "MIXAMO_REST_POSE_NORMALIZED"
+  public const string MixamoUnknownBone = "MIXAMO_UNKNOWN_BONE"
   public const string NonFinitePose = "RETARGET_NON_FINITE_POSE"
   public const string NonPositiveHipHeight = "RETARGET_NON_POSITIVE_HIP_HEIGHT"
   public const string NonPositiveScale = "VRM_NON_POSITIVE_SCALE"
@@ -476,6 +482,79 @@ public static class VrmSomaRetarget.Mapping.HumanoidMapping
   public static bool TryParseVrmBoneName(string name, out HumanoidJoint semantic)
   public static string SomaJointName(HumanoidJoint somaJointSemantic)
   public static string VrmBoneName(HumanoidJoint semantic)
+
+public static class VrmSomaRetarget.Mixamo.MixamoAdapter
+  public const float CentimetresToMetres = 0.01f
+  public const float DefaultRestPoseThresholdDegrees = 10f
+  public static IReadOnlyList<Pose> DecodeClip(MixamoRig rig, MixamoClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)
+  public static IReadOnlyList<Pose> RetargetClip(MixamoRig rig, MixamoClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)
+  public static MixamoRig BuildRig(MixamoSkeletonInput input)
+  public static MixamoSkeletonInput CreateDefaultSyntheticSkeleton(bool includeFingers = true, float unitScale = 1f, MixamoCoordinateSpace coordinateSpace = MixamoCoordinateSpace.RightHandedYUpZForward)
+  public static Pose DecodePose(MixamoRig rig, MixamoPose pose, out IReadOnlyList<Diagnostic> diagnostics)
+  public static RetargetResult RetargetPose(MixamoRig rig, MixamoPose pose, Skeleton target)
+
+public sealed class VrmSomaRetarget.Mixamo.MixamoBoneDefinition
+  public MixamoBoneDefinition()
+  public Quaternion LocalRestRotation { get; init; }
+  public Vector3 LocalRestPosition { get; init; }
+  public string Name { get; init; }
+  public string? ParentName { get; init; }
+
+public sealed class VrmSomaRetarget.Mixamo.MixamoClip
+  public MixamoClip()
+  public IReadOnlyList<MixamoPose> Frames { get; init; }
+  public MixamoSkeletonInput Skeleton { get; init; }
+  public float Fps { get; init; }
+  public string Name { get; init; }
+  public static MixamoClip FromJson(string json)
+  public string ToJson()
+
+public enum VrmSomaRetarget.Mixamo.MixamoCoordinateSpace
+  RightHandedYUpZForward = 0
+  RightHandedYUpNegZForward = 1
+  LeftHandedYUpZForward = 2
+
+public static class VrmSomaRetarget.Mixamo.MixamoMapping
+  public const int MappedJointCount = 52
+  public const string StandardPrefix = "mixamorig:"
+  public static IReadOnlyList<HumanoidJoint> OptionalBodyJoints { get; }
+  public static IReadOnlyList<HumanoidJoint> RequiredJoints { get; }
+  public static bool IsEndMarkerBone(string name)
+  public static bool TryGetMixamoBoneName(HumanoidJoint semantic, out string name, bool includePrefix = true)
+  public static bool TryParseBoneName(string name, out HumanoidJoint semantic)
+  public static string NormalizeBoneName(string name)
+
+public sealed class VrmSomaRetarget.Mixamo.MixamoPose
+  public MixamoPose()
+  public IReadOnlyDictionary<string, Quaternion> LocalRotations { get; init; }
+  public MixamoRootMotionMode RootMotionMode { get; init; }
+  public Vector3? HipsTranslation { get; init; }
+
+public sealed class VrmSomaRetarget.Mixamo.MixamoRig
+  public IReadOnlyDictionary<HumanoidJoint, string> MappedBones { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<string> IgnoredEndMarkers { get; }
+  public MixamoCoordinateSpace CoordinateSpace { get; }
+  public Skeleton? Skeleton { get; }
+  public bool IsValid { get; }
+  public float UnitScale { get; }
+  public string Name { get; }
+
+public enum VrmSomaRetarget.Mixamo.MixamoRootMotionMode
+  HipsAbsolute = 0
+  HipsDeltaFromRest = 1
+  InPlace = 2
+
+public sealed class VrmSomaRetarget.Mixamo.MixamoSkeletonInput
+  public MixamoSkeletonInput()
+  public IReadOnlyList<MixamoBoneDefinition> Bones { get; init; }
+  public MixamoCoordinateSpace CoordinateSpace { get; init; }
+  public bool NormalizeRestPose { get; init; }
+  public float RestPoseThresholdDegrees { get; init; }
+  public float UnitScale { get; init; }
+  public string Name { get; init; }
+  public static MixamoSkeletonInput FromJson(string json)
+  public string ToJson()
 
 public static class VrmSomaRetarget.Producers.KimodoNpzReader
   public const float DefaultFrameRate = 30f

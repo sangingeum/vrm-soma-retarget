@@ -20,6 +20,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
+- [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
 - [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (29 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
@@ -113,6 +114,12 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE"` |  |
 | `public const string MissingVrmExtension = "VRM_MISSING_EXTENSION"` |  |
 | `public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION"` |  |
+| `public const string MixamoInvalidHierarchy = "MIXAMO_INVALID_HIERARCHY"` |  |
+| `public const string MixamoMissingOptionalBone = "MIXAMO_MISSING_OPTIONAL_BONE"` |  |
+| `public const string MixamoMissingRequiredBone = "MIXAMO_MISSING_REQUIRED_BONE"` |  |
+| `public const string MixamoNonFinitePose = "MIXAMO_NON_FINITE_POSE"` |  |
+| `public const string MixamoRestPoseNormalized = "MIXAMO_REST_POSE_NORMALIZED"` |  |
+| `public const string MixamoUnknownBone = "MIXAMO_UNKNOWN_BONE"` |  |
 | `public const string NonFinitePose = "RETARGET_NON_FINITE_POSE"` |  |
 | `public const string NonPositiveHipHeight = "RETARGET_NON_POSITIVE_HIP_HEIGHT"` |  |
 | `public const string NonPositiveScale = "VRM_NON_POSITIVE_SCALE"` |  |
@@ -810,6 +817,162 @@ public static class VrmSomaRetarget.Mapping.HumanoidMapping
 | `public static bool TryParseVrmBoneName(string name, out HumanoidJoint semantic)` | Parses a VRM 1.0 humanoid bone name (e.g. `leftUpperArm`) into its semantic. |
 | `public static string SomaJointName(HumanoidJoint somaJointSemantic)` | The SOMA layout name of a SOMA joint semantic, e.g. `Chest` for `HumanoidJoint.UpperChest`. |
 | `public static string VrmBoneName(HumanoidJoint semantic)` | The VRM 1.0 humanoid bone name of a semantic, e.g. `leftUpperArm`. |
+
+## `VrmSomaRetarget.Mixamo`
+
+### `MixamoAdapter`
+
+Converts Mixamo humanoid skeletons, poses, and clips into the canonical humanoid model (`Skeleton` and `Pose`) so they transfer onto any VRM or SOMA target through `RetargetCore`.
+
+```csharp
+public static class VrmSomaRetarget.Mixamo.MixamoAdapter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float CentimetresToMetres = 0.01f` | Scale factor converting standard Mixamo FBX centimetre coordinates to metres (`0.01`). |
+| `public const float DefaultRestPoseThresholdDegrees = 10f` | Default limb rest-pose deviation threshold in degrees above which T-pose normalization triggers (`10.0°`). |
+| `public static IReadOnlyList<Pose> DecodeClip(MixamoRig rig, MixamoClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `MixamoClip` into sign-continuous canonical poses on `MixamoRig.Skeleton` with clip-deduplicated diagnostics. |
+| `public static IReadOnlyList<Pose> RetargetClip(MixamoRig rig, MixamoClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `MixamoClip` and transfers it onto `target` with cross-frame quaternion sign continuity and clip-deduplicated diagnostics. |
+| `public static MixamoRig BuildRig(MixamoSkeletonInput input)` | Validates a `MixamoSkeletonInput`, converts it to canonical glTF space and metres, composes any intervening non-humanoid nodes, optionally normalizes non-T-pose limbs, and returns a `MixamoRig` ready for `MixamoAdapter.DecodePose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)` and `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`. |
+| `public static MixamoSkeletonInput CreateDefaultSyntheticSkeleton(bool includeFingers = true, float unitScale = 1f, MixamoCoordinateSpace coordinateSpace = MixamoCoordinateSpace.RightHandedYUpZForward)` | Creates a synthetic Mixamo-convention T-pose skeleton (no third-party Mixamo asset data; constructed purely from public bone naming and Mixamo `+Y`-along-bone local-frame conventions) for testing, prototyping, and synthetic fixtures. |
+| `public static Pose DecodePose(MixamoRig rig, MixamoPose pose, out IReadOnlyList<Diagnostic> diagnostics)` | Decodes a single `MixamoPose` into a canonical `Pose` matching `MixamoRig.Skeleton`. Non-finite inputs emit `DiagnosticCodes.MixamoNonFinitePose` and return the rig's rest pose. |
+| `public static RetargetResult RetargetPose(MixamoRig rig, MixamoPose pose, Skeleton target)` | Decodes a `MixamoPose` into canonical space and transfers it onto `target` via `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`. |
+
+### `MixamoBoneDefinition`
+
+One bone in a Mixamo hierarchy input: name, optional parent name, and rest local transform in the source's coordinate space and length units.
+
+```csharp
+public sealed class VrmSomaRetarget.Mixamo.MixamoBoneDefinition
+```
+
+| Member | Summary |
+| --- | --- |
+| `public MixamoBoneDefinition()` |  |
+| `public Quaternion LocalRestRotation { get; init; }` | Rest rotation local to the parent bone, in the source coordinate space. |
+| `public Vector3 LocalRestPosition { get; init; }` | Rest translation local to the parent bone, in source units. |
+| `public string Name { get; init; }` | Bone name in the Mixamo hierarchy (e.g. `"mixamorig:Hips"`). |
+| `public string? ParentName { get; init; }` | Parent bone name, or `null` / empty for a root node. |
+
+### `MixamoClip`
+
+A sequence of `MixamoPose` frames sampled at a fixed frame rate alongside its `MixamoSkeletonInput`, with JSON round-trip helpers for fixtures and tooling.
+
+```csharp
+public sealed class VrmSomaRetarget.Mixamo.MixamoClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public MixamoClip()` |  |
+| `public IReadOnlyList<MixamoPose> Frames { get; init; }` | Ordered animation frames. |
+| `public MixamoSkeletonInput Skeleton { get; init; }` | The source Mixamo skeleton definition that the clip's frames animate. |
+| `public float Fps { get; init; }` | Frame rate in Hz (must be strictly positive and finite). Defaults to `30` Hz. |
+| `public string Name { get; init; }` | Optional clip name. |
+| `public static MixamoClip FromJson(string json)` | Deserializes a `MixamoClip` from JSON written by `MixamoClip.ToJson`. |
+| `public string ToJson()` | Serializes this clip to indented JSON. |
+
+### `MixamoCoordinateSpace`
+
+Coordinate-system convention of an incoming Mixamo skeleton or clip before conversion into canonical right-handed glTF space (`+Y` up, `+Z` forward, metres).
+
+```csharp
+public enum VrmSomaRetarget.Mixamo.MixamoCoordinateSpace
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `RightHandedYUpZForward` | `0` | Standard Mixamo FBX / glTF convention: right-handed, `+Y` up, `+Z` forward. |
+| `RightHandedYUpNegZForward` | `1` | Right-handed, `+Y` up, `-Z` forward (converted to `+Z` forward via `Ry(180°)`). |
+| `LeftHandedYUpZForward` | `2` | Left-handed Unity convention: `+Y` up, `+Z` forward (converted via X-mirror conjugation `diag(-1, 1, 1)`). |
+
+### `MixamoMapping`
+
+Authoritative mapping between standard Mixamo rig bone names (`mixamorig:*` and common prefix variants) and the canonical `HumanoidJoint` vocabulary.
+
+```csharp
+public static class VrmSomaRetarget.Mixamo.MixamoMapping
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int MappedJointCount = 52` | Total number of canonical humanoid joints mapped by the standard Mixamo rig (22 body + 30 fingers). |
+| `public const string StandardPrefix = "mixamorig:"` | Standard Mixamo bone name prefix (`"mixamorig:"`). |
+| `public static IReadOnlyList<HumanoidJoint> OptionalBodyJoints { get; }` | Optional body joints expected on a standard Mixamo rig (absent joints emit `DiagnosticCodes.MixamoMissingOptionalBone`). |
+| `public static IReadOnlyList<HumanoidJoint> RequiredJoints { get; }` | The 15 required humanoid joints that every valid Mixamo skeleton must supply. |
+| `public static bool IsEndMarkerBone(string name)` | Returns `true` when `name` is a standard Mixamo leaf end-site marker (`HeadTop_End`, `LeftToe_End`, `RightToe_End`, or `*Hand*4` finger tip) that has no canonical `HumanoidJoint` counterpart and is safely ignored. |
+| `public static bool TryGetMixamoBoneName(HumanoidJoint semantic, out string name, bool includePrefix = true)` | Returns the standard Mixamo bone name for `semantic` (for example `"mixamorig:LeftUpLeg"` when `includePrefix` is `true`, or `"LeftUpLeg"` otherwise). Returns `false` for joints absent from standard Mixamo rigs (such as `HumanoidJoint.Jaw`, eyes, or SOMA-only semantics). |
+| `public static bool TryParseBoneName(string name, out HumanoidJoint semantic)` | Resolves a Mixamo bone name (with or without `mixamorig:` / numbered / underscore prefix) to its canonical `HumanoidJoint` semantic. |
+| `public static string NormalizeBoneName(string name)` | Strips common Mixamo prefixes (`mixamorig:`, `mixamorig<digits>:`, `mixamorig_`, or `mixamorig`) and surrounding whitespace from a bone name. |
+
+### `MixamoPose`
+
+One Mixamo animation frame: bone-local rotations keyed by bone name (missing bones keep their rest local rotation) and optional root (`Hips`) translation.
+
+```csharp
+public sealed class VrmSomaRetarget.Mixamo.MixamoPose
+```
+
+| Member | Summary |
+| --- | --- |
+| `public MixamoPose()` |  |
+| `public IReadOnlyDictionary<string, Quaternion> LocalRotations { get; init; }` | Per-bone local rotations in the source skeleton's coordinate space. Bones omitted keep their rest local rotation. |
+| `public MixamoRootMotionMode RootMotionMode { get; init; }` | Root-motion interpretation mode. Defaults to `MixamoRootMotionMode.HipsAbsolute`. |
+| `public Vector3? HipsTranslation { get; init; }` | Optional `Hips` translation in the source skeleton's units and coordinate space, interpreted according to `MixamoPose.RootMotionMode`. When `null`, rest hips position is used. |
+
+### `MixamoRig`
+
+Validated Mixamo rig produced by `MixamoAdapter.BuildRig(VrmSomaRetarget.Mixamo.MixamoSkeletonInput)`: holds the canonical `MixamoRig.Skeleton`, source metadata, mapped bone table, ignored end markers, and diagnostics.
+
+```csharp
+public sealed class VrmSomaRetarget.Mixamo.MixamoRig
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyDictionary<HumanoidJoint, string> MappedBones { get; }` | Canonical joints mapped from the source Mixamo hierarchy, paired with their original bone names. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | All diagnostics produced while validating and normalizing the Mixamo rig. |
+| `public IReadOnlyList<string> IgnoredEndMarkers { get; }` | Recognized Mixamo leaf end-site markers (e.g. `HeadTop_End`, `*4`) ignored during mapping. |
+| `public MixamoCoordinateSpace CoordinateSpace { get; }` | Source coordinate-space convention converted into canonical glTF space. |
+| `public Skeleton? Skeleton { get; }` | The canonical T-pose skeleton ready for `RetargetCore`, or `null` on fatal error. |
+| `public bool IsValid { get; }` | True when `MixamoRig.Skeleton` was built with no error diagnostics. |
+| `public float UnitScale { get; }` | Unit scale applied to source translations (metres per source unit). |
+| `public string Name { get; }` | Name of the rig. |
+
+### `MixamoRootMotionMode`
+
+How a `MixamoPose` supplies root (`Hips`) translation.
+
+```csharp
+public enum VrmSomaRetarget.Mixamo.MixamoRootMotionMode
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `HipsAbsolute` | `0` | `MixamoPose.HipsTranslation` is the full hips position in source units (default). |
+| `HipsDeltaFromRest` | `1` | `MixamoPose.HipsTranslation` is an offset added to the hips rest position in source units. |
+| `InPlace` | `2` | Locks horizontal X/Z translation to rest hips while preserving vertical Y motion (in-place Mixamo clips). |
+
+### `MixamoSkeletonInput`
+
+Engine-independent description of a Mixamo humanoid skeleton hierarchy, its unit scale, coordinate space, and rest-pose normalization settings.
+
+```csharp
+public sealed class VrmSomaRetarget.Mixamo.MixamoSkeletonInput
+```
+
+| Member | Summary |
+| --- | --- |
+| `public MixamoSkeletonInput()` |  |
+| `public IReadOnlyList<MixamoBoneDefinition> Bones { get; init; }` | All bones in the hierarchy (need not be pre-sorted; `MixamoAdapter.BuildRig(VrmSomaRetarget.Mixamo.MixamoSkeletonInput)` validates and orders topologically). |
+| `public MixamoCoordinateSpace CoordinateSpace { get; init; }` | Coordinate convention of the input transforms. Defaults to `MixamoCoordinateSpace.RightHandedYUpZForward`. |
+| `public bool NormalizeRestPose { get; init; }` | When `true` (default), limb segments resting more than `MixamoSkeletonInput.RestPoseThresholdDegrees` away from canonical T-pose are re-posed into canonical T-pose with a `DiagnosticCodes.MixamoRestPoseNormalized` warning (matching `VrmAdapter`). |
+| `public float RestPoseThresholdDegrees { get; init; }` | Threshold in degrees above which a limb segment is normalized to T-pose. Defaults to `10.0°`. |
+| `public float UnitScale { get; init; }` | Multiplier converting source length units to metres (`1.0` for metres, `MixamoAdapter.CentimetresToMetres` = `0.01` for Mixamo FBX centimetres). Defaults to `1.0`. |
+| `public string Name { get; init; }` | Optional rig name (used in the resulting canonical `SkeletonDefinition.Name`). |
+| `public static MixamoSkeletonInput FromJson(string json)` | Deserializes a `MixamoSkeletonInput` from JSON written by `MixamoSkeletonInput.ToJson`. |
+| `public string ToJson()` | Serializes this skeleton input to indented JSON. |
 
 ## `VrmSomaRetarget.Producers`
 

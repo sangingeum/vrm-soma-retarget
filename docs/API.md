@@ -21,8 +21,8 @@ remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 - **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
   dependencies.
 
-**Parity rule:** Both target frameworks expose the **exact same** public surface: **100 public types
-across 10 namespaces** with identical signatures, nullability annotations, default parameter values,
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **109 public types
+across 11 namespaces** with identical signatures, nullability annotations, default parameter values,
 constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
 (`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
 `internal` and are never exported.
@@ -50,9 +50,12 @@ surface:
   `SomaRotationConvention` (`Absolute = 0`, `TposeRelative = 1`), `ContactState` (`0..3`),
   `JointLimitKind` (`ConeTwist = 0`, `HingeTwist = 1`), `ContactBlendCurve` (`Linear = 0`,
   `SmoothStep = 1`, `Cosine = 2`), `EnvironmentObstacleKind` (`Plane = 0`, `Box = 1`,
-  `Capsule = 2`), and `VrmVersion` (`Vrm0 = 0`, `Vrm1 = 1`).
+  `Capsule = 2`), `MixamoCoordinateSpace` (`RightHandedYUpZForward = 0`,
+  `RightHandedYUpNegZForward = 1`, `LeftHandedYUpZForward = 2`), `MixamoRootMotionMode`
+  (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`), and `VrmVersion` (`Vrm0 = 0`,
+  `Vrm1 = 1`).
 - **Diagnostic code strings:** Every constant in `DiagnosticCodes` (`VRM_*`, `VRM0_*`, `VRMA_*`,
-  `GLB_*`, `GLTF_*`, `SOMA_*`, `RETARGET_*`, `KIMODO_*`, `NPZ_*`, `RUNTIME_*`).
+  `GLB_*`, `GLTF_*`, `SOMA_*`, `RETARGET_*`, `KIMODO_*`, `NPZ_*`, `RUNTIME_*`, `MIXAMO_*`).
 - **SOMA tensor and skeleton layouts:** `SomaPose.JointCount = 30`, `Soma77Pose.JointCount = 77`,
   `Soma77Clip.FootContactColumns = 6`, `SomaFeatureFrame` lengths (`267` / `87` / `180` / `5` / `4`),
   `SomaMotionBricksDecoder` frame layout (`FrameLength = 366` and all field offsets/lengths), and
@@ -92,13 +95,14 @@ validation/tool contract.
 | `VrmSomaRetarget.Clips` | 4 | Keyframe JSON source clip format reader |
 | `VrmSomaRetarget.Collision` | 14 | Character collision profile schema (`character-collision-profile/1`), fitter, primitive SDF geometry, and world-space environment obstacles |
 | `VrmSomaRetarget.Mapping` | 1 | VRM 1.0 / 0.x ↔ SOMA-30 bone mapping table |
+| `VrmSomaRetarget.Mixamo` | 9 | Mixamo humanoid source adapter (52-bone map, unit/coordinate-space conversion, T-pose normalization, intermediate node folding, root-motion modes, clip JSON round-trip) |
 | `VrmSomaRetarget.Producers` | 9 | MotionBricks tensor decoder, Kimodo NPZ reader, `somaskel77` layout, NumPy `.npz`/`.npy` reader |
 | `VrmSomaRetarget.Retarget` | 29 | Pose retargeting core, clip transfer, real-time pose buffer / sampling / blending / crossfading, character profile / config, runtime diagnostics collector, opt-in body orientation coordination, opt-in foot-contact IK / floor clamp / locomotion stabilization, opt-in hand-contact IK / two-hand constraints, opt-in contact-aware constraint blending, opt-in body–environment collision awareness, opt-in contact-safe motion smoothing, and opt-in anatomical joint limits |
 | `VrmSomaRetarget.Soma` | 13 | SOMA-30 and SOMA-77 adapters, poses, clips, 6D rotations, feature frames, alignment |
 | `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
 | `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
 | `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
-| **Total** | **100** | **Identical on `net10.0` and `netstandard2.1`** |
+| **Total** | **109** | **Identical on `net10.0` and `netstandard2.1`** |
 
 The authoritative, complete member-by-member signature list (including every constructor, property,
 method, constant, nullability annotation, default value, and enum numeric value) is pinned in
@@ -117,7 +121,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
 - `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).
 - `readonly struct ClipDiagnostic` — clip-aggregated diagnostic with `FirstFrame` and `OccurrenceCount`.
-- `static class DiagnosticCodes` — all 48 named diagnostic code string constants.
+- `static class DiagnosticCodes` — all 54 named diagnostic code string constants.
 
 ### `VrmSomaRetarget.Clips` (4 types)
 
@@ -141,6 +145,16 @@ method, constant, nullability annotation, default value, and enum numeric value)
 ### `VrmSomaRetarget.Mapping` (1 type)
 
 - `static class HumanoidMapping` — VRM 1.0 (`TryParseVrmBoneName`, `VrmBoneName`) and VRM 0.x (`TryParseVrm0BoneName`) bone maps, SOMA-30 joint list, and bidirectional counterpart lookup.
+
+### `VrmSomaRetarget.Mixamo` (9 types)
+
+- `enum MixamoCoordinateSpace` — incoming Mixamo coordinate conventions (`RightHandedYUpZForward = 0`, `RightHandedYUpNegZForward = 1`, `LeftHandedYUpZForward = 2`).
+- `enum MixamoRootMotionMode` — root translation interpretation (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`).
+- `static class MixamoMapping` — 52-joint Mixamo ↔ `HumanoidJoint` table (`NormalizeBoneName`, `TryParseBoneName`, `IsEndMarkerBone`, `TryGetMixamoBoneName`, `RequiredJoints`, `OptionalBodyJoints`).
+- `sealed class MixamoBoneDefinition`, `sealed class MixamoSkeletonInput` — Mixamo bone hierarchy, unit scale, coordinate space, and T-pose rest-normalization input with JSON round-trip (`ToJson`, `FromJson`).
+- `sealed class MixamoPose`, `sealed class MixamoClip` — Mixamo frame rotations, root translation / root-motion mode, and JSON clip container (`ToJson`, `FromJson`).
+- `sealed class MixamoRig` — validated Mixamo rig carrying the canonical `Skeleton`, mapped bone table, ignored end markers, and diagnostics (internal constructor).
+- `static class MixamoAdapter` — `BuildRig`, `DecodePose`, `RetargetPose`, `DecodeClip`, `RetargetClip`, and `CreateDefaultSyntheticSkeleton` (see [`docs/MIXAMO.md`](MIXAMO.md)).
 
 ### `VrmSomaRetarget.Producers` (9 types)
 

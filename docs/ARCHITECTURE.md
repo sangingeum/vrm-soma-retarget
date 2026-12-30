@@ -13,7 +13,7 @@ for the frozen 1.0 surface and SemVer contract, see [`docs/API.md`](API.md) and
 
 ## 1. Layered Module Architecture
 
-The library is organized into 10 public namespaces inside one assembly (`VrmSomaRetarget`), with
+The library is organized into 11 public namespaces inside one assembly (`VrmSomaRetarget`), with
 one-way dependencies flowing downward toward `Canonical`:
 
 ```mermaid
@@ -25,6 +25,7 @@ flowchart TD
     Validation["Validation<br/>ValidationMetrics, SourceRelativeMetrics, Contact"]
     Vrm["Vrm<br/>VrmAdapter (1.0 / 0.x), VrmaReader"]
     Soma["Soma<br/>SomaAdapter (30), Soma77Adapter (77), Rotation6D, SomaAlignment"]
+    Mixamo["Mixamo<br/>MixamoAdapter, MixamoMapping, MixamoRig, MixamoClip"]
     Mapping["Mapping<br/>HumanoidMapping (VRM 1.0 / 0.x &lt;-&gt; SOMA-30)"]
     Collision["Collision<br/>CollisionProfileDocument, Fitter, Geometry, EnvironmentObstacle"]
     Canonical["Canonical<br/>HumanoidJoint, SkeletonDefinition, Skeleton, Pose, Mat3, QuaternionMath, Diagnostics"]
@@ -48,6 +49,8 @@ flowchart TD
     Vrm --> Canonical
     Soma --> Mapping
     Soma --> Canonical
+    Mixamo --> Retarget
+    Mixamo --> Canonical
     Mapping --> Canonical
 ```
 
@@ -57,6 +60,7 @@ flowchart TD
 | **`Mapping`** | Authoritative VRM 1.0 (`humanBones`) ↔ VRM 0.x (thumb-chain rename) ↔ SOMA-30 mapping table (`HumanoidMapping`). | `Canonical` |
 | **`Vrm`** | Parses `.vrm`/`.glb` directly from glTF 2.0 JSON (`VrmAdapter`) and `.vrma` back into canonical clips (`VrmaReader`). Internal helpers (`GlbFile`, `GltfNodeGraph`, `GltfAccessors`, `RestPoseNormalizer`, `VrmHumanoidSkeletonBuilder`) stay non-public. | `Canonical`, `Mapping` |
 | **`Soma`** | 30-joint SOMA skeleton (`SomaAdapter`, selectable `ProducerTpose` or `SomaXv020` rest reference, `Absolute` or `TposeRelative` convention), 6D rotation conversion (`Rotation6D`), MotionBricks feature frames (`SomaFeatureFrame`), heading alignment (`SomaAlignment`), and 77-joint SOMA expansion (`Soma77Adapter`, `Soma77Pose`, `Soma77Clip`). | `Canonical`, `Mapping` (`Soma77Adapter` also uses `KimodoSkeleton` names/parents) |
+| **`Mixamo`** | Mixamo humanoid source adapter (`MixamoMapping`, `MixamoAdapter`, `MixamoRig`, `MixamoClip`): maps all 52 Mixamo bones (`mixamorig:*` and prefix variants) plus 13 ignored end markers, converts units (cm/m) and coordinate spaces (`+Z`/`-Z`/left-handed), preserves non-identity `+Y`-along-bone rest frames, folds intermediate non-humanoid nodes, normalizes A-pose limbs to T-pose, and supports `HipsAbsolute` / `HipsDeltaFromRest` / `InPlace` root motion ([`docs/MIXAMO.md`](MIXAMO.md)). | `Canonical`, `Retarget` |
 | **`Producers`** | Zero-dependency `.npz`/`.npy` reader (`NpzArchive`, `NpyArray`), MotionBricks 366-float tensor decoder (`SomaMotionBricksDecoder`), and Kimodo `somaskel77` / 30-joint NPZ reader (`KimodoNpzReader`, `KimodoSkeleton`). | `Canonical`, `Soma`, `Mapping` |
 | **`Clips`** | Keyframe JSON clip loader (`SourceClip`) producing `SomaClip` with phases, planted contact labels, and captures. | `Canonical`, `Mapping`, `Soma` |
 | **`Validation`** | Within-rig round-trip regression metrics (`ValidationMetrics`, `ValidationReport`), cross-rig source-relative metrics (`SourceRelativeMetrics`, `SourceRelativeReport`), E31/E32 contact classification (`Contact`), and two-layer mesh penetration accounting (`BodyMeshLayerAccounting`). | `Canonical` |
@@ -155,7 +159,7 @@ flowchart LR
 - **Engine-independent & deterministic:** Zero Unity dependency; `Deterministic=true`; on
   `net10.0` the library has zero third-party runtime dependencies (`netstandard2.1` references only
   `System.Text.Json`).
-- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 100 public types and
+- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 109 public types and
   signatures, verified in CI by `PublicApiContractTests` and `AssemblyVersionTests`.
 - **Diagnostics over exceptions for untrusted inputs:** Malformed GLB/glTF files, missing bones,
   non-finite poses, bad NPZ shapes, and unsupported VRMA interpolation modes return structured
@@ -194,6 +198,7 @@ flowchart LR
 - **Frozen 1.0 API surface & SemVer policy:** [`docs/API.md`](API.md)
 - **Full type-by-type API reference with snippets:** [`docs/API-REFERENCE.md`](API-REFERENCE.md)
 - **Diagnostic codes & failure remedies:** [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md)
+- **Mixamo source adapter & conventions:** [`docs/MIXAMO.md`](MIXAMO.md)
 - **Design rationale & VRM ↔ SOMA mapping table:** [`docs/DESIGN.md`](DESIGN.md)
 - **Normative equations & pass bars:** [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](MATH-EVIDENCE.md)
 - **Local Unity / ONNX reproduction runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)

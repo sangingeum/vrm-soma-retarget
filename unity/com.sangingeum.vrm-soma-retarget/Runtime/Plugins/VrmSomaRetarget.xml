@@ -774,6 +774,274 @@
         <member name="M:VrmSomaRetarget.Mapping.HumanoidMapping.SomaJointName(VrmSomaRetarget.Canonical.HumanoidJoint)">
             <summary>The SOMA layout name of a SOMA joint semantic, e.g. <c>Chest</c> for <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.UpperChest"/>.</summary>
         </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoAdapter">
+            <summary>
+            Converts Mixamo humanoid skeletons, poses, and clips into the canonical humanoid model
+            (<see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> and <see cref="T:VrmSomaRetarget.Canonical.Pose"/>) so they transfer onto any VRM or SOMA target
+            through <see cref="T:VrmSomaRetarget.Retarget.RetargetCore"/>.
+            </summary>
+            <remarks>
+            Handles Mixamo-specific differences beyond bone naming:
+            <list type="bullet">
+            <item>Bone prefix variants (<c>mixamorig:</c>, <c>mixamorig&lt;n&gt;:</c>, <c>mixamorig_</c>, bare names).</item>
+            <item>Source length units (e.g. Mixamo FBX centimetres via <see cref="F:VrmSomaRetarget.Mixamo.MixamoAdapter.CentimetresToMetres"/> = <c>0.01</c> vs metres).</item>
+            <item>Coordinate spaces (standard right-handed <c>+Y</c> up / <c>+Z</c> forward, <c>-Z</c> forward via <c>Ry(180°)</c>, and left-handed Unity via X-mirror conjugation).</item>
+            <item>Non-identity Mixamo bone-local rest frames (<c>+Y</c> pointing along each bone) and intervening non-humanoid nodes (such as <c>Armature</c> or roll/twist bones).</item>
+            <item>Automatic T-pose limb normalization when a limb rests more than <see cref="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.RestPoseThresholdDegrees"/> from canonical T-pose.</item>
+            <item>Root-motion modes (<see cref="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.HipsAbsolute"/>, <see cref="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.HipsDeltaFromRest"/>, and <see cref="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.InPlace"/>).</item>
+            </list>
+            </remarks>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoAdapter.CentimetresToMetres">
+            <summary>Scale factor converting standard Mixamo FBX centimetre coordinates to metres (<c>0.01</c>).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoAdapter.DefaultRestPoseThresholdDegrees">
+            <summary>Default limb rest-pose deviation threshold in degrees above which T-pose normalization triggers (<c>10.0°</c>).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.BuildRig(VrmSomaRetarget.Mixamo.MixamoSkeletonInput)">
+            <summary>
+            Validates a <see cref="T:VrmSomaRetarget.Mixamo.MixamoSkeletonInput"/>, converts it to canonical glTF space and
+            metres, composes any intervening non-humanoid nodes, optionally normalizes non-T-pose
+            limbs, and returns a <see cref="T:VrmSomaRetarget.Mixamo.MixamoRig"/> ready for <see cref="M:VrmSomaRetarget.Mixamo.MixamoAdapter.DecodePose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)"/> and
+            <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.DecodePose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Decodes a single <see cref="T:VrmSomaRetarget.Mixamo.MixamoPose"/> into a canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> matching
+            <see cref="P:VrmSomaRetarget.Mixamo.MixamoRig.Skeleton"/>. Non-finite inputs emit
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.MixamoNonFinitePose"/> and return the rig's rest pose.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.RetargetPose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>
+            Decodes a <see cref="T:VrmSomaRetarget.Mixamo.MixamoPose"/> into canonical space and transfers it onto
+            <paramref name="target"/> via <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.DecodeClip(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoClip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)">
+            <summary>
+            Decodes every frame of a <see cref="T:VrmSomaRetarget.Mixamo.MixamoClip"/> into sign-continuous canonical poses on
+            <see cref="P:VrmSomaRetarget.Mixamo.MixamoRig.Skeleton"/> with clip-deduplicated diagnostics.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.RetargetClip(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)">
+            <summary>
+            Decodes every frame of a <see cref="T:VrmSomaRetarget.Mixamo.MixamoClip"/> and transfers it onto
+            <paramref name="target"/> with cross-frame quaternion sign continuity and clip-deduplicated
+            diagnostics.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.CreateDefaultSyntheticSkeleton(System.Boolean,System.Single,VrmSomaRetarget.Mixamo.MixamoCoordinateSpace)">
+            <summary>
+            Creates a synthetic Mixamo-convention T-pose skeleton (no third-party Mixamo asset data;
+            constructed purely from public bone naming and Mixamo <c>+Y</c>-along-bone local-frame
+            conventions) for testing, prototyping, and synthetic fixtures.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoMapping">
+            <summary>
+            Authoritative mapping between standard Mixamo rig bone names (<c>mixamorig:*</c> and common
+            prefix variants) and the canonical <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> vocabulary.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoMapping.StandardPrefix">
+            <summary>Standard Mixamo bone name prefix (<c>"mixamorig:"</c>).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoMapping.MappedJointCount">
+            <summary>Total number of canonical humanoid joints mapped by the standard Mixamo rig (22 body + 30 fingers).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoMapping.RequiredJoints">
+            <summary>The 15 required humanoid joints that every valid Mixamo skeleton must supply.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoMapping.OptionalBodyJoints">
+            <summary>Optional body joints expected on a standard Mixamo rig (absent joints emit <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.MixamoMissingOptionalBone"/>).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoMapping.NormalizeBoneName(System.String)">
+            <summary>
+            Strips common Mixamo prefixes (<c>mixamorig:</c>, <c>mixamorig&lt;digits&gt;:</c>,
+            <c>mixamorig_</c>, or <c>mixamorig</c>) and surrounding whitespace from a bone name.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoMapping.TryParseBoneName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)">
+            <summary>
+            Resolves a Mixamo bone name (with or without <c>mixamorig:</c> / numbered / underscore
+            prefix) to its canonical <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> semantic.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoMapping.IsEndMarkerBone(System.String)">
+            <summary>
+            Returns <c>true</c> when <paramref name="name"/> is a standard Mixamo leaf end-site marker
+            (<c>HeadTop_End</c>, <c>LeftToe_End</c>, <c>RightToe_End</c>, or <c>*Hand*4</c> finger tip)
+            that has no canonical <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> counterpart and is safely ignored.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoMapping.TryGetMixamoBoneName(VrmSomaRetarget.Canonical.HumanoidJoint,System.String@,System.Boolean)">
+            <summary>
+            Returns the standard Mixamo bone name for <paramref name="semantic"/> (for example
+            <c>"mixamorig:LeftUpLeg"</c> when <paramref name="includePrefix"/> is <c>true</c>, or
+            <c>"LeftUpLeg"</c> otherwise). Returns <c>false</c> for joints absent from standard Mixamo
+            rigs (such as <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.Jaw"/>, eyes, or SOMA-only semantics).
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoCoordinateSpace">
+            <summary>
+            Coordinate-system convention of an incoming Mixamo skeleton or clip before conversion into
+            canonical right-handed glTF space (<c>+Y</c> up, <c>+Z</c> forward, metres).
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoCoordinateSpace.RightHandedYUpZForward">
+            <summary>Standard Mixamo FBX / glTF convention: right-handed, <c>+Y</c> up, <c>+Z</c> forward.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoCoordinateSpace.RightHandedYUpNegZForward">
+            <summary>Right-handed, <c>+Y</c> up, <c>-Z</c> forward (converted to <c>+Z</c> forward via <c>Ry(180°)</c>).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoCoordinateSpace.LeftHandedYUpZForward">
+            <summary>Left-handed Unity convention: <c>+Y</c> up, <c>+Z</c> forward (converted via X-mirror conjugation <c>diag(-1, 1, 1)</c>).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoRootMotionMode">
+            <summary>
+            How a <see cref="T:VrmSomaRetarget.Mixamo.MixamoPose"/> supplies root (<c>Hips</c>) translation.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.HipsAbsolute">
+            <summary><see cref="P:VrmSomaRetarget.Mixamo.MixamoPose.HipsTranslation"/> is the full hips position in source units (default).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.HipsDeltaFromRest">
+            <summary><see cref="P:VrmSomaRetarget.Mixamo.MixamoPose.HipsTranslation"/> is an offset added to the hips rest position in source units.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.InPlace">
+            <summary>Locks horizontal X/Z translation to rest hips while preserving vertical Y motion (in-place Mixamo clips).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoBoneDefinition">
+            <summary>
+            One bone in a Mixamo hierarchy input: name, optional parent name, and rest local transform in
+            the source's coordinate space and length units.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoBoneDefinition.Name">
+            <summary>Bone name in the Mixamo hierarchy (e.g. <c>"mixamorig:Hips"</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoBoneDefinition.ParentName">
+            <summary>Parent bone name, or <c>null</c> / empty for a root node.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoBoneDefinition.LocalRestPosition">
+            <summary>Rest translation local to the parent bone, in source units.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoBoneDefinition.LocalRestRotation">
+            <summary>Rest rotation local to the parent bone, in the source coordinate space.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoSkeletonInput">
+            <summary>
+            Engine-independent description of a Mixamo humanoid skeleton hierarchy, its unit scale,
+            coordinate space, and rest-pose normalization settings.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.Name">
+            <summary>Optional rig name (used in the resulting canonical <see cref="P:VrmSomaRetarget.Canonical.SkeletonDefinition.Name"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.Bones">
+            <summary>All bones in the hierarchy (need not be pre-sorted; <see cref="M:VrmSomaRetarget.Mixamo.MixamoAdapter.BuildRig(VrmSomaRetarget.Mixamo.MixamoSkeletonInput)"/> validates and orders topologically).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.UnitScale">
+            <summary>
+            Multiplier converting source length units to metres (<c>1.0</c> for metres,
+            <see cref="F:VrmSomaRetarget.Mixamo.MixamoAdapter.CentimetresToMetres"/> = <c>0.01</c> for Mixamo FBX centimetres).
+            Defaults to <c>1.0</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.CoordinateSpace">
+            <summary>Coordinate convention of the input transforms. Defaults to <see cref="F:VrmSomaRetarget.Mixamo.MixamoCoordinateSpace.RightHandedYUpZForward"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.NormalizeRestPose">
+            <summary>
+            When <c>true</c> (default), limb segments resting more than <see cref="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.RestPoseThresholdDegrees"/>
+            away from canonical T-pose are re-posed into canonical T-pose with a
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.MixamoRestPoseNormalized"/> warning (matching <c>VrmAdapter</c>).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.RestPoseThresholdDegrees">
+            <summary>Threshold in degrees above which a limb segment is normalized to T-pose. Defaults to <c>10.0°</c>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.ToJson">
+            <summary>Serializes this skeleton input to indented JSON.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.FromJson(System.String)">
+            <summary>Deserializes a <see cref="T:VrmSomaRetarget.Mixamo.MixamoSkeletonInput"/> from JSON written by <see cref="M:VrmSomaRetarget.Mixamo.MixamoSkeletonInput.ToJson"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoPose">
+            <summary>
+            One Mixamo animation frame: bone-local rotations keyed by bone name (missing bones keep their
+            rest local rotation) and optional root (<c>Hips</c>) translation.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoPose.LocalRotations">
+            <summary>Per-bone local rotations in the source skeleton's coordinate space. Bones omitted keep their rest local rotation.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoPose.HipsTranslation">
+            <summary>
+            Optional <c>Hips</c> translation in the source skeleton's units and coordinate space,
+            interpreted according to <see cref="P:VrmSomaRetarget.Mixamo.MixamoPose.RootMotionMode"/>. When <c>null</c>, rest hips position
+            is used.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoPose.RootMotionMode">
+            <summary>Root-motion interpretation mode. Defaults to <see cref="F:VrmSomaRetarget.Mixamo.MixamoRootMotionMode.HipsAbsolute"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoClip">
+            <summary>
+            A sequence of <see cref="T:VrmSomaRetarget.Mixamo.MixamoPose"/> frames sampled at a fixed frame rate alongside its
+            <see cref="T:VrmSomaRetarget.Mixamo.MixamoSkeletonInput"/>, with JSON round-trip helpers for fixtures and tooling.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoClip.Name">
+            <summary>Optional clip name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoClip.Fps">
+            <summary>Frame rate in Hz (must be strictly positive and finite). Defaults to <c>30</c> Hz.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoClip.Skeleton">
+            <summary>The source Mixamo skeleton definition that the clip's frames animate.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoClip.Frames">
+            <summary>Ordered animation frames.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoClip.ToJson">
+            <summary>Serializes this clip to indented JSON.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoClip.FromJson(System.String)">
+            <summary>Deserializes a <see cref="T:VrmSomaRetarget.Mixamo.MixamoClip"/> from JSON written by <see cref="M:VrmSomaRetarget.Mixamo.MixamoClip.ToJson"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mixamo.MixamoRig">
+            <summary>
+            Validated Mixamo rig produced by <see cref="M:VrmSomaRetarget.Mixamo.MixamoAdapter.BuildRig(VrmSomaRetarget.Mixamo.MixamoSkeletonInput)"/>: holds the canonical
+            <see cref="P:VrmSomaRetarget.Mixamo.MixamoRig.Skeleton"/>, source metadata, mapped bone table, ignored end markers, and diagnostics.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.Name">
+            <summary>Name of the rig.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.IsValid">
+            <summary>True when <see cref="P:VrmSomaRetarget.Mixamo.MixamoRig.Skeleton"/> was built with no error diagnostics.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.Skeleton">
+            <summary>The canonical T-pose skeleton ready for <see cref="T:VrmSomaRetarget.Retarget.RetargetCore"/>, or <c>null</c> on fatal error.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.UnitScale">
+            <summary>Unit scale applied to source translations (metres per source unit).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.CoordinateSpace">
+            <summary>Source coordinate-space convention converted into canonical glTF space.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.MappedBones">
+            <summary>Canonical joints mapped from the source Mixamo hierarchy, paired with their original bone names.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.IgnoredEndMarkers">
+            <summary>Recognized Mixamo leaf end-site markers (e.g. <c>HeadTop_End</c>, <c>*4</c>) ignored during mapping.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mixamo.MixamoRig.Diagnostics">
+            <summary>All diagnostics produced while validating and normalizing the Mixamo rig.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Producers.KimodoNpzResult">
             <summary>
             The outcome of reading a Kimodo NPZ file: the <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> (null when an error

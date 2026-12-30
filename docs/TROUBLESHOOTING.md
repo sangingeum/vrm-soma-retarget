@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 48 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 54 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -116,7 +116,7 @@ and fixes, and states the library's known limits.
     when any foot sole penetrates below `-0.03 m` during sampling. Enable `ContactIkOptions`
     (`FloorClamp = true` or `Enable = true`) on `CharacterRetargetConfig` to resolve floor sinks.
 
-## 2. Complete `DiagnosticCodes` Catalogue (48 Codes)
+## 2. Complete `DiagnosticCodes` Catalogue (54 Codes)
 
 Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsystem:
 
@@ -197,6 +197,17 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `RuntimeMissingBone` | `RUNTIME_MISSING_BONE` | Error (required) / Warning (optional) | A canonical skeleton bone is absent on a runtime profile or resolved to `null` on a Unity rig (`HumanoidBoneBinding` / `CharacterRetargetProfile.ValidateSkeleton`). Reported once per missing bone. Fix the Avatar humanoid bone map or accept fallback if the bone is optional. |
 | `RuntimeInvalidPose` | `RUNTIME_INVALID_POSE` | Error | A runtime sample, root translation, sample time, or quaternion is non-finite (`NaN`/`Infinity`) or zero-length (`LengthSquared < 1e-12`). The invalid pose is rejected and not written to `RuntimePoseBuffer` or applied to Unity transforms. Sanitize the source clip or pose producer. |
 | `RuntimeContactFailure` | `RUNTIME_CONTACT_FAILURE` | Warning | A planted foot/toe joint exceeded `ContactTolerances` (`PenetrationTolerance = 0.03 m` or `HeightTolerance = 0.02 m`), or a foot sole penetrated below `-PenetrationTolerance` at runtime. Enable `ContactIkOptions` (`FloorClamp = true` or `Enable = true`) or adjust `ContactTolerances` on `RuntimeClipCrossfader`. |
+
+### 2.7 Mixamo Adapter (6 codes)
+
+| Constant | Code string | Typical severity | Meaning and remedy |
+| --- | --- | --- | --- |
+| `MixamoMissingRequiredBone` | `MIXAMO_MISSING_REQUIRED_BONE` | Error | One of the 15 mandatory humanoid bones (`Hips`, `Spine`, `Head`, upper/lower arms, hands, upper/lower legs, feet) is missing from `MixamoSkeletonInput.Bones`. Supply a complete Mixamo humanoid hierarchy. |
+| `MixamoMissingOptionalBone` | `MIXAMO_MISSING_OPTIONAL_BONE` | Info | An optional humanoid bone (`Chest`/`Spine1`, `UpperChest`/`Spine2`, `Neck`, shoulders, toes, `Jaw`, eyes) is absent from the Mixamo rig. Expected for `Jaw`, `LeftEye`, and `RightEye` on standard Mixamo rigs. |
+| `MixamoUnknownBone` | `MIXAMO_UNKNOWN_BONE` | Info | A bone name is neither one of the 52 mapped Mixamo humanoid bones nor one of the 13 recognized end markers (`HeadTop_End`, `*Toe_End`, `*Hand*4`); retained as an intermediate structural node so descendant transforms stay intact. |
+| `MixamoInvalidHierarchy` | `MIXAMO_INVALID_HIERARCHY` | Error | Invalid unit scale, threshold, duplicate bone name, missing parent, parent cycle, non-finite rest transform, mapped bone outside the `Hips` subtree, or non-positive rest hip height. Fix the input hierarchy or `UnitScale`. |
+| `MixamoNonFinitePose` | `MIXAMO_NON_FINITE_POSE` | Error | A `MixamoPose` contains `NaN`/`Infinity` or a zero-length quaternion; `MixamoAdapter.DecodePose` returns the rig's rest pose. Sanitize upstream animation curves. |
+| `MixamoRestPoseNormalized` | `MIXAMO_REST_POSE_NORMALIZED` | Warning | A Mixamo limb segment rested more than `RestPoseThresholdDegrees` (default `10°`) from canonical T-pose and was automatically normalized into T-pose (expected on A-pose Mixamo exports). |
 
 ## 3. Known Limits (1.0 Scope)
 
