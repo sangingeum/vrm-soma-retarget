@@ -35,6 +35,10 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) (all 41 `DiagnosticCodes`),
   [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md), and the reproducible generator
   [`tools/generate-api-reference.py`](tools/generate-api-reference.py).
+- **Licence & provenance audit:** Added consolidated third-party asset audit
+  [`docs/LICENSES.md`](docs/LICENSES.md) and root [`NOTICE`](NOTICE) (including Apache-2.0
+  upstream attributions and the required `Seed-san` VRM Public License 1.0 credit), fixed
+  `fixtures/README.md` producer fixture count (3 → 4), and recorded open NOMA/VRM-PL1 questions.
 
 ## [0.1.0] - 2026-12-30
 
