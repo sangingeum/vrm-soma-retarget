@@ -25,7 +25,7 @@ The facts currently pinned in this repository (re-verified at the tip):
 
 | Item | Pinned value | Source in repo |
 | --- | --- | --- |
-| Library target frameworks | `netstandard2.1` + `net10.0` (identical 140-type / 13-namespace surface, enforced by `PublicApiContractTests`) | [`src/VrmSomaRetarget/VrmSomaRetarget.csproj`](../src/VrmSomaRetarget/VrmSomaRetarget.csproj) |
+| Library target frameworks | `netstandard2.1` + `net10.0` (identical 145-type / 13-namespace surface, enforced by `PublicApiContractTests`) | [`src/VrmSomaRetarget/VrmSomaRetarget.csproj`](../src/VrmSomaRetarget/VrmSomaRetarget.csproj) |
 | C# language level | `LangVersion=latest`, `Nullable=enable`, `Deterministic=true`, `TreatWarningsAsErrors=true`; internal `#if NETSTANDARD2_1` polyfills (`IsExternalInit`, `CallerArgumentExpressionAttribute`) are never exported | [`Directory.Build.props`](../Directory.Build.props), `src/VrmSomaRetarget/Compat/` |
 | `netstandard2.1` runtime dependency | `System.Text.Json 10.0.16` (pulls 4 transitive packages: `Microsoft.Bcl.AsyncInterfaces 10.0.16`, `System.IO.Pipelines 10.0.16`, `System.Runtime.CompilerServices.Unsafe 6.1.2`, `System.Text.Encodings.Web 10.0.16`); zero Unity dependency | `VrmSomaRetarget.csproj`, `VrmSomaRetarget.deps.json` |
 | Unity Editor (visual harness) | `6000.7.0f1 (ea2b73bb28cf)` (Unity 6.7 LTS), Linux Editor under `xvfb-run` + Mesa `llvmpipe` (`OpenGLCore`) | [`tools/unity-visual-check/ProjectSettings/ProjectVersion.txt`](../tools/unity-visual-check/ProjectSettings/ProjectVersion.txt) |

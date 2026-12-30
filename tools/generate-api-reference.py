@@ -272,6 +272,38 @@ SimdQuaternionMath.SlerpBatch(poseA.LocalRotations, poseB.LocalRotations, 0.37f,
 Console.WriteLine($"SIMD accelerated={SimdQuaternionMath.IsHardwareAccelerated}, width={SimdQuaternionMath.SimdWidth}");
 ```""",
     ),
+    "VrmSomaRetarget.Retarget.SkeletonCache": (
+        "Thread-safe, bounded-LRU cache for parsed `VrmModel` files/bytes (content-addressed by SHA-256 + `BoneMappingOverride`) and explicit-key canonical `Skeleton` instances.",
+        """```csharp
+using VrmSomaRetarget.Retarget;
+
+var cache = new SkeletonCache(maxEntries: 64);
+var model = cache.GetOrLoadVrmFile("avatar.vrm");   // miss: parses GLB + builds Skeleton
+var again = cache.GetOrLoadVrmFile("avatar.vrm");   // hit: returns cached VrmModel (auto-invalidates if file SHA-256 changes)
+Console.WriteLine($"HitRate={cache.GetStatistics().HitRate:P1}");
+```""",
+    ),
+    "VrmSomaRetarget.Retarget.RestPoseCache": (
+        "Thread-safe, leak-free (`ConditionalWeakTable<Skeleton, CachedRestPoseData>`) engine-agnostic cache for precomputed rest poses, joint positions, bone lengths, and hip heights.",
+        """```csharp
+using VrmSomaRetarget.Retarget;
+
+var restCache = new RestPoseCache();
+CachedRestPoseData rest = restCache.GetOrCompute(vrmSkeleton); // weak-referenced: GC collects when skeleton is dropped
+```""",
+    ),
+    "VrmSomaRetarget.Retarget.PoseCache": (
+        "Thread-safe, bounded-LRU (`MaxEntries` + `MaxEstimatedBytes`) memoization cache for repeated `RetargetCore.Transfer` calls and quantized `RuntimeClipPlayer.Sample` frames.",
+        """```csharp
+using VrmSomaRetarget.Retarget;
+
+var poseCache = new PoseCache(maxEntries: 1024, maxEstimatedBytes: 16 * 1024 * 1024);
+RetargetResult result = poseCache.GetOrTransfer(sourcePose, somaSkeleton, vrmSkeleton);
+
+// Quantized crowd sampling straight into a reusable RuntimePoseBuffer:
+bool hit = poseCache.SampleInto("walk", player, timeSeconds, buffer, loop: true, quantizationHz: 60);
+```""",
+    ),
 }
 
 

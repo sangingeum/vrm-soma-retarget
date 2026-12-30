@@ -15,6 +15,24 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Skeleton, rest-pose, and pose caches (`VrmSomaRetarget.Retarget`):** Added caller-owned,
+  opt-in, thread-safe caching (`SkeletonCache`, `RestPoseCache`, `CachedRestPoseData`, `PoseCache`,
+  `CacheStatistics`; 145 public types across 13 namespaces; updated `PublicApi.snapshot.txt`,
+  `docs/API.md`, `docs/API-REFERENCE.md`, `docs/ARCHITECTURE.md`, `docs/UNITY-COMPATIBILITY.md`,
+  `unity/README.md`, `README.md`, and synced UPM plugin):
+  - `SkeletonCache`: bounded-LRU (`MaxEntries`) cache for VRM file/byte loads (keyed by canonical
+    path + streaming SHA-256 content hash + `BoneMappingOverride`, auto-invalidating when file
+    bytes or overrides change) and explicit-key `Skeleton` factories (`Invalidate`, `InvalidateVrmFile`, `Clear`).
+  - `RestPoseCache`: leak-free `ConditionalWeakTable<Skeleton, CachedRestPoseData>` engine-agnostic
+    cache for precomputed rest poses (with `JointPositions`), `BoneLengths`, `HipHeight`, and
+    `Height`, plus optional bounded-LRU named entries.
+  - `PoseCache`: bounded-LRU (`MaxEntries` + `MaxEstimatedBytes`, default `1024` / `16 MiB`)
+    memoization for exact-bit `GetOrTransfer` and quantized `GetOrSample` / `SampleInto`.
+  Verified in `.NET` xUnit (`RetargetCacheTests`, 669 tests total; cold vs cached measurements on
+  12-vCPU VM, not timing bars): `SkeletonCache` (15 VRM loads) `213.83 ms -> 106.80 ms` (`2.00x`,
+  `93.3%` hit rate), `RestPoseCache` (10,000 queries) `98.53 ms -> 0.64 ms` (`153.95x`, `99.93%`
+  hit rate), `PoseCache` (5,000 transfers / 70 unique) `262.84 ms -> 8.65 ms` (`30.39x`, `98.60%`
+  hit rate, `172.0 KB` est.).
 - **1–500 character benchmark & profiling suite (`tools/benchmarks/`):** Added a standalone,
   reproducible .NET 10 profiling tool (`tools/benchmarks/Benchmarks.csproj`, `Program.cs`,
   `README.md`; compiled by `dotnet build` in CI, never run as a CI timing gate) measuring

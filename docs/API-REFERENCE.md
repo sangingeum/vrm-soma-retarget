@@ -24,7 +24,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (4 types)
 - [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (33 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (38 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -1901,6 +1901,51 @@ public sealed class VrmSomaRetarget.Retarget.BodyOrientationOptions
 | `public float? MaxTorsoTwistDegrees { get; init; }` | Optional maximum allowed axial yaw angle (in degrees, `[0, 180]`) between pelvis and top spine joint. When exceeded, the pelvis turns by the excess yaw toward the upper body so the spine never twists beyond this cap while preserving upper-body world facing. `null` (default) disables the cap. |
 | `public static BodyOrientationOptions Default { get; }` | Default enabled options: distributes axial spine twist smoothly across the present spine joints (`0.25 / 0.40 / 0.35` lumbar-to-thoracic weights) while preserving exact hips, upper-chest, and head world orientations. |
 
+### `CacheStatistics`
+
+Point-in-time telemetry snapshot for `SkeletonCache`, `RestPoseCache`, and `PoseCache`.
+
+```csharp
+public readonly struct VrmSomaRetarget.Retarget.CacheStatistics : IEquatable<CacheStatistics>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CacheStatistics(int Count, long Hits, long Misses, long Evictions, long EstimatedBytes)` | Point-in-time telemetry snapshot for `SkeletonCache`, `RestPoseCache`, and `PoseCache`. |
+| `public double HitRate { get; }` | Cache hit fraction in `[0, 1]`, or `0` when no lookups have been recorded. |
+| `public int Count { get; init; }` |  |
+| `public long EstimatedBytes { get; init; }` |  |
+| `public long Evictions { get; init; }` |  |
+| `public long Hits { get; init; }` |  |
+| `public long Misses { get; init; }` |  |
+| `public long TotalLookups { get; }` | Total lookup attempts (`CacheStatistics.Hits` + `CacheStatistics.Misses`). |
+| `public bool Equals(CacheStatistics other)` |  |
+| `public override bool Equals(object obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(CacheStatistics left, CacheStatistics right)` |  |
+| `public static bool op_Inequality(CacheStatistics left, CacheStatistics right)` |  |
+| `public void Deconstruct(out int Count, out long Hits, out long Misses, out long Evictions, out long EstimatedBytes)` |  |
+
+### `CachedRestPoseData`
+
+Immutable, precomputed rest-pose bundle for a canonical `Skeleton`, avoiding repeated allocations of `Skeleton.RestPose`, forward-kinematic joint positions, and per-joint rest bone lengths.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CachedRestPoseData
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<Quaternion> RestWorldRotations { get; }` | Rest world orientations `O` of every joint in model space. |
+| `public IReadOnlyList<Vector3> RestPositions { get; }` | Rest world positions `P_rest` of every joint in model space, metres. |
+| `public IReadOnlyList<float> BoneLengths { get; }` | Rest distance in metres from each joint to its parent (`0` for the root). |
+| `public Pose RestPose { get; }` | Cached rest `Pose` with precomputed model-space joint positions. |
+| `public Skeleton Skeleton { get; }` | The skeleton this rest-pose bundle was computed from. |
+| `public Vector3 RootPosition { get; }` | Rest world position of the root joint (`Hips`), in metres. |
+| `public float Height { get; }` | Character height from `SkeletonDefinition.Height`, in metres. |
+| `public float HipHeight { get; }` | Rest height of the root joint (`Hips`) above the ground plane, in metres. |
+
 ### `CharacterRetargetConfig`
 
 Per-character retarget configuration reused across all clips played through a `CharacterRetargetProfile`.
@@ -2266,6 +2311,71 @@ public sealed class VrmSomaRetarget.Retarget.MotionSmoothingOptions
 | `public float RotationCutoffHz { get; init; }` | Low-pass cutoff frequency for joint rotations, in Hz (`> 0`). Lower values remove sharper spikes and jitter; higher values follow raw motion more closely. Defaults to `6.0` Hz (half-life ~18.4 ms; ~44% peak reduction on a 1-frame 30 fps spike under zero-phase filtering). |
 | `public static MotionSmoothingOptions Default { get; }` | Default smoothing options (enabled, 6 Hz cutoff for rotations and root, zero-phase, contact-safe). |
 
+### `PoseCache`
+
+Thread-safe, bounded-LRU memoization cache for repeated single-pose retargeting (`RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`) and quantized clip-frame sampling (`RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)`).
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Retarget;
+
+var poseCache = new PoseCache(maxEntries: 1024, maxEstimatedBytes: 16 * 1024 * 1024);
+RetargetResult result = poseCache.GetOrTransfer(sourcePose, somaSkeleton, vrmSkeleton);
+
+// Quantized crowd sampling straight into a reusable RuntimePoseBuffer:
+bool hit = poseCache.SampleInto("walk", player, timeSeconds, buffer, loop: true, quantizationHz: 60);
+```
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.PoseCache
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int DefaultMaxEntries = 1024` | Default maximum entry count (`1024`). |
+| `public const long DefaultMaxEstimatedBytes = 16777216L` | Default maximum estimated memory footprint (`16 MiB`). |
+| `public PoseCache(int maxEntries = 1024, long maxEstimatedBytes = 16777216L)` | Creates a new `PoseCache` with explicit entry-count and estimated-byte bounds. |
+| `public int Count { get; }` | Current number of cached entries. |
+| `public int MaxEntries { get; }` | Maximum number of cached pose entries retained before LRU eviction. |
+| `public long EstimatedBytes { get; }` | Current estimated memory footprint of cached entries in bytes. |
+| `public long MaxEstimatedBytes { get; }` | Maximum estimated memory footprint in bytes retained before LRU eviction. |
+| `public CacheStatistics GetStatistics()` | Returns a point-in-time snapshot of cache counts, hits, misses, evictions, and estimated bytes. |
+| `public Pose GetOrSample(string clipKey, RuntimeClipPlayer player, float timeSeconds, bool loop = true, int quantizationHz = 60)` | Returns a memoized sampled `Pose` for `player` at `timeSeconds` quantized to `quantizationHz` Hz, keyed by `clipKey`, target skeleton identity, quantized tick, and `loop`. |
+| `public RetargetResult GetOrTransfer(Pose sourcePose, Skeleton source, Skeleton target)` | Returns the memoized `RetargetResult` for transferring `sourcePose` from `source` to `target`, or computes and caches it via `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)` on a miss. |
+| `public bool SampleInto(string clipKey, RuntimeClipPlayer player, float timeSeconds, RuntimePoseBuffer destination, bool loop = true, int quantizationHz = 60)` | Samples `player` at `timeSeconds` (quantized to `quantizationHz` Hz) and writes the result into `destination`, reusing the cached `Pose` on hits without repeating slerp or allocating a new `Pose`. |
+| `public int InvalidateClip(string clipKey)` | Removes all cached clip-sample entries registered under `clipKey`. Returns the number of entries removed. |
+| `public void Clear()` | Clears all entries and resets telemetry counters. |
+
+### `RestPoseCache`
+
+Thread-safe, leak-free engine-agnostic cache for per-character `CachedRestPoseData`.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Retarget;
+
+var restCache = new RestPoseCache();
+CachedRestPoseData rest = restCache.GetOrCompute(vrmSkeleton); // weak-referenced: GC collects when skeleton is dropped
+```
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.RestPoseCache
+```
+
+| Member | Summary |
+| --- | --- |
+| `public RestPoseCache(int maxNamedEntries = 256)` | Creates a new `RestPoseCache`. |
+| `public int MaxNamedEntries { get; }` | Maximum number of explicit string-keyed entries retained before LRU eviction. |
+| `public int NamedCount { get; }` | Number of explicit string-keyed entries currently stored. |
+| `public CacheStatistics GetStatistics()` | Returns a point-in-time telemetry snapshot across both skeleton-keyed and named lookups. |
+| `public CachedRestPoseData GetOrAdd(string key, Func<Skeleton> skeletonFactory)` | Returns the cached `CachedRestPoseData` stored under explicit `key`, or computes it from `skeletonFactory` on a miss. |
+| `public CachedRestPoseData GetOrCompute(Skeleton skeleton)` | Returns the cached `CachedRestPoseData` for `skeleton`, or computes and caches it once (held weakly so `skeleton` can be garbage-collected). |
+| `public bool Invalidate(Skeleton skeleton)` | Removes a single explicit string-keyed entry. Returns `true` if found. |
+| `public bool Invalidate(string key)` | Removes a single `Skeleton`-keyed entry. Returns `true` if found. |
+| `public void Clear()` | Clears all skeleton-keyed and named entries and resets telemetry counters. |
+
 ### `RetargetCore`
 
 Transfers a pose between two canonical skeletons: VRM 1.0 to SOMA, SOMA to VRM, or any two humanoid rigs described in the canonical model.
@@ -2448,6 +2558,39 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
 | `public void ResetToRest(float sampleTime = 0f)` | Resets all joints to `RuntimePoseBuffer.Skeleton`'s rest pose in place without allocating. |
 | `public void WriteFrom(Pose pose, float sampleTime = 0f)` | Copies `pose` into this buffer and recomputes world rotations, positions, and rest-normalised world deltas in place without allocating. |
 | `public void WriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime)` | Interpolates between `poseA` and `poseB` at fraction `t` (clamped to `[0, 1]`) using shortest-arc quaternion slerp on local rotations and linear interpolation on root translation, updating this buffer in place without allocating. |
+
+### `SkeletonCache`
+
+Thread-safe, bounded-LRU cache for parsed `VrmModel` and canonical `Skeleton` instances, eliminating repeated GLB parsing, node-graph construction, and rest-pose normalization when the same character asset is loaded multiple times.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Retarget;
+
+var cache = new SkeletonCache(maxEntries: 64);
+var model = cache.GetOrLoadVrmFile("avatar.vrm");   // miss: parses GLB + builds Skeleton
+var again = cache.GetOrLoadVrmFile("avatar.vrm");   // hit: returns cached VrmModel (auto-invalidates if file SHA-256 changes)
+Console.WriteLine($"HitRate={cache.GetStatistics().HitRate:P1}");
+```
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.SkeletonCache
+```
+
+| Member | Summary |
+| --- | --- |
+| `public SkeletonCache(int maxEntries = 128)` | Creates a new `SkeletonCache` with the given maximum entry capacity. |
+| `public int Count { get; }` | Current number of cached entries. |
+| `public int MaxEntries { get; }` | Maximum number of cached entries retained before LRU eviction. |
+| `public CacheStatistics GetStatistics()` | Returns a point-in-time snapshot of cache counts, hits, misses, evictions, and estimated bytes. |
+| `public Skeleton GetOrAdd(string key, Func<Skeleton> factory)` | Returns the cached canonical `Skeleton` for `key`, or invokes `factory` on a miss and caches the resulting skeleton. |
+| `public VrmModel GetOrLoadVrmBytes(byte[] glbBytes, BoneMappingOverride? mappingOverride = null, string? name = null)` | Parses VRM 1.0 / 0.x bytes via `VrmAdapter.Read(System.Byte[],VrmSomaRetarget.Mapping.BoneMappingOverride,System.String)` or returns the cached `VrmModel` when the byte SHA-256 content hash, `mappingOverride`, and `name` match a prior load. |
+| `public VrmModel GetOrLoadVrmFile(string path, BoneMappingOverride? mappingOverride = null)` | Loads a VRM 1.0 / 0.x file via `VrmAdapter.ReadFile(System.String,VrmSomaRetarget.Mapping.BoneMappingOverride)` or returns the cached `VrmModel` when the canonical path, file SHA-256 content hash, and `mappingOverride` match a prior load. |
+| `public bool Invalidate(string key)` | Removes a single entry by explicit `key`. Returns `true` if present. |
+| `public bool TryGet(string key, out Skeleton? skeleton)` | Attempts to retrieve a cached `Skeleton` by its explicit `key`. |
+| `public int InvalidateVrmFile(string path)` | Removes all cached VRM file entries associated with `path` (regardless of file hash or override). Returns the number of entries removed. |
+| `public void Clear()` | Clears all entries from the cache and resets telemetry counters. |
 
 ### `TransferClip`
 

@@ -2763,6 +2763,24 @@
             <c>null</c> (default) leaves neck and head untouched.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.CacheStatistics">
+            <summary>
+            Point-in-time telemetry snapshot for <see cref="T:VrmSomaRetarget.Retarget.SkeletonCache"/>, <see cref="T:VrmSomaRetarget.Retarget.RestPoseCache"/>,
+            and <see cref="T:VrmSomaRetarget.Retarget.PoseCache"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CacheStatistics.#ctor(System.Int32,System.Int64,System.Int64,System.Int64,System.Int64)">
+            <summary>
+            Point-in-time telemetry snapshot for <see cref="T:VrmSomaRetarget.Retarget.SkeletonCache"/>, <see cref="T:VrmSomaRetarget.Retarget.RestPoseCache"/>,
+            and <see cref="T:VrmSomaRetarget.Retarget.PoseCache"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CacheStatistics.TotalLookups">
+            <summary>Total lookup attempts (<see cref="P:VrmSomaRetarget.Retarget.CacheStatistics.Hits"/> + <see cref="P:VrmSomaRetarget.Retarget.CacheStatistics.Misses"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CacheStatistics.HitRate">
+            <summary>Cache hit fraction in <c>[0, 1]</c>, or <c>0</c> when no lookups have been recorded.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig">
             <summary>
             Per-character retarget configuration reused across all clips played through a
@@ -3999,6 +4017,165 @@
         <member name="P:VrmSomaRetarget.Retarget.MotionSmoothingOptions.Default">
             <summary>Default smoothing options (enabled, 6 Hz cutoff for rotations and root, zero-phase, contact-safe).</summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.PoseCache">
+            <summary>
+            Thread-safe, bounded-LRU memoization cache for repeated single-pose retargeting
+            (<see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/>) and quantized clip-frame sampling
+            (<see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)"/>).
+            </summary>
+            <remarks>
+            <para>
+            <b>Eviction policy and memory bound:</b> Strict least-recently-used (LRU) eviction enforced on
+            both <see cref="P:VrmSomaRetarget.Retarget.PoseCache.MaxEntries"/> (default <c>1024</c>) and <see cref="P:VrmSomaRetarget.Retarget.PoseCache.MaxEstimatedBytes"/>
+            (default <c>16 MiB</c>). Whenever inserting a new entry would exceed either bound, the least
+            recently accessed entries are evicted first until both bounds hold.
+            </para>
+            <para>
+            <b>Determinism:</b> Single-pose transfer keys hash the exact IEEE-754 bit representation of
+            every rotation component and root translation alongside source and target skeleton identities
+            (and validate exact pose equality on hit to prevent hash collisions), so identical inputs
+            always return identical results and any bit change triggers recomputation.
+            </para>
+            </remarks>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.PoseCache.DefaultMaxEntries">
+            <summary>Default maximum entry count (<c>1024</c>).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.PoseCache.DefaultMaxEstimatedBytes">
+            <summary>Default maximum estimated memory footprint (<c>16 MiB</c>).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.#ctor(System.Int32,System.Int64)">
+            <summary>
+            Creates a new <see cref="T:VrmSomaRetarget.Retarget.PoseCache"/> with explicit entry-count and estimated-byte bounds.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.PoseCache.MaxEntries">
+            <summary>Maximum number of cached pose entries retained before LRU eviction.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.PoseCache.MaxEstimatedBytes">
+            <summary>Maximum estimated memory footprint in bytes retained before LRU eviction.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.PoseCache.Count">
+            <summary>Current number of cached entries.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.PoseCache.EstimatedBytes">
+            <summary>Current estimated memory footprint of cached entries in bytes.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.GetStatistics">
+            <summary>Returns a point-in-time snapshot of cache counts, hits, misses, evictions, and estimated bytes.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.GetOrTransfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>
+            Returns the memoized <see cref="T:VrmSomaRetarget.Retarget.RetargetResult"/> for transferring
+            <paramref name="sourcePose"/> from <paramref name="source"/> to <paramref name="target"/>,
+            or computes and caches it via <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/> on a miss.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.GetOrSample(System.String,VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Single,System.Boolean,System.Int32)">
+            <summary>
+            Returns a memoized sampled <see cref="T:VrmSomaRetarget.Canonical.Pose"/> for <paramref name="player"/> at
+            <paramref name="timeSeconds"/> quantized to <paramref name="quantizationHz"/> Hz, keyed by
+            <paramref name="clipKey"/>, target skeleton identity, quantized tick, and <paramref name="loop"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.SampleInto(System.String,VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean,System.Int32)">
+            <summary>
+            Samples <paramref name="player"/> at <paramref name="timeSeconds"/> (quantized to
+            <paramref name="quantizationHz"/> Hz) and writes the result into
+            <paramref name="destination"/>, reusing the cached <see cref="T:VrmSomaRetarget.Canonical.Pose"/> on hits without
+            repeating slerp or allocating a new <see cref="T:VrmSomaRetarget.Canonical.Pose"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.InvalidateClip(System.String)">
+            <summary>
+            Removes all cached clip-sample entries registered under <paramref name="clipKey"/>.
+            Returns the number of entries removed.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.PoseCache.Clear">
+            <summary>Clears all entries and resets telemetry counters.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.CachedRestPoseData">
+            <summary>
+            Immutable, precomputed rest-pose bundle for a canonical <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>,
+            avoiding repeated allocations of <see cref="M:VrmSomaRetarget.Canonical.Skeleton.RestPose"/>, forward-kinematic joint
+            positions, and per-joint rest bone lengths.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.Skeleton">
+            <summary>The skeleton this rest-pose bundle was computed from.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.RestPose">
+            <summary>Cached rest <see cref="T:VrmSomaRetarget.Canonical.Pose"/> with precomputed model-space joint positions.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.BoneLengths">
+            <summary>Rest distance in metres from each joint to its parent (<c>0</c> for the root).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.HipHeight">
+            <summary>Rest height of the root joint (<c>Hips</c>) above the ground plane, in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.Height">
+            <summary>Character height from <see cref="P:VrmSomaRetarget.Canonical.SkeletonDefinition.Height"/>, in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.RootPosition">
+            <summary>Rest world position of the root joint (<c>Hips</c>), in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.RestWorldRotations">
+            <summary>Rest world orientations <c>O</c> of every joint in model space.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CachedRestPoseData.RestPositions">
+            <summary>Rest world positions <c>P_rest</c> of every joint in model space, metres.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.RestPoseCache">
+            <summary>
+            Thread-safe, leak-free engine-agnostic cache for per-character <see cref="T:VrmSomaRetarget.Retarget.CachedRestPoseData"/>.
+            </summary>
+            <remarks>
+            <para>
+            Lookups keyed by <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> (<see cref="M:VrmSomaRetarget.Retarget.RestPoseCache.GetOrCompute(VrmSomaRetarget.Canonical.Skeleton)"/>) use a
+            <see cref="T:System.Runtime.CompilerServices.ConditionalWeakTable`2"/> so cached entries are automatically reclaimed
+            by the garbage collector when a skeleton is no longer referenced. Optional explicit string-keyed
+            entries (<see cref="M:VrmSomaRetarget.Retarget.RestPoseCache.GetOrAdd(System.String,System.Func{VrmSomaRetarget.Canonical.Skeleton})"/>) are bounded by <see cref="P:VrmSomaRetarget.Retarget.RestPoseCache.MaxNamedEntries"/> with strict LRU
+            eviction and can be invalidated individually or cleared.
+            </para>
+            </remarks>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.#ctor(System.Int32)">
+            <summary>
+            Creates a new <see cref="T:VrmSomaRetarget.Retarget.RestPoseCache"/>.
+            </summary>
+            <param name="maxNamedEntries">Maximum number of explicit string-keyed entries retained before LRU eviction (default <c>256</c>).</param>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RestPoseCache.MaxNamedEntries">
+            <summary>Maximum number of explicit string-keyed entries retained before LRU eviction.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RestPoseCache.NamedCount">
+            <summary>Number of explicit string-keyed entries currently stored.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.GetStatistics">
+            <summary>Returns a point-in-time telemetry snapshot across both skeleton-keyed and named lookups.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.GetOrCompute(VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>
+            Returns the cached <see cref="T:VrmSomaRetarget.Retarget.CachedRestPoseData"/> for <paramref name="skeleton"/>, or
+            computes and caches it once (held weakly so <paramref name="skeleton"/> can be garbage-collected).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.GetOrAdd(System.String,System.Func{VrmSomaRetarget.Canonical.Skeleton})">
+            <summary>
+            Returns the cached <see cref="T:VrmSomaRetarget.Retarget.CachedRestPoseData"/> stored under explicit <paramref name="key"/>,
+            or computes it from <paramref name="skeletonFactory"/> on a miss.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.Invalidate(System.String)">
+            <summary>Removes a single explicit string-keyed entry. Returns <c>true</c> if found.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.Invalidate(VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>Removes a single <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>-keyed entry. Returns <c>true</c> if found.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RestPoseCache.Clear">
+            <summary>Clears all skeleton-keyed and named entries and resets telemetry counters.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.RetargetCore">
             <summary>
             Transfers a pose between two canonical skeletons: VRM 1.0 to SOMA, SOMA to VRM, or any two
@@ -4624,6 +4801,77 @@
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.ToPose">
             <summary>Creates an immutable <see cref="T:VrmSomaRetarget.Canonical.Pose"/> snapshot copying the current buffer state.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.SkeletonCache">
+            <summary>
+            Thread-safe, bounded-LRU cache for parsed <see cref="T:VrmSomaRetarget.Vrm.VrmModel"/> and canonical
+            <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> instances, eliminating repeated GLB parsing, node-graph construction,
+            and rest-pose normalization when the same character asset is loaded multiple times.
+            </summary>
+            <remarks>
+            <para>
+            File-based lookups (<see cref="M:VrmSomaRetarget.Retarget.SkeletonCache.GetOrLoadVrmFile(System.String,VrmSomaRetarget.Mapping.BoneMappingOverride)"/>) key on the canonical full path, the
+            streaming SHA-256 hash of the file's bytes, and the serialized
+            <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> (when supplied), so editing a file on disk or changing the
+            override automatically invalidates the stale entry. Byte-based lookups
+            (<see cref="M:VrmSomaRetarget.Retarget.SkeletonCache.GetOrLoadVrmBytes(System.Byte[],VrmSomaRetarget.Mapping.BoneMappingOverride,System.String)"/>) key on the SHA-256 content hash plus optional override.
+            Arbitrary non-VRM skeletons (Mixamo, BVH, Custom) can be cached under caller-supplied keys via
+            <see cref="M:VrmSomaRetarget.Retarget.SkeletonCache.GetOrAdd(System.String,System.Func{VrmSomaRetarget.Canonical.Skeleton})"/>.
+            </para>
+            <para>
+            Eviction policy: strict least-recently-used (LRU) bounded by <see cref="P:VrmSomaRetarget.Retarget.SkeletonCache.MaxEntries"/>.
+            </para>
+            </remarks>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.#ctor(System.Int32)">
+            <summary>
+            Creates a new <see cref="T:VrmSomaRetarget.Retarget.SkeletonCache"/> with the given maximum entry capacity.
+            </summary>
+            <param name="maxEntries">Maximum number of cached entries before LRU eviction (default <c>128</c>).</param>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.SkeletonCache.MaxEntries">
+            <summary>Maximum number of cached entries retained before LRU eviction.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.SkeletonCache.Count">
+            <summary>Current number of cached entries.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.GetStatistics">
+            <summary>Returns a point-in-time snapshot of cache counts, hits, misses, evictions, and estimated bytes.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.GetOrLoadVrmFile(System.String,VrmSomaRetarget.Mapping.BoneMappingOverride)">
+            <summary>
+            Loads a VRM 1.0 / 0.x file via <see cref="M:VrmSomaRetarget.Vrm.VrmAdapter.ReadFile(System.String,VrmSomaRetarget.Mapping.BoneMappingOverride)"/>
+            or returns the cached <see cref="T:VrmSomaRetarget.Vrm.VrmModel"/> when the canonical path, file SHA-256 content
+            hash, and <paramref name="mappingOverride"/> match a prior load.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.GetOrLoadVrmBytes(System.Byte[],VrmSomaRetarget.Mapping.BoneMappingOverride,System.String)">
+            <summary>
+            Parses VRM 1.0 / 0.x bytes via <see cref="M:VrmSomaRetarget.Vrm.VrmAdapter.Read(System.Byte[],VrmSomaRetarget.Mapping.BoneMappingOverride,System.String)"/>
+            or returns the cached <see cref="T:VrmSomaRetarget.Vrm.VrmModel"/> when the byte SHA-256 content hash,
+            <paramref name="mappingOverride"/>, and <paramref name="name"/> match a prior load.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.GetOrAdd(System.String,System.Func{VrmSomaRetarget.Canonical.Skeleton})">
+            <summary>
+            Returns the cached canonical <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> for <paramref name="key"/>, or invokes
+            <paramref name="factory"/> on a miss and caches the resulting skeleton.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.TryGet(System.String,VrmSomaRetarget.Canonical.Skeleton@)">
+            <summary>Attempts to retrieve a cached <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> by its explicit <paramref name="key"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.Invalidate(System.String)">
+            <summary>Removes a single entry by explicit <paramref name="key"/>. Returns <c>true</c> if present.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.InvalidateVrmFile(System.String)">
+            <summary>
+            Removes all cached VRM file entries associated with <paramref name="path"/> (regardless of
+            file hash or override). Returns the number of entries removed.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.SkeletonCache.Clear">
+            <summary>Clears all entries from the cache and resets telemetry counters.</summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.TransferClipResult">
             <summary>

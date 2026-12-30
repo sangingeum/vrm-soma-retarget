@@ -990,6 +990,33 @@ public sealed class VrmSomaRetarget.Retarget.BodyOrientationOptions
   public float? MaxTorsoTwistDegrees { get; init; }
   public static BodyOrientationOptions Default { get; }
 
+public readonly struct VrmSomaRetarget.Retarget.CacheStatistics : IEquatable<CacheStatistics>
+  public CacheStatistics(int Count, long Hits, long Misses, long Evictions, long EstimatedBytes)
+  public double HitRate { get; }
+  public int Count { get; init; }
+  public long EstimatedBytes { get; init; }
+  public long Evictions { get; init; }
+  public long Hits { get; init; }
+  public long Misses { get; init; }
+  public long TotalLookups { get; }
+  public bool Equals(CacheStatistics other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(CacheStatistics left, CacheStatistics right)
+  public static bool op_Inequality(CacheStatistics left, CacheStatistics right)
+  public void Deconstruct(out int Count, out long Hits, out long Misses, out long Evictions, out long EstimatedBytes)
+
+public sealed class VrmSomaRetarget.Retarget.CachedRestPoseData
+  public IReadOnlyList<Quaternion> RestWorldRotations { get; }
+  public IReadOnlyList<Vector3> RestPositions { get; }
+  public IReadOnlyList<float> BoneLengths { get; }
+  public Pose RestPose { get; }
+  public Skeleton Skeleton { get; }
+  public Vector3 RootPosition { get; }
+  public float Height { get; }
+  public float HipHeight { get; }
+
 public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
   public CharacterRetargetConfig()
   public BodyOrientationOptions? BodyOrientation { get; init; }
@@ -1193,6 +1220,32 @@ public sealed class VrmSomaRetarget.Retarget.MotionSmoothingOptions
   public float RotationCutoffHz { get; init; }
   public static MotionSmoothingOptions Default { get; }
 
+public sealed class VrmSomaRetarget.Retarget.PoseCache
+  public const int DefaultMaxEntries = 1024
+  public const long DefaultMaxEstimatedBytes = 16777216L
+  public PoseCache(int maxEntries = 1024, long maxEstimatedBytes = 16777216L)
+  public int Count { get; }
+  public int MaxEntries { get; }
+  public long EstimatedBytes { get; }
+  public long MaxEstimatedBytes { get; }
+  public CacheStatistics GetStatistics()
+  public Pose GetOrSample(string clipKey, RuntimeClipPlayer player, float timeSeconds, bool loop = true, int quantizationHz = 60)
+  public RetargetResult GetOrTransfer(Pose sourcePose, Skeleton source, Skeleton target)
+  public bool SampleInto(string clipKey, RuntimeClipPlayer player, float timeSeconds, RuntimePoseBuffer destination, bool loop = true, int quantizationHz = 60)
+  public int InvalidateClip(string clipKey)
+  public void Clear()
+
+public sealed class VrmSomaRetarget.Retarget.RestPoseCache
+  public RestPoseCache(int maxNamedEntries = 256)
+  public int MaxNamedEntries { get; }
+  public int NamedCount { get; }
+  public CacheStatistics GetStatistics()
+  public CachedRestPoseData GetOrAdd(string key, Func<Skeleton> skeletonFactory)
+  public CachedRestPoseData GetOrCompute(Skeleton skeleton)
+  public bool Invalidate(Skeleton skeleton)
+  public bool Invalidate(string key)
+  public void Clear()
+
 public static class VrmSomaRetarget.Retarget.RetargetCore
   public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
 
@@ -1310,6 +1363,19 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
   public void ResetToRest(float sampleTime = 0f)
   public void WriteFrom(Pose pose, float sampleTime = 0f)
   public void WriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime)
+
+public sealed class VrmSomaRetarget.Retarget.SkeletonCache
+  public SkeletonCache(int maxEntries = 128)
+  public int Count { get; }
+  public int MaxEntries { get; }
+  public CacheStatistics GetStatistics()
+  public Skeleton GetOrAdd(string key, Func<Skeleton> factory)
+  public VrmModel GetOrLoadVrmBytes(byte[] glbBytes, BoneMappingOverride? mappingOverride = null, string? name = null)
+  public VrmModel GetOrLoadVrmFile(string path, BoneMappingOverride? mappingOverride = null)
+  public bool Invalidate(string key)
+  public bool TryGet(string key, out Skeleton? skeleton)
+  public int InvalidateVrmFile(string path)
+  public void Clear()
 
 public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)

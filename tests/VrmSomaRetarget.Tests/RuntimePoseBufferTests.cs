@@ -155,9 +155,10 @@ public class RuntimePoseBufferTests
         var player = RuntimeClipPlayer.FromSomaClip(clip, target);
         var buffer = new RuntimePoseBuffer(target);
 
-        // Warm up Tier-0/Tier-1 JIT before measuring per-frame allocations.
+        // Warm up Tier-0/Tier-1 JIT across both exact-frame (WriteFrom) and interpolated paths.
         for (var i = 0; i < 64; i++)
         {
+            player.Sample(0f, buffer, loop: true);
             player.Sample(0.123f, buffer, loop: true);
             player.Sample(0.456f, buffer, loop: false);
         }
