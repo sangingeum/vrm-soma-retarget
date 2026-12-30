@@ -217,5 +217,6 @@ flowchart LR
 - **Design rationale & VRM ↔ SOMA mapping table:** [`docs/DESIGN.md`](DESIGN.md)
 - **Normative equations & pass bars:** [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](MATH-EVIDENCE.md)
 - **Local Unity / ONNX reproduction runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)
+- **1–500 character CPU scaling & profiling record:** [`docs/validation/benchmarks.md`](validation/benchmarks.md) ([`tools/benchmarks/README.md`](../tools/benchmarks/README.md))
 - **Unity 6000.x / UniVRM / Mono & IL2CPP compatibility matrix:** [`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md)
 - **Unity UPM package (`com.sangingeum.vrm-soma-retarget`):** [`unity/README.md`](../unity/README.md) — keeps `VrmSomaRetarget.dll` engine-agnostic and separates `VrmSomaRetarget.Unity.Runtime`, optional `VrmSomaRetarget.Unity.UniVrm` (`versionDefines`), and `VrmSomaRetarget.Unity.Editor`.

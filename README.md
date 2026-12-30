@@ -157,7 +157,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
 tests/VrmSomaRetarget.Tests/ xUnit tests: worked numbers, round trips, VRMA export, public-API snapshot, and GoldenDataset/ (7-fixture regression dataset)
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
 docs/                        ARCHITECTURE.md (layers, data flow, invariants and extension points), API.md (frozen 1.0 public API contract and SemVer stability policy), API-REFERENCE.md (generated XML-backed API reference with consumer snippets), TROUBLESHOOTING.md (all 81 diagnostic codes, common failure modes and known limits), RELEASING.md (SemVer versioning and release procedure), REPRODUCIBLE-VALIDATION.md (standard Unity and ONNX validation runbook), DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
-tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
+tools/                       retarget-cli (the command-line tool), benchmarks (1–500 character CPU scaling & profiling suite; see tools/benchmarks/README.md), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 unity/                       com.sangingeum.vrm-soma-retarget UPM package (precompiled netstandard2.1 plugins, Unity Runtime bridge, optional UniVRM 1.0 adapter, and Editor-only tooling; see unity/README.md)
 ```
 
@@ -174,6 +174,7 @@ unity/                       com.sangingeum.vrm-soma-retarget UPM package (preco
 | [docs/CUSTOM-SKELETON-MAPPING.md](docs/CUSTOM-SKELETON-MAPPING.md) | Custom skeleton mapping (`custom-skeleton-mapping/1` JSON schema), validation rules, partial-rig absent joints, and adapter usage |
 | [docs/RELEASING.md](docs/RELEASING.md) | Single-source SemVer versioning, release checklist, and NuGet packaging / publishing steps |
 | [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) | Canonical local runbook for Unity 6000.7.0f1 + UniVRM and MotionBricks ONNX reproduction |
+| [docs/validation/benchmarks.md](docs/validation/benchmarks.md) | Reproducible 1–500 character CPU retargeting, real-time update latency, allocation, and memory scaling record (`tools/benchmarks/`) |
 | [docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md) | Tested-vs-expected compatibility matrix across Unity 6000.x, UniVRM versions, and Mono / IL2CPP |
 | [unity/README.md](unity/README.md) | Unity Package Manager (UPM) installation, Runtime / Editor / optional UniVRM assembly isolation, and plugin sync |
 | [docs/LICENSES.md](docs/LICENSES.md) | Complete licence and provenance audit of all fixtures, producer slices, demo media, and third-party dependencies |
@@ -211,8 +212,8 @@ directory.
 CI (`.github/workflows/ci.yml`) runs five jobs on every push to `main` and every pull request:
 
 - `build-and-test` — .NET 10.0.x: restore, Release build (`netstandard2.1` + `net10.0`), and the
-  550-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
-  smoke, 7-fixture golden regression dataset, and runtime playback / blending / crossfade / character profile tests).
+  663-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
+  smoke, 7-fixture golden regression dataset, SIMD quaternion math, batch retargeting, and runtime playback / blending / crossfade / character profile tests).
 - `validate-exports` — Node 22: the Khronos glTF Validator over every committed `.vrma` file, then
   three-vrm playback of every `.vrma`.
 - `pack-and-nuget-smoke` — .NET 10.0.x: dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`
@@ -230,7 +231,32 @@ Local-only (not in CI):
 - the Obi 7.2 skirt-cloth option — a paid package, not distributed with this repository (see
   [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed));
 - the MotionBricks demo generator (`tools/motionbricks-demo/generate.py`) and the ONNX inference
-  check (`docs/validation/motionbricks_check.py`, which needs `onnxruntime` and the model).
+  check (`docs/validation/motionbricks_check.py`, which needs `onnxruntime` and the model);
+- the 1–500 character CPU scaling benchmark suite (`tools/benchmarks/`, local measurement record —
+  CI compiles the tool but does not gate on timings).
+
+## Performance
+
+A standalone profiling harness ([`tools/benchmarks/`](tools/benchmarks/README.md)) measures
+`BatchRetargeter.Transfer` (91-frame `soma_walk_demo` clip) and live `RuntimeClipPlayer.Sample`
+→ `RuntimePoseBuffer` updates across `1 / 10 / 50 / 100 / 500` simultaneous VRM characters
+(cycling all 7 committed fixtures, mean `48.86` joints/character).
+
+Measured on a 12-vCPU Ubuntu 24.04 VM (`.NET 10.0.16` `Release`, AVX2 `Vector<float>.Count=8`;
+**measurement record, not a CI pass/fail timing bar** — full tables and JSON in
+[`docs/validation/benchmarks.md`](docs/validation/benchmarks.md)):
+
+| Characters (`N`) | Batch par total (91 frames) | Batch par / char-frame | Rest cache / decode reuse | Live update seq mean (0 B/frame) | Live update par mean | Managed heap peak |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `1.10 ms` | `12.09 µs` | `100%` / `0.00%` | `0.005 ms` | `0.004 ms` | `4.03 MB` |
+| 10 | `2.38 ms` | `2.62 µs` | `100%` / `90.00%` | `0.042 ms` | `0.025 ms` | `11.28 MB` |
+| 50 | `11.51 ms` | `2.53 µs` | `100%` / `98.00%` | `0.142 ms` | `0.044 ms` | `18.23 MB` |
+| 100 | `18.33 ms` | `2.02 µs` | `100%` / `99.00%` | `0.281 ms` | `0.059 ms` | `32.39 MB` |
+| 500 | `65.50 ms` | `1.44 µs` | `100%` / `99.80%` | `1.258 ms` | `0.824 ms` | `72.92 MB` |
+
+```bash
+dotnet run -c Release --project tools/benchmarks/Benchmarks.csproj
+```
 
 Reproducibility: a clean checkout with the .NET 10 SDK reproduces `dotnet test` and all five CI jobs
 without Git LFS, without the ONNX model, without Unity and without Obi. Git LFS appears only in the

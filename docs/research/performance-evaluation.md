@@ -3,7 +3,10 @@
 Research note for the performance question: what does the skirt cloth simulation cost per frame, in
 the headless Editor and in a built Unity player, what does the validation metric cost on top of
 it, what would each option from the earlier notes add, and what does that mean against a 30 fps
-(33.3 ms) frame budget? It changes no production code. Two scratch measurements were made for this
+(33.3 ms) frame budget? It changes no production code. *(For CPU retargeting and live runtime
+playback scaling across 1–500 simultaneous VRM characters, see the standalone .NET benchmark suite
+in [`tools/benchmarks/README.md`](../../tools/benchmarks/README.md) and its committed measurement
+record in [`docs/validation/benchmarks.md`](../validation/benchmarks.md).)* Two scratch measurements were made for this
 note and are not committed: an Editor phase-split probe around the committed rig (an instrumented
 copy of the rig plus a small probe script) and a Mono Linux player benchmark that runs the same
 cloth solve.

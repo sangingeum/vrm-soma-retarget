@@ -15,6 +15,24 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **1–500 character benchmark & profiling suite (`tools/benchmarks/`):** Added a standalone,
+  reproducible .NET 10 profiling tool (`tools/benchmarks/Benchmarks.csproj`, `Program.cs`,
+  `README.md`; compiled by `dotnet build` in CI, never run as a CI timing gate) measuring
+  `1 / 10 / 50 / 100 / 500` simultaneous VRM characters (cycling all 7 committed fixtures, mean
+  `48.86` joints/character, 91-frame `soma_walk_demo` clip) for batch retargeting time/frame,
+  allocations/frame, peak managed heap & OS RSS memory, rest-pose cache hit rate & source-decode
+  reuse, CPU utilization, and real-time animation update latency (`RuntimeClipPlayer.Sample` →
+  `RuntimePoseBuffer`). Committed the measured baseline record in
+  [`docs/validation/benchmarks.md`](docs/validation/benchmarks.md) and
+  [`docs/validation/benchmarks-results.json`](docs/validation/benchmarks-results.json) (12-vCPU
+  Ubuntu 24.04 VM, `.NET 10.0.16` Release, AVX2 `Vector<float>.Count=8`, measurement-only):
+  at `N=500`, parallel `BatchRetargeter.Transfer` completes 45,500 character-frames in `65.50 ms`
+  (`0.720 ms/clip-frame`, `1.44 µs/char-frame`, `100.0%` rest cache hit, `99.80%` decode reuse,
+  `44.7%` CPU util); live animation updates average `1.258 ms/tick` sequentially (`0` B/frame)
+  and `0.824 ms/tick` in parallel (`0.989 ms` P95) at `72.92 MB` managed heap peak (`174.0 MB`
+  OS peak RSS). Updated `README.md`, `docs/REPRODUCIBLE-VALIDATION.md`, `docs/ARCHITECTURE.md`,
+  and `docs/research/performance-evaluation.md`. No public library API changes (140 types / 13
+  namespaces unchanged).
 - **Portable SIMD quaternion & vector operations (`VrmSomaRetarget.Canonical.SimdQuaternionMath`):**
   Added portable, zero-allocation SIMD batch quaternion and vector kernels (`SimdQuaternionMath`:
   `IsHardwareAccelerated`, `SimdWidth`, `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`,

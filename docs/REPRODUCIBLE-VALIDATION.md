@@ -13,7 +13,7 @@ split across [`tools/unity-visual-check/README.md`](../tools/unity-visual-check/
 
 | Validation layer | Runs in CI? | Why |
 | --- | --- | --- |
-| `.NET` build (`netstandard2.1` + `net10.0`), 629 xUnit tests (incl. public-API contract, version coherence, README smoke, 7-fixture golden regression dataset, runtime playback / blending / crossfade / character profile / runtime diagnostics, body orientation coordination, foot-contact locomotion stabilization, hand contact IK & two-hand coordination, contact-aware blending, body–environment collision awareness, Mixamo source adapter, BVH reader, joint limits, motion smoothing, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
+| `.NET` build (`netstandard2.1` + `net10.0`), 663 xUnit tests (incl. public-API contract, version coherence, README smoke, 7-fixture golden regression dataset, runtime playback / blending / crossfade / character profile / runtime diagnostics, body orientation coordination, foot-contact locomotion stabilization, hand contact IK & two-hand coordination, contact-aware blending, body–environment collision awareness, Mixamo source adapter, BVH reader, custom skeleton mapping, manual bone-mapping override, automatic bone mapping, batch retargeting, portable SIMD math, joint limits, motion smoothing, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
 | Khronos glTF Validator (`tools/gltf-validate`) + `@pixiv/three-vrm-animation` playback (`tools/three-vrm-check`) | **Yes** (`validate-exports`) | Pure Node 22 over the committed `.vrma` files. |
 | NuGet dual-TFM pack & external-project smoke (`tools/nuget-smoke.sh`) | **Yes** (`pack-and-nuget-smoke`) | Pure `.NET` SDK + Python stdlib, offline-safe; uploads `.nupkg` artifact. |
 | MotionBricks demo unit tests (`tools/motionbricks-demo/test_generate.py`) | **Yes** (`python-tool-tests`) | `uv` + `pytest` + `numpy` only (21 tests); does **not** require the ONNX model. |
@@ -21,6 +21,7 @@ split across [`tools/unity-visual-check/README.md`](../tools/unity-visual-check/
 | **MotionBricks SOMA ONNX** (`motionbricks_check.py`, `tools/motionbricks-demo/generate.py`) | **Local-only** | Requires a 758 MB external ONNX model (`NVIDIA Open Model Agreement`, not redistributed in this repository). |
 | **Unity visual harness & demo sequence renders** (`tools/unity-visual-check`) | **Local-only** | Requires a licensed Unity 6000.7.0f1 Linux editor and OpenGL display (`xvfb-run` + `llvmpipe`). |
 | **Obi 7.2 skirt cloth** (`-vcSkirtCloth obi`) | **Local-only (optional)** | Paid Unity Asset Store package; never committed (`Assets/Obi/` and `Assets/csc.rsp` are git-ignored). Clean checkouts use `-vcSkirtCloth off`. |
+| **1–500 character CPU scaling benchmarks** (`tools/benchmarks`) | **Local-only (build-checked in CI)** | Timing/memory measurement record (`docs/validation/benchmarks.md`); compiled by `dotnet build` in CI so it stays current, never run as a CI timing gate. |
 
 Nothing produced by these local procedures belongs in git unless you are intentionally refreshing
 committed reports/media; wrapper scripts write exclusively under git-ignored `artifacts/`.
@@ -54,7 +55,7 @@ dotnet test -c Release --no-build --logger "console;verbosity=normal"
 Expected baseline results:
 
 - `dotnet build -c Release`: 0 warnings, 0 errors across `netstandard2.1` and `net10.0`.
-- `dotnet test -c Release`: 629 passed, 0 failed, 0 skipped (including `GoldenDatasetTests`, `RuntimePoseBufferTests`, `RuntimeAnimationBlendingTests`, `CharacterProfileTests`, `RuntimeDiagnosticsTests`, `BodyOrientationTests`, `FootContactStabilizationTests`, `HandContactIkTests`, `TwoHandCoordinationTests`, `JointLimitTests`, `MotionSmoothingTests`, `ContactBlendingTests`, `CollisionAwarenessTests`, `MixamoAdapterTests`, and `BvhReaderTests`).
+- `dotnet test -c Release`: 663 passed, 0 failed, 0 skipped (including `GoldenDatasetTests`, `RuntimePoseBufferTests`, `RuntimeAnimationBlendingTests`, `CharacterProfileTests`, `RuntimeDiagnosticsTests`, `BodyOrientationTests`, `FootContactStabilizationTests`, `HandContactIkTests`, `TwoHandCoordinationTests`, `JointLimitTests`, `MotionSmoothingTests`, `ContactBlendingTests`, `CollisionAwarenessTests`, `MixamoAdapterTests`, `BvhReaderTests`, `CustomSkeletonMappingTests`, `BoneMappingOverrideTests`, `AutoBoneMapperTests`, `BatchRetargeterTests`, and `SimdQuaternionMathTests`).
 
 ### 3.1 Golden Regression Dataset (Seven Fixtures)
 
@@ -308,9 +309,27 @@ Inspect `sequence-report.json` against the committed reports under
   non-Linear colour space), any `magentaPixels > 0`, character `minViewportMargin < 0.02`,
   `syncStaleReads > 0`, `meanFrameDelta == 0`, or unexpected new entries in `failures`.
 
-## 6. Related Documents
+## 6. Local CPU Scaling Benchmarks (1–500 Characters)
+
+To reproduce the 1 / 10 / 50 / 100 / 500-character CPU retargeting, animation update latency,
+allocation, cache hit rate, CPU utilization, and memory scaling table locally (pure .NET 10, no
+Unity or ONNX model required; ~5 s runtime):
+
+```bash
+dotnet run -c Release --project tools/benchmarks/Benchmarks.csproj -- \
+  --json artifacts/benchmarks-results.json \
+  --markdown artifacts/benchmarks.md
+```
+
+Compare against the committed measurement record in [`docs/validation/benchmarks.md`](validation/benchmarks.md)
+and [`docs/validation/benchmarks-results.json`](validation/benchmarks-results.json). Timings are
+host-dependent measurement records and are **not** CI pass/fail bars; sequential `RuntimeClipPlayer.Sample`
+allocations/frame (`0` B/frame) and rest-pose cache hit rate (`100%`) are structural invariants.
+
+## 7. Related Documents
 
 - [`docs/validation/status.md`](validation/status.md) — overall validation audit matrix.
+- [`docs/validation/benchmarks.md`](validation/benchmarks.md) — 1–500 character CPU scaling & profiling record (`tools/benchmarks/README.md`).
 - [`docs/validation/motionbricks.md`](validation/motionbricks.md) — field-by-field ONNX inference measurements.
 - [`docs/validation/motionbricks-demos.md`](validation/motionbricks-demos.md) — ONNX demo generation tables and geometric checks.
 - [`docs/validation/unity-visual.md`](validation/unity-visual.md) — full Unity harness and sequence measurements.
