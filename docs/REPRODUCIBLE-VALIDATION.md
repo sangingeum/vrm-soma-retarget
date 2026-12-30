@@ -15,8 +15,9 @@ split across [`tools/unity-visual-check/README.md`](../tools/unity-visual-check/
 | --- | --- | --- |
 | `.NET` build (`netstandard2.1` + `net10.0`), 512 xUnit tests (incl. public-API contract, version coherence, README smoke, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
 | Khronos glTF Validator (`tools/gltf-validate`) + `@pixiv/three-vrm-animation` playback (`tools/three-vrm-check`) | **Yes** (`validate-exports`) | Pure Node 22 over the committed `.vrma` files. |
-| NuGet dual-TFM pack & external-project smoke (`tools/nuget-smoke.sh`) | Local (CI candidate in `T-001349`) | Pure `.NET` SDK + Python stdlib, offline-safe. |
-| MotionBricks demo unit tests (`tools/motionbricks-demo/test_*.py`) | Local | `uv` + `numpy` only (21 tests); does **not** require the ONNX model. |
+| NuGet dual-TFM pack & external-project smoke (`tools/nuget-smoke.sh`) | **Yes** (`pack-and-nuget-smoke`) | Pure `.NET` SDK + Python stdlib, offline-safe; uploads `.nupkg` artifact. |
+| MotionBricks demo unit tests (`tools/motionbricks-demo/test_generate.py`) | **Yes** (`python-tool-tests`) | `uv` + `pytest` + `numpy` only (21 tests); does **not** require the ONNX model. |
+| Tracked Markdown links, SemVer/CHANGELOG hygiene & Unity project pins | **Yes** (`docs-and-release-hygiene`) | `tools/check-markdown-links.py`, `tools/release-check.sh --allow-branch`, `tools/unity-repro.sh --check-only`. |
 | **MotionBricks SOMA ONNX** (`motionbricks_check.py`, `tools/motionbricks-demo/generate.py`) | **Local-only** | Requires a 758 MB external ONNX model (`NVIDIA Open Model Agreement`, not redistributed in this repository). |
 | **Unity visual harness & demo sequence renders** (`tools/unity-visual-check`) | **Local-only** | Requires a licensed Unity 6000.7.0f1 Linux editor and OpenGL display (`xvfb-run` + `llvmpipe`). |
 | **Obi 7.2 skirt cloth** (`-vcSkirtCloth obi`) | **Local-only (optional)** | Paid Unity Asset Store package; never committed (`Assets/Obi/` and `Assets/csc.rsp` are git-ignored). Clean checkouts use `-vcSkirtCloth off`. |

@@ -4,10 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +33,7 @@ jobs:
 
   validate-exports:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -42,3 +49,65 @@ jobs:
       - name: Play the .vrma files in three-vrm
         working-directory: tools/three-vrm-check
         run: npm ci && node check.mjs
+
+  pack-and-nuget-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pack dual-TFM NuGet package
+        run: dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg
+
+      - name: Verify external-project NuGet consumer smoke test
+        run: ./tools/nuget-smoke.sh
+
+      - name: Upload packed .nupkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vrm-soma-retarget-nupkg
+          path: artifacts/nupkg/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+  python-tool-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Run MotionBricks demo generator unit tests (model-free)
+        run: uv run --with pytest --with numpy pytest -v tools/motionbricks-demo/test_generate.py
+
+  docs-and-release-hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify relative markdown links and heading anchors
+        run: python3 tools/check-markdown-links.py
+
+      - name: Verify SemVer version and CHANGELOG consistency
+        run: ./tools/release-check.sh --allow-branch
+
+      - name: Verify Unity project version and UniVRM pins
+        run: ./tools/unity-repro.sh --check-only

@@ -178,12 +178,19 @@ directory.
 
 ## Validation coverage
 
-CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
+CI (`.github/workflows/ci.yml`) runs five jobs on every push to `main` and every pull request:
 
-- `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
+- `build-and-test` — .NET 10.0.x: restore, Release build (`netstandard2.1` + `net10.0`), and the
   512-test suite (including the dual-TFM public-API contract, assembly-version coherence, and README smoke tests).
-- `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
-  every committed `.vrma` file, then three-vrm playback of every `.vrma`.
+- `validate-exports` — Node 22: the Khronos glTF Validator over every committed `.vrma` file, then
+  three-vrm playback of every `.vrma`.
+- `pack-and-nuget-smoke` — .NET 10.0.x: dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`
+  (external console project referencing only the packed `.nupkg`), uploading the `.nupkg` artifact.
+- `python-tool-tests` — Python 3.12 + `uv`: the 21 model-free unit tests in
+  `tools/motionbricks-demo/test_generate.py`.
+- `docs-and-release-hygiene` — Python 3.12: tracked relative Markdown link and anchor check
+  (`tools/check-markdown-links.py`), SemVer / `CHANGELOG.md` consistency (`tools/release-check.sh --allow-branch`),
+  and Unity project pin check (`tools/unity-repro.sh --check-only`).
 
 Local-only (not in CI):
 
@@ -194,7 +201,7 @@ Local-only (not in CI):
 - the MotionBricks demo generator (`tools/motionbricks-demo/generate.py`) and the ONNX inference
   check (`docs/validation/motionbricks_check.py`, which needs `onnxruntime` and the model).
 
-Reproducibility: a clean checkout with the .NET 10 SDK reproduces `dotnet test` and both CI jobs
+Reproducibility: a clean checkout with the .NET 10 SDK reproduces `dotnet test` and all five CI jobs
 without Git LFS, without the ONNX model, without Unity and without Obi. Git LFS appears only in the
 external provenance sources quoted for the MotionBricks ONNX model (NVlabs/motionbricks) and the
 Kimodo sample (NVlabs/ProtoMotions), documented in

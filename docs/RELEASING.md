@@ -145,7 +145,7 @@ Let `X.Y.Z` be the target release version (for example `1.0.0` or `1.1.0-rc.1`).
 ## 4. Follow-Up Automation
 
 Subsequent release-hardening milestones will extend this procedure without changing the single
-source of truth, SemVer rules, or `.nupkg` layout (`T-001347`):
+source of truth, SemVer rules, `.nupkg` layout (`T-001347`), or the five-job CI pipeline
+(`.github/workflows/ci.yml`, `T-001349`):
 
-- **CI additions (`T-001349`):** automated pack, NuGet smoke-test, and tag/release workflow checks.
 - **Release documentation (`T-001350`):** consumer upgrade guide and distribution notes.

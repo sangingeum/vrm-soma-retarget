@@ -25,6 +25,10 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   MotionBricks ONNX SHA-256, exact commands, expected report metrics, fail bars, and CI boundary)
   with prerequisite-checking wrappers [`tools/onnx-repro.sh`](tools/onnx-repro.sh) and
   [`tools/unity-repro.sh`](tools/unity-repro.sh).
+- **Extended CI validation pipeline:** Added three CI-safe jobs to `.github/workflows/ci.yml`
+  (`pack-and-nuget-smoke`, `python-tool-tests`, and `docs-and-release-hygiene`) plus the
+  zero-dependency Markdown link/anchor checker [`tools/check-markdown-links.py`](tools/check-markdown-links.py)
+  while keeping the ONNX model, Unity, and paid Obi layers local-only.
 
 ## [0.1.0] - 2026-12-30
 
