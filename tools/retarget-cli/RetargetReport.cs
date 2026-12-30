@@ -84,6 +84,7 @@ internal static class RetargetReportWriter
         writer.WriteStartObject("options");
         WriteOption(writer, "convention", ConventionName(report.Clip?.RotationConvention ?? report.Options.Convention), report.Options.Convention is null ? "format-default" : "flag");
         WriteOption(writer, "restReference", RestReferenceName(report.Clip?.RestReference ?? report.Options.RestReference), report.Options.RestReference is null ? "format-default" : "flag");
+        WriteOption(writer, "soma77", report.Options.ExpandSoma77 ? "on" : "off", report.Options.ExpandSoma77 ? "flag" : "default");
         writer.WriteEndObject();
 
         if (report.Clip is { } clip)

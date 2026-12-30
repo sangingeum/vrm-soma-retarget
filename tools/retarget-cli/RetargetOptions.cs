@@ -8,7 +8,7 @@ internal sealed class RetargetOptions
     public const string Usage = """
         Usage:
           retarget <motion> --avatar <avatar.vrm> --out <clip.vrma> --report <report.json>
-                   [--rest-reference producer|somax] [--convention absolute|tpose]
+                   [--rest-reference producer|somax] [--convention absolute|tpose] [--soma77]
 
         Motion formats (detected from the file extension and, for an NPZ archive, its arrays):
           .json  a keyframe JSON clip (the tools/visual-clip-generator format)
@@ -24,6 +24,10 @@ internal sealed class RetargetOptions
           --convention <conv>     how the source rotations are interpreted: absolute (the
                                   default for a MotionBricks tensor and a keyframe clip) or
                                   tpose (T-pose-relative deltas, the default for a Kimodo NPZ)
+          --soma77                transfer through the 77-joint SOMA skeleton (expands SOMA-30
+                                  sources with Kimodo's relaxed-hands template; uses the native
+                                  77-joint pose for 77-joint Kimodo NPZ files) to drive VRM
+                                  finger chains directly
           -h, --help              show this help
 
         Exit codes: 0 success; 1 on an argument error, a missing or unreadable file, or any error
@@ -43,6 +47,9 @@ internal sealed class RetargetOptions
 
     /// <summary>The requested rotation convention, or null to use the source format's default.</summary>
     public SomaRotationConvention? Convention { get; init; }
+
+    /// <summary>Whether to transfer through the 77-joint SOMA skeleton.</summary>
+    public bool ExpandSoma77 { get; init; }
 }
 
 /// <summary>The result of parsing the command line: the options, a help request or the errors.</summary>
@@ -67,6 +74,7 @@ internal static class RetargetArgumentParser
         string? report = null;
         SomaRestReference? restReference = null;
         SomaRotationConvention? convention = null;
+        var expandSoma77 = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var errors = new List<string>();
 
@@ -76,6 +84,17 @@ internal static class RetargetArgumentParser
             if (arg is "-h" or "--help")
             {
                 return new ParseOutcome { ShowHelp = true };
+            }
+
+            if (arg == "--soma77")
+            {
+                if (!seen.Add(arg))
+                {
+                    errors.Add($"option '{arg}' is given more than once");
+                }
+
+                expandSoma77 = true;
+                continue;
             }
 
             if (arg.StartsWith("--", StringComparison.Ordinal))
@@ -155,7 +174,6 @@ internal static class RetargetArgumentParser
         {
             errors.Add("missing required option --avatar");
         }
-
         if (output is null)
         {
             errors.Add("missing required option --out");
@@ -165,7 +183,6 @@ internal static class RetargetArgumentParser
         {
             errors.Add("missing required option --report");
         }
-
         if (errors.Count > 0 || motion is null || avatar is null || output is null || report is null)
         {
             return new ParseOutcome { Errors = errors };
@@ -181,6 +198,7 @@ internal static class RetargetArgumentParser
                 ReportPath = report,
                 RestReference = restReference,
                 Convention = convention,
+                ExpandSoma77 = expandSoma77,
             },
         };
     }
@@ -192,7 +210,6 @@ internal static class RetargetArgumentParser
             restReference = SomaRestReference.ProducerTpose;
             return true;
         }
-
         if (string.Equals(value, "somax", StringComparison.OrdinalIgnoreCase))
         {
             restReference = SomaRestReference.SomaXv020;

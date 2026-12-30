@@ -39,6 +39,8 @@ internal sealed class LoadedMotion
 
     public required SomaClip? Clip { get; init; }
 
+    public Soma77Clip? Clip77 { get; init; }
+
     public required string Format { get; init; }
 
     public required string Name { get; init; }
@@ -51,8 +53,6 @@ internal sealed class LoadedMotion
 
     public bool IsLoaded => Clip is not null && !HasErrors;
 }
-
-/// <summary>
 /// Loads a source motion file into a <see cref="SomaClip"/>: a MotionBricks
 /// <c>pred_global_motions</c> tensor or a Kimodo SOMA export in an NPZ archive, or a keyframe JSON
 /// clip. The format is detected from the extension (and, inside an NPZ archive, from the arrays it
@@ -215,7 +215,6 @@ internal static class MotionSourceLoader
             Details = details,
         };
     }
-
     private static LoadedMotion LoadKimodo(string path)
     {
         var name = Path.GetFileNameWithoutExtension(path);
@@ -223,6 +222,7 @@ internal static class MotionSourceLoader
         return new LoadedMotion
         {
             Clip = result.IsValid ? result.Clip : null,
+            Clip77 = result.IsValid ? result.Clip77 : null,
             Format = LoadedMotion.KimodoNpz,
             Name = name,
             Diagnostics = result.Diagnostics,

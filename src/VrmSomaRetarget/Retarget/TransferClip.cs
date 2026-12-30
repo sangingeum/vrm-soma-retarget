@@ -15,7 +15,8 @@ public sealed class TransferClipResult
         Skeleton target,
         IReadOnlyList<ClipDiagnostic> diagnostics,
         float rootScale,
-        bool contactIkApplied = false)
+        bool contactIkApplied = false,
+        Soma77Clip? expandedClip = null)
     {
         Clip = clip;
         Poses = poses;
@@ -23,10 +24,17 @@ public sealed class TransferClipResult
         Diagnostics = diagnostics;
         RootScale = rootScale;
         ContactIkApplied = contactIkApplied;
+        ExpandedClip = expandedClip;
     }
 
     /// <summary>The source clip that was transferred.</summary>
     public SomaClip Clip { get; }
+
+    /// <summary>The 77-joint SOMA clip when transferred on the SOMA-77 path, or null on the 30-joint path.</summary>
+    public Soma77Clip? ExpandedClip { get; }
+
+    /// <summary>Whether the transfer ran through the 77-joint SOMA skeleton (driving the articulated finger chains).</summary>
+    public bool Soma77Applied => ExpandedClip is not null;
 
     /// <summary>
     /// Per-frame target poses in frame order, with joint positions from forward kinematics and
@@ -60,10 +68,10 @@ public sealed class TransferClipResult
 }
 
 /// <summary>
-/// Transfers a whole <see cref="SomaClip"/> onto a target skeleton: each frame goes through the
-/// single-pose <see cref="RetargetCore.Transfer(Pose, Skeleton, Skeleton)"/> (kept unchanged), the
-/// resulting target poses are made sign-continuous, and the diagnostics are reported once per
-/// clip instead of once per frame.
+/// Transfers a whole <see cref="SomaClip"/> or <see cref="Soma77Clip"/> onto a target skeleton:
+/// each frame goes through the single-pose <see cref="RetargetCore.Transfer(Pose, Skeleton, Skeleton)"/>
+/// (kept unchanged), the resulting target poses are made sign-continuous, and the diagnostics are
+/// reported once per clip instead of once per frame.
 /// </summary>
 public static class TransferClip
 {
@@ -100,21 +108,6 @@ public static class TransferClip
         var indexByKey = new Dictionary<(string Code, HumanoidJoint? Joint), int>();
         var rootScale = 0f;
 
-        void AddDiagnostic(Diagnostic diagnostic, int frame)
-        {
-            var key = (diagnostic.Code, diagnostic.Joint);
-            if (indexByKey.TryGetValue(key, out var index))
-            {
-                var existing = diagnostics[index];
-                diagnostics[index] = existing with { OccurrenceCount = existing.OccurrenceCount + 1 };
-            }
-            else
-            {
-                indexByKey[key] = diagnostics.Count;
-                diagnostics.Add(ClipDiagnostic.FromDiagnostic(diagnostic, frame));
-            }
-        }
-
         for (var frame = 0; frame < clip.FrameCount; frame++)
         {
             var sourcePose = SomaAdapter.Decode(
@@ -124,7 +117,7 @@ public static class TransferClip
                 out var decodeDiagnostics);
             foreach (var diagnostic in decodeDiagnostics)
             {
-                AddDiagnostic(diagnostic, frame);
+                AddDiagnostic(diagnostics, indexByKey, diagnostic, frame);
             }
 
             if (sourcePoses is not null)
@@ -135,7 +128,7 @@ public static class TransferClip
             var transfer = RetargetCore.Transfer(sourcePose, source, target);
             foreach (var diagnostic in transfer.Diagnostics)
             {
-                AddDiagnostic(diagnostic, frame);
+                AddDiagnostic(diagnostics, indexByKey, diagnostic, frame);
             }
 
             rawPoses.Add(transfer.Pose);
@@ -154,5 +147,99 @@ public static class TransferClip
         }
 
         return new TransferClipResult(clip, poses, target, diagnostics, rootScale, contactIkEnabled);
+    }
+
+    /// <summary>
+    /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton via
+    /// <see cref="Soma77Adapter.ExpandClip"/> (relaxed-hands template + 30-joint overwrite +
+    /// 77-tree FK) and transfers every frame onto <paramref name="target"/>, driving all 30
+    /// canonical finger bones directly.
+    /// </summary>
+    public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
+    {
+        Guard.NotNull(clip);
+        Guard.NotNull(target);
+        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk);
+    }
+
+    /// <summary>
+    /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
+    /// using the canonical 77-tree T-pose rest skeleton (<see cref="Soma77Adapter.Skeleton"/>),
+    /// driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional
+    /// foot-contact IK or floor clamping.
+    /// </summary>
+    public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
+    {
+        Guard.NotNull(clip);
+        Guard.NotNull(target);
+
+        var contactIkEnabled = contactIk is not null && (contactIk.Enable || contactIk.FloorClamp);
+        if (contactIk is not null)
+        {
+            contactIk.Validate();
+        }
+
+        var source = Soma77Adapter.Skeleton;
+        var rawPoses = new List<Pose>(clip.FrameCount);
+        var sourcePoses = contactIkEnabled ? new List<Pose>(clip.FrameCount) : null;
+        var diagnostics = new List<ClipDiagnostic>();
+        var indexByKey = new Dictionary<(string Code, HumanoidJoint? Joint), int>();
+        var rootScale = 0f;
+
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            var sourcePose = Soma77Adapter.Decode(clip.Frames[frame], out var decodeDiagnostics);
+            foreach (var diagnostic in decodeDiagnostics)
+            {
+                AddDiagnostic(diagnostics, indexByKey, diagnostic, frame);
+            }
+
+            if (sourcePoses is not null)
+            {
+                sourcePoses.Add(sourcePose);
+            }
+
+            var transfer = RetargetCore.Transfer(sourcePose, source, target);
+            foreach (var diagnostic in transfer.Diagnostics)
+            {
+                AddDiagnostic(diagnostics, indexByKey, diagnostic, frame);
+            }
+
+            rawPoses.Add(transfer.Pose);
+            if (frame == 0 || (rootScale == 0f && transfer.RootScale != 0f))
+            {
+                rootScale = transfer.RootScale;
+            }
+        }
+
+        var soma30Clip = clip.ToSoma30Clip();
+        var signContinuous = QuaternionSignContinuity.Apply(rawPoses);
+        IReadOnlyList<Pose> poses = signContinuous;
+        if (contactIkEnabled)
+        {
+            var solved = FootContactSolver.Solve(soma30Clip, source, sourcePoses!, target, signContinuous, contactIk);
+            poses = QuaternionSignContinuity.Apply(solved);
+        }
+
+        return new TransferClipResult(soma30Clip, poses, target, diagnostics, rootScale, contactIkEnabled, clip);
+    }
+
+    private static void AddDiagnostic(
+        List<ClipDiagnostic> diagnostics,
+        Dictionary<(string Code, HumanoidJoint? Joint), int> indexByKey,
+        Diagnostic diagnostic,
+        int frame)
+    {
+        var key = (diagnostic.Code, diagnostic.Joint);
+        if (indexByKey.TryGetValue(key, out var index))
+        {
+            var existing = diagnostics[index];
+            diagnostics[index] = existing with { OccurrenceCount = existing.OccurrenceCount + 1 };
+        }
+        else
+        {
+            indexByKey[key] = diagnostics.Count;
+            diagnostics.Add(ClipDiagnostic.FromDiagnostic(diagnostic, frame));
+        }
     }
 }

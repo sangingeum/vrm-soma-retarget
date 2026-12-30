@@ -84,7 +84,18 @@ public static class Program
 
         var target = avatar.Skeleton!;
         var clip = ApplyOverrides(motion.Clip!, options.Convention, options.RestReference);
-        var transfer = TransferClip.Transfer(clip, target);
+        Soma77Clip? clip77 = null;
+        if (options.ExpandSoma77)
+        {
+            var canUseNative77 = motion.Clip77 is not null
+                && options.Convention is null
+                && options.RestReference is null;
+            clip77 = canUseNative77 ? motion.Clip77! : Soma77Adapter.ExpandClip(clip);
+        }
+
+        var transfer = clip77 is not null
+            ? TransferClip.Transfer(clip77, target)
+            : TransferClip.Transfer(clip, target);
         var vrmaBytes = VrmaExporter.Export(target, transfer);
 
         var readBack = VrmaReader.Read(vrmaBytes, Path.GetFileName(options.OutPath));
@@ -139,11 +150,23 @@ public static class Program
                 ReadBackDiagnostics = readBack.Diagnostics,
             };
 
-            var sourceSkeleton = SomaAdapter.GetSkeleton(clip.RestReference);
+            Skeleton sourceSkeleton;
             var sourcePoses = new List<Pose>(clip.FrameCount);
-            for (var frame = 0; frame < clip.FrameCount; frame++)
+            if (clip77 is not null)
             {
-                sourcePoses.Add(SomaAdapter.Decode(clip.Frames[frame], clip.RotationConvention, clip.RestReference));
+                sourceSkeleton = Soma77Adapter.Skeleton;
+                for (var frame = 0; frame < clip77.FrameCount; frame++)
+                {
+                    sourcePoses.Add(Soma77Adapter.Decode(clip77.Frames[frame]));
+                }
+            }
+            else
+            {
+                sourceSkeleton = SomaAdapter.GetSkeleton(clip.RestReference);
+                for (var frame = 0; frame < clip.FrameCount; frame++)
+                {
+                    sourcePoses.Add(SomaAdapter.Decode(clip.Frames[frame], clip.RotationConvention, clip.RestReference));
+                }
             }
 
             metrics = SourceRelativeMetrics.Evaluate(sourceSkeleton, target, sourcePoses, transfer.Poses, clip.ContactLabelsPerFrame, clip.Fps);

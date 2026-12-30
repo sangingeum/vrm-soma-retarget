@@ -26,7 +26,7 @@ public static class Program
         if (Array.IndexOf(args, "-h") >= 0 || Array.IndexOf(args, "--help") >= 0)
         {
             Console.WriteLine("usage: visual-clip-generator [--clip <clip.json>] [--fixtures <dir>] [--out <dir>] [--characters a,b,c]");
-            Console.WriteLine("                             [--contact-ik | --contact-ik-inplace] [--floor-clamp]");
+            Console.WriteLine("                             [--contact-ik | --contact-ik-inplace] [--floor-clamp] [--soma77]");
             Console.WriteLine("   or: visual-clip-generator --author-demo <path> | --author-demo-inplace <path> | --author-scenarios <dir>");
             return 0;
         }
@@ -51,6 +51,7 @@ public static class Program
         }
 
         var contactIk = ContactIkOptionsFrom(args);
+        var expandSoma77 = ExpandSoma77Requested(args);
         var clipPath = Option(args, "--clip") ?? Path.Combine(repoRoot, "tools", "visual-clip-generator", "source-clip.json");
         var fixturesDir = Option(args, "--fixtures") ?? Path.Combine(repoRoot, "fixtures");
         var outDir = Option(args, "--out") ?? Path.Combine(repoRoot, "tools", "unity-visual-check", "Assets", "VisualCheckData");
@@ -69,6 +70,11 @@ public static class Program
 
         Console.WriteLine($"clip {clip.Name}: {clip.FrameCount} frames at {clip.Fps} Hz ({clip.DurationSeconds:0.###} s), {clip.Keyframes.Count} keyframes");
         Console.WriteLine($"output directory: {outDir}");
+        if (expandSoma77)
+        {
+            Console.WriteLine("SOMA-77 expansion: on (relaxed hands template)");
+        }
+
         if (contactIk is not null)
         {
             if (contactIk.Enable)
@@ -95,7 +101,7 @@ public static class Program
                 continue;
             }
 
-            failures += ExportCharacter(character, vrmPath, clip, somaClip, outDir, repoRoot, contactIk);
+            failures += ExportCharacter(character, vrmPath, clip, somaClip, outDir, repoRoot, contactIk, expandSoma77);
         }
 
         return failures == 0 ? 0 : 1;
@@ -108,7 +114,8 @@ public static class Program
         SomaClip somaClip,
         string outDir,
         string repoRoot,
-        ContactIkOptions? contactIk)
+        ContactIkOptions? contactIk,
+        bool expandSoma77)
     {
         var model = VrmAdapter.ReadFile(vrmPath);
         if (!model.IsValid || model.Skeleton is null)
@@ -123,7 +130,9 @@ public static class Program
         }
 
         var skeleton = model.Skeleton;
-        var transfer = TransferClip.Transfer(somaClip, skeleton, contactIk);
+        var transfer = expandSoma77
+            ? TransferClip.TransferExpanded(somaClip, skeleton, contactIk)
+            : TransferClip.Transfer(somaClip, skeleton, contactIk);
         var samples = transfer.Poses;
         var positions = new List<Vector3[]>(samples.Count);
         for (var frame = 0; frame < samples.Count; frame++)
@@ -190,6 +199,15 @@ public static class Program
         }
 
         return floorClamp ? new ContactIkOptions { Enable = false, FloorClamp = true } : null;
+    }
+
+    /// <summary>
+    /// Whether the opt-in <c>--soma77</c> switch was passed: expands the 30-joint clip onto the
+    /// 77-joint SOMA skeleton (relaxed-hands template) and drives the 30 VRM finger bones directly.
+    /// </summary>
+    public static bool ExpandSoma77Requested(string[] args)
+    {
+        return Array.IndexOf(args, "--soma77") >= 0;
     }
 
     /// <summary>

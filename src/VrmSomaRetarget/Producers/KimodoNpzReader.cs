@@ -16,9 +16,11 @@ public sealed class KimodoNpzResult
         int sourceJointCount,
         int mappedJointCount,
         int frameCount,
-        bool hasContacts)
+        bool hasContacts,
+        Soma77Clip? clip77 = null)
     {
         Clip = clip;
+        Clip77 = clip77;
         Diagnostics = diagnostics;
         SourceJointCount = sourceJointCount;
         MappedJointCount = mappedJointCount;
@@ -31,6 +33,12 @@ public sealed class KimodoNpzResult
     /// producer T-pose rest reference, or null when an error diagnostic was raised.
     /// </summary>
     public SomaClip? Clip { get; }
+
+    /// <summary>
+    /// The full 77-joint SOMA clip when the file carried a 77-joint <c>somaskel77</c> layout and
+    /// no error diagnostic was raised, or null for an older 30-joint file or an invalid read.
+    /// </summary>
+    public Soma77Clip? Clip77 { get; }
 
     /// <summary>True when a clip was produced and no error diagnostic was raised.</summary>
     public bool IsValid => Clip is not null && Diagnostics.All(d => d.Severity != DiagnosticSeverity.Error);
@@ -281,8 +289,11 @@ public static class KimodoNpzReader
             ? KimodoSkeleton.Somaskel77ParentIndices
             : (IReadOnlyList<int>)modelParents;
 
+        var isSomaskel77 = sourceJointCount == KimodoSkeleton.Somaskel77JointCount;
         var frames = new SomaPose[frameCount];
+        var frames77 = isSomaskel77 ? new Soma77Pose[frameCount] : null;
         IReadOnlyCollection<HumanoidJoint>?[]? labels = contacts is null ? null : new IReadOnlyCollection<HumanoidJoint>?[frameCount];
+        bool[]?[]? contacts6 = isSomaskel77 && contacts is not null ? new bool[]?[frameCount] : null;
         var nonFiniteFrame = -1;
         var worstOrthonormalDeviation = 0f;
         var offCount = 0;
@@ -380,6 +391,20 @@ public static class KimodoNpzReader
             var positions = skeleton.JointPositions(localPose);
             frames[frame] = new SomaPose(positions, world);
 
+            if (frames77 is not null)
+            {
+                var local77 = new Quaternion[KimodoSkeleton.Somaskel77JointCount];
+                for (var j = 0; j < local77.Length; j++)
+                {
+                    var p77 = KimodoSkeleton.Somaskel77ParentIndices[j];
+                    local77[j] = p77 < 0
+                        ? sourceWorld[j]
+                        : QuaternionMath.Multiply(QuaternionMath.Conjugate(sourceWorld[p77]), sourceWorld[j]);
+                }
+
+                frames77[frame] = Soma77Adapter.ForwardKinematics(local77, root);
+            }
+
             if (labels is not null)
             {
                 var planted = new List<HumanoidJoint>(4);
@@ -393,6 +418,23 @@ public static class KimodoNpzReader
                 }
 
                 labels[frame] = planted;
+                if (contacts6 is not null)
+                {
+                    if (contactColumns == 6)
+                    {
+                        var row = new bool[6];
+                        for (var c = 0; c < 6; c++)
+                        {
+                            row[c] = contacts![frame * 6 + c];
+                        }
+
+                        contacts6[frame] = row;
+                    }
+                    else
+                    {
+                        contacts6[frame] = Soma77Adapter.ExpandFootContacts(planted);
+                    }
+                }
             }
         }
 
@@ -420,9 +462,18 @@ public static class KimodoNpzReader
             labels,
             rotationConvention: SomaRotationConvention.TposeRelative,
             restReference: SomaRestReference.ProducerTpose);
-        return new KimodoNpzResult(clip, diagnostics, sourceJointCount, SomaPose.JointCount, frameCount, contacts is not null);
+        var clip77 = frames77 is null
+            ? null
+            : new Soma77Clip(
+                name,
+                fps,
+                frames77,
+                labels,
+                contacts6,
+                restReference: SomaRestReference.ProducerTpose,
+                sourceClip: clip);
+        return new KimodoNpzResult(clip, diagnostics, sourceJointCount, SomaPose.JointCount, frameCount, contacts is not null, clip77);
     }
-
     private static readonly HumanoidJoint[] SomaAdapterContactJoints =
     {
         HumanoidJoint.LeftFoot,

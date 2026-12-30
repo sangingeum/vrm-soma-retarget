@@ -402,6 +402,23 @@ public static class RetargetCore
         var handDelta = deltaTarget[targetHand];
         foreach (var (joints, endMarker) in chains)
         {
+            // When the source skeleton carries articulated finger joints directly (for example
+            // SOMA-77 or a VRM source), step 2 has already copied each joint's world delta 1-to-1.
+            var hasArticulatedChain = false;
+            foreach (var joint in joints)
+            {
+                if (source.Has(joint))
+                {
+                    hasArticulatedChain = true;
+                    break;
+                }
+            }
+
+            if (hasArticulatedChain)
+            {
+                continue;
+            }
+
             var sourceEnd = source.IndexOf(endMarker);
             if (sourceEnd < 0 || target.IndexOf(joints[joints.Length - 1]) < 0)
             {
