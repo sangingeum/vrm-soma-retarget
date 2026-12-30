@@ -164,16 +164,16 @@ class PlanTests(GeneratorTestCase):
 
     def test_moving_chair_runs_with_stand_in_generations(self):
         frames, report, requests = self.run_plan("moving_chair")
-        self.assertEqual(len(requests), 7)
-        # 10 kept frames for the first step, then 19, 15, 13, 13, 9 and 19 after the drops and trims
-        self.assertEqual([r["total_frames"] for r in report], [10, 29, 44, 57, 70, 79, 98])
-        self.assertEqual(len(frames), 98)
+        self.assertEqual(len(requests), 8)
+        # 16 kept frames for look_chair_a (20 - early 4), then 9, 19, 15, 13, 13, 9 and 19
+        self.assertEqual([r["total_frames"] for r in report], [16, 25, 44, 59, 72, 85, 94, 113])
+        self.assertEqual(len(frames), 113)
         self.assertEqual([int(r["has_global_root_values"][0].sum()) for r in requests],
-                         [8, 5, 8, 8, 8, 8, 5])
+                         [5, 8, 5, 8, 8, 8, 8, 5])
         # a four-pose target fills the root velocity of its first three slots; a stop target has none
         self.assertEqual([r["has_local_root_values"][0].tolist()[4:] for r in requests],
-                         [[1, 1, 1, 0], [0, 0, 0, 0], [1, 1, 1, 0], [1, 1, 1, 0],
-                          [1, 1, 1, 0], [1, 1, 1, 0], [0, 0, 0, 0]])
+                         [[0, 0, 0, 0], [1, 1, 1, 0], [0, 0, 0, 0], [1, 1, 1, 0],
+                          [1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, 0], [0, 0, 0, 0]])
     def test_pose_puppet_runs_with_stand_in_generations(self):
         # Real MotionBricks generations have at least 26 valid frames (8 tokens -> 32 - 6).
         frames, report, requests = self.run_plan("pose_puppet", frames=26)
@@ -196,8 +196,8 @@ class PlanTests(GeneratorTestCase):
         frames, report, _requests = self.run_plan("moving_chair")
         captures = g.default_captures("moving_chair", len(frames), report)
         self.assertEqual([c["name"] for c in captures],
-                         ["start", "first_transition_mid", "to_sit_a", "sit", "to_stand_a",
-                          "side_step", "stand_at_b", "to_sit_b", "sit_moved"])
+                         ["start", "first_transition_mid", "look_chair", "to_sit_a", "sit",
+                          "to_stand_a", "side_step", "stand_at_b", "to_sit_b", "sit_moved"])
         self.assertEqual(captures[-1]["frame"], len(frames) - 1)
 
 
@@ -252,15 +252,17 @@ class LeanPoseTests(GeneratorTestCase):
         vb = self.poses["vault_box"]
         for hand_name in ("LeftHand", "RightHand"):
             hand = vb.positions[g.JOINT[hand_name]]
-            self.assertAlmostEqual(float(hand[1]), 0.80, delta=0.015)
-            self.assertAlmostEqual(float(hand[2]), g.PARKOUR_BOX_Z, delta=0.01)
+            # Wrists sit cleanly above the 0.80 m box top and inside its z span [5.35, 5.65].
+            self.assertAlmostEqual(float(hand[1]), 0.855, delta=0.015)
+            self.assertAlmostEqual(float(hand[2]), g.PARKOUR_BOX_Z - 0.06, delta=0.01)
         vo = self.poses["vault_over"]
-        for j in g.FOOT_JOINTS:
-            self.assertGreater(float(vo.positions[j][1]), 0.80)
+        # Both knees/shins and feet/toes clear the 0.80 m vault box with generous margin (>= 30 cm).
+        for j in (g.JOINT["LeftShin"], g.JOINT["RightShin"], *g.FOOT_JOINTS):
+            self.assertGreater(float(vo.positions[j][1]), 1.10)
 
 
 class MovingChairPlanTests(GeneratorTestCase):
-    """The seven-step moving_chair plan: targets, roots, headings and the walk window."""
+    """The eight-step moving_chair plan: look-at-chair beats, targets, roots, headings and the walk window."""
 
     def setUp(self):
         self.steps = g.build_clips(self.poses)["moving_chair"]["steps"]
@@ -268,21 +270,33 @@ class MovingChairPlanTests(GeneratorTestCase):
     def root_offset(self, pose):
         return pose.positions[0] - self.rest.P[0]
 
-    def test_six_step_plan_targets_and_early(self):
+    def test_eight_step_plan_targets_and_early(self):
         self.assertEqual([s["name"] for s in self.steps],
-                         ["to_sit_a", "sit", "to_stand_a", "side_step", "stand_at_b",
-                          "to_sit_b", "sit_moved"])
-        self.assertEqual([len(s["targets"]) for s in self.steps], [4, 1, 4, 4, 4, 4, 1])
-        self.assertEqual([s.get("early", 0) for s in self.steps], [10, 0, 4, 6, 6, 10, 0])
+                         ["look_chair_a", "to_sit_a", "sit", "to_stand_a", "side_step",
+                          "stand_at_b", "to_sit_b", "sit_moved"])
+        self.assertEqual([len(s["targets"]) for s in self.steps], [1, 4, 1, 4, 4, 4, 4, 1])
+        self.assertEqual([s.get("early", 0) for s in self.steps], [4, 10, 0, 4, 6, 6, 10, 0])
         self.assertEqual(self.steps[0]["context"], ["stand"] * 4)
         for step in self.steps[1:]:
             self.assertIsNone(step["context"])
 
     def test_lean_and_stand_are_the_anchors_of_the_sit_and_stand_windows(self):
-        np.testing.assert_allclose(self.poses["to_sit_a_0"].positions, self.poses["lean"].positions, atol=1e-9)
+        np.testing.assert_allclose(self.poses["to_sit_a_0"].positions, self.poses["lean_look"].positions, atol=1e-9)
         np.testing.assert_allclose(self.poses["to_stand_a_0"].positions, self.poses["stand_at_a"].positions, atol=1e-9)
-        np.testing.assert_allclose(self.poses["to_sit_b_0"].positions, self.poses["lean_b"].positions, atol=1e-9)
-        np.testing.assert_allclose(self.poses["stand_at_b_0"].positions, self.poses["stand_at_b"].positions, atol=1e-9)
+        np.testing.assert_allclose(self.poses["to_sit_b_0"].positions, self.poses["lean_look_b"].positions, atol=1e-9)
+        np.testing.assert_allclose(self.poses["stand_at_b_0"].positions, self.poses["stand_at_b_look"].positions, atol=1e-9)
+
+    def test_look_chair_and_stand_at_b_look_turn_gaze_toward_each_chair(self):
+        stand_head = self.poses["stand"].rotations[g.JOINT["Head"]]
+        for name, chair_forward_deg in (("look_chair", 0.0), ("stand_at_b_look", 25.0)):
+            head_rot = self.poses[name].rotations[g.JOINT["Head"]] @ stand_head.T
+            fwd = head_rot @ np.array([0.0, 0.0, 1.0])
+            yaw_deg = math.degrees(math.atan2(float(fwd[0]), float(fwd[2])))
+            rel_yaw = ((yaw_deg - chair_forward_deg + 180.0) % 360.0) - 180.0
+            pitch_down_deg = math.degrees(math.asin(max(-1.0, min(1.0, float(-fwd[1])))))
+            # Glances back over the right shoulder (negative relative yaw) and downward at the seat.
+            self.assertLess(rel_yaw, -60.0, f"{name} relative head yaw {rel_yaw}")
+            self.assertGreater(pitch_down_deg, 20.0, f"{name} downward pitch {pitch_down_deg}")
 
     def test_target_root_offsets_and_headings(self):
         r = self.root_offset(self.poses["to_sit_a_0"])

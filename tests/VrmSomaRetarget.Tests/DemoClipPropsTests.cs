@@ -219,10 +219,33 @@ public class DemoClipPropsTests
         var soma = ReviewChecks.Evaluate("parkour-repaired", subjects[0], repaired.Captures);
         Assert.True(soma.HandOnBox.Frames >= ReviewBars.HandOnBoxFrames, $"hand on the vault box: {soma.HandOnBox.Frames} frames");
 
-        // The MotionBricks parkour demo clip also meets the SOMA hand-on-vault bar.
+        // The MotionBricks parkour demo clip also meets the SOMA hand-on-vault bar and clears the
+        // vault box with zero centreline intersections on all three VRM characters.
         var parkour = SourceClip.Load(DemoFile("parkour.json"));
-        var parkourSoma = ClipSubjects.ForSoma(parkour, PropSpec.Load(DemoFile("parkour.props.json")), ClipSubjects.DemoClipRestReference);
+        var parkourProps = PropSpec.Load(DemoFile("parkour.props.json"));
+        var parkourSoma = ClipSubjects.ForSoma(parkour, parkourProps, ClipSubjects.DemoClipRestReference);
         Assert.True(ReviewChecks.Evaluate("parkour", parkourSoma, parkour.Captures).HandOnBox.Frames >= ReviewBars.HandOnBoxFrames);
+        foreach (var character in CharacterNames)
+        {
+            var characterSubject = ClipSubjects.ForCharacter(character, TestRigs.SkeletonFor(character + ".vrm"), parkour, parkourProps, ClipSubjects.DemoClipRestReference);
+            Assert.Equal(0, ReviewChecks.Evaluate("parkour", characterSubject, parkour.Captures).Centreline.Frames);
+        }
+
+        // The MotionBricks moving_chair demo clip clears every chair box on SOMA and all three characters.
+        var movingChair = SourceClip.Load(DemoFile("moving_chair.json"));
+        var movingChairProps = PropSpec.Load(DemoFile("moving_chair.props.json"));
+        var movingChairSubjects = new List<ClipSubject> { ClipSubjects.ForSoma(movingChair, movingChairProps, ClipSubjects.DemoClipRestReference) };
+        foreach (var character in CharacterNames)
+        {
+            movingChairSubjects.Add(ClipSubjects.ForCharacter(character, TestRigs.SkeletonFor(character + ".vrm"), movingChair, movingChairProps, ClipSubjects.DemoClipRestReference));
+        }
+
+        foreach (var subject in movingChairSubjects)
+        {
+            var result = ReviewChecks.Evaluate("moving_chair", subject, movingChair.Captures);
+            Assert.Equal(0, result.Centreline.Frames);
+            Assert.False(result.AirTime.HasAir);
+        }
     }
 
     [Theory]

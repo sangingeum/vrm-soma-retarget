@@ -727,6 +727,30 @@ def pose_table():
             **arms_on_thighs(swing_l=-14, down_l=84, bend_l=58, swing_r=-14, down_r=84, bend_r=58),
         },
     }
+    table["look_chair"] = {
+        "xz": (0.0, 0.0), "ground": True,
+        "labels": "pre-sit anticipation: standing before chair, head and shoulders turned back-right glancing down at seat",
+        "spec": {
+            **spine(lean=6, neck=16, head=22, yaw=-28, head_yaw=-60),
+            "LeftShoulder": rot_axis((0, 0, 1), -2),
+            "RightShoulder": rot_axis((0, 0, 1), 2),
+            "LeftArm": arm_swing_l(down=78, swing=-4),
+            "RightArm": arm_swing_r(down=80, swing=6),
+            "LeftForeArm": forearm_l(16), "RightForeArm": forearm_r(22),
+            **leg("L", hip=4, knee=8, ankle=4, splay=4),
+            **leg("R", hip=4, knee=8, ankle=4, splay=4),
+        },
+    }
+    table["lean_look"] = {
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.015,
+        "labels": "sit-down weight shift with lingering glance back-down toward the chair seat",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), 24),
+            **spine(lean=34, neck=4, head=8, yaw=-14, head_yaw=-34),
+            **leg("L", hip=100, knee=100, ankle=24), **leg("R", hip=100, knee=100, ankle=24),
+            **arms_on_thighs(swing_l=-14, down_l=84, bend_l=58, swing_r=-14, down_r=84, bend_r=58),
+        },
+    }
     table["duck"] = {
         "xz": (0.0, 0.0), "ground": True, "lift": 0.02,
         "labels": "deep athletic parkour duck-stride: staggered crouch, torso low, arms guarding",
@@ -763,28 +787,28 @@ def pose_table():
         },
     }
     table["vault_plant"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": 0.060,
-        "labels": "kong-vault hand plant: hands pressed onto 0.80 m box top, hips high behind box, legs driving up-back clear of box",
+        "xz": (0.0, 0.0), "ground": False, "y": 0.175,
+        "labels": "kong-vault hand plant: hands pressed onto 0.80 m box top, hips lifted cleanly behind box, legs driven high and clear behind box",
         "spec": {
-            "Hips": rot_axis((1, 0, 0), 18),
-            **spine(lean=44, neck=-26, head=-22),
-            **leg("L", hip=-10, knee=58, ankle=-14), **leg("R", hip=4, knee=66, ankle=-12),
-            "LeftArm": arm_swing_l(down=76, swing=-52),
-            "RightArm": arm_swing_r(down=76, swing=-52),
-            "LeftForeArm": forearm_l(8), "RightForeArm": forearm_r(8),
+            "Hips": rot_axis((1, 0, 0), 28),
+            **spine(lean=50, neck=-28, head=-22),
+            **leg("L", hip=-26, knee=104, ankle=-18), **leg("R", hip=-16, knee=108, ankle=-18),
+            "LeftArm": arm_swing_l(down=79, swing=-52),
+            "RightArm": arm_swing_r(down=79, swing=-52),
+            "LeftForeArm": forearm_l(6), "RightForeArm": forearm_r(6),
         },
     }
     table["vault_apex"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": 0.42,
-        "labels": "vault clearance: hips high at 1.43 m over box, knees tucked cleanly above 0.80 m top, arms pushing off",
+        "xz": (0.0, 0.0), "ground": False, "y": 0.54,
+        "labels": "vault clearance: hips high at 1.55 m over box, tight tucked knees and feet >= 1.12 m cleanly above 0.80 m top, arms lifting out off box",
         "spec": {
-            "Hips": rot_axis((1, 0, 0), 8),
-            **spine(lean=30, neck=-16, head=-12),
-            **leg("L", hip=112, knee=142, ankle=8, splay=8),
-            **leg("R", hip=104, knee=138, ankle=8, splay=8),
-            "LeftArm": arm_swing_l(down=68, swing=24),
-            "RightArm": arm_swing_r(down=68, swing=28),
-            "LeftForeArm": forearm_l(24), "RightForeArm": forearm_r(28),
+            "Hips": rot_axis((1, 0, 0), 10),
+            **spine(lean=26, neck=-14, head=-10),
+            **leg("L", hip=122, knee=154, ankle=-18, splay=12),
+            **leg("R", hip=116, knee=150, ankle=-18, splay=12),
+            "LeftArm": arm_swing_l(down=44, swing=16),
+            "RightArm": arm_swing_r(down=44, swing=18),
+            "LeftForeArm": forearm_l(34), "RightForeArm": forearm_r(36),
         },
     }
     table["land_crouch"] = {
@@ -1000,26 +1024,32 @@ def build_poses(rest):
     # chair A (seat centred at z -0.28).
     lean = poses["lean"]
     poses["lean"] = translate(lean, (0.0, 0.0, ankle_forward(poses["sit"]) - ankle_forward(lean)))
+    lean_look = poses["lean_look"]
+    poses["lean_look"] = translate(lean_look, (0.0, 0.0, ankle_forward(poses["sit"]) - ankle_forward(lean_look)))
     # Chair B stands 0.85 m to the character's left and yaws 25 degrees; sit_b is an authored
     # distinct relaxed seated pose placed directly at Chair B's root (0.732, -0.254) / yaw 25 deg.
     poses["sit_moved"] = transform_pose(poses["sit_b"], 25.0, (0.85, 0.0, 0.0))
     poses["lean_b"] = transform_pose(poses["lean"], 25.0, (0.85, 0.0, 0.0))
+    poses["lean_look_b"] = transform_pose(poses["lean_look"], 25.0, (0.85, 0.0, 0.0))
     # Standing up from chair A: step forward cleanly ahead of chair A's front legs before turning
     # into the side step (clears chair_a_leg_1 at z -0.11).
     poses["stand_at_a"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.21))
     # Standing in front of chair B: align ankles directly at chair B's seated ankle distance so
-    # the character settles smoothly without stepping backward while lowering the hips.
+    # the character settles smoothly without stepping backward while lowering the hips, glancing
+    # back-down at Chair B before sitting.
     stand_b_base = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.152))
     poses["stand_at_b"] = transform_pose(stand_b_base, 25.0, (0.85, 0.0, 0.0))
+    stand_b_look_base = transform_pose(poses["look_chair"], 0.0, (0.0, 0.0, 0.152))
+    poses["stand_at_b_look"] = transform_pose(stand_b_look_base, 25.0, (0.85, 0.0, 0.0))
     # Parkour: duck at the bar, kong-vault plant on the box top, high-tuck clearance over the
     # box, crouched landing absorption, and poised finish stand.
     duck = poses["duck"]
     poses["duck_bar"] = translate(duck, (0.0, 0.0, PARKOUR_BAR_Z - float(duck.positions[0][2])))
     vp = poses["vault_plant"]
     hand_z = 0.5 * (float(vp.positions[JOINT["LeftHand"]][2]) + float(vp.positions[JOINT["RightHand"]][2]))
-    poses["vault_box"] = translate(vp, (0.0, 0.0, PARKOUR_BOX_Z - hand_z))
+    poses["vault_box"] = translate(vp, (0.0, 0.0, PARKOUR_BOX_Z - 0.06 - hand_z))
     va = poses["vault_apex"]
-    poses["vault_over"] = translate(va, (0.0, 0.0, PARKOUR_BOX_Z - 0.04 - float(va.positions[0][2])))
+    poses["vault_over"] = translate(va, (0.0, 0.0, PARKOUR_BOX_Z + 0.06 - float(va.positions[0][2])))
     poses["land_crouch_at"] = transform_pose(poses["land_crouch"], 0.0, (0.0, 0.0, PARKOUR_LAND_Z))
     poses["stand_land"] = poses["land_crouch_at"]
     poses["stand_end"] = transform_pose(poses["stand_finish"], 0.0, (0.0, 0.0, PARKOUR_END_Z))
@@ -1099,8 +1129,8 @@ def build_targets(rest, poses):
     the anchor pose.
     """
     out = {}
-    # Sitting down at chair A: stand -> lean (the anchor) -> sit, SIT_DOWN_FRAMES per key.
-    sit_down_a = [(0, poses["stand"]), (SIT_DOWN_FRAMES, poses["lean"]),
+    # Sitting down at chair A: look_chair -> lean_look (anchor, lingering glance) -> sit.
+    sit_down_a = [(0, poses["look_chair"]), (SIT_DOWN_FRAMES, poses["lean_look"]),
                   (2 * SIT_DOWN_FRAMES, poses["sit"])]
     for i, pose in enumerate(sample_key_poses(rest, sit_down_a, SIT_DOWN_FRAMES)):
         out[f"to_sit_a_{i}"] = pose
@@ -1115,16 +1145,16 @@ def build_targets(rest, poses):
     stand_up_a = [(0, poses["stand_at_a"]), (SIT_DOWN_FRAMES, side_step[0])]
     for i, pose in enumerate(sample_key_poses(rest, stand_up_a, 0)):
         out[f"to_stand_a_{i}"] = pose
-    # At chair B: stand_at_b -> lean_b -> sit_moved.
-    sit_down_b = [(0, poses["stand_at_b"]), (SIT_DOWN_FRAMES, poses["lean_b"]),
+    # At chair B: stand_at_b_look (glance back-down at chair B) -> lean_look_b -> sit_moved.
+    sit_down_b = [(0, poses["stand_at_b_look"]), (SIT_DOWN_FRAMES, poses["lean_look_b"]),
                   (2 * SIT_DOWN_FRAMES, poses["sit_moved"])]
-    stand_b_keys = [(0, poses["stand_at_b"]), (7, poses["lean_b"]), (14, poses["sit_moved"])]
+    stand_b_keys = [(0, poses["stand_at_b_look"]), (7, poses["lean_look_b"]), (14, poses["sit_moved"])]
     for i, pose in enumerate(sample_key_poses(rest, stand_b_keys, 0)):
         out[f"stand_at_b_{i}"] = pose
     for i, pose in enumerate(sample_key_poses(rest, sit_down_b, SIT_DOWN_FRAMES)):
         out[f"to_sit_b_{i}"] = pose
     # Parkour: walk-in windows, athletic duck-stride windows under the bar, brisk run-up windows,
-    # and a high-tuck pass-through window carrying forward momentum over the vault box.
+    # and a high-tuck pass-through window carrying forward momentum cleanly past the vault box.
     walk = source_clip_poses(rest)[SIDE_STEP_FRAME:SIDE_STEP_FRAME + WINDOW]
     run_stride = [
         blend_pose(rest, p, translate(poses["run_lean"], (0.0, 0.0, float(p.positions[0][2] - rest.P[0][2]))), 0.30)
@@ -1138,7 +1168,7 @@ def build_targets(rest, poses):
         for i in range(WINDOW):
             out[f"{name}_{i}"] = translate(poses["duck_bar"], (0.0, 0.0, z - PARKOUR_BAR_Z + i * 0.03))
     for i in range(WINDOW):
-        out[f"vault_over_{i}"] = translate(poses["vault_over"], (0.0, 0.0, i * 0.04))
+        out[f"vault_over_{i}"] = translate(poses["vault_over"], (0.0, 0.0, i * 0.05))
     # Pose puppet: recline anchors the smooth floor transitions between sit_floor and lying.
     for name, anchor, end in (
         ("to_recline", "recline", "lying"),
@@ -1195,9 +1225,10 @@ def build_clips(poses):
             ],
         },
         "moving_chair": {
-            "description": "Moving chair: standing in front of chair A, leaning and settling into a relaxed sit on chair A, standing cleanly ahead of the chair legs, side-stepping to chair B (0.85 m left, yawed 25 deg), arriving upright before chair B, and settling into a distinct poised sit on chair B.",
+            "description": "Moving chair: standing in front of chair A, glancing back-down at chair A before leaning and settling into a relaxed sit, standing cleanly ahead of the chair legs, side-stepping to chair B (0.85 m left, yawed 25 deg), glancing back-down at chair B, and settling into a distinct poised sit on chair B.",
             "steps": [
-                {"name": "to_sit_a", "context": stand, "targets": window("to_sit_a"), "early": 10},
+                {"name": "look_chair_a", "context": stand, "targets": ["look_chair"], "early": 4, "tokens": (8,)},
+                {"name": "to_sit_a", "context": None, "targets": window("to_sit_a"), "early": 10},
                 {"name": "sit", "context": None, "targets": ["sit"], "early": 0},
                 {"name": "to_stand_a", "context": None, "targets": window("to_stand_a"), "early": 4},
                 {"name": "side_step", "context": None, "targets": window("side_step"), "early": 6},
@@ -1208,7 +1239,7 @@ def build_clips(poses):
             "phases": [],
         },
         "parkour": {
-            "description": "Parkour: brisk walk-in, deep athletic duck-stride under the bar at z 2.0, leaning sprint run-up, kong-vault hand plant on the box at z 5.5, high-tuck clearance over the box, crouched landing absorption at z 6.5 and poised finish stand at z 7.0.",
+            "description": "Parkour: brisk walk-in, deep athletic duck-stride under the bar at z 2.0, leaning sprint run-up, kong-vault hand plant on the box at z 5.5, high-tuck leg-clearing pass over the box, crouched landing absorption at z 6.5 and poised finish stand at z 7.0.",
             "steps": [
                 {"name": "walk_in_a", "context": stand, "targets": window("walk_in_a")},
                 {"name": "walk_in_b", "context": None, "targets": window("walk_in_b"), "early": 4},
@@ -1217,8 +1248,8 @@ def build_clips(poses):
                 {"name": "run_a", "context": None, "targets": window("run_a")},
                 {"name": "run_b", "context": None, "targets": window("run_b")},
                 {"name": "run_c", "context": None, "targets": window("run_c")},
-                {"name": "vault", "context": None, "targets": ["vault_box"], "early": 4},
-                {"name": "vault_clear", "context": None, "targets": window("vault_over"), "early": 8, "tokens": (8, 9)},
+                {"name": "vault", "context": None, "targets": ["vault_box"], "early": 0, "tokens": (8, 9, 10)},
+                {"name": "vault_clear", "context": None, "targets": window("vault_over"), "early": 0, "tokens": (8, 9)},
                 {"name": "land", "context": None, "targets": ["stand_land"], "early": 6},
                 {"name": "stand", "context": None, "targets": ["stand_end"]},
             ],

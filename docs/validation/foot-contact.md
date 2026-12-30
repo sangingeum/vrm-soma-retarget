@@ -58,20 +58,20 @@ The defaults measured here: `BlendFrames = 5`, `RootHeightSmoothing = 0.6`,
 | pose_puppet | Sendagaya_Shibu | 365 | 69.98 | 1.52 | 40.14 | 0.14 | 42.96 | 12.774 | RightUpperLeg->RightLowerLeg | 4.169 |
 | pose_puppet | Sakurada_Fumiriya | 365 | 75.27 | 1.18 | 51.09 | 0.05 | 42.96 | 7.669 | RightLowerLeg->RightFoot | 3.931 |
 | pose_puppet | Sendagaya_Shino | 365 | 70.63 | 1.52 | 41.52 | 0.14 | 42.96 | 11.785 | RightUpperLeg->RightLowerLeg | 3.831 |
-| moving_chair | humanis-default | 276 | 37.24 | 8.12 | 75.26 | 1.91 | 91.44 | 12.344 | RightUpperLeg->RightLowerLeg | 8.959 |
-| moving_chair | humanis-wick | 276 | 13.17 | 5.79 | 70.27 | 0.17 | 91.44 | 12.986 | LeftUpperLeg->LeftLowerLeg | 11.585 |
-| moving_chair | VRM1_Constraint_Twist_Sample | 276 | 32.29 | 5.80 | 68.66 | 0.63 | 91.44 | 11.758 | RightUpperLeg->RightLowerLeg | 8.137 |
-| moving_chair | Seed-san | 276 | 23.29 | 5.79 | 81.87 | 0.18 | 91.44 | 11.549 | LeftUpperLeg->LeftLowerLeg | 9.631 |
-| moving_chair | Sendagaya_Shibu | 276 | 34.01 | 6.36 | 71.49 | 1.41 | 91.44 | 11.933 | RightUpperLeg->RightLowerLeg | 8.132 |
-| moving_chair | Sakurada_Fumiriya | 276 | 21.27 | 5.77 | 161.27 | 0.34 | 91.44 | 15.357 | LeftUpperLeg->LeftLowerLeg | 12.951 |
-| moving_chair | Sendagaya_Shino | 276 | 32.97 | 6.09 | 75.43 | 1.33 | 91.44 | 11.076 | RightUpperLeg->RightLowerLeg | 8.319 |
-| parkour | humanis-default | 422 | 38.94 | 26.60 | 82.21 | 11.23 | 85.26 | 14.677 | LeftUpperLeg->LeftLowerLeg | 10.833 |
-| parkour | humanis-wick | 422 | 38.08 | 16.64 | 45.71 | 5.47 | 85.26 | 16.160 | LeftLowerLeg->LeftFoot | 7.975 |
-| parkour | VRM1_Constraint_Twist_Sample | 422 | 35.88 | 28.65 | 88.51 | 11.86 | 85.26 | 15.411 | LeftLowerLeg->LeftFoot | 10.888 |
-| parkour | Seed-san | 422 | 20.72 | 20.54 | 78.52 | 7.29 | 85.26 | 16.179 | LeftLowerLeg->LeftFoot | 8.663 |
-| parkour | Sendagaya_Shibu | 422 | 35.79 | 23.69 | 84.69 | 9.67 | 85.26 | 14.939 | LeftLowerLeg->LeftFoot | 10.796 |
-| parkour | Sakurada_Fumiriya | 422 | 21.80 | 33.42 | 99.44 | 13.74 | 85.26 | 16.643 | LeftLowerLeg->LeftFoot | 9.552 |
-| parkour | Sendagaya_Shino | 422 | 34.51 | 24.83 | 87.66 | 10.13 | 85.26 | 15.058 | LeftLowerLeg->LeftFoot | 10.796 |
+| moving_chair | humanis-default | 293 | 37.61 | 5.80 | 85.77 | 0.66 | 111.52 | 13.340 | RightUpperLeg->RightLowerLeg | 4.288 |
+| moving_chair | humanis-wick | 293 | 13.69 | 5.76 | 90.14 | 0.07 | 111.52 | 13.448 | LeftLowerLeg->LeftFoot | 5.238 |
+| moving_chair | VRM1_Constraint_Twist_Sample | 293 | 32.34 | 5.84 | 80.57 | 0.05 | 111.52 | 9.872 | RightUpperLeg->RightLowerLeg | 6.449 |
+| moving_chair | Seed-san | 293 | 21.08 | 6.08 | 99.87 | 0.16 | 111.52 | 11.430 | LeftUpperLeg->LeftLowerLeg | 4.684 |
+| moving_chair | Sendagaya_Shibu | 293 | 34.38 | 5.81 | 80.57 | 0.19 | 111.52 | 12.440 | RightUpperLeg->RightLowerLeg | 4.252 |
+| moving_chair | Sakurada_Fumiriya | 293 | 22.37 | 5.98 | 178.66 | 0.34 | 111.52 | 13.846 | LeftLowerLeg->LeftFoot | 6.226 |
+| moving_chair | Sendagaya_Shino | 293 | 33.23 | 5.81 | 85.59 | 0.20 | 111.52 | 11.730 | RightUpperLeg->RightLowerLeg | 4.253 |
+| parkour | humanis-default | 394 | 38.94 | 26.60 | 80.59 | 11.23 | 85.26 | 14.677 | LeftUpperLeg->LeftLowerLeg | 10.833 |
+| parkour | humanis-wick | 394 | 38.08 | 16.64 | 45.71 | 5.47 | 85.26 | 16.160 | LeftLowerLeg->LeftFoot | 7.975 |
+| parkour | VRM1_Constraint_Twist_Sample | 394 | 35.88 | 28.65 | 88.51 | 11.86 | 85.26 | 15.411 | LeftLowerLeg->LeftFoot | 10.888 |
+| parkour | Seed-san | 394 | 20.72 | 20.54 | 78.52 | 7.29 | 85.26 | 16.179 | LeftLowerLeg->LeftFoot | 8.663 |
+| parkour | Sendagaya_Shibu | 394 | 35.79 | 23.69 | 84.69 | 9.67 | 85.26 | 14.939 | LeftLowerLeg->LeftFoot | 10.796 |
+| parkour | Sakurada_Fumiriya | 394 | 21.80 | 33.42 | 99.44 | 13.74 | 85.26 | 16.643 | LeftLowerLeg->LeftFoot | 9.552 |
+| parkour | Sendagaya_Shino | 394 | 34.51 | 24.83 | 87.66 | 10.13 | 85.26 | 15.058 | LeftLowerLeg->LeftFoot | 10.796 |
 
 | clip | fixture | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -89,29 +89,29 @@ The defaults measured here: `BlendFrames = 5`, `RootHeightSmoothing = 0.6`,
 | pose_puppet | Sendagaya_Shibu | 143 | 31 | 8.638 | 9.902 | 4.715 | 12.911 | -176.9 | -176.9 | 2.8 | 2.8 |
 | pose_puppet | Sakurada_Fumiriya | 143 | 31 | 8.638 | 10.028 | 4.740 | 9.011 | -109.5 | -108.9 | 13.8 | 13.8 |
 | pose_puppet | Sendagaya_Shino | 143 | 31 | 8.638 | 9.916 | 4.715 | 11.882 | -177.5 | -177.5 | 3.0 | 3.0 |
-| moving_chair | humanis-default | 489 | 31 | 6.368 | 10.145 | 4.729 | 13.439 | -38.8 | -27.6 | 49.1 | 49.1 |
-| moving_chair | humanis-wick | 489 | 31 | 6.368 | 12.400 | 4.722 | 12.849 | -13.5 | -12.4 | 24.3 | 22.8 |
-| moving_chair | VRM1_Constraint_Twist_Sample | 489 | 31 | 6.368 | 10.214 | 1.281 | 11.887 | -32.9 | -23.7 | 46.7 | 46.7 |
-| moving_chair | Seed-san | 489 | 31 | 6.368 | 11.087 | 2.107 | 9.626 | -15.1 | -17.3 | 32.3 | 32.3 |
-| moving_chair | Sendagaya_Shibu | 489 | 31 | 6.368 | 10.108 | 4.715 | 12.933 | -34.6 | -23.9 | 48.8 | 48.8 |
-| moving_chair | Sakurada_Fumiriya | 489 | 31 | 6.368 | 13.767 | 4.740 | 16.533 | -17.8 | -29.4 | 61.8 | 61.8 |
-| moving_chair | Sendagaya_Shino | 489 | 31 | 6.368 | 10.108 | 4.715 | 12.173 | -34.1 | -23.3 | 51.0 | 50.9 |
-| parkour | humanis-default | 312 | 42 | 9.983 | 13.248 | 4.730 | 14.858 | -34.1 | -29.4 | 554.1 | 554.1 |
-| parkour | humanis-wick | 312 | 42 | 9.983 | 12.849 | 4.722 | 19.010 | -40.3 | -41.5 | 337.8 | 337.8 |
-| parkour | VRM1_Constraint_Twist_Sample | 312 | 42 | 9.983 | 13.292 | 1.281 | 16.336 | -31.2 | -24.9 | 552.3 | 552.3 |
-| parkour | Seed-san | 312 | 42 | 9.983 | 13.538 | 2.107 | 18.126 | -10.1 | -9.6 | 470.0 | 470.0 |
-| parkour | Sendagaya_Shibu | 312 | 42 | 9.983 | 13.210 | 4.715 | 15.141 | -30.7 | -24.3 | 547.6 | 547.6 |
-| parkour | Sakurada_Fumiriya | 312 | 42 | 9.983 | 13.250 | 4.740 | 15.392 | -21.7 | -25.5 | 705.7 | 705.7 |
-| parkour | Sendagaya_Shino | 312 | 42 | 9.983 | 13.210 | 4.715 | 15.130 | -29.5 | -22.8 | 566.1 | 566.1 |
+| moving_chair | humanis-default | 561 | 35 | 6.478 | 8.157 | 4.729 | 14.407 | -41.5 | -27.3 | 24.2 | 21.9 |
+| moving_chair | humanis-wick | 561 | 35 | 6.478 | 8.792 | 4.722 | 11.804 | -13.3 | -12.9 | 24.4 | 23.4 |
+| moving_chair | VRM1_Constraint_Twist_Sample | 561 | 35 | 6.478 | 10.496 | 1.281 | 10.003 | -35.0 | -23.2 | 18.8 | 19.5 |
+| moving_chair | Seed-san | 561 | 35 | 6.478 | 8.732 | 2.107 | 9.508 | -17.3 | -12.9 | 27.7 | 26.1 |
+| moving_chair | Sendagaya_Shibu | 561 | 35 | 6.478 | 8.056 | 4.715 | 13.431 | -37.2 | -23.7 | 26.1 | 22.3 |
+| moving_chair | Sakurada_Fumiriya | 561 | 35 | 6.478 | 8.095 | 4.740 | 14.969 | -18.8 | -31.7 | 41.4 | 35.9 |
+| moving_chair | Sendagaya_Shino | 561 | 35 | 6.478 | 8.057 | 4.715 | 12.769 | -36.8 | -23.0 | 27.5 | 22.5 |
+| parkour | humanis-default | 231 | 30 | 58.963 | 58.963 | 4.730 | 14.858 | -34.1 | -29.4 | 1041.1 | 1041.1 |
+| parkour | humanis-wick | 231 | 30 | 58.963 | 58.963 | 4.722 | 19.010 | -40.3 | -41.5 | 644.7 | 644.7 |
+| parkour | VRM1_Constraint_Twist_Sample | 231 | 30 | 58.963 | 58.963 | 1.281 | 16.336 | -31.2 | -24.9 | 1062.1 | 1062.1 |
+| parkour | Seed-san | 231 | 30 | 58.963 | 58.963 | 2.107 | 18.126 | -7.6 | -4.8 | 949.6 | 949.6 |
+| parkour | Sendagaya_Shibu | 231 | 30 | 58.963 | 58.963 | 4.715 | 15.141 | -30.7 | -24.3 | 1059.5 | 1059.5 |
+| parkour | Sakurada_Fumiriya | 231 | 30 | 58.963 | 58.963 | 4.740 | 15.392 | -21.7 | -25.5 | 1345.1 | 1345.1 |
+| parkour | Sendagaya_Shino | 231 | 30 | 58.963 | 58.963 | 4.715 | 15.130 | -29.5 | -22.8 | 1088.8 | 1088.8 |
 
 ### Bars [NUM]
 
 | bar | IK off | IK on |
 | --- | --- | --- |
-| planted-foot drift <= 5 mm | 0/28 rows pass (worst 161.27 mm) | 21/28 rows pass (worst 13.74 mm) |
+| planted-foot drift <= 5 mm | 0/28 rows pass (worst 178.66 mm) | 21/28 rows pass (worst 13.74 mm) |
 | planted-foot height error <= 5 mm | 6/28 rows pass (worst 96.45 mm) | 14/28 rows pass (worst 33.42 mm) |
-| leg segment direction change <= 10 deg | not applicable (the FK pose itself) | 10/28 rows pass (worst 16.643 deg) |
-| added frame-to-frame jump <= 5 deg | not applicable (the IK-off pose itself) | 13/28 rows pass (worst 12.951 deg) |
+| leg segment direction change <= 10 deg | not applicable (the FK pose itself) | 11/28 rows pass (worst 16.643 deg) |
+| added frame-to-frame jump <= 5 deg | not applicable (the IK-off pose itself) | 17/28 rows pass (worst 10.888 deg) |
 | source-relative segment direction err <= 6 deg (section 11.7) | 28/28 rows pass (worst 4.740 deg) | 6/28 rows pass (worst 19.010 deg) |
 
 The source-relative 6 degree bar is the IK-off bar; with the solve on the legs follow the planted
@@ -123,7 +123,7 @@ Worst rows with the solve on:
 - leg segment direction change: 16.643 deg on parkour / Sakurada_Fumiriya (LeftLowerLeg->LeftFoot).
 - planted-foot height error: 33.42 mm on parkour / Sakurada_Fumiriya (IK off 21.80 mm).
 - planted-foot drift: 13.74 mm on parkour / Sakurada_Fumiriya (IK off 99.44 mm, source drift 85.26 mm).
-- added frame-to-frame jump: 12.951 deg on moving_chair / Sakurada_Fumiriya at frame 48 LeftFoot.
+- added frame-to-frame jump: 10.888 deg on parkour / VRM1_Constraint_Twist_Sample at frame 206 LeftLowerLeg.
 - source-relative segment direction error: 19.010 deg on parkour / humanis-wick (IK off 4.722 deg).
 
 ### Demo pipeline switch and the three demo characters [NUM]
@@ -147,12 +147,12 @@ The table is the same measurement restricted to the three demo characters (`huma
 | pose_puppet | humanis-default | 365 | 96.45 | 1.56 | 39.81 | 0.16 | 42.96 | 14.709 | RightUpperLeg->RightLowerLeg | 4.848 |
 | pose_puppet | Seed-san | 365 | 70.25 | 1.27 | 33.54 | 0.11 | 42.96 | 6.137 | LeftUpperLeg->LeftLowerLeg | 5.795 |
 | pose_puppet | Sakurada_Fumiriya | 365 | 75.27 | 1.18 | 51.09 | 0.05 | 42.96 | 7.669 | RightLowerLeg->RightFoot | 3.931 |
-| moving_chair | humanis-default | 276 | 37.24 | 8.12 | 75.26 | 1.91 | 91.44 | 12.344 | RightUpperLeg->RightLowerLeg | 8.959 |
-| moving_chair | Seed-san | 276 | 23.29 | 5.79 | 81.87 | 0.18 | 91.44 | 11.549 | LeftUpperLeg->LeftLowerLeg | 9.631 |
-| moving_chair | Sakurada_Fumiriya | 276 | 21.27 | 5.77 | 161.27 | 0.34 | 91.44 | 15.357 | LeftUpperLeg->LeftLowerLeg | 12.951 |
-| parkour | humanis-default | 422 | 38.94 | 26.60 | 82.21 | 11.23 | 85.26 | 14.677 | LeftUpperLeg->LeftLowerLeg | 10.833 |
-| parkour | Seed-san | 422 | 20.72 | 20.54 | 78.52 | 7.29 | 85.26 | 16.179 | LeftLowerLeg->LeftFoot | 8.663 |
-| parkour | Sakurada_Fumiriya | 422 | 21.80 | 33.42 | 99.44 | 13.74 | 85.26 | 16.643 | LeftLowerLeg->LeftFoot | 9.552 |
+| moving_chair | humanis-default | 293 | 37.61 | 5.80 | 85.77 | 0.66 | 111.52 | 13.340 | RightUpperLeg->RightLowerLeg | 4.288 |
+| moving_chair | Seed-san | 293 | 21.08 | 6.08 | 99.87 | 0.16 | 111.52 | 11.430 | LeftUpperLeg->LeftLowerLeg | 4.684 |
+| moving_chair | Sakurada_Fumiriya | 293 | 22.37 | 5.98 | 178.66 | 0.34 | 111.52 | 13.846 | LeftLowerLeg->LeftFoot | 6.226 |
+| parkour | humanis-default | 394 | 38.94 | 26.60 | 80.59 | 11.23 | 85.26 | 14.677 | LeftUpperLeg->LeftLowerLeg | 10.833 |
+| parkour | Seed-san | 394 | 20.72 | 20.54 | 78.52 | 7.29 | 85.26 | 16.179 | LeftLowerLeg->LeftFoot | 8.663 |
+| parkour | Sakurada_Fumiriya | 394 | 21.80 | 33.42 | 99.44 | 13.74 | 85.26 | 16.643 | LeftLowerLeg->LeftFoot | 9.552 |
 
 | clip | character | planted joint-frames | intervals | max jump off (deg) | max jump on (deg) | source segment err off (deg) | source segment err on (deg) | lowest sole min off (mm) | lowest sole min on (mm) | lowest sole max off (mm) | lowest sole max on (mm) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -162,12 +162,12 @@ The table is the same measurement restricted to the three demo characters (`huma
 | pose_puppet | humanis-default | 143 | 31 | 8.638 | 9.980 | 4.729 | 14.785 | -188.6 | -188.6 | 2.7 | 2.7 |
 | pose_puppet | Seed-san | 143 | 31 | 8.638 | 11.983 | 2.107 | 6.092 | -80.4 | -80.4 | 61.4 | 60.0 |
 | pose_puppet | Sakurada_Fumiriya | 143 | 31 | 8.638 | 10.028 | 4.740 | 9.011 | -109.5 | -108.9 | 13.8 | 13.8 |
-| moving_chair | humanis-default | 489 | 31 | 6.368 | 10.145 | 4.729 | 13.439 | -38.8 | -27.6 | 49.1 | 49.1 |
-| moving_chair | Seed-san | 489 | 31 | 6.368 | 11.087 | 2.107 | 9.626 | -15.1 | -17.3 | 32.3 | 32.3 |
-| moving_chair | Sakurada_Fumiriya | 489 | 31 | 6.368 | 13.767 | 4.740 | 16.533 | -17.8 | -29.4 | 61.8 | 61.8 |
-| parkour | humanis-default | 312 | 42 | 9.983 | 13.248 | 4.730 | 14.858 | -34.1 | -29.4 | 554.1 | 554.1 |
-| parkour | Seed-san | 312 | 42 | 9.983 | 13.538 | 2.107 | 18.126 | -10.1 | -9.6 | 470.0 | 470.0 |
-| parkour | Sakurada_Fumiriya | 312 | 42 | 9.983 | 13.250 | 4.740 | 15.392 | -21.7 | -25.5 | 705.7 | 705.7 |
+| moving_chair | humanis-default | 561 | 35 | 6.478 | 8.157 | 4.729 | 14.407 | -41.5 | -27.3 | 24.2 | 21.9 |
+| moving_chair | Seed-san | 561 | 35 | 6.478 | 8.732 | 2.107 | 9.508 | -17.3 | -12.9 | 27.7 | 26.1 |
+| moving_chair | Sakurada_Fumiriya | 561 | 35 | 6.478 | 8.095 | 4.740 | 14.969 | -18.8 | -31.7 | 41.4 | 35.9 |
+| parkour | humanis-default | 231 | 30 | 58.963 | 58.963 | 4.730 | 14.858 | -34.1 | -29.4 | 1041.1 | 1041.1 |
+| parkour | Seed-san | 231 | 30 | 58.963 | 58.963 | 2.107 | 18.126 | -7.6 | -4.8 | 949.6 | 949.6 |
+| parkour | Sakurada_Fumiriya | 231 | 30 | 58.963 | 58.963 | 4.740 | 15.392 | -21.7 | -25.5 | 1345.1 | 1345.1 |
 
 | clip | character | max joint angle change (deg) | worst joint angle | max joint position change (mm) | worst joint position |
 | --- | --- | ---: | --- | ---: | --- |
@@ -177,9 +177,9 @@ The table is the same measurement restricted to the three demo characters (`huma
 | pose_puppet | humanis-default | 15.17 | frame 249 RightLowerLeg | 105.11 | frame 47 RightLowerLeg |
 | pose_puppet | Seed-san | 10.98 | frame 261 LeftFoot | 75.24 | frame 306 LeftToes |
 | pose_puppet | Sakurada_Fumiriya | 12.95 | frame 249 RightLowerLeg | 81.26 | frame 233 RightToes |
-| moving_chair | humanis-default | 18.53 | frame 46 LeftFoot | 79.39 | frame 38 LeftFoot |
-| moving_chair | Seed-san | 18.82 | frame 46 LeftFoot | 84.47 | frame 37 LeftFoot |
-| moving_chair | Sakurada_Fumiriya | 25.10 | frame 46 LeftFoot | 185.57 | frame 46 LeftFoot |
+| moving_chair | humanis-default | 19.43 | frame 160 RightLowerLeg | 90.93 | frame 60 LeftFoot |
+| moving_chair | Seed-san | 14.44 | frame 62 LeftFoot | 103.78 | frame 60 LeftFoot |
+| moving_chair | Sakurada_Fumiriya | 18.98 | frame 62 LeftFoot | 187.13 | frame 62 LeftFoot |
 | parkour | humanis-default | 25.25 | frame 75 LeftLowerLeg | 107.08 | frame 39 LeftToes |
 | parkour | Seed-san | 26.11 | frame 40 LeftLowerLeg | 111.69 | frame 39 LeftToes |
 | parkour | Sakurada_Fumiriya | 25.25 | frame 75 LeftLowerLeg | 133.58 | frame 37 LeftFoot |
@@ -193,7 +193,7 @@ other joint keeps its IK-off local rotation, so its position moves only with the
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | soma_walk_demo | 3/3 | 3/3 | 3/3 | 3/3 | yes | `--contact-ik` |
 | pose_puppet | 3/3 | 3/3 | 2/3 | 2/3 | no | IK off |
-| moving_chair | 3/3 | 0/3 | 0/3 | 0/3 | no | IK off |
+| moving_chair | 3/3 | 0/3 | 0/3 | 2/3 | no | IK off |
 | parkour | 0/3 | 0/3 | 0/3 | 0/3 | no | IK off |
 
 The four bars are the gated bars of `FootContactTests`; the source-relative segment error and the
@@ -203,7 +203,7 @@ planted anchor plus the vertical root correction:
 
 - **soma_walk_demo** — all four bars pass on all three characters; max joint angle change 5.52 deg at frame 61 LeftLowerLeg (Seed-san), max joint position change 23.25 mm at frame 16 LeftLowerLeg (Seed-san).
 - **pose_puppet** — at least one bar fails on the three characters; max joint angle change 15.17 deg at frame 249 RightLowerLeg (humanis-default), max joint position change 105.11 mm at frame 47 RightLowerLeg (humanis-default).
-- **moving_chair** — at least one bar fails on the three characters; max joint angle change 25.10 deg at frame 46 LeftFoot (Sakurada_Fumiriya), max joint position change 185.57 mm at frame 46 LeftFoot (Sakurada_Fumiriya).
+- **moving_chair** — at least one bar fails on the three characters; max joint angle change 19.43 deg at frame 160 RightLowerLeg (humanis-default), max joint position change 187.13 mm at frame 62 LeftFoot (Sakurada_Fumiriya).
 - **parkour** — at least one bar fails on the three characters; max joint angle change 26.11 deg at frame 40 LeftLowerLeg (Seed-san), max joint position change 133.58 mm at frame 37 LeftFoot (Sakurada_Fumiriya).
 
 **Recorded per-clip default (2026-12-29).** The evidence-backed recommendation above is adopted
@@ -312,14 +312,14 @@ source E31 classification on both clips, recomputed on the repaired poses.
 same captures and empty phase list, same planted-set source). The E31 planted sets differ where
 the re-authored vault poses differ:
 
-- humanis-default: 442 planted joint-frames in 42 intervals against 312 in 42 for `parkour.json`.
-- Seed-san: 442 planted joint-frames in 42 intervals against 312 in 42 for `parkour.json`.
-- Sakurada_Fumiriya: 442 planted joint-frames in 42 intervals against 312 in 42 for `parkour.json`.
+- humanis-default: 442 planted joint-frames in 42 intervals against 231 in 30 for `parkour.json`.
+- Seed-san: 442 planted joint-frames in 42 intervals against 231 in 30 for `parkour.json`.
+- Sakurada_Fumiriya: 442 planted joint-frames in 42 intervals against 231 in 30 for `parkour.json`.
 
 The four gated bar values differ from the `parkour.json` rows on at least one character (see the
 per-row lines above).
-The clip's own max frame-to-frame jump is 26.182 deg against 9.983 deg on `parkour.json`, and the lowest sole max is
-787.3, 756.7, 1025.3 mm against 554.1, 470.0, 705.7 mm (humanis-default, Seed-san, Sakurada_Fumiriya).
+The clip's own max frame-to-frame jump is 26.182 deg against 58.963 deg on `parkour.json`, and the lowest sole max is
+787.3, 756.7, 1025.3 mm against 1041.1, 949.6, 1345.1 mm (humanis-default, Seed-san, Sakurada_Fumiriya).
 
 Per row, repaired against `parkour.json` (same four bars):
 
