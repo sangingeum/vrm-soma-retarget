@@ -1,0 +1,931 @@
+public readonly struct VrmSomaRetarget.Canonical.ClipDiagnostic : IEquatable<ClipDiagnostic>
+  public ClipDiagnostic(string Code, DiagnosticSeverity Severity, string Message, HumanoidJoint? Joint, int FirstFrame, int OccurrenceCount)
+  public Diagnostic Diagnostic { get; }
+  public DiagnosticSeverity Severity { get; init; }
+  public HumanoidJoint? Joint { get; init; }
+  public int FirstFrame { get; init; }
+  public int OccurrenceCount { get; init; }
+  public string Code { get; init; }
+  public string Message { get; init; }
+  public bool Equals(ClipDiagnostic other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static ClipDiagnostic FromDiagnostic(Diagnostic diagnostic, int frame)
+  public static bool op_Equality(ClipDiagnostic left, ClipDiagnostic right)
+  public static bool op_Inequality(ClipDiagnostic left, ClipDiagnostic right)
+  public void Deconstruct(out string Code, out DiagnosticSeverity Severity, out string Message, out HumanoidJoint? Joint, out int FirstFrame, out int OccurrenceCount)
+
+public readonly struct VrmSomaRetarget.Canonical.Diagnostic : IEquatable<Diagnostic>
+  public Diagnostic(string Code, DiagnosticSeverity Severity, string Message, HumanoidJoint? Joint = null)
+  public DiagnosticSeverity Severity { get; init; }
+  public HumanoidJoint? Joint { get; init; }
+  public string Code { get; init; }
+  public string Message { get; init; }
+  public bool Equals(Diagnostic other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(Diagnostic left, Diagnostic right)
+  public static bool op_Inequality(Diagnostic left, Diagnostic right)
+  public void Deconstruct(out string Code, out DiagnosticSeverity Severity, out string Message, out HumanoidJoint? Joint)
+
+public static class VrmSomaRetarget.Canonical.DiagnosticCodes
+  public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"
+  public const string Degenerate6D = "SOMA_DEGENERATE_6D"
+  public const string DroppedJoint = "RETARGET_DROPPED_JOINT"
+  public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"
+  public const string FoldedJoint = "RETARGET_FOLDED_JOINT"
+  public const string ForwardAxis = "VRM_FORWARD_AXIS"
+  public const string Handedness = "VRM_HANDEDNESS"
+  public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT"
+  public const string InvalidGlb = "GLB_INVALID_CONTAINER"
+  public const string KimodoArrayShape = "KIMODO_ARRAY_SHAPE"
+  public const string KimodoContactsUnsupported = "KIMODO_CONTACTS_UNSUPPORTED"
+  public const string KimodoJointLayout = "KIMODO_JOINT_LAYOUT"
+  public const string KimodoMissingArray = "KIMODO_MISSING_ARRAY"
+  public const string KimodoNonFinite = "KIMODO_NON_FINITE"
+  public const string KimodoRotationNotOrthonormal = "KIMODO_ROTATION_NOT_ORTHONORMAL"
+  public const string MalformedGltf = "GLTF_MALFORMED"
+  public const string MatrixNode = "VRM_MATRIX_NODE"
+  public const string MissingOptionalBone = "VRM_MISSING_OPTIONAL_BONE"
+  public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE"
+  public const string MissingVrmExtension = "VRM_MISSING_EXTENSION"
+  public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION"
+  public const string NonFinitePose = "RETARGET_NON_FINITE_POSE"
+  public const string NonPositiveHipHeight = "RETARGET_NON_POSITIVE_HIP_HEIGHT"
+  public const string NonPositiveScale = "VRM_NON_POSITIVE_SCALE"
+  public const string NonUniformScale = "VRM_NON_UNIFORM_SCALE"
+  public const string NpzInvalidArchive = "NPZ_INVALID_ARCHIVE"
+  public const string NpzUnreadableArray = "NPZ_UNREADABLE_ARRAY"
+  public const string RestPoseNormalized = "VRM_REST_POSE_NORMALIZED"
+  public const string SomaContactClamped = "SOMA_CONTACT_CLAMPED"
+  public const string SomaMotionNonFinite = "SOMA_MOTION_NON_FINITE"
+  public const string SomaMotionTrimEmpty = "SOMA_MOTION_TRIM_EMPTY"
+  public const string SomaNonFinitePose = "SOMA_NON_FINITE_POSE"
+  public const string TargetOnlyJointAtRest = "RETARGET_TARGET_ONLY_JOINT_AT_REST"
+  public const string TposeConventionSuspected = "SOMA_TPOSE_CONVENTION_SUSPECTED"
+  public const string UnknownBoneName = "VRM_UNKNOWN_BONE_NAME"
+  public const string Vrm0LocalRotation = "VRM0_LOCAL_ROTATION"
+  public const string Vrm0LocalScale = "VRM0_LOCAL_SCALE"
+  public const string VrmaChannelIgnored = "VRMA_CHANNEL_IGNORED"
+  public const string VrmaExport = "VRMA_EXPORT"
+  public const string VrmaEyeBone = "VRMA_EYE_BONE"
+  public const string VrmaUnsupportedInterpolation = "VRMA_UNSUPPORTED_INTERPOLATION"
+
+public enum VrmSomaRetarget.Canonical.DiagnosticSeverity
+  Info = 0
+  Warning = 1
+  Error = 2
+
+public enum VrmSomaRetarget.Canonical.HumanoidJoint
+  Hips = 0
+  Spine = 1
+  Chest = 2
+  UpperChest = 3
+  Neck = 4
+  Head = 5
+  Jaw = 6
+  LeftEye = 7
+  RightEye = 8
+  LeftShoulder = 9
+  LeftUpperArm = 10
+  LeftLowerArm = 11
+  LeftHand = 12
+  RightShoulder = 13
+  RightUpperArm = 14
+  RightLowerArm = 15
+  RightHand = 16
+  LeftUpperLeg = 17
+  LeftLowerLeg = 18
+  LeftFoot = 19
+  LeftToes = 20
+  RightUpperLeg = 21
+  RightLowerLeg = 22
+  RightFoot = 23
+  RightToes = 24
+  LeftThumbMetacarpal = 25
+  LeftThumbProximal = 26
+  LeftThumbDistal = 27
+  LeftIndexProximal = 28
+  LeftIndexIntermediate = 29
+  LeftIndexDistal = 30
+  LeftMiddleProximal = 31
+  LeftMiddleIntermediate = 32
+  LeftMiddleDistal = 33
+  LeftRingProximal = 34
+  LeftRingIntermediate = 35
+  LeftRingDistal = 36
+  LeftLittleProximal = 37
+  LeftLittleIntermediate = 38
+  LeftLittleDistal = 39
+  RightThumbMetacarpal = 40
+  RightThumbProximal = 41
+  RightThumbDistal = 42
+  RightIndexProximal = 43
+  RightIndexIntermediate = 44
+  RightIndexDistal = 45
+  RightMiddleProximal = 46
+  RightMiddleIntermediate = 47
+  RightMiddleDistal = 48
+  RightRingProximal = 49
+  RightRingIntermediate = 50
+  RightRingDistal = 51
+  RightLittleProximal = 52
+  RightLittleIntermediate = 53
+  RightLittleDistal = 54
+  Neck1 = 55
+  Neck2 = 56
+  LeftHandThumbEnd = 57
+  LeftHandMiddleEnd = 58
+  RightHandThumbEnd = 59
+  RightHandMiddleEnd = 60
+
+public readonly struct VrmSomaRetarget.Canonical.JointDefinition : IEquatable<JointDefinition>
+  public JointDefinition(HumanoidJoint Semantic, int ParentIndex, Vector3 RestPosition, Quaternion RestRotation)
+  public HumanoidJoint Semantic { get; init; }
+  public Quaternion RestRotation { get; init; }
+  public Vector3 RestPosition { get; init; }
+  public int ParentIndex { get; init; }
+  public bool Equals(JointDefinition other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(JointDefinition left, JointDefinition right)
+  public static bool op_Inequality(JointDefinition left, JointDefinition right)
+  public void Deconstruct(out HumanoidJoint Semantic, out int ParentIndex, out Vector3 RestPosition, out Quaternion RestRotation)
+
+public readonly struct VrmSomaRetarget.Canonical.Mat3 : IEquatable<Mat3>
+  public readonly float M00
+  public readonly float M01
+  public readonly float M02
+  public readonly float M10
+  public readonly float M11
+  public readonly float M12
+  public readonly float M20
+  public readonly float M21
+  public readonly float M22
+  public Mat3(float m00, float m01, float m02, float m10, float m11, float m12, float m20, float m21, float m22)
+  public Vector3 Column0 { get; }
+  public Vector3 Column1 { get; }
+  public Vector3 Column2 { get; }
+  public float Determinant { get; }
+  public static Mat3 Identity { get; }
+  public Mat3 Transpose()
+  public Quaternion ToQuaternion()
+  public Vector3 Multiply(Vector3 v)
+  public bool Equals(Mat3 other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public static Mat3 FromQuaternion(Quaternion q)
+  public static Mat3 op_Multiply(Mat3 a, Mat3 b)
+  public static bool op_Equality(Mat3 left, Mat3 right)
+  public static bool op_Inequality(Mat3 left, Mat3 right)
+
+public sealed class VrmSomaRetarget.Canonical.Pose
+  public Pose(Quaternion[] localRotations, Vector3 rootTranslation, Vector3[]? jointPositions = null)
+  public Quaternion[] LocalRotations { get; }
+  public Vector3 RootTranslation { get; }
+  public Vector3[]? JointPositions { get; }
+  public int JointCount { get; }
+  public Pose Clone()
+  public Pose WithJointPositions(Vector3[]? jointPositions)
+
+public static class VrmSomaRetarget.Canonical.QuaternionMath
+  public static Quaternion Identity { get; }
+  public static Quaternion AlignSign(Quaternion q, Quaternion reference)
+  public static Quaternion Conjugate(Quaternion q)
+  public static Quaternion Delta(Quaternion world, Quaternion restWorld)
+  public static Quaternion FromAxisAngleDegrees(Vector3 axis, float degrees)
+  public static Quaternion Multiply(Quaternion a, Quaternion b)
+  public static Quaternion Normalize(Quaternion q)
+  public static Quaternion Slerp(Quaternion a, Quaternion b, float t)
+  public static Quaternion SlerpHalf(Quaternion q)
+  public static Vector3 Rotate(Vector3 v, Quaternion q)
+  public static double AngleBetweenDegrees(Quaternion a, Quaternion b)
+  public static double AngleBetweenRadians(Quaternion a, Quaternion b)
+
+public static class VrmSomaRetarget.Canonical.QuaternionSignContinuity
+  public static IReadOnlyList<Pose> Apply(IReadOnlyList<Pose> poses)
+  public static int CountSignFlips(IReadOnlyList<Pose> poses)
+
+public sealed class VrmSomaRetarget.Canonical.Skeleton
+  public Skeleton(SkeletonDefinition definition)
+  public IReadOnlyList<Quaternion> RestWorldRotations { get; }
+  public IReadOnlyList<Vector3> RestPositions { get; }
+  public SkeletonDefinition Definition { get; }
+  public float HipHeight { get; }
+  public int Count { get; }
+  public int RootIndex { get; }
+  public HumanoidJoint SemanticOf(int joint)
+  public IReadOnlyList<int> AncestorsOf(int joint)
+  public Matrix4x4[] WorldTransforms(Pose pose)
+  public Pose LocalFromWorld(Quaternion[] worldRotations, Vector3 rootTranslation)
+  public Pose PoseFromNormalizedRotations(IReadOnlyDictionary<HumanoidJoint, Quaternion> normalizedRotations, Vector3? rootTranslation = null)
+  public Pose RestPose()
+  public Quaternion RestLocalRotation(int joint)
+  public Quaternion RestWorldRotation(int joint)
+  public Quaternion[] ForwardKinematics(Pose pose, out Vector3[] positions)
+  public Quaternion[] WorldDeltas(Pose pose)
+  public Quaternion[] WorldRotations(Pose pose)
+  public Vector3 RestLocalPosition(int joint)
+  public Vector3 RestPosition(int joint)
+  public Vector3[] JointPositions(Pose pose)
+  public bool Has(HumanoidJoint joint)
+  public float BoneLength(int joint)
+  public float BoneLength(int parent, int child)
+  public float LimbLengthRatio(Skeleton other, HumanoidJoint joint)
+  public float LimbLengthRatio(Skeleton other, int joint)
+  public int IndexOf(HumanoidJoint joint)
+  public int ParentOf(HumanoidJoint joint)
+  public int ParentOf(int joint)
+
+public sealed class VrmSomaRetarget.Canonical.SkeletonDefinition
+  public SkeletonDefinition(string name, IReadOnlyList<JointDefinition> joints, int rootIndex, float height)
+  public IReadOnlyList<JointDefinition> Joints { get; }
+  public float Height { get; }
+  public int RootIndex { get; }
+  public string Name { get; }
+
+public sealed class VrmSomaRetarget.Clips.ClipCapture : IEquatable<ClipCapture>
+  public ClipCapture(string Name, int Frame)
+  public int Frame { get; init; }
+  public string Name { get; init; }
+  public bool Equals(ClipCapture? other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(ClipCapture? left, ClipCapture? right)
+  public static bool op_Inequality(ClipCapture? left, ClipCapture? right)
+  public void Deconstruct(out string Name, out int Frame)
+
+public sealed class VrmSomaRetarget.Clips.ClipKeyframe : IEquatable<ClipKeyframe>
+  public ClipKeyframe(int Frame, IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations, Vector3 RootOffset)
+  public IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations { get; init; }
+  public Vector3 RootOffset { get; init; }
+  public int Frame { get; init; }
+  public bool Equals(ClipKeyframe? other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(ClipKeyframe? left, ClipKeyframe? right)
+  public static bool op_Inequality(ClipKeyframe? left, ClipKeyframe? right)
+  public void Deconstruct(out int Frame, out IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations, out Vector3 RootOffset)
+
+public sealed class VrmSomaRetarget.Clips.ClipPhase : IEquatable<ClipPhase>
+  public ClipPhase(string Name, int FirstFrame, int LastFrame, IReadOnlyList<string> Planted)
+  public IReadOnlyList<string> Planted { get; init; }
+  public int FirstFrame { get; init; }
+  public int LastFrame { get; init; }
+  public string Name { get; init; }
+  public bool Equals(ClipPhase? other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(ClipPhase? left, ClipPhase? right)
+  public static bool op_Inequality(ClipPhase? left, ClipPhase? right)
+  public void Deconstruct(out string Name, out int FirstFrame, out int LastFrame, out IReadOnlyList<string> Planted)
+
+public sealed class VrmSomaRetarget.Clips.SourceClip
+  public IReadOnlyList<ClipCapture> Captures { get; }
+  public IReadOnlyList<ClipKeyframe> Keyframes { get; }
+  public IReadOnlyList<ClipPhase> Phases { get; }
+  public double DurationSeconds { get; }
+  public float Fps { get; }
+  public int FrameCount { get; }
+  public string Name { get; }
+  public Pose Sample(int frame, Skeleton soma, Vector3 somaRootRest)
+  public SomaClip ToSomaClip()
+  public static SourceClip Load(string path)
+
+public sealed class VrmSomaRetarget.Collision.CollisionFitOptions
+  public CollisionFitOptions()
+  public double BoxPercentile { get; set; }
+  public double CapsulePercentile { get; set; }
+  public float CapsuleMarginM { get; set; }
+  public float MinimumHalfExtentM { get; set; }
+  public float ThicknessM { get; set; }
+  public int HullPointCount { get; set; }
+
+public sealed class VrmSomaRetarget.Collision.CollisionPrimitiveDerivation
+  public CollisionPrimitiveDerivation()
+  public float CoverEffective { get; set; }
+  public float CoverRadius { get; set; }
+  public float FalseCollisionShare { get; set; }
+  public float FitErrorM { get; set; }
+  public float MarginM { get; set; }
+  public float OverCoverMax { get; set; }
+  public float OverCoverMedian { get; set; }
+  public float Percentile { get; set; }
+  public float RadialMax { get; set; }
+  public float RadialP50 { get; set; }
+  public float RadialP95 { get; set; }
+  public float ThicknessM { get; set; }
+  public float UnderCoverMaxM { get; set; }
+  public float[] TBinsWorst { get; set; }
+  public int DominantVertices { get; set; }
+  public int FalseCollisionVertices { get; set; }
+  public string? Note { get; set; }
+
+public static class VrmSomaRetarget.Collision.CollisionPrimitiveGeometry
+  public static Quaternion ToQuaternion(float[]? values)
+  public static Vector3 InverseRotate(Quaternion rotation, Vector3 point)
+  public static Vector3 ToVector3(IReadOnlyList<float> values, int index)
+  public static Vector3 ToVector3(float[]? values)
+  public static float BoxSignedDistance(Vector3 point, Vector3 halfExtents)
+  public static float CapsuleSignedDistance(Vector3 point, Vector3 head, Vector3 tail, float radius, out float t)
+  public static float ConvexHullSignedDistance(IReadOnlyList<float[]> vertices, Vector3 point)
+  public static float PointSegmentDistance(Vector3 point, Vector3 a, Vector3 b, out float t)
+  public static float Quantile(IReadOnlyList<float> sorted, double quantile)
+  public static float SignedDistance(CollisionProfilePrimitive primitive, Vector3 point, bool effective)
+  public static void CapsuleEndpoints(CollisionProfilePrimitive primitive, out Vector3 head, out Vector3 tail)
+
+public sealed class VrmSomaRetarget.Collision.CollisionProfileCharacter
+  public CollisionProfileCharacter()
+  public CollisionProfileMesh Mesh { get; set; }
+  public string Fixture { get; set; }
+  public string Source { get; set; }
+
+public static class VrmSomaRetarget.Collision.CollisionProfileCoordinates
+  public static Quaternion ToUnityRotation(Quaternion gltf)
+  public static Vector3 ToUnityPosition(Vector3 gltf)
+
+public sealed class VrmSomaRetarget.Collision.CollisionProfileCoverage
+  public CollisionProfileCoverage()
+  public List<CollisionRegionCoverage> ByRegion { get; set; }
+  public int InsideEffective { get; set; }
+  public int InsideRadius { get; set; }
+  public int ProxiedVertices { get; set; }
+
+public sealed class VrmSomaRetarget.Collision.CollisionProfileDocument
+  public CollisionProfileDocument()
+  public CollisionProfileCharacter Character { get; set; }
+  public CollisionProfileCoverage Coverage { get; set; }
+  public List<CollisionProfilePrimitive> Primitives { get; set; }
+  public string Frame { get; set; }
+  public string Humanoid { get; set; }
+  public string Schema { get; set; }
+  public string Units { get; set; }
+  public CollisionProfilePrimitive? FindPrimitive(string id)
+  public bool IsSelected(CollisionProfilePrimitive primitive, string selection)
+  public static CollisionProfileDocument FromJson(string json)
+  public static CollisionProfileDocument Load(string path)
+  public string ToJson()
+  public void Save(string path)
+  public void Validate()
+
+public static class VrmSomaRetarget.Collision.CollisionProfileFitter
+  public static CollisionProfilePrimitive FitBox(string id, string region, string bone, IReadOnlyList<Vector3> verticesLocal, CollisionFitOptions options, string? note = null)
+  public static CollisionProfilePrimitive FitCapsule(string id, string region, string bone, string? tailBone, IReadOnlyList<Vector3> verticesLocal, Vector3 headLocal, Vector3 tailLocal, float headFraction, CollisionFitOptions options)
+  public static CollisionProfilePrimitive FitConvexHull(string id, string region, string bone, IReadOnlyList<Vector3> verticesLocal, CollisionFitOptions options, string? note = null)
+  public static void EvaluateCoverage(CollisionProfilePrimitive primitive, IReadOnlyList<Vector3> verticesLocal, out float coverRadius, out float coverEffective, out float overCoverMedian, out float overCoverMax, out float fitError)
+
+public sealed class VrmSomaRetarget.Collision.CollisionProfileMesh
+  public CollisionProfileMesh()
+  public float WeldCellM { get; set; }
+  public int SkirtTrianglesRemoved { get; set; }
+  public int Triangles { get; set; }
+  public int Vertices { get; set; }
+  public string Sha256 { get; set; }
+
+public sealed class VrmSomaRetarget.Collision.CollisionProfilePrimitive
+  public CollisionProfilePrimitive()
+  public CollisionPrimitiveDerivation Derivation { get; set; }
+  public List<float[]>? ConvexHullVertices { get; set; }
+  public float HeadFraction { get; set; }
+  public float Radius { get; set; }
+  public float Thickness { get; set; }
+  public float[]? Head { get; set; }
+  public float[]? LocalCenter { get; set; }
+  public float[]? LocalHalfExtents { get; set; }
+  public float[]? LocalRotation { get; set; }
+  public float[]? Tail { get; set; }
+  public string Bone { get; set; }
+  public string Id { get; set; }
+  public string Kind { get; set; }
+  public string Region { get; set; }
+  public string? TailBone { get; set; }
+
+public static class VrmSomaRetarget.Collision.CollisionProfileSchema
+  public const string BoxKind = "box"
+  public const string CapsuleKind = "capsule"
+  public const string ConvexHullKind = "convexHull"
+  public const string Frame = "bone-local rest; glTF right-handed, +Y up, +Z forward"
+  public const string HumanoidConvention = "VRMC_vrm humanBones keys (hips, spine, chest, upperChest, leftUpperArm, leftLowerArm, leftUpperLeg, leftLowerLeg, ...)"
+  public const string Units = "m"
+  public const string Version = "character-collision-profile/1"
+
+public sealed class VrmSomaRetarget.Collision.CollisionRegionCoverage
+  public CollisionRegionCoverage()
+  public float FitErrorM { get; set; }
+  public int InsideEffective { get; set; }
+  public int InsideRadius { get; set; }
+  public int Vertices { get; set; }
+  public string Region { get; set; }
+
+public static class VrmSomaRetarget.Mapping.HumanoidMapping
+  public const int SomaJointCount = 30
+  public const int VrmVocabularyCount = 55
+  public static HumanoidJoint InterpolatedSomaJoint { get; }
+  public static IReadOnlyDictionary<HumanoidJoint, HumanoidJoint> SomaToVrm { get; }
+  public static IReadOnlyDictionary<HumanoidJoint, HumanoidJoint> VrmToSoma { get; }
+  public static IReadOnlyList<HumanoidJoint> SomaJointSemantics { get; }
+  public static IReadOnlyList<HumanoidJoint> SomaOnlyJoints { get; }
+  public static IReadOnlyList<HumanoidJoint> VrmOnlyBones { get; }
+  public static IReadOnlyList<HumanoidJoint> VrmVocabulary { get; }
+  public static IReadOnlyList<string> SomaJointNames { get; }
+  public static bool IsSomaJoint(HumanoidJoint semantic)
+  public static bool IsVrmVocabulary(HumanoidJoint semantic)
+  public static bool TryGetSomaCounterpart(HumanoidJoint vrmSemantic, out HumanoidJoint somaSemantic)
+  public static bool TryGetVrmCounterpart(HumanoidJoint somaJointSemantic, out HumanoidJoint vrmSemantic)
+  public static bool TryParseVrm0BoneName(string name, out HumanoidJoint semantic)
+  public static bool TryParseVrmBoneName(string name, out HumanoidJoint semantic)
+  public static string SomaJointName(HumanoidJoint somaJointSemantic)
+  public static string VrmBoneName(HumanoidJoint semantic)
+
+public static class VrmSomaRetarget.Producers.KimodoNpzReader
+  public const float DefaultFrameRate = 30f
+  public const string FootContactsArray = "foot_contacts"
+  public const string GlobalRotationsArray = "global_rot_mats"
+  public const string LocalRotationsArray = "local_rot_mats"
+  public const string PosedJointsArray = "posed_joints"
+  public const string RootPositionsArray = "root_positions"
+  public static KimodoNpzResult Read(byte[] npzBytes, string? name = null, float fps = 30f)
+  public static KimodoNpzResult ReadFile(string path, float fps = 30f)
+
+public sealed class VrmSomaRetarget.Producers.KimodoNpzResult
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public Soma77Clip? Clip77 { get; }
+  public SomaClip? Clip { get; }
+  public bool HasContacts { get; }
+  public bool IsValid { get; }
+  public int FrameCount { get; }
+  public int MappedJointCount { get; }
+  public int SourceJointCount { get; }
+
+public static class VrmSomaRetarget.Producers.KimodoSkeleton
+  public const int Soma30JointCount = 30
+  public const int Somaskel77JointCount = 77
+  public static IReadOnlyList<int> Somaskel30Indices { get; }
+  public static IReadOnlyList<int> Somaskel77ParentIndices { get; }
+  public static IReadOnlyList<string> MissingFromSomaskel77 { get; }
+  public static IReadOnlyList<string> Somaskel77JointNames { get; }
+
+public sealed class VrmSomaRetarget.Producers.NpyArray
+  public const int MaxElements = 16777216
+  public bool IsBool { get; }
+  public bool IsFloat32 { get; }
+  public bool IsInt32 { get; }
+  public int Length { get; }
+  public int[] Shape { get; }
+  public string Dtype { get; }
+  public string Name { get; }
+  public bool[] AsBool()
+  public float[] AsFloat32()
+  public int[] AsInt32()
+
+public sealed class VrmSomaRetarget.Producers.NpzArchive
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<string> Names { get; }
+  public bool IsValid { get; }
+  public string? Name { get; }
+  public bool TryGet(string name, out NpyArray array)
+  public static NpzArchive Read(byte[] npzBytes, string? name = null)
+  public static NpzArchive ReadFile(string path)
+
+public sealed class VrmSomaRetarget.Producers.SomaMotionBricksDecodeOptions
+  public const float DefaultContactThreshold = 0.5f
+  public SomaMotionBricksDecodeOptions()
+  public SomaPose? EndGuide { get; init; }
+  public SomaPose? StartGuide { get; init; }
+  public SomaRestReference RestReference { get; init; }
+  public float ContactThreshold { get; init; }
+  public int BoundaryFrames { get; init; }
+  public string? Name { get; init; }
+
+public sealed class VrmSomaRetarget.Producers.SomaMotionBricksDecodeResult
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<float> ContactConfidences { get; }
+  public SomaClip? Clip { get; }
+  public bool IsValid { get; }
+  public int RawFrameCount { get; }
+  public int TrimmedEnd { get; }
+  public int TrimmedStart { get; }
+  public int ValidFrameCount { get; }
+  public float ContactConfidence(int frame, int contact)
+
+public static class VrmSomaRetarget.Producers.SomaMotionBricksDecoder
+  public const int ContactLength = 4
+  public const int ContactOffset = 362
+  public const int FrameLength = 366
+  public const int PositionLength = 87
+  public const int PositionOffset = 5
+  public const int RootLength = 5
+  public const int RootOffset = 0
+  public const int RotationLength = 180
+  public const int RotationOffset = 92
+  public const int VelocityLength = 90
+  public const int VelocityOffset = 272
+  public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }
+  public static SomaMotionBricksDecodeResult Decode(SomaMotionBricksTensor tensor, SomaMotionBricksDecodeOptions? options = null)
+
+public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
+  public const int BoundaryFrames = 3
+  public const int FrameLength = 366
+  public const int MaxTokenCount = 16
+  public const int MinTokenCount = 6
+  public const int PaddedRowCount = 64
+  public const int PosesPerToken = 4
+  public SomaMotionBricksTensor(ReadOnlySpan<float> values, int rowCount, int predNumTokens)
+  public int PredNumTokens { get; }
+  public int RawFrameCount { get; }
+  public int RowCount { get; }
+  public ReadOnlySpan<float> Row(int rawFrame)
+  public float[] ToArray()
+
+public sealed class VrmSomaRetarget.Retarget.ContactIkOptions
+  public ContactIkOptions()
+  public ContactTolerances Tolerances { get; init; }
+  public IReadOnlyDictionary<HumanoidJoint, float>? Weights { get; init; }
+  public Vector3? GroundVelocity { get; init; }
+  public bool Enable { get; init; }
+  public bool FloorClamp { get; init; }
+  public bool InPlace { get; init; }
+  public float HysteresisHeight { get; init; }
+  public float HysteresisVelocity { get; init; }
+  public float MinKneeBendDegrees { get; init; }
+  public float RootHeightSmoothing { get; init; }
+  public int BlendFrames { get; init; }
+  public static ContactIkOptions Default { get; }
+  public float WeightFor(HumanoidJoint foot)
+
+public static class VrmSomaRetarget.Retarget.FootContactSolver
+  public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }
+  public static IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> ResolvePlantedContacts(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)
+  public static IReadOnlyList<Pose> Solve(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, Skeleton target, IReadOnlyList<Pose> targetPoses, ContactIkOptions? options = null)
+  public static Vector3 ResolveGroundVelocity(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)
+
+public static class VrmSomaRetarget.Retarget.RetargetCore
+  public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
+
+public sealed class VrmSomaRetarget.Retarget.RetargetResult
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public Pose Pose { get; }
+  public Skeleton Target { get; }
+  public float RootScale { get; }
+
+public static class VrmSomaRetarget.Retarget.TransferClip
+  public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
+  public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
+  public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
+  public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
+
+public sealed class VrmSomaRetarget.Retarget.TransferClipResult
+  public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
+  public IReadOnlyList<Pose> Poses { get; }
+  public Skeleton Target { get; }
+  public Soma77Clip? ExpandedClip { get; }
+  public SomaClip Clip { get; }
+  public bool ContactIkApplied { get; }
+  public bool Soma77Applied { get; }
+  public float Fps { get; }
+  public float RootScale { get; }
+  public int FrameCount { get; }
+  public string? Name { get; }
+
+public static class VrmSomaRetarget.Soma.Rotation6D
+  public const float DegenerateThreshold = 1E-08f
+  public const int Size = 6
+  public static Mat3 ToMatrix(ReadOnlySpan<float> d)
+  public static Mat3 ToMatrix(ReadOnlySpan<float> d, out bool degenerate)
+  public static Quaternion ToQuaternion(ReadOnlySpan<float> d)
+  public static Quaternion ToQuaternion(ReadOnlySpan<float> d, out bool degenerate)
+  public static float[] FromMatrix(Mat3 r)
+  public static float[] FromQuaternion(Quaternion q)
+  public static void FromMatrix(Mat3 r, Span<float> destination)
+  public static void FromQuaternion(Quaternion q, Span<float> destination)
+
+public static class VrmSomaRetarget.Soma.Soma77Adapter
+  public const int JointCount = 77
+  public const string RelaxedHandsTemplateSha256 = "64a3828e0d1ef1f1de8228c74eba8040c0810d898169f1892d8997a213b2b64c"
+  public const string SkeletonName = "SOMA-77"
+  public const string StandardTposeBvhSha256 = "3e8cdaf72d2b12a25450ff1af7da261175a830e186c1e07ff094f99ef604d85b"
+  public const string UpstreamCommit = "e1c219c"
+  public static IReadOnlyList<Quaternion> RelaxedHandsTemplate { get; }
+  public static IReadOnlyList<ValueTuple<int, HumanoidJoint>> CanonicalJointMapping { get; }
+  public static IReadOnlyList<ValueTuple<int, HumanoidJoint>> FingerJointMapping { get; }
+  public static IReadOnlyList<Vector3> RestLocalOffsets { get; }
+  public static IReadOnlyList<Vector3> RestPositions { get; }
+  public static IReadOnlyList<int> ParentIndices { get; }
+  public static IReadOnlyList<string> JointNames { get; }
+  public static Skeleton Skeleton { get; }
+  public static SkeletonDefinition Definition { get; }
+  public static Pose Decode(Soma77Pose pose77)
+  public static Pose Decode(Soma77Pose pose77, out IReadOnlyList<Diagnostic> diagnostics)
+  public static Soma77Clip ExpandClip(SomaClip clip)
+  public static Soma77Pose Expand(Pose canonicalSoma30Pose, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public static Soma77Pose Expand(SomaPose somaPose, IReadOnlyList<Quaternion> templateLocalRotations, SomaRotationConvention convention = SomaRotationConvention.Absolute, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public static Soma77Pose Expand(SomaPose somaPose, SomaRotationConvention convention = SomaRotationConvention.Absolute, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public static Soma77Pose ForwardKinematics(Quaternion[] localRotations, Vector3 rootPosition)
+  public static SomaPose CollapseToSoma30(Soma77Pose pose77, SomaRotationConvention convention = SomaRotationConvention.TposeRelative, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public static bool[] ExpandFootContacts(IReadOnlyCollection<HumanoidJoint> planted)
+  public static bool[] ExpandFootContacts(ReadOnlySpan<bool> fourContacts)
+
+public sealed class VrmSomaRetarget.Soma.Soma77Clip
+  public const int FootContactColumns = 6
+  public Soma77Clip(string? name, float fps, IReadOnlyList<Soma77Pose> frames, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? contactLabelsPerFrame = null, IReadOnlyList<bool[]?>? footContacts6PerFrame = null, IReadOnlyList<SomaClipPhase>? phases = null, IReadOnlyList<SomaClipCapture>? captures = null, SomaRestReference restReference = SomaRestReference.ProducerTpose, SomaClip? sourceClip = null)
+  public IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? ContactLabelsPerFrame { get; }
+  public IReadOnlyList<Soma77Pose> Frames { get; }
+  public IReadOnlyList<SomaClipCapture> Captures { get; }
+  public IReadOnlyList<SomaClipPhase> Phases { get; }
+  public IReadOnlyList<bool[]?>? FootContacts6PerFrame { get; }
+  public SomaClip? SourceClip { get; }
+  public SomaRestReference RestReference { get; }
+  public double DurationSeconds { get; }
+  public float Fps { get; }
+  public int FrameCount { get; }
+  public string? Name { get; }
+  public Soma77Clip Clone()
+  public SomaClip ToSoma30Clip()
+
+public sealed class VrmSomaRetarget.Soma.Soma77Pose
+  public const int JointCount = 77
+  public Soma77Pose(Vector3[] positions, Quaternion[] localRotations, Quaternion[] globalRotations)
+  public Quaternion[] GlobalRotations { get; }
+  public Quaternion[] LocalRotations { get; }
+  public Vector3[] Positions { get; }
+  public Soma77Pose Clone()
+
+public static class VrmSomaRetarget.Soma.SomaAdapter
+  public const SomaRestReference DefaultRestReference = SomaRestReference.ProducerTpose
+  public const SomaRotationConvention DefaultRotationConvention = SomaRotationConvention.Absolute
+  public const float ReferenceHeight = 1.75894f
+  public const float SampleRateHz = 30f
+  public const string SkeletonName = "SOMA-30"
+  public const float SomaXv020ReferenceHeight = 1.7717f
+  public static IReadOnlyList<int> ContactJointIndices { get; }
+  public static IReadOnlyList<string> JointNames { get; }
+  public static Skeleton Skeleton { get; }
+  public static SkeletonDefinition Definition { get; }
+  public static Pose Decode(SomaPose somaPose)
+  public static Pose Decode(SomaPose somaPose, SomaRotationConvention convention, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public static Pose Decode(SomaPose somaPose, SomaRotationConvention convention, SomaRestReference restReference, out IReadOnlyList<Diagnostic> diagnostics)
+  public static Skeleton GetSkeleton(SomaRestReference restReference)
+  public static SkeletonDefinition GetDefinition(SomaRestReference restReference)
+  public static SomaFeatureFrame EncodeFrame(Pose somaPose, Pose? nextPose = null)
+  public static SomaFeatureFrame EncodeFrame(Pose somaPose, SomaAlignment alignment, Pose? nextPose = null)
+  public static SomaPose DecodeLocalPoses(ReadOnlySpan<float> localPoses, Vector3 hipsPosition, out IReadOnlyList<Diagnostic> diagnostics)
+  public static SomaPose DecodeLocalPoses(ReadOnlySpan<float> localPoses, Vector3 hipsPosition, out IReadOnlyList<Diagnostic> diagnostics, SomaRestReference restReference)
+  public static SomaPose Encode(Pose somaPose)
+  public static SomaPose Encode(Pose somaPose, SomaRestReference restReference)
+  public static SomaPose Encode(Pose somaPose, SomaRotationConvention convention, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public static SomaPose FromRotation6D(ReadOnlySpan<float> rotation6D, Vector3[] positions, out IReadOnlyList<Diagnostic> diagnostics)
+  public static float HeadingFromLegs(Vector3 leftLegPosition, Vector3 rightLegPosition)
+  public static float[] ToRotation6D(SomaPose pose)
+
+public sealed class VrmSomaRetarget.Soma.SomaAlignment
+  public const float FacingPositiveX = 1.5707964f
+  public Quaternion Rotation { get; }
+  public Vector3 GroundPosition { get; }
+  public float Angle { get; }
+  public float DesiredHeading { get; }
+  public float Heading { get; }
+  public float RootHeight { get; }
+  public Pose Apply(Pose pose)
+  public Pose Undo(Pose pose)
+  public static SomaAlignment FromPose(Pose referencePose, float desiredHeading = 1.5707964f)
+
+public sealed class VrmSomaRetarget.Soma.SomaClip
+  public SomaClip(string? name, float fps, IReadOnlyList<SomaPose> frames, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? contactLabelsPerFrame = null, IReadOnlyList<SomaClipPhase>? phases = null, IReadOnlyList<SomaClipCapture>? captures = null, SomaRotationConvention rotationConvention = SomaRotationConvention.Absolute, SomaRestReference restReference = SomaRestReference.ProducerTpose)
+  public IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? ContactLabelsPerFrame { get; }
+  public IReadOnlyList<SomaClipCapture> Captures { get; }
+  public IReadOnlyList<SomaClipPhase> Phases { get; }
+  public IReadOnlyList<SomaPose> Frames { get; }
+  public SomaRestReference RestReference { get; }
+  public SomaRotationConvention RotationConvention { get; }
+  public double DurationSeconds { get; }
+  public float Fps { get; }
+  public int FrameCount { get; }
+  public string? Name { get; }
+  public SomaClip Clone()
+
+public sealed class VrmSomaRetarget.Soma.SomaClipCapture : IEquatable<SomaClipCapture>
+  public SomaClipCapture(string Name, int Frame)
+  public int Frame { get; init; }
+  public string Name { get; init; }
+  public bool Equals(SomaClipCapture? other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(SomaClipCapture? left, SomaClipCapture? right)
+  public static bool op_Inequality(SomaClipCapture? left, SomaClipCapture? right)
+  public void Deconstruct(out string Name, out int Frame)
+
+public sealed class VrmSomaRetarget.Soma.SomaClipPhase : IEquatable<SomaClipPhase>
+  public SomaClipPhase(string Name, int FirstFrame, int LastFrame, IReadOnlyList<HumanoidJoint> Planted)
+  public IReadOnlyList<HumanoidJoint> Planted { get; init; }
+  public int FirstFrame { get; init; }
+  public int LastFrame { get; init; }
+  public string Name { get; init; }
+  public bool Equals(SomaClipPhase? other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(SomaClipPhase? left, SomaClipPhase? right)
+  public static bool op_Inequality(SomaClipPhase? left, SomaClipPhase? right)
+  public void Deconstruct(out string Name, out int FirstFrame, out int LastFrame, out IReadOnlyList<HumanoidJoint> Planted)
+
+public sealed class VrmSomaRetarget.Soma.SomaFeatureFrame
+  public const int GlobalRootLength = 5
+  public const int LocalPosesLength = 267
+  public const int LocalRootLength = 4
+  public const int PositionLength = 87
+  public const int Rotation6DLength = 180
+  public SomaFeatureFrame(float[] localPoses, float[] globalRootValues, float[] localRootValues)
+  public float[] GlobalRootValues { get; }
+  public float[] LocalPoses { get; }
+  public float[] LocalRootValues { get; }
+
+public sealed class VrmSomaRetarget.Soma.SomaPose
+  public const int JointCount = 30
+  public SomaPose(Vector3[] positions, Quaternion[] globalRotations)
+  public Quaternion[] GlobalRotations { get; }
+  public Vector3[] Positions { get; }
+  public SomaPose Clone()
+
+public enum VrmSomaRetarget.Soma.SomaRestReference
+  ProducerTpose = 0
+  SomaXv020 = 1
+
+public enum VrmSomaRetarget.Soma.SomaRotationConvention
+  Absolute = 0
+  TposeRelative = 1
+
+public static class VrmSomaRetarget.Validation.BodyMeshLayerAccounting
+  public static bool IsConsistent(long whole, long skin, long clothing, long both, long neither, long layerOnly)
+  public static long ExpectedWhole(long skin, long clothing, long both, long neither, long layerOnly)
+  public static long LayerOnlyResidual(long whole, long skin, long clothing, long both, long neither)
+
+public static class VrmSomaRetarget.Validation.Contact
+  public static ContactState Classify(float gap, float speed, ContactTolerances? tolerances = null)
+  public static float Gap(float jointHeight, float restHeight)
+  public static float MinGapShift(IReadOnlyList<float> gaps)
+  public static float WeightedLeastSquaresShift(IReadOnlyList<float> gaps, IReadOnlyList<float>? weights = null)
+
+public enum VrmSomaRetarget.Validation.ContactState
+  Planted = 0
+  Penetrated = 1
+  Elevated = 2
+  Moving = 3
+
+public sealed class VrmSomaRetarget.Validation.ContactTolerances
+  public ContactTolerances()
+  public float HeightTolerance { get; init; }
+  public float PenetrationTolerance { get; init; }
+  public float VelocityTolerance { get; init; }
+  public static ContactTolerances Default { get; }
+
+public readonly struct VrmSomaRetarget.Validation.LimbSegment : IEquatable<LimbSegment>
+  public LimbSegment(HumanoidJoint Parent, HumanoidJoint Child)
+  public HumanoidJoint Child { get; init; }
+  public HumanoidJoint Parent { get; init; }
+  public bool Equals(LimbSegment other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(LimbSegment left, LimbSegment right)
+  public static bool op_Inequality(LimbSegment left, LimbSegment right)
+  public void Deconstruct(out HumanoidJoint Parent, out HumanoidJoint Child)
+
+public sealed class VrmSomaRetarget.Validation.SourceRelativeBars
+  public SourceRelativeBars()
+  public double? HandPositionArmLengths { get; init; }
+  public double? LowestSoleGapMetres { get; init; }
+  public double? PlantedFootDriftMetres { get; init; }
+  public double? PlantedFootHeightMetres { get; init; }
+  public double? SegmentDirectionDegrees { get; init; }
+  public static SourceRelativeBars Default { get; }
+
+public static class VrmSomaRetarget.Validation.SourceRelativeMetrics
+  public const double DefaultSegmentDirectionBarDegrees = 6d
+  public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }
+  public static IReadOnlyList<LimbSegment> LimbSegments { get; }
+  public static IReadOnlyList<ValueTuple<HumanoidJoint, HumanoidJoint>> HandAnchors { get; }
+  public static IReadOnlyDictionary<HumanoidJoint, Vector3> HandPositionRelativeToBody(Skeleton rig, Pose pose)
+  public static IReadOnlyDictionary<LimbSegment, double> SegmentDirectionErrors(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
+  public static SourceRelativeReport Evaluate(Skeleton sourceRig, Skeleton targetRig, IReadOnlyList<Pose> sourcePoses, IReadOnlyList<Pose> targetPoses, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? plantedJointsPerFrame = null, float fps = 30f, Vector3 groundVelocity = default)
+  public static double HandPositionErrorArmLengths(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
+  public static double LowestSoleGap(Skeleton rig, Pose pose)
+  public static double MaxSegmentDirectionErrorDegrees(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
+
+public sealed class VrmSomaRetarget.Validation.SourceRelativeReport
+  public IReadOnlyDictionary<LimbSegment, double> MaxSegmentDirectionErrorPerSegmentDegrees { get; }
+  public LimbSegment? WorstSegment { get; }
+  public double HandPositionErrorArmLengths { get; }
+  public double LowestSoleGapMaxMetres { get; }
+  public double LowestSoleGapMinMetres { get; }
+  public double MaxSegmentDirectionErrorDegrees { get; }
+  public double PlantedFootDriftMetres { get; }
+  public double PlantedFootHeightErrorMetres { get; }
+  public double SourceLowestSoleGapMaxMetres { get; }
+  public double SourceLowestSoleGapMinMetres { get; }
+  public double SourcePlantedFootDriftMetres { get; }
+  public int FrameCount { get; }
+  public int LowestSoleFrame { get; }
+  public int PlantedIntervalCount { get; }
+  public int PlantedJointFrameCount { get; }
+  public int WorstHandFrame { get; }
+  public int WorstSegmentFrame { get; }
+  public bool Passes(SourceRelativeBars? bars = null)
+  public string Describe()
+
+public sealed class VrmSomaRetarget.Validation.ValidationBars
+  public ValidationBars()
+  public double BoneLengthRatio { get; init; }
+  public double ContactMetres { get; init; }
+  public double PositionMetres { get; init; }
+  public double RestIdentityDegrees { get; init; }
+  public double RotationDegrees { get; init; }
+  public static ValidationBars Default { get; }
+
+public static class VrmSomaRetarget.Validation.ValidationMetrics
+  public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }
+  public static IReadOnlyDictionary<HumanoidJoint, double> ContactHeightChanges(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
+  public static ValidationReport Compare(Skeleton rig, Pose reference, Pose actual, IReadOnlyCollection<HumanoidJoint>? joints = null)
+  public static double MaxBoneLengthDeviation(Skeleton rig, Pose actual)
+
+public sealed class VrmSomaRetarget.Validation.ValidationReport
+  public HumanoidJoint? WorstBoneLengthJoint { get; }
+  public HumanoidJoint? WorstPositionJoint { get; }
+  public HumanoidJoint? WorstRotationJoint { get; }
+  public IReadOnlyDictionary<HumanoidJoint, double> ContactHeightChangeMetres { get; }
+  public IReadOnlyDictionary<HumanoidJoint, double> PositionErrorMetres { get; }
+  public IReadOnlyDictionary<HumanoidJoint, double> RotationErrorDegrees { get; }
+  public double MaxBoneLengthDeviation { get; }
+  public double MaxContactHeightChangeMetres { get; }
+  public double MaxPositionErrorMetres { get; }
+  public double MaxRotationErrorDegrees { get; }
+  public ValidationReport WithContact(IReadOnlyDictionary<HumanoidJoint, double> contactChanges)
+  public bool Passes(ValidationBars? bars = null)
+  public string Describe()
+
+public static class VrmSomaRetarget.Vrm.VrmAdapter
+  public const float RestPoseThresholdDegrees = 10f
+  public static VrmModel Read(byte[] glbBytes, string? name = null)
+  public static VrmModel ReadFile(string path)
+
+public sealed class VrmSomaRetarget.Vrm.VrmMetadata : IEquatable<VrmMetadata>
+  public VrmMetadata(string? Name, string? Author, string? LicenseName, string? LicenseUrl)
+  public static VrmMetadata Empty { get; }
+  public string? Author { get; init; }
+  public string? LicenseName { get; init; }
+  public string? LicenseUrl { get; init; }
+  public string? Name { get; init; }
+  public bool Equals(VrmMetadata? other)
+  public override bool Equals(object? obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(VrmMetadata? left, VrmMetadata? right)
+  public static bool op_Inequality(VrmMetadata? left, VrmMetadata? right)
+  public void Deconstruct(out string? Name, out string? Author, out string? LicenseName, out string? LicenseUrl)
+
+public sealed class VrmSomaRetarget.Vrm.VrmModel
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public Skeleton? Skeleton { get; }
+  public SkeletonDefinition? Definition { get; }
+  public VrmMetadata Metadata { get; }
+  public VrmVersion? Version { get; }
+  public bool HasErrors { get; }
+  public bool IsValid { get; }
+  public float Height { get; }
+  public string? MetaName { get; }
+
+public enum VrmSomaRetarget.Vrm.VrmVersion
+  Vrm0 = 0
+  Vrm1 = 1
+
+public sealed class VrmSomaRetarget.Vrm.VrmaClip
+  public IReadOnlyDictionary<HumanoidJoint, int> HumanBoneNodes { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<Pose> Samples { get; }
+  public Pose? Pose { get; }
+  public Skeleton? Skeleton { get; }
+  public SkeletonDefinition? Definition { get; }
+  public bool IsValid { get; }
+  public float[] SampleTimes { get; }
+  public int RotationChannelCount { get; }
+  public int TranslationChannelCount { get; }
+
+public static class VrmSomaRetarget.Vrm.VrmaReader
+  public static VrmaClip Read(byte[] glbBytes, string? name = null)
+  public static VrmaClip ReadFile(string path)
+
+public static class VrmSomaRetarget.Vrma.VrmaExporter
+  public const float DefaultSampleRateHz = 30f
+  public const string Generator = "vrm-soma-retarget"
+  public const string SpecVersion = "1.0"
+  public static byte[] Export(Skeleton vrmSkeleton, IReadOnlyList<Pose> samples, float sampleRateHz = 30f)
+  public static byte[] Export(Skeleton vrmSkeleton, Pose pose)
+  public static byte[] Export(Skeleton vrmSkeleton, TransferClipResult clip)
+  public static void WriteFile(string path, Skeleton vrmSkeleton, Pose pose)
+  public static void WriteFile(string path, Skeleton vrmSkeleton, TransferClipResult clip)

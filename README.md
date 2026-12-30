@@ -19,8 +19,9 @@ Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 
 > `tools/unity-visual-check`). The validation record as a whole — the demo clips, the four
 > scenarios, penetration diagnostics, the collision profile and the opt-in foot-contact solve — is
 > summarised in [docs/validation/status.md](docs/validation/status.md). The design lives in
-> [docs/DESIGN.md](docs/DESIGN.md); the formulas and constants are in
-> [docs/MATH.md](docs/MATH.md) and the measurements, worked numbers and rest-pose tables in
+> [docs/DESIGN.md](docs/DESIGN.md); the frozen public API contract and stability policy are in
+> [docs/API.md](docs/API.md); the formulas and constants are in [docs/MATH.md](docs/MATH.md) and
+> the measurements, worked numbers and rest-pose tables in
 > [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md).
 
 ## Demo
@@ -145,7 +146,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, API.md (frozen 1.0 public API contract and SemVer stability policy), MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 
@@ -180,7 +181,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  503-test suite.
+  509-test suite (including the dual-TFM public-API contract and README smoke tests).
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 
@@ -230,8 +231,9 @@ section 2.5).
 
 ## Quick start
 
-Use the library from another project with a project reference (a NuGet package is planned once
-the API is stable):
+Use the library from another project with a project reference (a NuGet package is planned next;
+the frozen public API surface and SemVer stability policy are documented in
+[docs/API.md](docs/API.md)):
 
 ```xml
 <ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />

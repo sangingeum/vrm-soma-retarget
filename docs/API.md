@@ -1,0 +1,240 @@
+# Public API Contract and Stability Policy
+
+> **Status:** Frozen for the 1.0 release surface (Phase 0 release hardening, 2026-12-30 direction).
+> The machine-verified signature snapshot lives at
+> [`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`](../tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt)
+> and is enforced on every CI run across both `net10.0` and `netstandard2.1`.
+
+This document defines the frozen public API and data contracts of the `VrmSomaRetarget` library,
+the Semantic Versioning (SemVer) stability promise, how the surface is tested against accidental
+breaks, and the required procedure for making an intentional API change.
+
+## 1. Target Frameworks and Parity
+
+`VrmSomaRetarget` targets two frameworks:
+
+- **`netstandard2.1`** — for Unity (Mono / IL2CPP) and broad .NET compatibility (depends only on
+  `System.Text.Json`).
+- **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
+  dependencies.
+
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **75 public types
+across 10 namespaces** with identical signatures, nullability annotations, default parameter values,
+constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
+(`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
+`internal` and are never exported.
+
+`VrmSomaRetarget` declares **no** `[assembly: InternalsVisibleTo(...)]`. Both the test suite and
+the repository's CLI/generator tools compile and run strictly against the public contract.
+
+## 2. Stability Promise (SemVer)
+
+Once 1.0.0 is tagged, `VrmSomaRetarget` follows Semantic Versioning (`MAJOR.MINOR.PATCH`):
+
+| Bump | Allowed changes | Consumer impact |
+| --- | --- | --- |
+| **Patch (`x.y.Z`)** | Bug fixes, internal refactoring, performance improvements, numerical hardening, and documentation fixes that preserve the public surface and documented semantics. | Drop-in replacement; external consumers do not need code changes or recompilation. |
+| **Minor (`x.Y.0`)** | Backwards-compatible additions: new public types, new non-ambiguous methods or overloads, new properties on sealed/record types with defaults, new diagnostic code constants in `DiagnosticCodes`, or new enum values where exhaustive switching is not guaranteed. | Existing compiled consumers continue to work unchanged; new capabilities are opt-in. |
+| **Major (`X.0.0`)** | Any breaking change: removing or renaming a public type, member, parameter name, or namespace; changing a parameter type, return type, nullability contract, accessibility, `struct`/`class`/`sealed` kind, or enum numeric value; changing existing default values or modifying a compiled method's parameter list (prefer adding a new overload instead of adding optional parameters to an existing method, because adding an optional parameter breaks binary compatibility in .NET). | Requires consumer review and possible migration. |
+
+### Frozen Data Contracts
+
+In addition to C# type and member signatures, the following data contracts are part of the frozen
+surface:
+
+- **Enum numeric values:** `HumanoidJoint` (`0..60`), `DiagnosticSeverity` (`Info = 0`,
+  `Warning = 1`, `Error = 2`), `SomaRestReference` (`ProducerTpose = 0`, `SomaXv020 = 1`),
+  `SomaRotationConvention` (`Absolute = 0`, `TposeRelative = 1`), `ContactState` (`0..3`), and
+  `VrmVersion` (`Vrm0 = 0`, `Vrm1 = 1`).
+- **Diagnostic code strings:** Every constant in `DiagnosticCodes` (`VRM_*`, `VRM0_*`, `VRMA_*`,
+  `GLB_*`, `GLTF_*`, `SOMA_*`, `RETARGET_*`, `KIMODO_*`, `NPZ_*`).
+- **SOMA tensor and skeleton layouts:** `SomaPose.JointCount = 30`, `Soma77Pose.JointCount = 77`,
+  `Soma77Clip.FootContactColumns = 6`, `SomaFeatureFrame` lengths (`267` / `87` / `180` / `5` / `4`),
+  `SomaMotionBricksDecoder` frame layout (`FrameLength = 366` and all field offsets/lengths), and
+  `KimodoSkeleton` joint ordering (`Somaskel77JointCount = 77`, `Soma30JointCount = 30`).
+- **Collision profile schema:** `CollisionProfileSchema.Version = "character-collision-profile/1"`
+  and the JSON property names serialized by `CollisionProfileDocument`.
+
+### Internal Implementation Boundary
+
+Internal helpers are explicitly outside the public contract and may change in any patch release
+without affecting external callers:
+
+- `VrmSomaRetarget.Vrm.GlbFile`
+- `VrmSomaRetarget.Vrm.GltfAccessors`
+- `VrmSomaRetarget.Vrm.GltfNodeGraph`
+- `VrmSomaRetarget.Vrm.RestPoseNormalizer`
+- `VrmSomaRetarget.Vrm.VrmHumanoidSkeletonBuilder`
+- `VrmSomaRetarget.Compat.Guard`
+- `System.Runtime.CompilerServices.IsExternalInit` (`netstandard2.1` polyfill)
+- `System.Runtime.CompilerServices.CallerArgumentExpressionAttribute` (`netstandard2.1` polyfill)
+
+Result types (`VrmModel`, `VrmaClip`, `RetargetResult`, `TransferClipResult`, `ValidationReport`,
+`SourceRelativeReport`, `KimodoNpzResult`, `NpyArray`, `SomaMotionBricksDecodeResult`) keep
+`internal` constructors so the library can evolve internal construction without breaking callers.
+
+## 3. Frozen Public Surface Inventory
+
+During the Phase 0 API freeze audit, all 75 public types across the 10 namespaces were reviewed and
+retained as public (0 types moved `public -> internal`), because the GLB/glTF parsing internals,
+rest-pose normalizer, skeleton builder, guards, and `netstandard2.1` polyfills were already
+`internal`, and every remaining public type is part of a documented consumer workflow, schema, or
+validation/tool contract.
+
+| Namespace | Types | Role |
+| --- | ---: | --- |
+| `VrmSomaRetarget.Canonical` | 12 | Engine-independent humanoid joint vocabulary, skeleton, FK, pose, math, diagnostics |
+| `VrmSomaRetarget.Clips` | 4 | Keyframe JSON source clip format reader |
+| `VrmSomaRetarget.Collision` | 12 | Character collision profile schema (`character-collision-profile/1`), fitter, primitive SDF geometry |
+| `VrmSomaRetarget.Mapping` | 1 | VRM 1.0 / 0.x ↔ SOMA-30 bone mapping table |
+| `VrmSomaRetarget.Producers` | 9 | MotionBricks tensor decoder, Kimodo NPZ reader, `somaskel77` layout, NumPy `.npz`/`.npy` reader |
+| `VrmSomaRetarget.Retarget` | 6 | Pose retargeting core, clip transfer, opt-in two-bone foot-contact IK and floor clamp |
+| `VrmSomaRetarget.Soma` | 13 | SOMA-30 and SOMA-77 adapters, poses, clips, 6D rotations, feature frames, alignment |
+| `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
+| `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
+| `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
+| **Total** | **75** | **Identical on `net10.0` and `netstandard2.1`** |
+
+The authoritative, complete member-by-member signature list (including every constructor, property,
+method, constant, nullability annotation, default value, and enum numeric value) is pinned in
+[`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`](../tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt).
+
+### `VrmSomaRetarget.Canonical` (12 types)
+
+- `enum HumanoidJoint` — 61 canonical joint semantics (`0..60`: VRM 1.0 vocabulary plus SOMA-only joints).
+- `readonly struct JointDefinition` — per-joint semantic, parent index, local rest position and rotation.
+- `sealed class SkeletonDefinition` — immutable static skeleton description (name, joints, root index, height).
+- `sealed class Skeleton` — forward kinematics (`ForwardKinematics`, `WorldRotations`, `JointPositions`, `WorldTransforms`, `WorldDeltas`, `LocalFromWorld`), rest pose, bone lengths, limb length ratios.
+- `sealed class Pose` — per-frame local rotations, root translation, and optional cached joint positions.
+- `readonly struct Mat3` — 3×3 rotation matrix with quaternion conversion and multiplication.
+- `static class QuaternionMath` — quaternion normalization, slerp/half-slerp, angular distance, world delta, sign alignment.
+- `static class QuaternionSignContinuity` — cross-frame sign-continuity pass (`Apply`) and counter (`CountSignFlips`).
+- `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
+- `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).
+- `readonly struct ClipDiagnostic` — clip-aggregated diagnostic with `FirstFrame` and `OccurrenceCount`.
+- `static class DiagnosticCodes` — all 41 named diagnostic code string constants.
+
+### `VrmSomaRetarget.Clips` (4 types)
+
+- `sealed class SourceClip` — loader (`Load`), keyframe sampler (`Sample`), and `ToSomaClip()` converter.
+- `sealed class ClipKeyframe` — keyframe rotations and root offset record.
+- `sealed class ClipPhase` — named frame range and planted contact joint names record.
+- `sealed class ClipCapture` — named capture frame record.
+
+### `VrmSomaRetarget.Collision` (12 types)
+
+- `static class CollisionProfileSchema` — schema version (`character-collision-profile/1`), units, frame, and primitive kind constants.
+- `sealed class CollisionProfileDocument` — JSON load/save/validate/query root document.
+- `sealed class CollisionProfileCharacter`, `CollisionProfileMesh`, `CollisionProfilePrimitive`, `CollisionPrimitiveDerivation`, `CollisionProfileCoverage`, `CollisionRegionCoverage` — schema DTOs.
+- `sealed class CollisionFitOptions` — fitting quantiles, margins, thickness, and hull point count.
+- `static class CollisionProfileFitter` — `FitCapsule`, `FitBox`, `FitConvexHull`, `EvaluateCoverage`.
+- `static class CollisionPrimitiveGeometry` — closed primitive SDF and distance helpers.
+- `static class CollisionProfileCoordinates` — glTF right-handed to Unity left-handed bone-local conversions.
+
+### `VrmSomaRetarget.Mapping` (1 type)
+
+- `static class HumanoidMapping` — VRM 1.0 (`TryParseVrmBoneName`, `VrmBoneName`) and VRM 0.x (`TryParseVrm0BoneName`) bone maps, SOMA-30 joint list, and bidirectional counterpart lookup.
+
+### `VrmSomaRetarget.Producers` (9 types)
+
+- `static class SomaMotionBricksDecoder`, `sealed class SomaMotionBricksTensor`, `sealed class SomaMotionBricksDecodeOptions`, `sealed class SomaMotionBricksDecodeResult` — MotionBricks `pred_global_motions` (366-float row) decoder with boundary trim, contact clamping, and endpoint correction.
+- `static class KimodoNpzReader`, `sealed class KimodoNpzResult`, `static class KimodoSkeleton` — Kimodo `somaskel77` and 30-joint NPZ reader producing both `SomaClip` (`Clip`) and native 77-joint `Soma77Clip` (`Clip77`).
+- `sealed class NpzArchive`, `sealed class NpyArray` — zero-dependency NumPy `.npz`/`.npy` archive reader.
+
+### `VrmSomaRetarget.Retarget` (6 types)
+
+- `static class RetargetCore` — single-pose rest-normalized rotation transfer and proportion-scaled root motion (`Transfer`).
+- `sealed class RetargetResult` — retargeted pose, target skeleton, root scale, and diagnostics.
+- `static class TransferClip` — clip-level transfer (`Transfer` for `SomaClip` and `Soma77Clip`, `TransferExpanded` for SOMA-30 → SOMA-77 finger expansion) with sign continuity and deduplicated clip diagnostics.
+- `sealed class TransferClipResult` — transferred frame poses, clip diagnostics, root scale, IK/SOMA-77 flags.
+- `sealed class ContactIkOptions` — opt-in foot-contact IK, in-place ground-frame mode, and sole-plane floor clamp configuration.
+- `static class FootContactSolver` — contact resolution (`ResolvePlantedContacts`, `ResolveGroundVelocity`) and analytic two-bone leg IK / floor-clamp solver (`Solve`).
+
+### `VrmSomaRetarget.Soma` (13 types)
+
+- `static class SomaAdapter` — 30-joint SOMA skeleton (`Skeleton`, `GetSkeleton`), `Encode` / `Decode`, 6D conversion (`ToRotation6D`, `FromRotation6D`), feature frame encoding (`EncodeFrame`, `DecodeLocalPoses`), and heading calculation (`HeadingFromLegs`).
+- `sealed class SomaPose` — 30-joint SOMA pose (positions + global rotations).
+- `sealed class SomaClip`, `sealed class SomaClipPhase`, `sealed class SomaClipCapture` — 30-joint SOMA clip container with frame rate, contacts, phases, captures, rotation convention, and rest reference.
+- `enum SomaRestReference` — `ProducerTpose = 0`, `SomaXv020 = 1`.
+- `enum SomaRotationConvention` — `Absolute = 0`, `TposeRelative = 1`.
+- `static class Rotation6D` — 6D rotation matrix/quaternion conversion with degeneracy reporting.
+- `sealed class SomaFeatureFrame` — MotionBricks 267-value local pose feature frame plus global/local root features.
+- `sealed class SomaAlignment` — canonical heading and ground-origin alignment (`FromPose`, `Apply`, `Undo`).
+- `static class Soma77Adapter`, `sealed class Soma77Pose`, `sealed class Soma77Clip` — SOMA-77 skeleton, Kimodo relaxed-hands template expansion (`Expand`, `ExpandClip`), collapse (`CollapseToSoma30`), decode, and forward kinematics.
+
+### `VrmSomaRetarget.Validation` (11 types)
+
+- `static class ValidationMetrics`, `sealed class ValidationBars`, `sealed class ValidationReport` — within-rig round-trip regression metrics (rotation, position, bone length, contact height change).
+- `static class SourceRelativeMetrics`, `sealed class SourceRelativeBars`, `sealed class SourceRelativeReport`, `readonly struct LimbSegment` — cross-rig source-relative metrics (segment direction error, planted-foot height and drift, lowest sole gap, body-relative hand position).
+- `static class Contact`, `enum ContactState`, `sealed class ContactTolerances` — E31 contact classification and E32 root-height shift calculations.
+- `static class BodyMeshLayerAccounting` — exact two-layer body-mesh penetration accounting identity.
+
+### `VrmSomaRetarget.Vrm` (6 types)
+
+- `static class VrmAdapter` — VRM 1.0 and VRM 0.x GLB reader (`ReadFile`, `Read`) with automatic rest-pose normalization (`RestPoseThresholdDegrees = 10f`).
+- `sealed class VrmModel` — loaded VRM skeleton, version, height, metadata, and diagnostics.
+- `sealed class VrmMetadata` — title/name, author, license name, license URL.
+- `enum VrmVersion` — `Vrm0 = 0`, `Vrm1 = 1`.
+- `static class VrmaReader`, `sealed class VrmaClip` — `.vrma` reader supporting `LINEAR`, `STEP`, and `CUBICSPLINE` interpolation across arbitrary node hierarchies.
+
+### `VrmSomaRetarget.Vrma` (1 type)
+
+- `static class VrmaExporter` — VRM Animation 1.0 `.vrma` exporter (`Export`, `WriteFile`) for single poses, pose lists, and `TransferClipResult` clips.
+
+## 4. Contract Tests
+
+Two test suites in `tests/VrmSomaRetarget.Tests` enforce this contract in CI:
+
+1. **[`PublicApiContractTests.cs`](../tests/VrmSomaRetarget.Tests/PublicApiContractTests.cs)** —
+   - Reflects the compiled `net10.0` assembly and compares every public type and member against
+     `PublicApi.snapshot.txt`.
+   - Loads the compiled `netstandard2.1` assembly into a collectible `AssemblyLoadContext`,
+     verifies its `TargetFrameworkAttribute` is `.NETStandard,Version=v2.1`, and compares it
+     against the exact same `PublicApi.snapshot.txt`.
+   - Verifies internal implementation types stay non-public and that no `InternalsVisibleTo`
+     attribute is present.
+   - Verifies that the snapshot diff engine catches added members, removed members, and changed
+     enum values or parameter defaults.
+2. **[`ReadmeQuickStartContractTests.cs`](../tests/VrmSomaRetarget.Tests/ReadmeQuickStartContractTests.cs)** —
+   - Compiles and executes the consumer workflows documented in [`README.md`](../README.md#quick-start)
+     (single SOMA pose → VRM → `.vrma` → `VrmaReader` + `ValidationMetrics`, and MotionBricks /
+     Kimodo producers → `TransferClip` / `ContactIkOptions` / `TransferExpanded` → `.vrma` +
+     `SourceRelativeMetrics`) strictly against the public API.
+
+## 5. How to Change the Public API
+
+Every intentional change to the public surface must follow this procedure:
+
+1. **Classify the change under SemVer** (§2). Prefer backwards-compatible additive overloads over
+   modifying existing signatures or adding optional parameters to compiled methods.
+2. **Implement the change** in `src/VrmSomaRetarget/` and confirm both `netstandard2.1` and
+   `net10.0` build with zero warnings (`TreatWarningsAsErrors` is enabled).
+3. **Update the frozen snapshot deliberately** using the opt-in refresh environment variable:
+   ```bash
+   VRM_SOMA_UPDATE_API_SNAPSHOT=1 dotnet test -c Release --filter PublicApi_Net10_MatchesFrozenSnapshot
+   ```
+   That command rewrites `tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt` and fails on purpose
+   so it cannot silently pass in CI. Inspect `git diff tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`
+   line by line to verify that only the intended declarations changed.
+4. **Verify both targets pass without the environment variable**:
+   ```bash
+   dotnet build -c Release
+   dotnet test -c Release --no-build
+   ```
+5. **Update documentation in the same commit**:
+   - Update `docs/API.md` (type counts, namespace summaries, and data-contract notes).
+   - Update `README.md`, `docs/DESIGN.md`, or `docs/MATH.md` if behavior or examples changed.
+   - Record the API change in `CHANGELOG.md` (introduced in the release-procedure follow-up below)
+     noting whether it is additive (minor) or breaking (major).
+
+## 6. Next Steps (Release Hardening Roadmap)
+
+This API freeze and contract-test gate is the foundation for the next release-hardening milestones:
+
+- **Semantic versioning and release procedure (`T-001346`)** — tag/version policy, `CHANGELOG.md`,
+  and release checklist built on the SemVer rules in §2.
+- **NuGet packaging (`T-001347`)** — package metadata, symbol/source-link configuration, and
+  consumer smoke-test validation against the packed `.nupkg` for both `netstandard2.1` and
+  `net10.0`.
+- **Release documentation (`T-001350`)** — consumer-facing release notes, upgrade/migration guide,
+  and distribution instructions referencing this frozen 1.0 contract.
