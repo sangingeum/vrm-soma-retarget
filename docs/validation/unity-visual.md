@@ -2695,7 +2695,7 @@ and rendered with the same 5.6 m camera and options as the T-001328 run
 (`-vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`, `-vcSkirtCloth obi`,
 `-vcSpringBones on -vcSpringGravity 0.3 -vcStripes off`, `-job-worker-count 1`, 385 frames,
 1920 × 1080, 4× MSAA, Unity 6000.7.0f1 `OpenGLCore`/`llvmpipe` under `xvfb-run`; frames and log
-in `artifacts/kira-t1329/`, local not committed). `SEQUENCE FAILURES: 3` (exit 1), the same three
+in `artifacts/unity-visual-t1329/`, local not committed). `SEQUENCE FAILURES: 3` (exit 1), the same three
 mesh-floor failures: Seed-san −0.6301 @ 177 (its moving hair tails; T-001328 −0.6279 @ 98),
 humanis-default −0.0870 @ 41 (T-001328 −0.0878 @ 141), Sakurada −0.0592 @ 207 (T-001328 −0.0883 @
 41); 385 frames per character, 0 magenta pixels, mean frame-to-frame delta 0.571 / 0.307 / 0.336,
@@ -2734,7 +2734,7 @@ the T-001329 numbers exactly (skin-layer inside 24 103 / worst 0.0510 m @ 31, dr
 
 **Diagnosis (baseline).** Runs are measurement-only (`-vcCharacter humanis-default -vcEvery 1000
 -vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, the T-001329 clip
-data, reports and logs under `artifacts/kira-t1330/`, local not committed).
+data, reports and logs under `artifacts/unity-visual-t1330/`, local not committed).
 
 | frame span | pose | lap contact | floor contact |
 | --- | --- | ---: | ---: |
