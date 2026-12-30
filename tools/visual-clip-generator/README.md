@@ -12,7 +12,9 @@ Options: `--clip <path>` (default `source-clip.json` next to this README), `--ch
 `--out <dir>` (default `tools/unity-visual-check/Assets/VisualCheckData`), `--contact-ik` (default
 off; apply the opt-in foot-contact solve, see below), `--contact-ik-inplace` (default off; the same
 solve for an in-place clip in its ground frame, see below), `--floor-clamp` (default off; the
-floor-clamp pass, usable alone or with either contact switch, see below),
+floor-clamp pass, usable alone or with either contact switch, see below), `--soma77` (default off;
+expand the SOMA-30 clip onto the 77-joint SOMA skeleton via `Soma77Adapter.ExpandClip` and drive
+all 30 VRM finger bones directly from Kimodo's relaxed-hands template),
 `--author-demo <path>` / `--author-demo-inplace <path>` (write the walk demo / its in-place
 one-stride fixture).
 

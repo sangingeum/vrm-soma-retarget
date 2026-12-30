@@ -1119,6 +1119,22 @@ shader-comparison media were not re-encoded and were later removed in T-001337. 
   with read-back 0.000001 m on all three characters.
 - Determinism: the generator is deterministic for a fixed model file.
 
+## SOMA-30 → SOMA-77 relaxed-hand expansion re-render (2026-12-30)
+
+All three MotionBricks demo clips (`pose_puppet` with `--floor-clamp --soma77`, `moving_chair`
+unclamped with `--soma77`, `parkour` with `--floor-clamp --soma77`) and the walk demo clip
+(`source-clip-demo.json` with `--contact-ik --soma77`) were regenerated through `Soma77Adapter`
+(Kimodo's Apache-2.0 `relaxed_hands_rest_pose.npy` template, commit `e1c219c`, SHA-256
+`64a3828e0d1ef1f1de8228c74eba8040c0810d898169f1892d8997a213b2b64c`) and re-rendered at their
+recorded Unity 6000.7.0f1 cameras and cloth settings. All 30 VRM finger bones moved from `0.00°`
+flat T-pose rest to `6.34°–34.22°` (mean `16.33°`, constant across frames to `<= 0.0004°`) across
+`Seed-san`, `humanis-default` and `Sakurada_Fumiriya`. Refreshed GIFs:
+`motionbricks-pose-puppet.gif` (`4,895,788` bytes, 256 f, 960 × 480, 48 colours),
+`motionbricks-moving-chair.gif` (`4,731,032` bytes, 186 f, 960 × 480, 48 colours) and
+`motionbricks-parkour.gif` (`4,797,053` bytes, 273 f, 720 × 360, 40 colours), along with their
+three `sequence-report.json` files; full measurements and SHA-256 hashes are in
+[unity-visual.md](unity-visual.md#soma-30--soma-77-relaxed-hand-expansion-and-four-demo-re-render-2026-12-30).
+
 ## Licence
 
 MotionBricks code is Apache-2.0; the ONNX model and the Hugging Face checkpoints are under the

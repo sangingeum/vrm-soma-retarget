@@ -1323,6 +1323,30 @@ humanis-default  0.09072 (leftThumbDistal)   0.12294 (leftMiddleDistal)
   every joint of the index, middle, ring and little chains by 20.00° and a 45° thumb end-marker
   rotation bends every thumb-chain joint by 15.00°, each distal keeping the end-marker world
   delta to 1e-3° (`FingerCurlTests`) **[NUM]**.
+- **SOMA-30 → SOMA-77 template-fill expansion and direct 30-finger retargeting.** Following
+  Kimodo's `SOMASkeleton30.to_SOMASkeleton77` (`Soma77Adapter.Expand`), a SOMA-30 pose's 30
+  T-pose-relative local rotations `N_30` overwrite the 30 named joint slots of Kimodo's fixed
+  `relaxed_hands_rest_pose.npy` template (`77 × 3 × 3`, Apache-2.0, commit `e1c219c`, SHA-256
+  `64a3828e0d1ef1f1de8228c74eba8040c0810d898169f1892d8997a213b2b64c`: 38 articulated finger curls
+  of 1.55°–34.22°, all other 39 joints identity), followed by forward kinematics on the 77-joint
+  standard T-pose BVH offsets (`somaskel77_standard_tpose.bvh`, rest orientations `O_77 = I`). The
+  four hand end markers receive their 30-tree local rotation under the finger-chain tip so
+  `from_SOMASkeleton77(expand(x)) == x` holds to float floor (`<= 1e-3°`, `<= 1e-5 m`), and foot
+  contacts expand 4 → 6 by copying each toe base to its toe end. In the canonical 56-joint SOMA-77
+  skeleton (`Soma77Adapter.Skeleton`), the 30 VRM finger bones map directly (`Thumb1..3` →
+  `ThumbMetacarpal / ThumbProximal / ThumbDistal`; `Index/Middle/Ring/Pinky 2..4` →
+  `Proximal / Intermediate / Distal`), with the 8 palm metacarpals (`Index1/Middle1/Ring1/Pinky1`,
+  1.55°–3.97°) absorbed into each proximal joint's world delta `Δ_77`. When transferring from
+  SOMA-77 (or a native 77-joint Kimodo NPZ via `KimodoNpzResult.Clip77`), `RetargetCore` copies
+  all 30 finger world deltas 1-to-1 and skips E34 end-marker distribution; the 30-joint path
+  remains unchanged for non-77 sources. `LeftToeEnd` and `RightToeEnd` carry identity local
+  rotations in both the template and Kimodo exports and have no VRM 1.0 humanoid bone, so
+  `LeftToeBase` / `RightToeBase` continue to drive `leftToes` / `rightToes`. Measured on the
+  six VRM fixtures with finger bones across all four demo clips **[NUM]**: before expansion, all
+  30 finger bones sit at `0.00°` from rest; after expansion, every finger bone carries its
+  template-driven curl (`6.34°–34.22°`, mean `16.33°`, constant across frames to `<= 0.0004°`;
+  `Soma77ExpansionTests`). This buys a natural constant resting hand pose — not per-frame finger
+  synthesis.
 
 ### 10.4 Jaw and eyes
 

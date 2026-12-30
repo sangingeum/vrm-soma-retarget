@@ -3287,4 +3287,59 @@ Committed artifacts refreshed:
 - `docs/validation/unity-visual/motionbricks-pose-puppet.sequence-report.json` — `1,140,639` bytes
   (sha256 `0dcbfb9285beb1eec0b45a0a2ddafcfc24a6f5fe4638d00c753c23b927bc6270`).
 
+## SOMA-30 → SOMA-77 relaxed-hand expansion and four-demo re-render (2026-12-30)
+
+After adding the SOMA-30 → SOMA-77 expansion layer (`Soma77Pose`, `Soma77Clip`, `Soma77Adapter`
+following Kimodo's `to_SOMASkeleton77` template fill with Apache-2.0 `relaxed_hands_rest_pose.npy`,
+commit `e1c219c`, SHA-256 `64a3828e0d1ef1f1de8228c74eba8040c0810d898169f1892d8997a213b2b64c`) and
+direct 30-finger VRM retargeting (`--soma77` in `visual-clip-generator` and `retarget-cli`), all
+four README demo datasets were regenerated with `--soma77` and re-rendered in Unity 6000.7.0f1
+(`OpenGLCore` on `llvmpipe` via `xvfb-run`, `-vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`)
+at their recorded cameras and cloth settings (`-vcSkirtCloth obi` on walk, `pose_puppet` and
+`moving_chair`; `-vcSkirtCloth off` on `parkour`).
+
+### Finger-angle measurements (before vs after `--soma77`)
+
+Across all four clips (`soma_walk_demo`, `pose_puppet`, `moving_chair`, `parkour`) and all three
+demo characters (`Seed-san`, `humanis-default`, VRM 0.x `Sakurada_Fumiriya`), all 30 VRM finger
+bones move from flat T-pose rest (`0.00°`) to the constant template-driven relaxed curls (frame-to-frame
+range `<= 0.0004°`; non-finger body joints agree with the SOMA-30 retarget to `<= 0.001°` IK-off
+and `<= 0.056°` under `--contact-ik` from the 6-decimal BVH vs 5-decimal SOMA-30 rest-offset
+rounding):
+
+| Metric (30 VRM finger bones) | Before (SOMA-30) | After (SOMA-77 `--soma77`) |
+| --- | ---: | ---: |
+| Min local bend from rest | `0.00°` | `6.34°` (`leftLittleIntermediate`) |
+| Mean local bend from rest | `0.00°` | `16.33°` |
+| Max local bend from rest | `0.00°` | `34.22°` (`leftRingIntermediate`) |
+| Left thumb (`Metacarpal / Proximal / Distal`) | `0.00° / 0.00° / 0.00°` | `11.53° / 13.05° / 8.77°` |
+| Right thumb (`Metacarpal / Proximal / Distal`) | `0.00° / 0.00° / 0.00°` | `6.49° / 15.94° / 12.69°` |
+| Left proximal knuckles (`Index / Middle / Ring / Little`, incl. palm metacarpal fold) | `0.00°` | `14.13° / 22.93° / 14.77° / 19.72°` |
+| Right proximal knuckles (`Index / Middle / Ring / Little`, incl. palm metacarpal fold) | `0.00°` | `9.13° / 16.23° / 20.71° / 27.42°` |
+| `three-vrm` playback error across all joints incl. fingers (`VisualCheckDataDemo`) | — | `1.23e-6` / `1.75e-6` / `1.67e-6 m` (`Seed-san` / `humanis-default` / `Sakurada_Fumiriya`; bar `1e-5 m`) |
+
+### Unity sequence-render measurements (all four demos)
+
+| Clip | Options | Exit / failures | `meshMinY` (Seed / humanis / Sakurada) | Min viewport margin | Magenta | `humanis-default` Obi cloth / spring summary |
+| --- | --- | --- | --- | --- | ---: | --- |
+| `walk` (91 f) | `--contact-ik --soma77`, `-vcSkirtCloth obi`, 4.2 m | `0` / `0` | `−0.000375 @ 5` / `−0.003877 @ 5` / `−0.005855 @ 5` | `0.0306` / `0.0455` / `0.0392` | `0` | `261` proxy overlaps (`19 > 1 cm`, worst `0.0120 m @ 14`), skin inside `375` (was `746`, worst `0.0055 m @ 60`), stretch `1.57×`, solve `35.90 ms/f`, `syncStaleReads 0` |
+| `pose_puppet` (385 f) | `--floor-clamp --soma77`, `-vcSkirtCloth obi`, 5.6 m | `1` / `3` floor | `−0.630115 @ 177` / `−0.080807 @ 209` / `−0.059196 @ 207` | `0.1318` / `0.1217` / `0.1016` | `0` | `84` proxy overlaps (**`0 > 1 cm`**, was `1`), skin inside `388 809` (was `390 994`, `368 650` both layers), stretch `12.22×`, arm overlaps `25` (run `5`), prop free `745` (`0.0219 m @ 337`), solve `47.80 ms/f`, `syncStaleReads 0` |
+| `moving_chair` (280 f) | `--soma77` (unclamped), `-vcSkirtCloth obi`, 5.1 m | `1` / `2` floor | `−0.019782 @ 55` / `−0.036449 @ 118` / `−0.021146 @ 163` | `0.0860` / `0.0877` / `0.0769` | `0` | `1 213` proxy overlaps (**`37 > 1 cm`**, free **`30`**, was `52` / `43`), arm run `18` (was `19`), skin inside `3 310` (worst `0.0087 m`, was `0.0096 m`), stretch `6.23×`, prop free `149`, solve `40.17 ms/f`, `syncStaleReads 0` |
+| `parkour` (411 f) | `--floor-clamp --soma77`, `-vcSkirtCloth off`, 5.1 m | `1` / `13` (`1` floor + `12` far-prop) | `−0.018989 @ 41` / `−0.012437 @ 172` / `−0.020594 @ 321` | `0.1310` / `0.1384` / `0.1397` | `0` | VRM spring-bone skirt: `79.74° @ 309`, tail displacement `0.250 m @ 180` (unchanged) |
+
+### Refreshed committed media and reports
+
+| Artifact | Size (bytes) | Dimensions / frames | SHA-256 |
+| --- | ---: | --- | --- |
+| `docs/media/demo-walk.gif` | `4,757,716` | `960 × 480`, 90 f @ 30 fps | `559d431d8887190759412ef8872581038f35c1f03e14b5ccd652a4c048d10ec4` |
+| `docs/media/demo-walk-single.gif` | `1,817,316` | `960 × 540`, 90 f @ 30 fps | `0d0136f049d45d28e4a293394a48e20851bdd0792d6203f38017cb0f9f803a7f` |
+| `docs/media/demo-walk.mp4` | `700,379` | `1920 × 1080`, 90 f @ 30 fps | `8dbc4cce61a4b639f50700d6781ccc6ee48cb52c0dc4b40e6e9ff8223ee0bbc9` |
+| `docs/media/demo-walk-poster.png` | `383,018` | `1440 × 720`, frame 0 | `91c54d8aee007c1c770d9d9198fda7d5a1f53f5163634bdac8a38349a2651de2` |
+| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | `4,895,788` | `960 × 480`, 256 f @ 20 fps, 48 colours | `c98b2eab8e883e91fdf195de397b8b045c102162dbbb35a9b174cf1cc51a2007` |
+| `docs/validation/unity-visual/motionbricks-moving-chair.gif` | `4,731,032` | `960 × 480`, 186 f @ 20 fps, 48 colours | `11d4038ef9f02e2cd60f3d63a1a254cc166058ac9ce0f4b52824488614c4f3ed` |
+| `docs/validation/unity-visual/motionbricks-parkour.gif` | `4,797,053` | `720 × 360`, 273 f @ 20 fps, 40 colours | `ad9988e151af354e2e848cee1c2c120b0a9050573e75404fdbd626ce6c7a0c1b` |
+| `docs/validation/unity-visual/motionbricks-pose-puppet.sequence-report.json` | `1,146,072` | 385 frames | `4f2519fbbeecd08e4190e38ac0d1f4cde5e0130b466788822260b2077943d8bd` |
+| `docs/validation/unity-visual/motionbricks-moving-chair.sequence-report.json` | `738,455` | 280 frames | `88b5f14d5839793fe113c90dad2cc02c479e7a1ba3e8ec72b280495e96b0a18d` |
+| `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` | `177,415` | 411 frames | `2046587e6b9cf970b9da9d67435db8ec00416f0b619f698b4df3da6a2ba51d62` |
+
 

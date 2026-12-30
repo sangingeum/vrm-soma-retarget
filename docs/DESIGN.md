@@ -91,7 +91,7 @@ anything.
 | [NVIDIA SOMA Retargeter](https://github.com/nvidia/soma-retargeter) | SOMA-skeleton BVH → humanoid **robot** CSV (Unitree G1/H2, Booster T1, AGIBot) | Apache-2.0 code; bundled motions under the NVIDIA Sample Data Evaluation License | Direction reference only: it goes SOMA → robot, not SOMA ↔ VRM. Its contact/IK ideas inform Phase 3 |
 | [NVlabs/SOMA-X](https://github.com/NVlabs/SOMA-X) | Parametric human body model with the canonical SOMA skeleton (78 public joints, 30-joint motion subset) | Apache-2.0; optional identity backends (SMPL, MANO, MHR, Anny) keep their own licences and are user-supplied | The SOMA joint names, hierarchy and conventions (Y-up, +Z forward, right-handed, metres output, centimetres native) cited in §3.2–§3.3 |
 | [MotionBricks](https://github.com/NVlabs/motionbricks) / [nvidia/MotionBricks](https://huggingface.co/nvidia/MotionBricks) | Pose-conditioned motion generation on the 30-joint SOMA skeleton | Code Apache-2.0; **weights under the NVIDIA Open Model Agreement**; bundled BONES sample motions under the NVIDIA Sample Data Evaluation License | The 30-joint list, the pose representation (joint positions + 6D rotations, SOMA model space) and the `pred_global_motions` decode rules (366-value layout, 3-frame boundary trim, endpoint correction, contact clamp) |
-| [Kimodo](https://github.com/nv-tlabs/kimodo) | Text/constraint-conditioned motion generation on the SOMA 77/30-joint skeleton | Apache-2.0 | The standard T-pose rest reference (30-joint subset of `somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, commit `e1c219c`), the NPZ key layout, the `global_rot_mats` T-pose-relative convention and the `from_SOMASkeleton77` subset rule. No code vendored |
+| [Kimodo](https://github.com/nv-tlabs/kimodo) | Text/constraint-conditioned motion generation on the SOMA 77/30-joint skeleton | Apache-2.0 | The standard T-pose rest reference (`somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`, commit `e1c219c`), the relaxed-hands template (`relaxed_hands_rest_pose.npy`, commit `e1c219c`, SHA-256 `64a3828e0d1ef1f1de8228c74eba8040c0810d898169f1892d8997a213b2b64c`; Apache-2.0 confirmed for all repository files including skeleton assets in nv-tlabs/kimodo#55), the NPZ key layout, the `global_rot_mats` T-pose-relative convention and the `to_SOMASkeleton77` / `from_SOMASkeleton77` rules. No code vendored |
 | [saori-eth/vrm-mixamo-retargeter](https://github.com/saori-eth/vrm-mixamo-retargeter) | Three.js library retargeting Mixamo FBX animations to VRM avatars | MIT | Prior art for the bone-map + height-scaling approach in JavaScript; not a dependency |
 | Humanis default (`humanis-default.vrm`) — home-made | VRM 1.0 character, 54 humanoid bones, 1.70343 m, T-pose, faces +Z | CC0 1.0 | Test fixture (see §5.4) |
 | Humanis Wick (`humanis-wick.vrm`) — home-made | VRM 1.0 character, 21 humanoid bones, 1.420 m, deliberately short-legged and large-headed | CC0 1.0 | Test fixture — the sparse short rig (see §5.4) |
@@ -104,10 +104,12 @@ the joint naming. We do not copy SOMA-X code or assets; we restate the joint nam
 conventions and the 30-joint rest reference as data in our own adapter, with a citation. The
 optional identity backends (SMPL, MANO) are not redistributed by SOMA-X and are not used here.
 
-**What the Kimodo licence allows.** Kimodo is Apache-2.0. We carry the 30-joint subset of its
-standard T-pose skeleton asset (rest offsets and world orientations) as the default SOMA rest
-reference in `SomaAdapter`, restated as data with the source commit and SHA-256 recorded in
-MATH-EVIDENCE §1 and Appendix A; no Kimodo code and none of its demo motions are vendored here.
+**What the Kimodo licence allows.** Kimodo is Apache-2.0 (confirmed for all repository files,
+skeleton assets included, in nv-tlabs/kimodo#55). We carry the 30-joint subset of its standard
+T-pose skeleton asset in `SomaAdapter`, plus the 77-joint standard T-pose offsets and
+`relaxed_hands_rest_pose.npy` template in `Soma77Adapter` (and verbatim under `fixtures/producers/`),
+restated as data with the source commit and SHA-256 recorded in MATH-EVIDENCE §1, Appendix A and
+`fixtures/producers/README.md`; no Kimodo code and none of its demo motions are vendored here.
 
 **What another VRM of a different shape could be.** The fixture set spans 1.42 m to 1.92 m across
 both VRM versions: the home-made pair covers a synthetic sparse rig and a deliberately
@@ -255,7 +257,16 @@ skeletons disagree in structure, the mapping choice and the interpolation rule a
   joints of each of the four chains (index, middle, ring and little), because the 30-joint
   layout carries one finger curl per hand. The distal bone keeps the end-marker world delta
   exactly and the proximal and intermediate bones bend by an equal share. A VRM with no finger
-  bones simply drops these two joints per hand.
+  bones simply drops these two joints per hand. When a clip runs through the **SOMA-77 expansion**
+  (`Soma77Adapter.Expand` / `ExpandClip`, following Kimodo's `to_SOMASkeleton77` template-fill rule
+  with `relaxed_hands_rest_pose.npy`), or comes natively from a 77-joint Kimodo NPZ
+  (`KimodoNpzResult.Clip77`), all 30 articulated VRM finger bones map directly onto the 77-joint
+  finger chains (`Thumb1..3` → `ThumbMetacarpal/Proximal/Distal`, `Index/Middle/Ring/Pinky 2..4`
+  → `Proximal/Intermediate/Distal`, with palm metacarpals `Index1/Middle1/Ring1/Pinky1` absorbed
+  via 77-tree world deltas) using the 77-joint standard T-pose rest; `RetargetCore` skips
+  end-marker curl distribution whenever the source carries articulated finger joints directly.
+  `LeftToeEnd` and `RightToeEnd` carry identity local rotations in the template and Kimodo exports
+  and have no VRM 1.0 bone, so `LeftToeBase` / `RightToeBase` continue to drive `leftToes` / `rightToes`.
 - **Spine chain.** SOMA has three torso joints above Hips (`Spine1`, `Spine2`, `Chest`); VRM
   has `spine`, `chest`, `upperChest` (the last two optional). The mapping is positional: first →
   first, second → second, third → third. If the VRM has no `upperChest`, its `chest` is the

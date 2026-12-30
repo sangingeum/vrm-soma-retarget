@@ -138,7 +138,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Clips/                     SourceClip (the keyframe JSON clip format reader)
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
   Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
-  Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip
+  Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip, Soma77Adapter / Soma77Pose / Soma77Clip (SOMA-30 to SOMA-77 template-fill expansion and direct 30-finger retargeting)
   Producers/                 SomaMotionBricksDecoder (the 366-value pred_global_motions frame), KimodoNpzReader (somaskel77 -> SOMA-30), KimodoSkeleton, NpzArchive
   Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip
   Validation/                metrics, pass bars, contact rules, ground alignment
@@ -180,7 +180,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  481-test suite.
+  503-test suite.
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 
@@ -213,7 +213,10 @@ measured basis are in [docs/validation/foot-contact.md](docs/validation/foot-con
 Since the 2026-12-29 media refresh the committed walk demo data and media
 (`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and `docs/media/demo-walk.*`) are the
 `--contact-ik` render; the three MotionBricks demo clips stay IK off (`pose_puppet` and `parkour`
-are rendered from `--floor-clamp` clip data; `moving_chair` stays unclamped).
+are rendered from `--floor-clamp` clip data; `moving_chair` stays unclamped). All four README demo
+renders now also apply `--soma77` (SOMA-30 → SOMA-77 relaxed-hand expansion via Kimodo's
+`relaxed_hands_rest_pose.npy` template, driving all 30 VRM finger bones by 6.34°–34.22°, mean
+16.33°; see [docs/validation/unity-visual.md](docs/validation/unity-visual.md)).
 
 The Unity sequence report (`sequence-report.json`) records per-character working-set and
 allocation fields from T-001297 on — `workingSetStartBytes`, `workingSetEndBytes`,
@@ -331,7 +334,7 @@ The command shape is:
 
 ```
 retarget <motion> --avatar a.vrm --out a.vrma --report r.json
-         [--rest-reference producer|somax] [--convention absolute|tpose]
+         [--rest-reference producer|somax] [--convention absolute|tpose] [--soma77]
 ```
 
 `<motion>` is detected from the file (and, inside an `.npz` archive, from the arrays it carries):
@@ -356,6 +359,7 @@ Options:
 - `--report <path>` — the JSON report: the source format and its details, the clip name, frames, frame rate, rotation convention and rest reference, the target skeleton name, joint count and height, the avatar diagnostics, the per-clip deduplicated transfer diagnostics (code, severity, message, joint, first frame, occurrence count), the source-relative metrics (segment direction error on every limb segment against the 6 degree bar, planted-foot height and drift, lowest sole gap, body-relative hand position), the options used and the exit code.
 - `--rest-reference producer|somax` — the SOMA rest reference the source rotations are interpreted against: `producer` (default, the producer standard T-pose) or `somax` (SOMA-X v0.2.0).
 - `--convention absolute|tpose` — how the source rotations are interpreted: `absolute` (the default for a MotionBricks tensor and a keyframe clip) or `tpose` (T-pose-relative deltas, the default for a Kimodo NPZ). Without the flag the source format's own convention and rest reference apply and the report records `format-default` as their source.
+- `--soma77` — transfer through the 77-joint SOMA skeleton (`Soma77Adapter`): expands SOMA-30 clips with Kimodo's Apache-2.0 `relaxed_hands_rest_pose.npy` template (commit `e1c219c`) or reads a 77-joint Kimodo NPZ natively (`KimodoNpzResult.Clip77`), driving all 30 VRM finger bones directly instead of leaving hands flat at T-pose rest. Off by default, keeping the 30-joint path unchanged.
 
 Exit code 0 on success; 1 on an argument error, a missing or unreadable file, or any error
 diagnostic (a failed run still writes the report and writes no `.vrma`). `retarget --help` prints

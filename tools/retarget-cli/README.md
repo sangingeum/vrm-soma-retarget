@@ -7,7 +7,7 @@ read-back check before the file is written.
 
 ```sh
 retarget <motion> --avatar a.vrm --out a.vrma --report r.json
-         [--rest-reference producer|somax] [--convention absolute|tpose]
+         [--rest-reference producer|somax] [--convention absolute|tpose] [--soma77]
 ```
 
 From the repository root:
@@ -43,6 +43,7 @@ expected and, for an NPZ, the arrays present.
 | `--report <path>` | The JSON report to write |
 | `--rest-reference producer\|somax` | The SOMA rest reference of the source data: `producer` (default, the producer standard T-pose) or `somax` (SOMA-X v0.2.0). For the MotionBricks tensor the decoder uses it for forward kinematics; for the other formats the clip is re-tagged with it. |
 | `--convention absolute\|tpose` | How the source rotations are interpreted: `absolute` (the default for a MotionBricks tensor and a keyframe clip) or `tpose` (T-pose-relative deltas, the default for a Kimodo NPZ). The flag overrides the format default; the report records which applied. |
+| `--soma77` | Transfer through the 77-joint SOMA skeleton (`Soma77Adapter`): expands SOMA-30 inputs with Kimodo's `relaxed_hands_rest_pose.npy` template or uses the native 77-joint pose of a 77-joint Kimodo NPZ (`KimodoNpzResult.Clip77`) to drive all 30 VRM finger bones directly. Off by default. |
 | `-h`, `--help` | Print the usage and exit 0 |
 
 ## Report
