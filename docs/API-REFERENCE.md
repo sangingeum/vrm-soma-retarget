@@ -24,7 +24,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (4 types)
 - [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (38 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (42 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -1773,6 +1773,23 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
 
 ## `VrmSomaRetarget.Retarget`
 
+### `AnimationCompressor`
+
+Opt-in, deterministic, error-bounded animation compressor and decompressor using smallest-three quaternion quantization, bounding-box root-translation quantization, constant-track collapsing, and iterative Douglas–Peucker keyframe reduction.
+
+```csharp
+public static class VrmSomaRetarget.Retarget.AnimationCompressor
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static CompressedClip Compress(IReadOnlyList<Pose> poses, Skeleton target, float fps, string? name = null, CompressionOptions? options = null)` | Compresses a transferred clip (`TransferClipResult`) with optional `options`. |
+| `public static CompressedClip Compress(RuntimeClipPlayer player, CompressionOptions? options = null)` | Compresses a sequence of canonical `Pose` frames for `target`. |
+| `public static CompressedClip Compress(TransferClipResult transfer, CompressionOptions? options = null)` | Compresses a `RuntimeClipPlayer` into a `CompressedClip`. |
+| `public static IReadOnlyList<Pose> Decompress(CompressedClip compressed)` | Decompresses all frames of `compressed` back into sign-continuous canonical `Pose` instances. |
+| `public static Quaternion QuantizeQuaternion(Quaternion rotation, int componentBits)` | Applies deterministic smallest-three quaternion quantization and reconstruction at `componentBits` bits per kept component (`8..16`, or `32` for exact normalized pass-through). |
+| `public static double TheoreticalMaxQuaternionErrorDegrees(int componentBits)` | Returns the analytical worst-case 3D rotation angular error (in degrees) for smallest-three quaternion quantization at `componentBits` bits per kept component (`8..16`, or `32` for exact IEEE-754 float32 storage returning `0`). |
+
 ### `BatchCharacterResult`
 
 Per-character output entry produced by `BatchRetargeter`, preserving input character ordering and exposing rest-cache reuse observability.
@@ -2047,6 +2064,93 @@ public static class VrmSomaRetarget.Retarget.CollisionAwarenessSolver
 | `public static bool ResolveBuffer(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)` | Resolves body–environment penetrations directly inside a live `RuntimePoseBuffer`. Allocates zero heap memory on collision-free frames and during steady-state resolution when no residual diagnostic is emitted. Returns `true` if the pose was modified. |
 | `public static float MeasureMaxPenetration(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options)` | Measures the maximum body–environment penetration depth (in metres, `>= 0`) for `pose` against `options`. Returns `0` when disabled or when no proxy penetrates an obstacle. |
 | `public static float MeasureMaxPenetration(Skeleton target, Pose pose, CollisionAwarenessOptions? options)` | Measures the maximum body–environment penetration depth (in metres, `>= 0`) on a live `RuntimePoseBuffer` with zero heap allocations. |
+
+### `CompressedClip`
+
+Compact, error-bounded representation of a retargeted animation clip storing bit-packed smallest-three quantized joint rotations, bounding-box quantized root translations, and per-track reduced keyframes. Supports full decompression, direct zero-allocation runtime sampling into a `RuntimePoseBuffer`, and deterministic binary serialization.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CompressedClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CompressionOptions Options { get; }` | Options used to compress this clip. |
+| `public CompressionStatistics Statistics { get; }` | Measured size reduction and reconstruction error statistics. |
+| `public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }` | Clip-level diagnostics carried from the source transfer. |
+| `public Skeleton Target { get; }` | The target skeleton whose joint hierarchy this compressed clip encodes. |
+| `public bool BodyOrientationApplied { get; }` | Whether upper-body / pelvis orientation coordination had been applied to the compressed clip. |
+| `public bool CollisionAwarenessApplied { get; }` | Whether body–environment collision awareness had been applied to the compressed clip. |
+| `public bool ContactBlendApplied { get; }` | Whether contact-aware constraint blending had been applied to the compressed clip. |
+| `public bool ContactIkApplied { get; }` | Whether foot-contact IK or floor clamp had been applied to the compressed clip. |
+| `public bool HandContactIkApplied { get; }` | Whether hand-contact IK had been applied to the compressed clip. |
+| `public bool JointLimitsApplied { get; }` | Whether anatomical joint limits had been applied to the compressed clip. |
+| `public bool MotionSmoothingApplied { get; }` | Whether temporal motion smoothing had been applied to the compressed clip. |
+| `public bool Soma77Applied { get; }` | Whether the SOMA-77 finger path had been used for the compressed clip. |
+| `public float DurationSeconds { get; }` | Clip duration in seconds (`(FrameCount - 1) / Fps`, or 0 for a single-frame clip). |
+| `public float Fps { get; }` | Frame rate of the clip in frames per second. |
+| `public float RootScale { get; }` | Target-to-source hip height ratio carried from the source transfer. |
+| `public int FrameCount { get; }` | Total frame count of the uncompressed clip. |
+| `public string? Name { get; }` | Optional clip name. |
+| `public IReadOnlyList<Pose> Decompress()` | Decompresses every frame of this clip into sign-continuous canonical `Pose` instances. |
+| `public Pose DecompressFrame(int frameIndex)` | Decompresses a single frame `frameIndex` into a canonical `Pose` with forward-kinematics positions. |
+| `public RuntimeClipPlayer CreatePlayer()` | Creates a `RuntimeClipPlayer` backed directly by this compressed clip (no full-clip decompression). |
+| `public byte[] ToBytes()` | Serializes this compressed clip into a deterministic, self-contained little-endian binary payload (`VSMC` v1). The returned byte length matches `CompressionStatistics.CompressedBytes`. |
+| `public int GetJointKeyframeCount(int jointIndex)` | Returns the number of kept keyframes stored for joint `jointIndex`. |
+| `public static CompressedClip FromBytes(ReadOnlySpan<byte> data, Skeleton target)` | Restores a `CompressedClip` from a binary payload previously produced by `CompressedClip.ToBytes` for the matching `target` skeleton. |
+| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false, float playbackSpeed = 1f)` | Samples this compressed clip directly at `timeSeconds` into `destination` without decompressing the full clip and with zero heap allocations. |
+
+### `CompressionOptions`
+
+Configuration for opt-in animation compression (`AnimationCompressor`). Controls smallest-three quaternion quantization, bounding-box root-translation quantization, constant-track collapsing, and error-bounded keyframe reduction.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CompressionOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CompressionOptions()` |  |
+| `public IReadOnlyDictionary<HumanoidJoint, float>? PerJointMaxAngularErrorDegrees { get; init; }` | Optional per-joint angular error bound overrides in degrees (`>= 0`). Joints absent from this dictionary use `CompressionOptions.MaxAngularErrorDegrees`. |
+| `public bool CollapseConstantTracks { get; init; }` | When `true` (default), collapses any track whose frames all remain within the error bound of a single quantized sample to one keyframe. |
+| `public bool EnableKeyframeReduction { get; init; }` | When `true` (default), drops intermediate keyframes per joint track and on the root track using iterative Douglas–Peucker simplification whenever slerp/lerp reconstruction between quantized endpoints remains within the error bounds. |
+| `public float MaxAngularErrorDegrees { get; init; }` | Maximum allowed rotation reconstruction error in degrees across every joint and every frame (`>= 0`, default `0.1°`). Set to `0` for lossless exact-float storage. |
+| `public float MaxRootPositionErrorMetres { get; init; }` | Maximum allowed Euclidean root-translation reconstruction error in metres across every frame (`>= 0`, default `0.001 m` = 1 mm). Set to `0` for lossless exact-float root storage. |
+| `public int QuaternionBits { get; init; }` | Target bits per component for smallest-three quaternion quantization (range `[8, 16]`, default `12`, corresponding to `2 + 3 * QuaternionBits` bits per stored keyframe). Automatically promoted if required to satisfy `CompressionOptions.MaxAngularErrorDegrees`. |
+| `public int RootPositionBits { get; init; }` | Target bits per axis for root-translation bounding-box quantization (range `[8, 24]`, default `16`). Automatically promoted if required to satisfy `CompressionOptions.MaxRootPositionErrorMetres`. |
+| `public static CompressionOptions Compact { get; }` | Compact preset: 10-bit smallest-three quaternions (32 bits/keyframe), 14-bit root, 0.35° / 2 mm error bounds. |
+| `public static CompressionOptions Default { get; }` | Balanced default preset: 12-bit smallest-three quaternions, 16-bit root, 0.1° / 1 mm error bounds. |
+| `public static CompressionOptions HighPrecision { get; }` | High-precision preset: 16-bit smallest-three quaternions, 16-bit root, 0.01° / 0.2 mm error bounds. |
+
+### `CompressionStatistics`
+
+Measured size and reconstruction-error statistics produced by `AnimationCompressor`.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CompressionStatistics
+```
+
+| Member | Summary |
+| --- | --- |
+| `public HumanoidJoint? WorstErrorJoint { get; }` | Joint semantic that incurred `CompressionStatistics.MaxAngularErrorDegrees`, or `null` when empty. |
+| `public double CompressedBitsPerJointFrame { get; }` | Total compressed payload bits (header + tables + root + rotations) divided by `FrameCount * JointCount`. |
+| `public double CompressedRotationBitsPerJointFrame { get; }` | Rotation-only compressed payload bits (rotation bitstream + keyframe index tables) divided by `FrameCount * JointCount`. |
+| `public double CompressionRatio { get; }` | Size reduction ratio (`UncompressedBytes / CompressedBytes`). |
+| `public double MaxAngularErrorDegrees { get; }` | Exact measured maximum angular reconstruction error across all frames and joints, in degrees. |
+| `public double MaxRootPositionErrorMetres { get; }` | Exact measured maximum Euclidean root-translation error across all frames, in metres. |
+| `public double MeanAngularErrorDegrees { get; }` | Mean angular reconstruction error across all frames and joints, in degrees. |
+| `public double UncompressedBitsPerJointFrame { get; }` | Uncompressed payload bits divided by `FrameCount * JointCount`. |
+| `public int CompressedBytes { get; }` | Exact self-contained compressed payload size in bytes (matches `CompressedClip.ToBytes` length). |
+| `public int ConstantJointTracks { get; }` | Number of joint tracks collapsed to a single constant keyframe. |
+| `public int EffectiveQuaternionBits { get; }` | Actual bits per smallest-three quaternion component used (`8..16`), or `32` when exact IEEE-754 float32 storage was selected to meet a very tight angular bound. |
+| `public int EffectiveRootPositionBits { get; }` | Actual bits per axis used for root translation (`0` when static, `8..24` when bounding-box quantized, or `32` for exact float32 storage). |
+| `public int FrameCount { get; }` | Number of frames in the clip. |
+| `public int JointCount { get; }` | Number of joints in the target skeleton. |
+| `public int RootKeyframes { get; }` | Number of keyframes stored for the root-translation track. |
+| `public int TotalRotationKeyframes { get; }` | Total rotation keyframes stored across all joint tracks. |
+| `public int TotalUncompressedRotationSamples { get; }` | Total uncompressed rotation samples (`FrameCount * JointCount`). |
+| `public int UncompressedBytes { get; }` | Raw uncompressed pose payload size in bytes: `FrameCount * (JointCount * 16 + 12)`. |
+| `public int WorstErrorFrame { get; }` | Zero-based frame index that incurred `CompressionStatistics.MaxAngularErrorDegrees`. |
 
 ### `ContactBlendCurve`
 
@@ -2454,9 +2558,10 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 
 | Member | Summary |
 | --- | --- |
+| `public CompressedClip? CompressedClip { get; }` | The underlying compressed clip when created via `RuntimeClipPlayer.FromCompressedClip(VrmSomaRetarget.Retarget.CompressedClip)`, or `null` for uncompressed players. |
 | `public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }` | Clip-level deduplicated diagnostics reported during retargeting. |
 | `public Skeleton Target { get; }` | The target skeleton this player produces poses for. |
-| `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)`. |
+| `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)` or a `CompressedClip` via `RuntimeClipPlayer.FromCompressedClip(VrmSomaRetarget.Retarget.CompressedClip)`. |
 | `public bool BodyOrientationApplied { get; }` | Whether opt-in upper-body and pelvis orientation coordination was applied during retargeting. |
 | `public bool CollisionAwarenessApplied { get; }` | Whether opt-in body–environment collision awareness was applied during retargeting. |
 | `public bool ContactBlendApplied { get; }` | Whether opt-in contact-aware constraint blending was applied during retargeting. |
@@ -2472,6 +2577,8 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public string? ClipName { get; }` | Optional name of the source clip. |
 | `public bool Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed, RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? contactTolerances = null)` | Samples the clip at `timeSeconds` (frame-rate independent) and writes the interpolated pose into `destination` without allocating. |
 | `public int ReportTransferDiagnostics(RuntimeDiagnosticsCollector diagnostics, bool deduplicate = true)` | Forwards this clip's transfer/import diagnostics into `diagnostics` respecting its severity threshold. Returns the number of diagnostics accepted. |
+| `public static RuntimeClipPlayer FromCompressedClip(CompressedClip compressedClip)` | Wraps a `CompressedClip` so it can be sampled, blended, and crossfaded directly from its compact bit-packed tracks without decompressing the full clip in memory. |
+| `public static RuntimeClipPlayer FromPoses(IReadOnlyList<Pose> poses, Skeleton target, float fps, string? name = null)` | Wraps a sequence of canonical `Pose` frames (for example from `AnimationCompressor.Decompress(VrmSomaRetarget.Retarget.CompressedClip)`) for direct runtime sampling. |
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a 30-joint `SomaClip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a native 77-joint `Soma77Clip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |

@@ -934,6 +934,14 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
   public ReadOnlySpan<float> Row(int rawFrame)
   public float[] ToArray()
 
+public static class VrmSomaRetarget.Retarget.AnimationCompressor
+  public static CompressedClip Compress(IReadOnlyList<Pose> poses, Skeleton target, float fps, string? name = null, CompressionOptions? options = null)
+  public static CompressedClip Compress(RuntimeClipPlayer player, CompressionOptions? options = null)
+  public static CompressedClip Compress(TransferClipResult transfer, CompressionOptions? options = null)
+  public static IReadOnlyList<Pose> Decompress(CompressedClip compressed)
+  public static Quaternion QuantizeQuaternion(Quaternion rotation, int componentBits)
+  public static double TheoreticalMaxQuaternionErrorDegrees(int componentBits)
+
 public sealed class VrmSomaRetarget.Retarget.BatchCharacterResult
   public CharacterRetargetProfile? Profile { get; }
   public TransferClipResult Transfer { get; }
@@ -1082,6 +1090,66 @@ public static class VrmSomaRetarget.Retarget.CollisionAwarenessSolver
   public static bool ResolveBuffer(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
   public static float MeasureMaxPenetration(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options)
   public static float MeasureMaxPenetration(Skeleton target, Pose pose, CollisionAwarenessOptions? options)
+
+public sealed class VrmSomaRetarget.Retarget.CompressedClip
+  public CompressionOptions Options { get; }
+  public CompressionStatistics Statistics { get; }
+  public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
+  public Skeleton Target { get; }
+  public bool BodyOrientationApplied { get; }
+  public bool CollisionAwarenessApplied { get; }
+  public bool ContactBlendApplied { get; }
+  public bool ContactIkApplied { get; }
+  public bool HandContactIkApplied { get; }
+  public bool JointLimitsApplied { get; }
+  public bool MotionSmoothingApplied { get; }
+  public bool Soma77Applied { get; }
+  public float DurationSeconds { get; }
+  public float Fps { get; }
+  public float RootScale { get; }
+  public int FrameCount { get; }
+  public string? Name { get; }
+  public IReadOnlyList<Pose> Decompress()
+  public Pose DecompressFrame(int frameIndex)
+  public RuntimeClipPlayer CreatePlayer()
+  public byte[] ToBytes()
+  public int GetJointKeyframeCount(int jointIndex)
+  public static CompressedClip FromBytes(ReadOnlySpan<byte> data, Skeleton target)
+  public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false, float playbackSpeed = 1f)
+
+public sealed class VrmSomaRetarget.Retarget.CompressionOptions
+  public CompressionOptions()
+  public IReadOnlyDictionary<HumanoidJoint, float>? PerJointMaxAngularErrorDegrees { get; init; }
+  public bool CollapseConstantTracks { get; init; }
+  public bool EnableKeyframeReduction { get; init; }
+  public float MaxAngularErrorDegrees { get; init; }
+  public float MaxRootPositionErrorMetres { get; init; }
+  public int QuaternionBits { get; init; }
+  public int RootPositionBits { get; init; }
+  public static CompressionOptions Compact { get; }
+  public static CompressionOptions Default { get; }
+  public static CompressionOptions HighPrecision { get; }
+
+public sealed class VrmSomaRetarget.Retarget.CompressionStatistics
+  public HumanoidJoint? WorstErrorJoint { get; }
+  public double CompressedBitsPerJointFrame { get; }
+  public double CompressedRotationBitsPerJointFrame { get; }
+  public double CompressionRatio { get; }
+  public double MaxAngularErrorDegrees { get; }
+  public double MaxRootPositionErrorMetres { get; }
+  public double MeanAngularErrorDegrees { get; }
+  public double UncompressedBitsPerJointFrame { get; }
+  public int CompressedBytes { get; }
+  public int ConstantJointTracks { get; }
+  public int EffectiveQuaternionBits { get; }
+  public int EffectiveRootPositionBits { get; }
+  public int FrameCount { get; }
+  public int JointCount { get; }
+  public int RootKeyframes { get; }
+  public int TotalRotationKeyframes { get; }
+  public int TotalUncompressedRotationSamples { get; }
+  public int UncompressedBytes { get; }
+  public int WorstErrorFrame { get; }
 
 public enum VrmSomaRetarget.Retarget.ContactBlendCurve
   Linear = 0
@@ -1277,6 +1345,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
   public void Sample(RuntimePoseBuffer destination)
 
 public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
+  public CompressedClip? CompressedClip { get; }
   public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
   public Skeleton Target { get; }
   public TransferClipResult? TransferResult { get; }
@@ -1295,6 +1364,8 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public string? ClipName { get; }
   public bool Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed, RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? contactTolerances = null)
   public int ReportTransferDiagnostics(RuntimeDiagnosticsCollector diagnostics, bool deduplicate = true)
+  public static RuntimeClipPlayer FromCompressedClip(CompressedClip compressedClip)
+  public static RuntimeClipPlayer FromPoses(IReadOnlyList<Pose> poses, Skeleton target, float fps, string? name = null)
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)

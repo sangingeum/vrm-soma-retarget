@@ -609,4 +609,13 @@ public sealed class RuntimePoseBuffer
             _worldDeltas[i] = QuaternionMath.Delta(_worldRotations[i], restWorld[i]);
         }
     }
+
+    internal Span<Quaternion> LocalRotationsBuffer => _localRotations;
+
+    internal void CommitLocalRotations(Vector3 rootTranslation, float sampleTime)
+    {
+        RootTranslation = rootTranslation;
+        SampleTime = sampleTime;
+        RecomputeKinematics();
+    }
 }

@@ -18,7 +18,8 @@ namespace VrmSomaRetarget.Retarget;
 /// </remarks>
 public sealed class RuntimeClipPlayer
 {
-    private readonly IReadOnlyList<Pose> _poses;
+    private readonly IReadOnlyList<Pose>? _poses;
+    private readonly CompressedClip? _compressedClip;
     private readonly float[]? _sampleTimes;
     private readonly byte[]? _plantedFootMaskPerFrame;
     private readonly float _durationSeconds;
@@ -32,6 +33,7 @@ public sealed class RuntimeClipPlayer
         }
 
         TransferResult = transferResult;
+        CompressedClip = null;
         Target = transferResult.Target;
         ClipName = transferResult.Name;
         Fps = transferResult.Fps;
@@ -46,6 +48,7 @@ public sealed class RuntimeClipPlayer
         Soma77Applied = transferResult.Soma77Applied;
         Diagnostics = transferResult.Diagnostics;
         _poses = transferResult.Poses;
+        _compressedClip = null;
         _sampleTimes = null;
         _plantedFootMaskPerFrame = BuildPlantedFootMasks(transferResult.Clip.ContactLabelsPerFrame, _poses.Count);
         _durationSeconds = _poses.Count <= 1 ? 0f : (_poses.Count - 1) / Fps;
@@ -60,9 +63,11 @@ public sealed class RuntimeClipPlayer
         }
 
         TransferResult = null;
+        CompressedClip = null;
         Target = vrmaClip.Skeleton;
         ClipName = vrmaClip.Skeleton.Definition.Name;
         _poses = vrmaClip.Samples;
+        _compressedClip = null;
         _sampleTimes = vrmaClip.SampleTimes;
         _plantedFootMaskPerFrame = null;
 
@@ -84,11 +89,80 @@ public sealed class RuntimeClipPlayer
         Diagnostics = ConvertDiagnostics(vrmaClip.Diagnostics);
     }
 
+    private RuntimeClipPlayer(IReadOnlyList<Pose> poses, Skeleton target, float fps, string? name)
+    {
+        Guard.NotNull(poses);
+        Guard.NotNull(target);
+        if (poses.Count == 0)
+        {
+            throw new ArgumentException("Clip must contain at least one pose.", nameof(poses));
+        }
+
+        if (!float.IsFinite(fps) || fps <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fps), fps, "Clip FPS must be finite and positive.");
+        }
+
+        TransferResult = null;
+        CompressedClip = null;
+        Target = target;
+        ClipName = name;
+        Fps = fps;
+        RootScale = 1f;
+        ContactIkApplied = false;
+        HandContactIkApplied = false;
+        JointLimitsApplied = false;
+        MotionSmoothingApplied = false;
+        ContactBlendApplied = false;
+        BodyOrientationApplied = false;
+        CollisionAwarenessApplied = false;
+        Soma77Applied = false;
+        Diagnostics = Array.Empty<ClipDiagnostic>();
+        _poses = poses;
+        _compressedClip = null;
+        _sampleTimes = null;
+        _plantedFootMaskPerFrame = null;
+        _durationSeconds = poses.Count <= 1 ? 0f : (poses.Count - 1) / fps;
+    }
+
+    private RuntimeClipPlayer(CompressedClip compressedClip)
+    {
+        Guard.NotNull(compressedClip);
+
+        TransferResult = null;
+        CompressedClip = compressedClip;
+        Target = compressedClip.Target;
+        ClipName = compressedClip.Name;
+        Fps = compressedClip.Fps;
+        RootScale = compressedClip.RootScale;
+        ContactIkApplied = compressedClip.ContactIkApplied;
+        HandContactIkApplied = compressedClip.HandContactIkApplied;
+        JointLimitsApplied = compressedClip.JointLimitsApplied;
+        MotionSmoothingApplied = compressedClip.MotionSmoothingApplied;
+        ContactBlendApplied = compressedClip.ContactBlendApplied;
+        BodyOrientationApplied = compressedClip.BodyOrientationApplied;
+        CollisionAwarenessApplied = compressedClip.CollisionAwarenessApplied;
+        Soma77Applied = compressedClip.Soma77Applied;
+        Diagnostics = compressedClip.Diagnostics;
+        _poses = null;
+        _compressedClip = compressedClip;
+        _sampleTimes = null;
+        _plantedFootMaskPerFrame = compressedClip.PlantedFootMaskPerFrame;
+        _durationSeconds = compressedClip.DurationSeconds;
+    }
+
     /// <summary>
     /// The underlying clip transfer result produced once at bind time, or <c>null</c> when created
-    /// from an imported <see cref="VrmaClip"/> via <see cref="FromVrmaClip"/>.
+    /// from an imported <see cref="VrmaClip"/> via <see cref="FromVrmaClip"/> or a
+    /// <see cref="Retarget.CompressedClip"/> via <see cref="FromCompressedClip"/>.
     /// </summary>
     public TransferClipResult? TransferResult { get; }
+
+    /// <summary>
+    /// The underlying compressed clip when created via <see cref="FromCompressedClip"/>, or
+    /// <c>null</c> for uncompressed players.
+    /// </summary>
+    public CompressedClip? CompressedClip { get; }
 
     /// <summary>The target skeleton this player produces poses for.</summary>
     public Skeleton Target { get; }
@@ -100,7 +174,7 @@ public sealed class RuntimeClipPlayer
     public float Fps { get; }
 
     /// <summary>Number of keyframes in the clip.</summary>
-    public int FrameCount => _poses.Count;
+    public int FrameCount => _compressedClip is not null ? _compressedClip.FrameCount : _poses!.Count;
 
     /// <summary>Clip duration in seconds (<c>(FrameCount - 1) / Fps</c>, or 0 for a single-frame clip).</summary>
     public float DurationSeconds => _durationSeconds;
@@ -367,6 +441,24 @@ public sealed class RuntimeClipPlayer
         => new(vrmaClip);
 
     /// <summary>
+    /// Wraps a <see cref="Retarget.CompressedClip"/> so it can be sampled, blended, and crossfaded
+    /// directly from its compact bit-packed tracks without decompressing the full clip in memory.
+    /// </summary>
+    public static RuntimeClipPlayer FromCompressedClip(CompressedClip compressedClip)
+        => new(compressedClip);
+
+    /// <summary>
+    /// Wraps a sequence of canonical <see cref="Pose"/> frames (for example from
+    /// <see cref="AnimationCompressor.Decompress(CompressedClip)"/>) for direct runtime sampling.
+    /// </summary>
+    public static RuntimeClipPlayer FromPoses(
+        IReadOnlyList<Pose> poses,
+        Skeleton target,
+        float fps,
+        string? name = null)
+        => new(poses, target, fps, name);
+
+    /// <summary>
     /// Creates a <see cref="RuntimeClipPlayer"/> for a 30-joint <see cref="SomaClip"/> using
     /// <paramref name="profile"/>'s cached skeleton and <see cref="CharacterRetargetConfig"/>.
     /// </summary>
@@ -429,10 +521,19 @@ public sealed class RuntimeClipPlayer
                 nameof(destination));
         }
 
+        if (_compressedClip is not null)
+        {
+            var resolved = _compressedClip.ResolveSampleTime(timeSeconds, loop, playbackSpeed);
+            var exact = FrameCount <= 1 || _durationSeconds <= 0f ? 0f : resolved * Fps;
+            _compressedClip.SampleAtExactFrame(exact, destination, resolved);
+            return;
+        }
+
+        var poses = _poses!;
         var duration = _durationSeconds;
         if (FrameCount == 1 || duration <= 0f)
         {
-            destination.WriteFrom(_poses[0], 0f);
+            destination.WriteFrom(poses[0], 0f);
             return;
         }
 
@@ -465,13 +566,13 @@ public sealed class RuntimeClipPlayer
         }
         else if (index0 >= FrameCount - 1)
         {
-            destination.WriteFrom(_poses[FrameCount - 1], resolvedTime);
+            destination.WriteFrom(poses[FrameCount - 1], resolvedTime);
             return;
         }
 
         var index1 = index0 + 1;
         var alpha = exactFrame - index0;
-        destination.WriteInterpolated(_poses[index0], _poses[index1], alpha, resolvedTime);
+        destination.WriteInterpolated(poses[index0], poses[index1], alpha, resolvedTime);
     }
 
     /// <summary>
@@ -513,9 +614,46 @@ public sealed class RuntimeClipPlayer
         byte plantedMask = 0;
         bool wrote;
 
-        if (FrameCount == 1 || duration <= 0f)
+        if (_compressedClip is not null)
         {
-            wrote = destination.TryWriteFrom(_poses[0], 0f, diagnostics);
+            var resolvedTime = _compressedClip.ResolveSampleTime(timeSeconds, loop, playbackSpeed);
+            var exactFrame = FrameCount <= 1 || duration <= 0f ? 0f : resolvedTime * Fps;
+            _compressedClip.SampleAtExactFrame(exactFrame, destination, resolvedTime);
+            wrote = true;
+
+            if (_plantedFootMaskPerFrame is not null)
+            {
+                if (FrameCount == 1 || duration <= 0f)
+                {
+                    plantedMask = _plantedFootMaskPerFrame[0];
+                }
+                else
+                {
+                    var index0 = (int)MathF.Floor(exactFrame);
+                    if (index0 < 0)
+                    {
+                        index0 = 0;
+                    }
+
+                    if (index0 >= FrameCount - 1)
+                    {
+                        plantedMask = _plantedFootMaskPerFrame[FrameCount - 1];
+                    }
+                    else
+                    {
+                        var alpha = exactFrame - index0;
+                        plantedMask = alpha <= 0f
+                            ? _plantedFootMaskPerFrame[index0]
+                            : alpha >= 1f
+                                ? _plantedFootMaskPerFrame[index0 + 1]
+                                : (byte)(_plantedFootMaskPerFrame[index0] & _plantedFootMaskPerFrame[index0 + 1]);
+                    }
+                }
+            }
+        }
+        else if (FrameCount == 1 || duration <= 0f)
+        {
+            wrote = destination.TryWriteFrom(_poses![0], 0f, diagnostics);
             if (_plantedFootMaskPerFrame is not null)
             {
                 plantedMask = _plantedFootMaskPerFrame[0];
@@ -544,6 +682,7 @@ public sealed class RuntimeClipPlayer
             }
             else
             {
+                var poses = _poses!;
                 var exactFrame = resolvedTime * Fps;
                 var index0 = (int)MathF.Floor(exactFrame);
                 if (index0 < 0)
@@ -553,7 +692,7 @@ public sealed class RuntimeClipPlayer
 
                 if (index0 >= FrameCount - 1)
                 {
-                    wrote = destination.TryWriteFrom(_poses[FrameCount - 1], resolvedTime, diagnostics);
+                    wrote = destination.TryWriteFrom(poses[FrameCount - 1], resolvedTime, diagnostics);
                     if (_plantedFootMaskPerFrame is not null)
                     {
                         plantedMask = _plantedFootMaskPerFrame[FrameCount - 1];
@@ -563,7 +702,7 @@ public sealed class RuntimeClipPlayer
                 {
                     var index1 = index0 + 1;
                     var alpha = exactFrame - index0;
-                    wrote = destination.TryWriteInterpolated(_poses[index0], _poses[index1], alpha, resolvedTime, diagnostics);
+                    wrote = destination.TryWriteInterpolated(poses[index0], poses[index1], alpha, resolvedTime, diagnostics);
                     if (_plantedFootMaskPerFrame is not null)
                     {
                         plantedMask = alpha <= 0f
@@ -605,18 +744,19 @@ public sealed class RuntimeClipPlayer
 
     private void SampleNonUniform(float resolvedTime, RuntimePoseBuffer destination)
     {
+        var poses = _poses!;
         var times = _sampleTimes!;
         var targetTime = times[0] + resolvedTime;
         if (targetTime <= times[0])
         {
-            destination.WriteFrom(_poses[0], resolvedTime);
+            destination.WriteFrom(poses[0], resolvedTime);
             return;
         }
 
         var lastIndex = times.Length - 1;
         if (targetTime >= times[lastIndex])
         {
-            destination.WriteFrom(_poses[lastIndex], resolvedTime);
+            destination.WriteFrom(poses[lastIndex], resolvedTime);
             return;
         }
 
@@ -637,7 +777,7 @@ public sealed class RuntimeClipPlayer
 
         var span = times[hi] - times[lo];
         var alpha = span > 0f ? (targetTime - times[lo]) / span : 0f;
-        destination.WriteInterpolated(_poses[lo], _poses[hi], alpha, resolvedTime);
+        destination.WriteInterpolated(poses[lo], poses[hi], alpha, resolvedTime);
     }
 
     private bool TrySampleNonUniform(
@@ -645,17 +785,18 @@ public sealed class RuntimeClipPlayer
         RuntimePoseBuffer destination,
         RuntimeDiagnosticsCollector? diagnostics)
     {
+        var poses = _poses!;
         var times = _sampleTimes!;
         var targetTime = times[0] + resolvedTime;
         if (targetTime <= times[0])
         {
-            return destination.TryWriteFrom(_poses[0], resolvedTime, diagnostics);
+            return destination.TryWriteFrom(poses[0], resolvedTime, diagnostics);
         }
 
         var lastIndex = times.Length - 1;
         if (targetTime >= times[lastIndex])
         {
-            return destination.TryWriteFrom(_poses[lastIndex], resolvedTime, diagnostics);
+            return destination.TryWriteFrom(poses[lastIndex], resolvedTime, diagnostics);
         }
 
         var lo = 0;
@@ -675,10 +816,10 @@ public sealed class RuntimeClipPlayer
 
         var span = times[hi] - times[lo];
         var alpha = span > 0f ? (targetTime - times[lo]) / span : 0f;
-        return destination.TryWriteInterpolated(_poses[lo], _poses[hi], alpha, resolvedTime, diagnostics);
+        return destination.TryWriteInterpolated(poses[lo], poses[hi], alpha, resolvedTime, diagnostics);
     }
 
-    private static byte[]? BuildPlantedFootMasks(
+    internal static byte[]? BuildPlantedFootMasks(
         IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? labelsPerFrame,
         int frameCount)
     {

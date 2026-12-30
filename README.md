@@ -133,6 +133,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - **Batch retargeting (`VrmSomaRetarget.Retarget.BatchRetargeter`)** — retargets one `SomaClip` or `Soma77Clip` onto N `Skeleton` or `CharacterRetargetProfile` targets in a single call (`BatchRetargeter.Transfer`, `BatchRetargeter.RegisterClipOnProfiles`), decoding each source `(restRef, SOMA-77)` configuration once across the batch, reusing each character's cached rest pose, and supporting optional `Parallel.For` execution with deterministic output ordering bit-identical to single-character `TransferClip`.
 - **Portable SIMD quaternion & vector kernels (`VrmSomaRetarget.Canonical.SimdQuaternionMath`)** — zero-allocation batch operations (`SlerpBatch` via wide `Vector<float>` cancellation-free Chebyshev minimax with max error `1.23e-5 deg` across `0°..180°`, plus 128-bit AoS `Quaternion`/`Vector3` SIMD `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`, `RelativeBatch`, `RotateBatch`, and `AlignSignBatch` with automatic scalar fallback), wired into `RuntimePoseBuffer` alongside cached `RetargetCore` structural plans and rotation-only FK (`netstandard2.1` + `net10.0`, zero extra dependencies, bit-identical golden regression dataset).
 - **Opt-in skeleton, rest-pose, and pose caches (`SkeletonCache`, `RestPoseCache`, `PoseCache`)** — caller-owned, thread-safe caches with explicit invalidation and observable `CacheStatistics`: `SkeletonCache` (bounded LRU, content-addressed by file/byte SHA-256 + `BoneMappingOverride`), `RestPoseCache` (`ConditionalWeakTable<Skeleton, CachedRestPoseData>` leak-free rest-pose & bone-length reuse), and `PoseCache` (bounded LRU by `MaxEntries` and `MaxEstimatedBytes` for exact-bit `GetOrTransfer` and quantized `GetOrSample` / `SampleInto`).
+- **Opt-in animation compression (`AnimationCompressor`, `CompressedClip`, `CompressionOptions`, MATH §11.16)** — deterministic smallest-three quaternion quantization (`8..16` bits/component, auto-promoted up to exact float32 when required), bounding-box root-translation quantization, constant-track collapsing, and iterative Douglas–Peucker keyframe reduction with per-clip or per-joint angular error guarantees (`max angular error <= bound`), deterministic `VSMC` v1 binary serialization (`ToBytes` / `FromBytes`), and zero-allocation direct runtime playback without full decompression (`RuntimeClipPlayer.FromCompressedClip`; `14.96×` at `0.0995°` / `8.67 bits/joint/frame` on `soma_walk_demo` → `humanis-default`).
 - **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
 
@@ -152,7 +153,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
   Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip, Soma77Adapter / Soma77Pose / Soma77Clip (SOMA-30 to SOMA-77 template-fill expansion and direct 30-finger retargeting)
   Producers/                 SomaMotionBricksDecoder (the 366-value pred_global_motions frame), KimodoNpzReader (somaskel77 -> SOMA-30), KimodoSkeleton, NpzArchive
-  Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip, BatchRetargeter, SkeletonCache / RestPoseCache / PoseCache
+  Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip, BatchRetargeter, SkeletonCache / RestPoseCache / PoseCache, AnimationCompressor / CompressedClip
   Validation/                metrics, pass bars, contact rules, ground alignment
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: worked numbers, round trips, VRMA export, public-API snapshot, and GoldenDataset/ (7-fixture regression dataset)
@@ -167,7 +168,7 @@ unity/                       com.sangingeum.vrm-soma-retarget UPM package (preco
 | Document | Audience & contents |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Library layers, namespace dependencies, end-to-end data flow, coordinate/rest-pose invariants, and extension points |
-| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (145 types / 13 namespaces), SemVer stability promise, and snapshot update procedure |
+| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (149 types / 13 namespaces), SemVer stability promise, and snapshot update procedure |
 | [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | Generated type-by-type API reference with consumer usage snippets and XML documentation (`tools/generate-api-reference.py`) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 81 `DiagnosticCodes`, common failure remedies, and known 1.0 limits |
 | [docs/MIXAMO.md](docs/MIXAMO.md) | Mixamo source adapter conventions, 52-bone mapping, coordinate/unit/root-motion handling, and synthetic fixture note |
@@ -213,8 +214,8 @@ directory.
 CI (`.github/workflows/ci.yml`) runs five jobs on every push to `main` and every pull request:
 
 - `build-and-test` — .NET 10.0.x: restore, Release build (`netstandard2.1` + `net10.0`), and the
-  669-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
-  smoke, 7-fixture golden regression dataset, SIMD quaternion math, batch retargeting, caches, and runtime playback / blending / crossfade / character profile tests).
+  684-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
+  smoke, 7-fixture golden regression dataset, SIMD quaternion math, batch retargeting, caches, animation compression, and runtime playback / blending / crossfade / character profile tests).
 - `validate-exports` — Node 22: the Khronos glTF Validator over every committed `.vrma` file, then
   three-vrm playback of every `.vrma`.
 - `pack-and-nuget-smoke` — .NET 10.0.x: dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`

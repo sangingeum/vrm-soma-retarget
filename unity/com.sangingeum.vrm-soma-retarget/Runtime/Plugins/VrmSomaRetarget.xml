@@ -2478,6 +2478,267 @@
             by shortest-arc slerp.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.CompressionOptions">
+            <summary>
+            Configuration for opt-in animation compression (<see cref="T:VrmSomaRetarget.Retarget.AnimationCompressor"/>).
+            Controls smallest-three quaternion quantization, bounding-box root-translation quantization,
+            constant-track collapsing, and error-bounded keyframe reduction.
+            </summary>
+            <remarks>
+            Compression guarantees that every reconstructed joint rotation on every frame stays within
+            <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxAngularErrorDegrees"/> (or its <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.PerJointMaxAngularErrorDegrees"/>
+            override when specified) and every reconstructed root translation stays within
+            <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxRootPositionErrorMetres"/>. If the requested <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.QuaternionBits"/> or
+            <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.RootPositionBits"/> cannot satisfy the error bound, the compressor automatically
+            promotes the effective bit width (up to exact 32-bit floats when required) so the guarantee
+            always holds.
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.Default">
+            <summary>Balanced default preset: 12-bit smallest-three quaternions, 16-bit root, 0.1° / 1 mm error bounds.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.HighPrecision">
+            <summary>High-precision preset: 16-bit smallest-three quaternions, 16-bit root, 0.01° / 0.2 mm error bounds.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.Compact">
+            <summary>Compact preset: 10-bit smallest-three quaternions (32 bits/keyframe), 14-bit root, 0.35° / 2 mm error bounds.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.QuaternionBits">
+            <summary>
+            Target bits per component for smallest-three quaternion quantization (range <c>[8, 16]</c>,
+            default <c>12</c>, corresponding to <c>2 + 3 * QuaternionBits</c> bits per stored keyframe).
+            Automatically promoted if required to satisfy <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxAngularErrorDegrees"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.RootPositionBits">
+            <summary>
+            Target bits per axis for root-translation bounding-box quantization (range <c>[8, 24]</c>,
+            default <c>16</c>). Automatically promoted if required to satisfy
+            <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxRootPositionErrorMetres"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxAngularErrorDegrees">
+            <summary>
+            Maximum allowed rotation reconstruction error in degrees across every joint and every frame
+            (<c>&gt;= 0</c>, default <c>0.1°</c>). Set to <c>0</c> for lossless exact-float storage.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxRootPositionErrorMetres">
+            <summary>
+            Maximum allowed Euclidean root-translation reconstruction error in metres across every frame
+            (<c>&gt;= 0</c>, default <c>0.001 m</c> = 1 mm). Set to <c>0</c> for lossless exact-float root storage.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.EnableKeyframeReduction">
+            <summary>
+            When <c>true</c> (default), drops intermediate keyframes per joint track and on the root track
+            using iterative Douglas–Peucker simplification whenever slerp/lerp reconstruction between
+            quantized endpoints remains within the error bounds.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.CollapseConstantTracks">
+            <summary>
+            When <c>true</c> (default), collapses any track whose frames all remain within the error bound
+            of a single quantized sample to one keyframe.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionOptions.PerJointMaxAngularErrorDegrees">
+            <summary>
+            Optional per-joint angular error bound overrides in degrees (<c>&gt;= 0</c>). Joints absent
+            from this dictionary use <see cref="P:VrmSomaRetarget.Retarget.CompressionOptions.MaxAngularErrorDegrees"/>.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.CompressionStatistics">
+            <summary>
+            Measured size and reconstruction-error statistics produced by <see cref="T:VrmSomaRetarget.Retarget.AnimationCompressor"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.FrameCount">
+            <summary>Number of frames in the clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.JointCount">
+            <summary>Number of joints in the target skeleton.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.EffectiveQuaternionBits">
+            <summary>
+            Actual bits per smallest-three quaternion component used (<c>8..16</c>), or <c>32</c> when
+            exact IEEE-754 float32 storage was selected to meet a very tight angular bound.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.EffectiveRootPositionBits">
+            <summary>
+            Actual bits per axis used for root translation (<c>0</c> when static, <c>8..24</c> when
+            bounding-box quantized, or <c>32</c> for exact float32 storage).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.UncompressedBytes">
+            <summary>Raw uncompressed pose payload size in bytes: <c>FrameCount * (JointCount * 16 + 12)</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.CompressedBytes">
+            <summary>Exact self-contained compressed payload size in bytes (matches <see cref="M:VrmSomaRetarget.Retarget.CompressedClip.ToBytes"/> length).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.CompressionRatio">
+            <summary>Size reduction ratio (<c>UncompressedBytes / CompressedBytes</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.UncompressedBitsPerJointFrame">
+            <summary>Uncompressed payload bits divided by <c>FrameCount * JointCount</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.CompressedBitsPerJointFrame">
+            <summary>Total compressed payload bits (header + tables + root + rotations) divided by <c>FrameCount * JointCount</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.CompressedRotationBitsPerJointFrame">
+            <summary>Rotation-only compressed payload bits (rotation bitstream + keyframe index tables) divided by <c>FrameCount * JointCount</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.TotalRotationKeyframes">
+            <summary>Total rotation keyframes stored across all joint tracks.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.TotalUncompressedRotationSamples">
+            <summary>Total uncompressed rotation samples (<c>FrameCount * JointCount</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.RootKeyframes">
+            <summary>Number of keyframes stored for the root-translation track.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.ConstantJointTracks">
+            <summary>Number of joint tracks collapsed to a single constant keyframe.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.MaxAngularErrorDegrees">
+            <summary>Exact measured maximum angular reconstruction error across all frames and joints, in degrees.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.MeanAngularErrorDegrees">
+            <summary>Mean angular reconstruction error across all frames and joints, in degrees.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.MaxRootPositionErrorMetres">
+            <summary>Exact measured maximum Euclidean root-translation error across all frames, in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.WorstErrorJoint">
+            <summary>Joint semantic that incurred <see cref="P:VrmSomaRetarget.Retarget.CompressionStatistics.MaxAngularErrorDegrees"/>, or <c>null</c> when empty.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressionStatistics.WorstErrorFrame">
+            <summary>Zero-based frame index that incurred <see cref="P:VrmSomaRetarget.Retarget.CompressionStatistics.MaxAngularErrorDegrees"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.CompressedClip">
+            <summary>
+            Compact, error-bounded representation of a retargeted animation clip storing bit-packed
+            smallest-three quantized joint rotations, bounding-box quantized root translations, and
+            per-track reduced keyframes. Supports full decompression, direct zero-allocation runtime
+            sampling into a <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>, and deterministic binary serialization.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Target">
+            <summary>The target skeleton whose joint hierarchy this compressed clip encodes.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Name">
+            <summary>Optional clip name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Fps">
+            <summary>Frame rate of the clip in frames per second.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.FrameCount">
+            <summary>Total frame count of the uncompressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.DurationSeconds">
+            <summary>Clip duration in seconds (<c>(FrameCount - 1) / Fps</c>, or 0 for a single-frame clip).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.RootScale">
+            <summary>Target-to-source hip height ratio carried from the source transfer.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Options">
+            <summary>Options used to compress this clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Statistics">
+            <summary>Measured size reduction and reconstruction error statistics.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Diagnostics">
+            <summary>Clip-level diagnostics carried from the source transfer.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.ContactIkApplied">
+            <summary>Whether foot-contact IK or floor clamp had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.HandContactIkApplied">
+            <summary>Whether hand-contact IK had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.JointLimitsApplied">
+            <summary>Whether anatomical joint limits had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.MotionSmoothingApplied">
+            <summary>Whether temporal motion smoothing had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.ContactBlendApplied">
+            <summary>Whether contact-aware constraint blending had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.BodyOrientationApplied">
+            <summary>Whether upper-body / pelvis orientation coordination had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.CollisionAwarenessApplied">
+            <summary>Whether body–environment collision awareness had been applied to the compressed clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CompressedClip.Soma77Applied">
+            <summary>Whether the SOMA-77 finger path had been used for the compressed clip.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.GetJointKeyframeCount(System.Int32)">
+            <summary>Returns the number of kept keyframes stored for joint <paramref name="jointIndex"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.DecompressFrame(System.Int32)">
+            <summary>Decompresses a single frame <paramref name="frameIndex"/> into a canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> with forward-kinematics positions.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.Decompress">
+            <summary>Decompresses every frame of this clip into sign-continuous canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> instances.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean,System.Single)">
+            <summary>
+            Samples this compressed clip directly at <paramref name="timeSeconds"/> into
+            <paramref name="destination"/> without decompressing the full clip and with zero heap
+            allocations.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.CreatePlayer">
+            <summary>Creates a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/> backed directly by this compressed clip (no full-clip decompression).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.ToBytes">
+            <summary>
+            Serializes this compressed clip into a deterministic, self-contained little-endian binary
+            payload (<c>VSMC</c> v1). The returned byte length matches <see cref="P:VrmSomaRetarget.Retarget.CompressionStatistics.CompressedBytes"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CompressedClip.FromBytes(System.ReadOnlySpan{System.Byte},VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>
+            Restores a <see cref="T:VrmSomaRetarget.Retarget.CompressedClip"/> from a binary payload previously produced by
+            <see cref="M:VrmSomaRetarget.Retarget.CompressedClip.ToBytes"/> for the matching <paramref name="target"/> skeleton.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.AnimationCompressor">
+            <summary>
+            Opt-in, deterministic, error-bounded animation compressor and decompressor using smallest-three
+            quaternion quantization, bounding-box root-translation quantization, constant-track collapsing,
+            and iterative Douglas–Peucker keyframe reduction.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.AnimationCompressor.TheoreticalMaxQuaternionErrorDegrees(System.Int32)">
+            <summary>
+            Returns the analytical worst-case 3D rotation angular error (in degrees) for smallest-three
+            quaternion quantization at <paramref name="componentBits"/> bits per kept component
+            (<c>8..16</c>, or <c>32</c> for exact IEEE-754 float32 storage returning <c>0</c>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.AnimationCompressor.QuantizeQuaternion(System.Numerics.Quaternion,System.Int32)">
+            <summary>
+            Applies deterministic smallest-three quaternion quantization and reconstruction at
+            <paramref name="componentBits"/> bits per kept component (<c>8..16</c>, or <c>32</c> for
+            exact normalized pass-through).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.AnimationCompressor.Compress(VrmSomaRetarget.Retarget.TransferClipResult,VrmSomaRetarget.Retarget.CompressionOptions)">
+            <summary>Compresses a transferred clip (<see cref="T:VrmSomaRetarget.Retarget.TransferClipResult"/>) with optional <paramref name="options"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.AnimationCompressor.Compress(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Canonical.Skeleton,System.Single,System.String,VrmSomaRetarget.Retarget.CompressionOptions)">
+            <summary>Compresses a sequence of canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> frames for <paramref name="target"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.AnimationCompressor.Compress(VrmSomaRetarget.Retarget.RuntimeClipPlayer,VrmSomaRetarget.Retarget.CompressionOptions)">
+            <summary>Compresses a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/> into a <see cref="T:VrmSomaRetarget.Retarget.CompressedClip"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.AnimationCompressor.Decompress(VrmSomaRetarget.Retarget.CompressedClip)">
+            <summary>Decompresses all frames of <paramref name="compressed"/> back into sign-continuous canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> instances.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.BatchRetargetOptions">
             <summary>
             Configuration options for <see cref="T:VrmSomaRetarget.Retarget.BatchRetargeter"/> multi-character clip transfer.
@@ -4362,7 +4623,14 @@
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.TransferResult">
             <summary>
             The underlying clip transfer result produced once at bind time, or <c>null</c> when created
-            from an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> via <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)"/>.
+            from an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> via <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)"/> or a
+            <see cref="T:VrmSomaRetarget.Retarget.CompressedClip"/> via <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromCompressedClip(VrmSomaRetarget.Retarget.CompressedClip)"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.CompressedClip">
+            <summary>
+            The underlying compressed clip when created via <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromCompressedClip(VrmSomaRetarget.Retarget.CompressedClip)"/>, or
+            <c>null</c> for uncompressed players.
             </summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Target">
@@ -4517,6 +4785,18 @@
             <summary>
             Wraps an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> (from <see cref="T:VrmSomaRetarget.Vrm.VrmaReader"/>) so it can be
             sampled, blended, and crossfaded through the same <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> pipeline.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromCompressedClip(VrmSomaRetarget.Retarget.CompressedClip)">
+            <summary>
+            Wraps a <see cref="T:VrmSomaRetarget.Retarget.CompressedClip"/> so it can be sampled, blended, and crossfaded
+            directly from its compact bit-packed tracks without decompressing the full clip in memory.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromPoses(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Canonical.Skeleton,System.Single,System.String)">
+            <summary>
+            Wraps a sequence of canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> frames (for example from
+            <see cref="M:VrmSomaRetarget.Retarget.AnimationCompressor.Decompress(VrmSomaRetarget.Retarget.CompressedClip)"/>) for direct runtime sampling.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromProfile(VrmSomaRetarget.Retarget.CharacterRetargetProfile,VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">

@@ -2211,6 +2211,33 @@ and before Motion Smoothing and Joint Limits.
 - Live `ResolveBuffer` + `MeasureMaxPenetration`: `0` bytes allocated across 1,000 iterations on
   both collision-free and active-resolution frames.
 
+### 11.16 Animation compression (smallest-three quantization & error-bounded keyframe reduction) [SPEC]
+
+Opt-in animation compression (`AnimationCompressor`, `CompressedClip`, `CompressionOptions`, `CompressionStatistics`) reduces per-clip memory footprint while mathematically guaranteeing that every reconstructed frame and joint stays within the caller's angular and root-translation error bounds.
+
+1. **Smallest-three unit quaternion quantization.** For any unit quaternion $q = (x, y, z, w)$ with $\|q\| = 1$, let $k = \arg\max_{i \in \{0,1,2,3\}} |q_i|$ be the largest-magnitude component ($|q_k| \ge \frac{1}{2}$). By double-cover sign canonicalization ($q \equiv -q$), multiply $q$ by $\operatorname{sgn}(q_k)$ so $q_k > 0$; the remaining three components $c = (c_0, c_1, c_2)$ each lie strictly in $[-\frac{1}{\sqrt{2}}, +\frac{1}{\sqrt{2}}]$. Each $c_i$ is quantized uniformly onto $B \in [8, 16]$ bits ($L = 2^B - 1$):
+   $$u_i = \operatorname{round}\!\left(\frac{c_i + \frac{1}{\sqrt{2}}}{\sqrt{2}}\, L\right) \in [0, L], \qquad \hat{c}_i = \frac{u_i}{L}\sqrt{2} - \frac{1}{\sqrt{2}}$$
+   Packing the 2-bit index $k$ and three $B$-bit integers takes $2 + 3B$ bits per sample (e.g. `32` bits at $B=10$, `38` bits at $B=12$, `50` bits at $B=16$). Reconstruction recovers $\hat{q}_k = \sqrt{\max(0, 1 - \|\hat{c}\|^2)}$ and normalizes $\hat{q}$. The analytical worst-case 3D rotation angular error across all unit quaternions ($q_k \ge \frac{1}{2}$, $|\delta c_i| \le \frac{1}{\sqrt{2}\,L}$) is:
+   $$\theta_{\max}(B) = \frac{180^\circ}{\pi}\cdot \frac{2\sqrt{6}}{2^B - 1}$$
+   giving `0.2744°` ($B=10$), `0.0685°` ($B=12$), `0.0086°` ($B=15$), and `0.0043°` ($B=16$).
+2. **Bounding-box root-translation quantization.** Across frames $0 \ldots F-1$, let $r_{\min} = \min_f r_f$ and $r_{\max} = \max_f r_f$ component-wise. Static roots ($r_{\min} = r_{\max}$) store `0` payload bits (`EffectiveRootPositionBits = 0`). Moving roots quantize each axis uniformly onto $B_r \in [8, 24]$ bits with analytical worst-case Euclidean error $\epsilon_{\text{root}}(B_r) = \frac{\|r_{\max} - r_{\min}\|_2}{2(2^{B_r} - 1)}$.
+3. **Guaranteed error bounds (auto-promotion + quantized-endpoint Douglas–Peucker).**
+   - For each joint $j$, resolve bound $\tau_j$ (`PerJointMaxAngularErrorDegrees[joint]` if specified, else `MaxAngularErrorDegrees`). `EffectiveQuaternionBits` starts at `QuaternionBits` and automatically promotes through $16$ (or `32` exact IEEE-754 float32 when $\tau_j$ is tighter than 16-bit smallest-three) until every quantized sample $\hat{q}_{j,f}$ satisfies $\angle(q_{j,f}, \hat{q}_{j,f}) \le \tau_j$. Root bits promote analogously up to `24` (or `32` exact float32) for `MaxRootPositionErrorMetres`.
+   - When `CollapseConstantTracks` is enabled, any track for which $\max_f \angle(q_{j,f}, \hat{q}_{\text{const}}) \le \tau_j$ (testing $\hat{q}_{j,0}$ and $\hat{q}_{j,\lfloor F/2 \rfloor}$) collapses to a single keyframe.
+   - When `EnableKeyframeReduction` is enabled, iterative Douglas–Peucker simplification keeps endpoints $0$ and $F-1$ and splits any interval $(a, b)$ whenever an interior frame $i \in (a, b)$ violates $\angle(q_{j,i}, \operatorname{Slerp}(\hat{q}_{j,a}, \hat{q}_{j,b}, \frac{i-a}{b-a})) \le \tau_j$ (and Euclidean `Vector3.Lerp` against `MaxRootPositionErrorMetres` for the root track). Because interior splits evaluate the **quantized** endpoints directly against the **original** unquantized poses, total reconstruction error (quantization + keyframe drop) is guaranteed $\le \tau_j$ on every frame and joint.
+4. **Direct compressed runtime playback and binary container (`VSMC` v1).** Because subdividing a geodesic $\operatorname{Slerp}$ arc between kept keyframes reproduces the identical geodesic at any fractional timestamp, `RuntimeClipPlayer.FromCompressedClip(compressed)` samples directly from the bit-packed tracks via binary search on kept keyframe indices with **zero heap allocations** per `Sample(...)` call and without expanding the clip into a full `Pose[]` array (`maxLocalDeg = 9.53e-6°` vs sampling `Decompress()`). `CompressedClip.ToBytes()` / `FromBytes()` provide deterministic little-endian binary serialization whose exact byte length equals `CompressionStatistics.CompressedBytes`.
+
+**Measured compression record (`AnimationCompressionTests`, measurement record — not a ratio bar):**
+
+| Clip / preset | Frames × joints | Uncompressed | Compressed (`VSMC`) | Ratio | Bits / joint / frame (before → after) | Kept rot KF | Const tracks | Max ang err (bound) | Max root err (bound) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `soma_walk_demo` → `humanis-default` (`Compact`, 10b/14b) | `91 × 54` | `79,716 B` | `2,963 B` | `26.90×` | `129.78 → 4.82` (`4.48` rot) | `453 / 4,914` | `38` | `0.3489°` (`<= 0.35°`) | `1.781 mm` (`<= 2.0 mm`) |
+| `soma_walk_demo` → `humanis-default` (`Default`, 12b/16b) | `91 × 54` | `79,716 B` | `5,327 B` | `14.96×` | `129.78 → 8.67` (`8.12` rot) | `734 / 4,914` | `38` | `0.0995°` (`<= 0.10°`) | `0.985 mm` (`<= 1.0 mm`) |
+| `soma_walk_demo` → `humanis-default` (`HighPrecision`, 16b/16b) | `91 × 54` | `79,716 B` | `10,954 B` | `7.28×` | `129.78 → 17.83` (`16.67` rot) | `1,237 / 4,914` | `38` | `0.0099°` (`<= 0.01°`) | `0.198 mm` (`<= 0.2 mm`) |
+| `soma_walk_demo` → `Seed-san` (`Default`, 12b/16b) | `91 × 51` | `75,348 B` | `5,190 B` | `14.52×` | `129.88 → 8.95` (`8.43` rot) | `720 / 4,641` | `36` | `0.0995°` (`<= 0.10°`) | `0.928 mm` (`<= 1.0 mm`) |
+| MotionBricks slice → `humanis-default` (`Default`, 12b/16b) | `50 × 54` | `43,800 B` | `13,819 B` | `3.17×` | `129.78 → 40.95` (`40.08` rot) | `1,988 / 2,700` | `0` | `0.0999°` (`<= 0.10°`) | `1.000 mm` (`<= 1.0 mm`) |
+| MotionBricks slice → `humanis-default` (`Compact`, 10b/14b) | `50 × 54` | `43,800 B` | `5,700 B` | `7.68×` | `129.78 → 16.89` (`16.30` rot) | `899 / 2,700` | `0` | `0.3500°` (`<= 0.35°`) | `1.745 mm` (`<= 2.0 mm`) |
+
 </br>
 
 ## 12. Implementation contract
