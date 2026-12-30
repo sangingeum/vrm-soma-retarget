@@ -237,8 +237,7 @@ dual-TFM NuGet packaging with the external-project smoke test (`tools/nuget-smok
 the extended five-job CI pipeline (`.github/workflows/ci.yml`, `T-001349`), the consumer-facing
 release documentation ([`docs/ARCHITECTURE.md`](ARCHITECTURE.md),
 [`docs/API-REFERENCE.md`](API-REFERENCE.md), [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md),
-`T-001350`), the asset licence audit ([`docs/LICENSES.md`](LICENSES.md), `T-001351`), and the Unity
-compatibility matrix ([`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md), `T-001352`) are
-landed. Next production-readiness milestone:
-
-- **Golden dataset (`T-001353`)** — pinned regression reference corpus.
+`T-001350`), the asset licence audit ([`docs/LICENSES.md`](LICENSES.md), `T-001351`), the Unity compatibility
+matrix ([`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md), `T-001352`), and the seven-fixture
+golden regression dataset (`tests/VrmSomaRetarget.Tests/GoldenDataset/`, `T-001353`) are all
+landed, completing the Phase 0 release-hardening baseline.

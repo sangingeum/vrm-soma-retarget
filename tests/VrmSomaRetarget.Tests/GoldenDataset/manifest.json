@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "golden-dataset/1",
+  "somaRestReference": "ProducerTpose",
+  "tolerances": {
+    "positionMetres": 1E-05,
+    "rotationDegrees": 0.001,
+    "scale": 1E-05,
+    "metricDegrees": 0.001,
+    "metricMetres": 1E-05,
+    "metricRatio": 1E-05
+  },
+  "fixtures": [
+    {
+      "name": "humanis-default",
+      "file": "humanis-default.vrm",
+      "sha256": "b02cbfbff2b77f06817aa37a7ce30bdf0eb6750122fec0899fd5162d4d73ba42",
+      "vrmVersion": "Vrm1",
+      "heightMetres": 1.70343,
+      "hipHeightMetres": 0.934657,
+      "jointCount": 54,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 1
+      }
+    },
+    {
+      "name": "humanis-wick",
+      "file": "humanis-wick.vrm",
+      "sha256": "186296d3bdcfbdf1a0aea374ab5b90d9e0a16fdff9e389719dc03bfc5ef56be0",
+      "vrmVersion": "Vrm1",
+      "heightMetres": 1.42,
+      "hipHeightMetres": 0.58,
+      "jointCount": 21,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 5
+      }
+    },
+    {
+      "name": "VRM1_Constraint_Twist_Sample",
+      "file": "VRM1_Constraint_Twist_Sample.vrm",
+      "sha256": "12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2",
+      "vrmVersion": "Vrm1",
+      "heightMetres": 1.615418,
+      "hipHeightMetres": 0.908076,
+      "jointCount": 54,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 1
+      }
+    },
+    {
+      "name": "Seed-san",
+      "file": "Seed-san.vrm",
+      "sha256": "624d0d554bc205bbdc33e22a68a2c3c20edebb3e573011ead8878a65e5329b23",
+      "vrmVersion": "Vrm1",
+      "heightMetres": 1.580138,
+      "hipHeightMetres": 0.79558,
+      "jointCount": 51,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 4
+      }
+    },
+    {
+      "name": "Sendagaya_Shibu",
+      "file": "Sendagaya_Shibu.vrm",
+      "sha256": "b7bcad5e5890abc4d7c65f9afc31da2445db03197d44f1ec10447f9db5abeaff",
+      "vrmVersion": "Vrm0",
+      "heightMetres": 1.615961,
+      "hipHeightMetres": 0.90973,
+      "jointCount": 54,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 1
+      }
+    },
+    {
+      "name": "Sakurada_Fumiriya",
+      "file": "Sakurada_Fumiriya.vrm",
+      "sha256": "d8fb05f33e377df028cb6b9d58c441ce68326c41fa23f6c735d40c65ae3dc710",
+      "vrmVersion": "Vrm0",
+      "heightMetres": 1.921399,
+      "hipHeightMetres": 1.147049,
+      "jointCount": 54,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 1
+      }
+    },
+    {
+      "name": "Sendagaya_Shino",
+      "file": "Sendagaya_Shino.vrm",
+      "sha256": "1e177c1a7b14f783a9c48395831db8616260d3bddd4154cb2784b779adca49b5",
+      "vrmVersion": "Vrm0",
+      "heightMetres": 1.645221,
+      "hipHeightMetres": 0.935032,
+      "jointCount": 54,
+      "diagnostics": {
+        "VRM_MISSING_OPTIONAL_BONE": 1
+      }
+    }
+  ]
+}

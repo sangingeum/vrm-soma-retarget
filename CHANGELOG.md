@@ -44,6 +44,10 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   versions, Mono / IL2CPP (including the `CollisionProfileDocument` reflection-serializer stripping
   caveat and `netstandard2.1` `System.Text.Json` dependency closure), project requirements, and
   row-verification steps.
+- **Golden regression dataset:** Pinned the seven VRM fixtures and every major transformation
+  (`manifest.json`, `rest-poses.json`, `soma-to-vrm.json`, `cross-rig-pairs.json`, `producers.json`)
+  under `tests/VrmSomaRetarget.Tests/GoldenDataset/` with tolerance-checked xUnit regression tests
+  (`GoldenDatasetTests`) and deliberate refresh support (`VRM_SOMA_UPDATE_GOLDEN_DATASET=1`).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

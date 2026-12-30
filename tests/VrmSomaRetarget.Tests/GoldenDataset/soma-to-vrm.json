@@ -1,0 +1,5923 @@
+{
+  "schemaVersion": "golden-dataset/1",
+  "clipName": "soma_walk_demo",
+  "sampleFrame": 45,
+  "fixtures": [
+    {
+      "fixture": "humanis-default",
+      "moderatePose": {
+        "rootScale": 0.934657,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1,
+          "RETARGET_TARGET_ONLY_JOINT_AT_REST": 1
+        },
+        "rootTranslation": [
+          0.055791,
+          0.906617,
+          0.101514
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.055791,
+            0.906617,
+            0.101514
+          ],
+          "Spine": [
+            0.057046,
+            0.961373,
+            0.108631
+          ],
+          "LeftUpperLeg": [
+            0.132847,
+            0.865944,
+            0.082731
+          ],
+          "RightUpperLeg": [
+            -0.023041,
+            0.865944,
+            0.110218
+          ],
+          "Chest": [
+            0.060168,
+            1.086292,
+            0.126336
+          ],
+          "LeftLowerLeg": [
+            0.137828,
+            0.538355,
+            0.229872
+          ],
+          "RightLowerLeg": [
+            -0.015666,
+            0.515237,
+            0.033146
+          ],
+          "UpperChest": [
+            0.06045,
+            1.214409,
+            0.127935
+          ],
+          "LeftFoot": [
+            0.132483,
+            0.138144,
+            0.258545
+          ],
+          "RightFoot": [
+            -0.034018,
+            0.149051,
+            -0.129921
+          ],
+          "Neck": [
+            0.058506,
+            1.33641,
+            0.116907
+          ],
+          "LeftShoulder": [
+            0.081241,
+            1.307691,
+            0.113549
+          ],
+          "RightShoulder": [
+            0.035993,
+            1.307694,
+            0.121528
+          ],
+          "LeftToes": [
+            0.155999,
+            0.105548,
+            0.377529
+          ],
+          "RightToes": [
+            -0.021071,
+            0.060193,
+            -0.042119
+          ],
+          "Head": [
+            0.064192,
+            1.405519,
+            0.144727
+          ],
+          "LeftUpperArm": [
+            0.169929,
+            1.297762,
+            0.101645
+          ],
+          "RightUpperArm": [
+            -0.051418,
+            1.297765,
+            0.140675
+          ],
+          "LeftEye": [
+            0.10387,
+            1.452277,
+            0.194912
+          ],
+          "RightEye": [
+            0.057142,
+            1.450258,
+            0.20975
+          ],
+          "LeftLowerArm": [
+            0.261559,
+            1.100115,
+            0.048421
+          ],
+          "RightLowerArm": [
+            -0.155769,
+            1.100152,
+            0.12184
+          ],
+          "LeftHand": [
+            0.359388,
+            0.930559,
+            0.140782
+          ],
+          "RightHand": [
+            -0.21611,
+            0.930634,
+            0.24214
+          ],
+          "LeftIndexProximal": [
+            0.387356,
+            0.897394,
+            0.190812
+          ],
+          "LeftLittleProximal": [
+            0.394656,
+            0.872964,
+            0.14802
+          ],
+          "LeftMiddleProximal": [
+            0.394171,
+            0.888963,
+            0.177008
+          ],
+          "LeftRingProximal": [
+            0.397536,
+            0.880778,
+            0.163383
+          ],
+          "LeftThumbMetacarpal": [
+            0.350516,
+            0.934451,
+            0.157859
+          ],
+          "RightIndexProximal": [
+            -0.225254,
+            0.897474,
+            0.298724
+          ],
+          "RightLittleProximal": [
+            -0.246766,
+            0.87304,
+            0.261021
+          ],
+          "RightMiddleProximal": [
+            -0.236384,
+            0.889041,
+            0.288088
+          ],
+          "RightRingProximal": [
+            -0.24421,
+            0.880855,
+            0.276441
+          ],
+          "RightThumbMetacarpal": [
+            -0.201927,
+            0.934527,
+            0.255146
+          ],
+          "LeftIndexIntermediate": [
+            0.399721,
+            0.87717,
+            0.212918
+          ],
+          "LeftLittleIntermediate": [
+            0.407474,
+            0.850917,
+            0.164998
+          ],
+          "LeftMiddleIntermediate": [
+            0.407769,
+            0.863845,
+            0.199075
+          ],
+          "LeftRingIntermediate": [
+            0.4113,
+            0.85664,
+            0.182083
+          ],
+          "LeftThumbProximal": [
+            0.356496,
+            0.926746,
+            0.203358
+          ],
+          "RightIndexIntermediate": [
+            -0.2293,
+            0.877251,
+            0.32373
+          ],
+          "RightLittleIntermediate": [
+            -0.252994,
+            0.850994,
+            0.281363
+          ],
+          "RightMiddleIntermediate": [
+            -0.241603,
+            0.863924,
+            0.31348
+          ],
+          "RightRingIntermediate": [
+            -0.250739,
+            0.856719,
+            0.298725
+          ],
+          "RightThumbProximal": [
+            -0.191975,
+            0.926849,
+            0.299949
+          ],
+          "LeftIndexDistal": [
+            0.406725,
+            0.864602,
+            0.22674
+          ],
+          "LeftLittleDistal": [
+            0.415594,
+            0.838636,
+            0.174767
+          ],
+          "LeftMiddleDistal": [
+            0.41453,
+            0.848063,
+            0.213272
+          ],
+          "LeftRingDistal": [
+            0.419838,
+            0.843897,
+            0.193842
+          ],
+          "LeftThumbDistal": [
+            0.36214,
+            0.920768,
+            0.230654
+          ],
+          "RightIndexDistal": [
+            -0.231148,
+            0.864684,
+            0.339115
+          ],
+          "RightLittleDistal": [
+            -0.257278,
+            0.838715,
+            0.293324
+          ],
+          "RightMiddleDistal": [
+            -0.243094,
+            0.848144,
+            0.329135
+          ],
+          "RightRingDistal": [
+            -0.254734,
+            0.843977,
+            0.312698
+          ],
+          "RightThumbDistal": [
+            -0.187937,
+            0.920886,
+            0.327532
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            0.065314,
+            0.086968,
+            -0.005714,
+            0.994051
+          ],
+          "Spine": [
+            0.005857,
+            0,
+            -0,
+            0.999983
+          ],
+          "LeftUpperLeg": [
+            0.961878,
+            -0.03533,
+            -0.019376,
+            0.270493
+          ],
+          "RightUpperLeg": [
+            -0.998388,
+            -0.027614,
+            -0.029345,
+            0.039983
+          ],
+          "Chest": [
+            -0.065082,
+            0,
+            0,
+            0.99788
+          ],
+          "LeftLowerLeg": [
+            0.173447,
+            0.008674,
+            -0.022763,
+            0.984542
+          ],
+          "RightLowerLeg": [
+            0.104444,
+            -0.0117,
+            0.020133,
+            0.994258
+          ],
+          "UpperChest": [
+            -0.052085,
+            0,
+            0,
+            0.998643
+          ],
+          "LeftFoot": [
+            -0.580326,
+            0.043833,
+            -0.034564,
+            0.812469
+          ],
+          "RightFoot": [
+            -0.566033,
+            -0.044308,
+            0.034389,
+            0.822472
+          ],
+          "Neck": [
+            0.238358,
+            0.026153,
+            0.001119,
+            0.970825
+          ],
+          "LeftShoulder": [
+            -0.489754,
+            -0.452227,
+            -0.562954,
+            0.488583
+          ],
+          "RightShoulder": [
+            -0.489755,
+            0.452227,
+            0.562954,
+            0.488583
+          ],
+          "LeftToes": [
+            -0.149234,
+            0.148579,
+            -0.029683,
+            0.977125
+          ],
+          "RightToes": [
+            -0.165993,
+            -0.147819,
+            0.033652,
+            0.974404
+          ],
+          "Head": [
+            0.057994,
+            0.043475,
+            -0.003553,
+            0.997364
+          ],
+          "LeftUpperArm": [
+            -0.478321,
+            0.037451,
+            0.075377,
+            0.874142
+          ],
+          "RightUpperArm": [
+            -0.478264,
+            -0.037664,
+            -0.075686,
+            0.874137
+          ],
+          "LeftEye": [
+            -0.037007,
+            -0.706138,
+            -0.706138,
+            0.037007
+          ],
+          "RightEye": [
+            -0.037007,
+            -0.706138,
+            -0.706138,
+            0.037007
+          ],
+          "LeftLowerArm": [
+            0.012612,
+            0.029153,
+            -0.336079,
+            0.941298
+          ],
+          "RightLowerArm": [
+            0.012676,
+            -0.02915,
+            0.336551,
+            0.941129
+          ],
+          "LeftHand": [
+            0.039667,
+            0.036477,
+            -0.054892,
+            0.997037
+          ],
+          "RightHand": [
+            0.039496,
+            -0.03631,
+            0.054919,
+            0.997048
+          ],
+          "LeftIndexProximal": [
+            -0.03478,
+            -0.042753,
+            -0.099898,
+            0.99347
+          ],
+          "LeftLittleProximal": [
+            -0.04058,
+            -0.042401,
+            -0.018167,
+            0.998111
+          ],
+          "LeftMiddleProximal": [
+            -0.054539,
+            -0.058272,
+            -0.05221,
+            0.995442
+          ],
+          "LeftRingProximal": [
+            -0.044196,
+            -0.046034,
+            -0.020396,
+            0.997753
+          ],
+          "LeftThumbMetacarpal": [
+            -0.052681,
+            -0.094995,
+            -0.392126,
+            0.913476
+          ],
+          "RightIndexProximal": [
+            -0.034831,
+            0.042788,
+            0.099884,
+            0.993468
+          ],
+          "RightLittleProximal": [
+            -0.040579,
+            0.042402,
+            0.018159,
+            0.998111
+          ],
+          "RightMiddleProximal": [
+            -0.05456,
+            0.058293,
+            0.052182,
+            0.995441
+          ],
+          "RightRingProximal": [
+            -0.044199,
+            0.04604,
+            0.020377,
+            0.997753
+          ],
+          "RightThumbMetacarpal": [
+            -0.052524,
+            0.094784,
+            0.392274,
+            0.913443
+          ],
+          "LeftIndexIntermediate": [
+            -0.015238,
+            -0.016725,
+            -0.006086,
+            0.999726
+          ],
+          "LeftLittleIntermediate": [
+            0.023988,
+            0.022804,
+            -0.000896,
+            0.999452
+          ],
+          "LeftMiddleIntermediate": [
+            -0.03712,
+            -0.035693,
+            -0.013067,
+            0.998588
+          ],
+          "LeftRingIntermediate": [
+            0.026913,
+            0.026385,
+            -0.032864,
+            0.998749
+          ],
+          "LeftThumbProximal": [
+            0.023634,
+            0.027434,
+            0.035172,
+            0.998725
+          ],
+          "RightIndexIntermediate": [
+            -0.015232,
+            0.016714,
+            0.006079,
+            0.999726
+          ],
+          "RightLittleIntermediate": [
+            0.023996,
+            -0.022824,
+            0.000906,
+            0.999451
+          ],
+          "RightMiddleIntermediate": [
+            -0.037116,
+            0.035689,
+            0.013048,
+            0.998588
+          ],
+          "RightRingIntermediate": [
+            0.026902,
+            -0.026393,
+            0.032878,
+            0.998749
+          ],
+          "RightThumbProximal": [
+            0.023615,
+            -0.027434,
+            -0.035215,
+            0.998724
+          ],
+          "LeftIndexDistal": [
+            -0.003156,
+            -0.001586,
+            -0.018196,
+            0.999828
+          ],
+          "LeftLittleDistal": [
+            0.012401,
+            0.008491,
+            -0.041527,
+            0.999024
+          ],
+          "LeftMiddleDistal": [
+            0.018917,
+            0.024674,
+            -0.027322,
+            0.999143
+          ],
+          "LeftRingDistal": [
+            -0.009802,
+            -0.01107,
+            -0.019321,
+            0.999704
+          ],
+          "LeftThumbDistal": [
+            0.020184,
+            0.032139,
+            -0.040681,
+            0.998451
+          ],
+          "RightIndexDistal": [
+            -0.00316,
+            0.001577,
+            0.018194,
+            0.999828
+          ],
+          "RightLittleDistal": [
+            0.012394,
+            -0.008499,
+            0.041535,
+            0.999024
+          ],
+          "RightMiddleDistal": [
+            0.018909,
+            -0.024685,
+            0.027332,
+            0.999143
+          ],
+          "RightRingDistal": [
+            -0.009801,
+            0.011063,
+            0.019315,
+            0.999704
+          ],
+          "RightThumbDistal": [
+            0.02018,
+            -0.032148,
+            0.040637,
+            0.998453
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 21988,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 1.3E-05
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 0.934657,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.729465,
+          "worstSegment": "RightLowerArm->RightHand",
+          "worstSegmentFrame": 79,
+          "plantedFootHeightErrorMetres": 0.003988,
+          "plantedFootDriftMetres": 0.010823,
+          "lowestSoleGapMinMetres": -0.005869,
+          "lowestSoleGapMaxMetres": 0.015874,
+          "handPositionErrorArmLengths": 0.158185
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005522,
+          0.910636,
+          1.129636
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.005522,
+            0.910636,
+            1.129636
+          ],
+          "Head": [
+            -0.011518,
+            1.411874,
+            1.14742
+          ],
+          "LeftHand": [
+            0.174686,
+            0.88294,
+            1.020019
+          ],
+          "RightHand": [
+            -0.174284,
+            0.914707,
+            1.331206
+          ],
+          "LeftFoot": [
+            0.027106,
+            0.149191,
+            1.354834
+          ],
+          "RightFoot": [
+            -0.033146,
+            0.168928,
+            0.832899
+          ],
+          "LeftToes": [
+            0.02118,
+            0.114485,
+            1.475386
+          ],
+          "RightToes": [
+            -0.042719,
+            0.095042,
+            0.934002
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 0.934657,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.729465,
+          "worstSegment": "RightLowerArm->RightHand",
+          "worstSegmentFrame": 79,
+          "plantedFootHeightErrorMetres": 0.003988,
+          "plantedFootDriftMetres": 0.010823,
+          "lowestSoleGapMinMetres": -0.005869,
+          "lowestSoleGapMaxMetres": 0.015874,
+          "handPositionErrorArmLengths": 0.158185
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005522,
+          0.910636,
+          1.129636
+        ],
+        "sampleJointPositions": {
+          "LeftThumbDistal": [
+            0.164894,
+            0.810368,
+            1.071508
+          ],
+          "LeftIndexDistal": [
+            0.184611,
+            0.770185,
+            1.024684
+          ],
+          "LeftMiddleDistal": [
+            0.175964,
+            0.768023,
+            1.006431
+          ],
+          "RightThumbDistal": [
+            -0.152655,
+            0.9066,
+            1.418
+          ],
+          "RightIndexDistal": [
+            -0.178775,
+            0.83946,
+            1.419027
+          ],
+          "RightMiddleDistal": [
+            -0.171277,
+            0.824252,
+            1.406791
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 98576,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 1E-06,
+          "readbackMaxRotationDiffDegrees": 1.2E-05
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 0.934657,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.729465,
+          "worstSegment": "RightLowerArm->RightHand",
+          "worstSegmentFrame": 79,
+          "plantedFootHeightErrorMetres": 0.000531,
+          "plantedFootDriftMetres": 0,
+          "lowestSoleGapMinMetres": -0.004339,
+          "lowestSoleGapMaxMetres": 0.015894,
+          "handPositionErrorArmLengths": 0.158185
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005522,
+          0.910659,
+          1.129636
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.005522,
+            0.910659,
+            1.129636
+          ],
+          "Head": [
+            -0.011518,
+            1.411897,
+            1.14742
+          ],
+          "LeftHand": [
+            0.174686,
+            0.882963,
+            1.020019
+          ],
+          "RightHand": [
+            -0.174284,
+            0.91473,
+            1.331206
+          ],
+          "LeftFoot": [
+            0.027106,
+            0.149215,
+            1.354834
+          ],
+          "RightFoot": [
+            -0.033146,
+            0.168951,
+            0.832899
+          ],
+          "LeftToes": [
+            0.02118,
+            0.114508,
+            1.475386
+          ],
+          "RightToes": [
+            -0.042719,
+            0.095065,
+            0.934002
+          ]
+        },
+        "vrmaReadback": null
+      }
+    },
+    {
+      "fixture": "humanis-wick",
+      "moderatePose": {
+        "rootScale": 0.58,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 7,
+          "RETARGET_FOLDED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1
+        },
+        "rootTranslation": [
+          0.0348,
+          0.5626,
+          0.058
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.0348,
+            0.5626,
+            0.058
+          ],
+          "Spine": [
+            0.033346,
+            0.722381,
+            0.049753
+          ],
+          "LeftUpperLeg": [
+            0.133463,
+            0.542627,
+            0.041666
+          ],
+          "RightUpperLeg": [
+            -0.063499,
+            0.542627,
+            0.076396
+          ],
+          "Chest": [
+            0.034316,
+            0.882283,
+            0.055253
+          ],
+          "LeftLowerLeg": [
+            0.152543,
+            0.306987,
+            0.149877
+          ],
+          "RightLowerLeg": [
+            -0.072114,
+            0.287404,
+            0.027539
+          ],
+          "Neck": [
+            0.038954,
+            1.019711,
+            0.08156
+          ],
+          "LeftShoulder": [
+            0.067173,
+            0.980446,
+            0.068834
+          ],
+          "RightShoulder": [
+            0.008085,
+            0.980446,
+            0.079253
+          ],
+          "LeftFoot": [
+            0.157728,
+            0.063814,
+            0.179282
+          ],
+          "RightFoot": [
+            -0.08736,
+            0.058677,
+            -0.058927
+          ],
+          "Head": [
+            0.042836,
+            1.096987,
+            0.101893
+          ],
+          "LeftUpperArm": [
+            0.195187,
+            0.989348,
+            0.048019
+          ],
+          "RightUpperArm": [
+            -0.119328,
+            0.989348,
+            0.103476
+          ],
+          "LeftToes": [
+            0.176015,
+            0.052206,
+            0.282992
+          ],
+          "RightToes": [
+            -0.072531,
+            -0.004031,
+            0.025173
+          ],
+          "LeftLowerArm": [
+            0.28488,
+            0.817638,
+            -0.001688
+          ],
+          "RightLowerArm": [
+            -0.220613,
+            0.817638,
+            0.087444
+          ],
+          "LeftHand": [
+            0.368603,
+            0.671347,
+            0.061473
+          ],
+          "RightHand": [
+            -0.277685,
+            0.671347,
+            0.175431
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            -0.026077,
+            0.087126,
+            0.002281,
+            0.995853
+          ],
+          "Spine": [
+            0.043619,
+            0,
+            -0,
+            0.999048
+          ],
+          "LeftUpperLeg": [
+            0.981627,
+            0,
+            -0,
+            0.190809
+          ],
+          "RightUpperLeg": [
+            -0.992546,
+            -0,
+            0,
+            0.121869
+          ],
+          "Chest": [
+            0.078459,
+            0,
+            0,
+            0.996917
+          ],
+          "LeftLowerLeg": [
+            0.156435,
+            0,
+            0,
+            0.987688
+          ],
+          "RightLowerLeg": [
+            0.087156,
+            0,
+            0,
+            0.996195
+          ],
+          "Neck": [
+            0.034888,
+            0.026161,
+            -0.000914,
+            0.999048
+          ],
+          "LeftShoulder": [
+            -0.482246,
+            -0.517145,
+            -0.482246,
+            0.517145
+          ],
+          "RightShoulder": [
+            -0.482246,
+            0.517145,
+            0.482246,
+            0.517145
+          ],
+          "LeftFoot": [
+            -0.620532,
+            0,
+            -0,
+            0.784181
+          ],
+          "RightFoot": [
+            -0.606751,
+            -0,
+            -0,
+            0.794892
+          ],
+          "Head": [
+            0.121753,
+            0.043613,
+            -0.000761,
+            0.991602
+          ],
+          "LeftUpperArm": [
+            -0.5373,
+            -0,
+            0,
+            0.843391
+          ],
+          "RightUpperArm": [
+            -0.5373,
+            -0,
+            -0,
+            0.843391
+          ],
+          "LeftToes": [
+            -0,
+            0.99515,
+            -0.098365,
+            0
+          ],
+          "RightToes": [
+            -0,
+            0.993282,
+            -0.115718,
+            0
+          ],
+          "LeftLowerArm": [
+            -0,
+            0,
+            -0.300706,
+            0.953717
+          ],
+          "RightLowerArm": [
+            0,
+            0,
+            0.300706,
+            0.953717
+          ],
+          "LeftHand": [
+            0,
+            -0,
+            -0.087156,
+            0.996195
+          ],
+          "RightHand": [
+            -0,
+            0,
+            0.087156,
+            0.996195
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 7964,
+          "vrmaJointCount": 21,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 2E-06
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 0.58,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftHandMiddleEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftHandThumbEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightHandMiddleEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightHandThumbEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_FOLDED_JOINT",
+            "severity": "Info",
+            "joint": "Chest",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.72185,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 70,
+          "plantedFootHeightErrorMetres": 0.00614,
+          "plantedFootDriftMetres": 0.008375,
+          "lowestSoleGapMinMetres": 0.001172,
+          "lowestSoleGapMaxMetres": 0.004095,
+          "handPositionErrorArmLengths": 0.099128
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.003248,
+          0.565094,
+          0.696
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.003248,
+            0.565094,
+            0.696
+          ],
+          "Head": [
+            -0.00512,
+            1.104056,
+            0.721768
+          ],
+          "LeftHand": [
+            0.227478,
+            0.63563,
+            0.585306
+          ],
+          "RightHand": [
+            -0.221627,
+            0.647114,
+            0.867472
+          ],
+          "LeftFoot": [
+            0.084421,
+            0.072063,
+            0.875836
+          ],
+          "RightFoot": [
+            -0.09105,
+            0.070833,
+            0.518062
+          ],
+          "LeftToes": [
+            0.07709,
+            0.058619,
+            0.980672
+          ],
+          "RightToes": [
+            -0.097618,
+            0.022256,
+            0.611989
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 0.58,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftMiddleDistal",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftThumbDistal",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightMiddleDistal",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightThumbDistal",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_FOLDED_JOINT",
+            "severity": "Info",
+            "joint": "Chest",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.72185,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 70,
+          "plantedFootHeightErrorMetres": 0.00614,
+          "plantedFootDriftMetres": 0.008375,
+          "lowestSoleGapMinMetres": 0.001172,
+          "lowestSoleGapMaxMetres": 0.004095,
+          "handPositionErrorArmLengths": 0.099128
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.003248,
+          0.565094,
+          0.696
+        ],
+        "sampleJointPositions": {},
+        "vrmaReadback": {
+          "vrmaByteLength": 39760,
+          "vrmaJointCount": 21,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 0
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 0.58,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftHandMiddleEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftHandThumbEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightHandMiddleEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightHandThumbEnd",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_FOLDED_JOINT",
+            "severity": "Info",
+            "joint": "Chest",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 7.175012,
+          "worstSegment": "LeftLowerLeg->LeftFoot",
+          "worstSegmentFrame": 55,
+          "plantedFootHeightErrorMetres": 0.000488,
+          "plantedFootDriftMetres": 0,
+          "lowestSoleGapMinMetres": 0.001332,
+          "lowestSoleGapMaxMetres": 0.007057,
+          "handPositionErrorArmLengths": 0.099128
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.003248,
+          0.565098,
+          0.696
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.003248,
+            0.565098,
+            0.696
+          ],
+          "Head": [
+            -0.00512,
+            1.10406,
+            0.721768
+          ],
+          "LeftHand": [
+            0.227478,
+            0.635634,
+            0.585306
+          ],
+          "RightHand": [
+            -0.221627,
+            0.647117,
+            0.867472
+          ],
+          "LeftFoot": [
+            0.084421,
+            0.072067,
+            0.875836
+          ],
+          "RightFoot": [
+            -0.09105,
+            0.070836,
+            0.518062
+          ],
+          "LeftToes": [
+            0.07709,
+            0.058623,
+            0.980672
+          ],
+          "RightToes": [
+            -0.097618,
+            0.02226,
+            0.611989
+          ]
+        },
+        "vrmaReadback": null
+      }
+    },
+    {
+      "fixture": "VRM1_Constraint_Twist_Sample",
+      "moderatePose": {
+        "rootScale": 0.908076,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1,
+          "RETARGET_TARGET_ONLY_JOINT_AT_REST": 1
+        },
+        "rootTranslation": [
+          0.054485,
+          0.880834,
+          0.094384
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.054485,
+            0.880834,
+            0.094384
+          ],
+          "Spine": [
+            0.056182,
+            0.933489,
+            0.10401
+          ],
+          "LeftUpperLeg": [
+            0.130196,
+            0.840923,
+            0.07944
+          ],
+          "RightUpperLeg": [
+            -0.021772,
+            0.840923,
+            0.106236
+          ],
+          "Chest": [
+            0.057396,
+            1.046327,
+            0.110896
+          ],
+          "LeftLowerLeg": [
+            0.154932,
+            0.51796,
+            0.219727
+          ],
+          "RightLowerLeg": [
+            -0.034724,
+            0.49591,
+            0.032782
+          ],
+          "UpperChest": [
+            0.05715,
+            1.154952,
+            0.109499
+          ],
+          "LeftFoot": [
+            0.159411,
+            0.103267,
+            0.245128
+          ],
+          "RightFoot": [
+            -0.064576,
+            0.117649,
+            -0.136519
+          ],
+          "Neck": [
+            0.054995,
+            1.29213,
+            0.097277
+          ],
+          "LeftShoulder": [
+            0.077598,
+            1.264416,
+            0.096498
+          ],
+          "RightShoulder": [
+            0.033488,
+            1.264416,
+            0.104276
+          ],
+          "LeftToes": [
+            0.180603,
+            0.066728,
+            0.365311
+          ],
+          "RightToes": [
+            -0.049396,
+            0.024987,
+            -0.05043
+          ],
+          "Head": [
+            0.060548,
+            1.360446,
+            0.124483
+          ],
+          "LeftUpperArm": [
+            0.162879,
+            1.25831,
+            0.080255
+          ],
+          "RightUpperArm": [
+            -0.052205,
+            1.25831,
+            0.118181
+          ],
+          "LeftEye": [
+            0.090131,
+            1.405633,
+            0.166515
+          ],
+          "RightEye": [
+            0.057141,
+            1.404207,
+            0.176991
+          ],
+          "LeftLowerArm": [
+            0.261477,
+            1.069556,
+            0.025614
+          ],
+          "RightLowerArm": [
+            -0.163544,
+            1.069555,
+            0.100556
+          ],
+          "LeftHand": [
+            0.36138,
+            0.894951,
+            0.100596
+          ],
+          "RightHand": [
+            -0.231452,
+            0.895201,
+            0.205813
+          ],
+          "LeftIndexProximal": [
+            0.39227,
+            0.858851,
+            0.15031
+          ],
+          "LeftLittleProximal": [
+            0.400914,
+            0.839752,
+            0.105989
+          ],
+          "LeftMiddleProximal": [
+            0.396471,
+            0.850125,
+            0.135575
+          ],
+          "LeftRingProximal": [
+            0.399523,
+            0.843529,
+            0.121711
+          ],
+          "LeftThumbMetacarpal": [
+            0.35074,
+            0.894762,
+            0.116539
+          ],
+          "RightIndexProximal": [
+            -0.243351,
+            0.859259,
+            0.263219
+          ],
+          "RightLittleProximal": [
+            -0.266681,
+            0.840027,
+            0.224623
+          ],
+          "RightMiddleProximal": [
+            -0.252351,
+            0.850489,
+            0.250851
+          ],
+          "RightRingProximal": [
+            -0.259975,
+            0.843852,
+            0.238898
+          ],
+          "RightThumbMetacarpal": [
+            -0.215982,
+            0.895059,
+            0.217129
+          ],
+          "LeftIndexIntermediate": [
+            0.406605,
+            0.834742,
+            0.168201
+          ],
+          "LeftLittleIntermediate": [
+            0.414304,
+            0.817295,
+            0.123455
+          ],
+          "LeftMiddleIntermediate": [
+            0.412251,
+            0.823658,
+            0.15616
+          ],
+          "LeftRingIntermediate": [
+            0.414161,
+            0.818978,
+            0.140806
+          ],
+          "LeftThumbProximal": [
+            0.35939,
+            0.882026,
+            0.16052
+          ],
+          "RightIndexIntermediate": [
+            -0.250645,
+            0.835209,
+            0.285017
+          ],
+          "RightLittleIntermediate": [
+            -0.273236,
+            0.817628,
+            0.245693
+          ],
+          "RightMiddleIntermediate": [
+            -0.260076,
+            0.82409,
+            0.275682
+          ],
+          "RightRingIntermediate": [
+            -0.267141,
+            0.819363,
+            0.261933
+          ],
+          "RightThumbProximal": [
+            -0.20898,
+            0.882457,
+            0.261441
+          ],
+          "LeftIndexDistal": [
+            0.414744,
+            0.82003,
+            0.179899
+          ],
+          "LeftLittleDistal": [
+            0.421776,
+            0.804916,
+            0.134378
+          ],
+          "LeftMiddleDistal": [
+            0.421677,
+            0.808041,
+            0.16994
+          ],
+          "LeftRingDistal": [
+            0.42234,
+            0.805426,
+            0.152763
+          ],
+          "LeftThumbDistal": [
+            0.366481,
+            0.873835,
+            0.187057
+          ],
+          "RightIndexDistal": [
+            -0.254257,
+            0.820534,
+            0.298843
+          ],
+          "RightLittleDistal": [
+            -0.276489,
+            0.805283,
+            0.258554
+          ],
+          "RightMiddleDistal": [
+            -0.26418,
+            0.808517,
+            0.291908
+          ],
+          "RightRingDistal": [
+            -0.270702,
+            0.805849,
+            0.276012
+          ],
+          "RightThumbDistal": [
+            -0.20651,
+            0.874345,
+            0.288821
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            0.0913,
+            0.086789,
+            -0.007988,
+            0.992002
+          ],
+          "Spine": [
+            -0.060799,
+            0,
+            -0,
+            0.99815
+          ],
+          "LeftUpperLeg": [
+            -0.295026,
+            -0,
+            0,
+            0.955489
+          ],
+          "RightUpperLeg": [
+            0.014676,
+            0,
+            0,
+            0.999892
+          ],
+          "Chest": [
+            -0.037463,
+            0,
+            0,
+            0.999298
+          ],
+          "LeftLowerLeg": [
+            0.175729,
+            0,
+            -0,
+            0.984439
+          ],
+          "RightLowerLeg": [
+            0.10663,
+            -0,
+            -0,
+            0.994299
+          ],
+          "UpperChest": [
+            -0.03857,
+            0,
+            0,
+            0.999256
+          ],
+          "LeftFoot": [
+            -0.082294,
+            0,
+            0,
+            0.996608
+          ],
+          "RightFoot": [
+            -0.064888,
+            0,
+            -0,
+            0.997892
+          ],
+          "Neck": [
+            0.235872,
+            0.026152,
+            0.001152,
+            0.971431
+          ],
+          "LeftShoulder": [
+            0.140545,
+            0.005029,
+            -0.035404,
+            0.989428
+          ],
+          "RightShoulder": [
+            0.140546,
+            -0.005029,
+            0.035404,
+            0.989428
+          ],
+          "LeftToes": [
+            0.069756,
+            -0,
+            -0,
+            0.997564
+          ],
+          "RightToes": [
+            0.052336,
+            -0,
+            0,
+            0.99863
+          ],
+          "Head": [
+            0.552047,
+            0.488686,
+            0.505095,
+            0.448675
+          ],
+          "LeftUpperArm": [
+            -0,
+            -0,
+            -0.476402,
+            0.879228
+          ],
+          "RightUpperArm": [
+            -0,
+            -0,
+            0.476402,
+            0.879228
+          ],
+          "LeftEye": [
+            -0.473147,
+            -0.473147,
+            -0.525483,
+            0.525483
+          ],
+          "RightEye": [
+            -0.473147,
+            -0.473147,
+            -0.525483,
+            0.525483
+          ],
+          "LeftLowerArm": [
+            0.01161,
+            -0.299851,
+            0.003653,
+            0.953908
+          ],
+          "RightLowerArm": [
+            0.011614,
+            0.301515,
+            -0.003673,
+            0.953384
+          ],
+          "LeftHand": [
+            -1E-06,
+            -0.08713,
+            0.002121,
+            0.996195
+          ],
+          "RightHand": [
+            -0,
+            0.08713,
+            -0.002123,
+            0.996195
+          ],
+          "LeftIndexProximal": [
+            -2E-06,
+            -0.018493,
+            0.000703,
+            0.999829
+          ],
+          "LeftLittleProximal": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftMiddleProximal": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftRingProximal": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftThumbMetacarpal": [
+            0.674716,
+            -0.243059,
+            0.244555,
+            0.65259
+          ],
+          "RightIndexProximal": [
+            -4E-06,
+            0.018491,
+            -0.000703,
+            0.999829
+          ],
+          "RightLittleProximal": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightMiddleProximal": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightRingProximal": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightThumbMetacarpal": [
+            0.674767,
+            0.243076,
+            -0.244535,
+            0.652538
+          ],
+          "LeftIndexIntermediate": [
+            0.000818,
+            -0.019524,
+            -0.013716,
+            0.999715
+          ],
+          "LeftLittleIntermediate": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftMiddleIntermediate": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftRingIntermediate": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftThumbProximal": [
+            0.013778,
+            0.023266,
+            -0.023051,
+            0.999369
+          ],
+          "RightIndexIntermediate": [
+            0.000816,
+            0.019527,
+            0.013715,
+            0.999715
+          ],
+          "RightLittleIntermediate": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightMiddleIntermediate": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightRingIntermediate": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightThumbProximal": [
+            0.013839,
+            -0.023215,
+            0.023055,
+            0.999369
+          ],
+          "LeftIndexDistal": [
+            0.000811,
+            -0.029064,
+            0.00074,
+            0.999577
+          ],
+          "LeftLittleDistal": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftMiddleDistal": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftRingDistal": [
+            -0,
+            -0.029076,
+            0.000708,
+            0.999577
+          ],
+          "LeftThumbDistal": [
+            0.014241,
+            0.018372,
+            -0.001049,
+            0.999729
+          ],
+          "RightIndexDistal": [
+            0.000811,
+            0.029064,
+            -0.00074,
+            0.999577
+          ],
+          "RightLittleDistal": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightMiddleDistal": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightRingDistal": [
+            0,
+            0.029076,
+            -0.000708,
+            0.999577
+          ],
+          "RightThumbDistal": [
+            0.014305,
+            -0.018323,
+            0.001052,
+            0.999729
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 21892,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 4E-06
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 0.908076,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 1.280918,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 90,
+          "plantedFootHeightErrorMetres": 0.00194,
+          "plantedFootDriftMetres": 0.008381,
+          "lowestSoleGapMinMetres": -0.005498,
+          "lowestSoleGapMaxMetres": 0.015654,
+          "handPositionErrorArmLengths": 0.126984
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005085,
+          0.884739,
+          1.093268
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.005085,
+            0.884739,
+            1.093268
+          ],
+          "Head": [
+            -0.011387,
+            1.366367,
+            1.09698
+          ],
+          "LeftHand": [
+            0.180579,
+            0.853681,
+            0.9499
+          ],
+          "RightHand": [
+            -0.184229,
+            0.871286,
+            1.262149
+          ],
+          "LeftFoot": [
+            0.056293,
+            0.114013,
+            1.32159
+          ],
+          "RightFoot": [
+            -0.061235,
+            0.137487,
+            0.790166
+          ],
+          "LeftToes": [
+            0.047826,
+            0.075349,
+            1.442675
+          ],
+          "RightToes": [
+            -0.068269,
+            0.059641,
+            0.890757
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 0.908076,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 1.280918,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 90,
+          "plantedFootHeightErrorMetres": 0.00194,
+          "plantedFootDriftMetres": 0.008381,
+          "lowestSoleGapMinMetres": -0.005498,
+          "lowestSoleGapMaxMetres": 0.015654,
+          "handPositionErrorArmLengths": 0.126984
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005085,
+          0.884739,
+          1.093268
+        ],
+        "sampleJointPositions": {
+          "LeftThumbDistal": [
+            0.167839,
+            0.775509,
+            0.990774
+          ],
+          "LeftIndexDistal": [
+            0.192233,
+            0.739012,
+            0.942568
+          ],
+          "LeftMiddleDistal": [
+            0.184026,
+            0.734817,
+            0.929555
+          ],
+          "RightThumbDistal": [
+            -0.160726,
+            0.851581,
+            1.345802
+          ],
+          "RightIndexDistal": [
+            -0.192529,
+            0.78642,
+            1.343952
+          ],
+          "RightMiddleDistal": [
+            -0.184361,
+            0.773768,
+            1.336386
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 98480,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 8E-06
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 0.908076,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 2.567172,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 85,
+          "plantedFootHeightErrorMetres": 0.000492,
+          "plantedFootDriftMetres": 0,
+          "lowestSoleGapMinMetres": -0.004118,
+          "lowestSoleGapMaxMetres": 0.015664,
+          "handPositionErrorArmLengths": 0.126984
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005085,
+          0.884751,
+          1.093268
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.005085,
+            0.884751,
+            1.093268
+          ],
+          "Head": [
+            -0.011387,
+            1.36638,
+            1.09698
+          ],
+          "LeftHand": [
+            0.180579,
+            0.853694,
+            0.9499
+          ],
+          "RightHand": [
+            -0.184229,
+            0.871298,
+            1.262149
+          ],
+          "LeftFoot": [
+            0.056293,
+            0.114025,
+            1.32159
+          ],
+          "RightFoot": [
+            -0.061235,
+            0.137499,
+            0.790166
+          ],
+          "LeftToes": [
+            0.047826,
+            0.075362,
+            1.442675
+          ],
+          "RightToes": [
+            -0.068269,
+            0.059653,
+            0.890757
+          ]
+        },
+        "vrmaReadback": null
+      }
+    },
+    {
+      "fixture": "Seed-san",
+      "moderatePose": {
+        "rootScale": 0.79558,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 3,
+          "RETARGET_FOLDED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1,
+          "RETARGET_TARGET_ONLY_JOINT_AT_REST": 1
+        },
+        "rootTranslation": [
+          0.047735,
+          0.771713,
+          0.045711
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.047735,
+            0.771713,
+            0.045711
+          ],
+          "Spine": [
+            0.05087,
+            0.909466,
+            0.063489
+          ],
+          "LeftUpperLeg": [
+            0.142532,
+            0.784264,
+            0.070087
+          ],
+          "RightUpperLeg": [
+            -0.033008,
+            0.784264,
+            0.101039
+          ],
+          "Chest": [
+            0.051574,
+            1.033679,
+            0.067483
+          ],
+          "LeftLowerLeg": [
+            0.168502,
+            0.476083,
+            0.217177
+          ],
+          "RightLowerLeg": [
+            -0.043514,
+            0.447145,
+            0.041656
+          ],
+          "Neck": [
+            0.057557,
+            1.263702,
+            0.101417
+          ],
+          "LeftShoulder": [
+            0.106099,
+            1.234329,
+            0.126835
+          ],
+          "RightShoulder": [
+            0.020637,
+            1.234329,
+            0.141904
+          ],
+          "LeftFoot": [
+            0.174099,
+            0.089097,
+            0.24632
+          ],
+          "RightFoot": [
+            -0.070957,
+            0.091527,
+            -0.111384
+          ],
+          "Head": [
+            0.061166,
+            1.303609,
+            0.118898
+          ],
+          "LeftUpperArm": [
+            0.198259,
+            1.214398,
+            0.072979
+          ],
+          "RightUpperArm": [
+            -0.084386,
+            1.214399,
+            0.122817
+          ],
+          "LeftToes": [
+            0.20123,
+            0.063289,
+            0.401133
+          ],
+          "RightToes": [
+            -0.0494,
+            -0.009409,
+            0.009927
+          ],
+          "LeftLowerArm": [
+            0.314869,
+            0.996376,
+            0.010282
+          ],
+          "RightLowerArm": [
+            -0.215406,
+            0.996376,
+            0.103784
+          ],
+          "LeftHand": [
+            0.418915,
+            0.816798,
+            0.083093
+          ],
+          "RightHand": [
+            -0.288275,
+            0.816798,
+            0.207789
+          ],
+          "LeftIndexProximal": [
+            0.447613,
+            0.773867,
+            0.149411
+          ],
+          "LeftThumbMetacarpal": [
+            0.416723,
+            0.817347,
+            0.113406
+          ],
+          "LeftMiddleProximal": [
+            0.452625,
+            0.764981,
+            0.134791
+          ],
+          "LeftRingProximal": [
+            0.455747,
+            0.756128,
+            0.118551
+          ],
+          "LeftLittleProximal": [
+            0.45408,
+            0.748496,
+            0.102635
+          ],
+          "RightIndexProximal": [
+            -0.292561,
+            0.773867,
+            0.279923
+          ],
+          "RightThumbMetacarpal": [
+            -0.275849,
+            0.817347,
+            0.235524
+          ],
+          "RightMiddleProximal": [
+            -0.302271,
+            0.764982,
+            0.267899
+          ],
+          "RightRingProximal": [
+            -0.310759,
+            0.756128,
+            0.253706
+          ],
+          "RightLittleProximal": [
+            -0.314636,
+            0.748496,
+            0.23818
+          ],
+          "LeftIndexIntermediate": [
+            0.459773,
+            0.751706,
+            0.166072
+          ],
+          "LeftThumbProximal": [
+            0.421024,
+            0.808874,
+            0.144224
+          ],
+          "LeftMiddleIntermediate": [
+            0.467803,
+            0.739388,
+            0.154405
+          ],
+          "LeftRingIntermediate": [
+            0.470821,
+            0.731721,
+            0.136894
+          ],
+          "LeftLittleIntermediate": [
+            0.465596,
+            0.729237,
+            0.116044
+          ],
+          "RightIndexIntermediate": [
+            -0.298289,
+            0.751706,
+            0.299739
+          ],
+          "RightThumbProximal": [
+            -0.26935,
+            0.808875,
+            0.265955
+          ],
+          "RightMiddleIntermediate": [
+            -0.309825,
+            0.739388,
+            0.291521
+          ],
+          "RightRingIntermediate": [
+            -0.31865,
+            0.731721,
+            0.276098
+          ],
+          "RightLittleIntermediate": [
+            -0.320871,
+            0.729237,
+            0.254719
+          ],
+          "LeftIndexDistal": [
+            0.467111,
+            0.737484,
+            0.177922
+          ],
+          "LeftThumbDistal": [
+            0.428231,
+            0.801775,
+            0.169003
+          ],
+          "LeftMiddleDistal": [
+            0.478226,
+            0.722315,
+            0.16942
+          ],
+          "LeftRingDistal": [
+            0.480405,
+            0.714792,
+            0.151409
+          ],
+          "LeftLittleDistal": [
+            0.473576,
+            0.714827,
+            0.127387
+          ],
+          "RightIndexDistal": [
+            -0.301132,
+            0.737484,
+            0.313384
+          ],
+          "RightThumbDistal": [
+            -0.267647,
+            0.801775,
+            0.291705
+          ],
+          "RightMiddleDistal": [
+            -0.314484,
+            0.722315,
+            0.309196
+          ],
+          "RightRingDistal": [
+            -0.322692,
+            0.714792,
+            0.293016
+          ],
+          "RightLittleDistal": [
+            -0.324491,
+            0.714827,
+            0.268107
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            0.064856,
+            0.086971,
+            -0.005674,
+            0.994081
+          ],
+          "Spine": [
+            -0.048822,
+            0,
+            -0,
+            0.998808
+          ],
+          "LeftUpperLeg": [
+            0.957997,
+            0.001783,
+            0.005789,
+            0.286715
+          ],
+          "RightUpperLeg": [
+            -0.999709,
+            -9.3E-05,
+            0.006057,
+            0.023355
+          ],
+          "Chest": [
+            0.057906,
+            0,
+            0,
+            0.998322
+          ],
+          "LeftLowerLeg": [
+            0.189652,
+            0.002821,
+            0.002292,
+            0.981845
+          ],
+          "RightLowerLeg": [
+            0.120708,
+            -0.002807,
+            -0.001261,
+            0.992683
+          ],
+          "Neck": [
+            0.135661,
+            0.026065,
+            -0.002421,
+            0.990409
+          ],
+          "LeftShoulder": [
+            -0.560743,
+            -0.42506,
+            -0.465892,
+            0.536503
+          ],
+          "RightShoulder": [
+            -0.560743,
+            0.42506,
+            0.465892,
+            0.536503
+          ],
+          "LeftFoot": [
+            -0.620336,
+            -0.006949,
+            -0.004603,
+            0.784292
+          ],
+          "RightFoot": [
+            -0.606554,
+            0.007042,
+            0.00447,
+            0.794999
+          ],
+          "Head": [
+            0.040757,
+            0.043423,
+            -0.004139,
+            0.998217
+          ],
+          "LeftUpperArm": [
+            -0.258536,
+            0.685369,
+            -0.401945,
+            0.549426
+          ],
+          "RightUpperArm": [
+            -0.258536,
+            -0.685369,
+            0.401945,
+            0.549426
+          ],
+          "LeftToes": [
+            -0.000512,
+            -0.995511,
+            0.094641,
+            4E-05
+          ],
+          "RightToes": [
+            -0.000511,
+            0.993708,
+            -0.112,
+            4.9E-05
+          ],
+          "LeftLowerArm": [
+            0.289233,
+            -0.100009,
+            -0.019178,
+            0.951827
+          ],
+          "RightLowerArm": [
+            0.289233,
+            0.100011,
+            0.019178,
+            0.951827
+          ],
+          "LeftHand": [
+            0.075382,
+            0.741782,
+            0.058922,
+            0.663781
+          ],
+          "RightHand": [
+            0.075383,
+            -0.74178,
+            -0.058922,
+            0.663783
+          ],
+          "LeftIndexProximal": [
+            0.002835,
+            0.060563,
+            0.025665,
+            0.99783
+          ],
+          "LeftThumbMetacarpal": [
+            -0.177697,
+            0.536417,
+            0.315295,
+            0.76241
+          ],
+          "LeftMiddleProximal": [
+            -0.01002,
+            0.018008,
+            0.026537,
+            0.999435
+          ],
+          "LeftRingProximal": [
+            -0.016298,
+            -0.068892,
+            0.021742,
+            0.997254
+          ],
+          "LeftLittleProximal": [
+            -0.012656,
+            -0.103952,
+            0.006221,
+            0.994482
+          ],
+          "RightIndexProximal": [
+            0.002836,
+            -0.060562,
+            -0.025665,
+            0.99783
+          ],
+          "RightThumbMetacarpal": [
+            -0.177698,
+            -0.536416,
+            -0.315295,
+            0.762411
+          ],
+          "RightMiddleProximal": [
+            -0.01002,
+            -0.018014,
+            -0.026537,
+            0.999435
+          ],
+          "RightRingProximal": [
+            -0.016298,
+            0.068887,
+            -0.021741,
+            0.997254
+          ],
+          "RightLittleProximal": [
+            -0.012656,
+            0.103953,
+            -0.006221,
+            0.994482
+          ],
+          "LeftIndexIntermediate": [
+            0.0086,
+            0.01844,
+            0.027916,
+            0.999403
+          ],
+          "LeftThumbProximal": [
+            0.003449,
+            -0.079775,
+            -0.069484,
+            0.994382
+          ],
+          "LeftMiddleIntermediate": [
+            -0.003087,
+            -0.003676,
+            0.030842,
+            0.999513
+          ],
+          "LeftRingIntermediate": [
+            0.023792,
+            -0.004958,
+            0.031315,
+            0.999214
+          ],
+          "LeftLittleIntermediate": [
+            0.0239,
+            -0.042217,
+            0.02571,
+            0.998492
+          ],
+          "RightIndexIntermediate": [
+            0.0086,
+            -0.018442,
+            -0.027916,
+            0.999403
+          ],
+          "RightThumbProximal": [
+            0.003449,
+            0.079775,
+            0.069483,
+            0.994382
+          ],
+          "RightMiddleIntermediate": [
+            -0.003087,
+            0.003676,
+            -0.030842,
+            0.999513
+          ],
+          "RightRingIntermediate": [
+            0.023792,
+            0.004958,
+            -0.031315,
+            0.999214
+          ],
+          "RightLittleIntermediate": [
+            0.023901,
+            0.042217,
+            -0.02571,
+            0.998492
+          ],
+          "LeftIndexDistal": [
+            -0.053213,
+            -0.015798,
+            0.019973,
+            0.998258
+          ],
+          "LeftThumbDistal": [
+            -0.065894,
+            0.057088,
+            -0.013269,
+            0.996104
+          ],
+          "LeftMiddleDistal": [
+            -0.030515,
+            -0.028409,
+            0.02696,
+            0.998767
+          ],
+          "LeftRingDistal": [
+            -0.017153,
+            -0.050408,
+            0.033483,
+            0.99802
+          ],
+          "LeftLittleDistal": [
+            -0.031428,
+            -0.021886,
+            0.046601,
+            0.998179
+          ],
+          "RightIndexDistal": [
+            -0.053213,
+            0.015798,
+            -0.019973,
+            0.998259
+          ],
+          "RightThumbDistal": [
+            -0.065895,
+            -0.057088,
+            0.013269,
+            0.996104
+          ],
+          "RightMiddleDistal": [
+            -0.030515,
+            0.028408,
+            -0.02696,
+            0.998767
+          ],
+          "RightRingDistal": [
+            -0.017153,
+            0.050408,
+            -0.033484,
+            0.99802
+          ],
+          "RightLittleDistal": [
+            -0.031428,
+            0.021886,
+            -0.0466,
+            0.998179
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 21488,
+          "vrmaJointCount": 51,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 5E-06
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 0.79558,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_FOLDED_JOINT",
+            "severity": "Info",
+            "joint": "Chest",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 2.107438,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 70,
+          "plantedFootHeightErrorMetres": 0.003279,
+          "plantedFootDriftMetres": 0.012646,
+          "lowestSoleGapMinMetres": 0.000669,
+          "lowestSoleGapMaxMetres": 0.0136,
+          "handPositionErrorArmLengths": 0.107194
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.004455,
+          0.775134,
+          0.920849
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.004455,
+            0.775134,
+            0.920849
+          ],
+          "Head": [
+            -0.00839,
+            1.31092,
+            0.974927
+          ],
+          "LeftHand": [
+            0.227084,
+            0.77669,
+            0.80469
+          ],
+          "RightHand": [
+            -0.225779,
+            0.788153,
+            1.147364
+          ],
+          "LeftFoot": [
+            0.065761,
+            0.09723,
+            1.201307
+          ],
+          "RightFoot": [
+            -0.078396,
+            0.106507,
+            0.693656
+          ],
+          "LeftToes": [
+            0.054667,
+            0.068682,
+            1.357612
+          ],
+          "RightToes": [
+            -0.087823,
+            0.026088,
+            0.830817
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 0.79558,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_FOLDED_JOINT",
+            "severity": "Info",
+            "joint": "Chest",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 2.107443,
+          "worstSegment": "RightLowerLeg->RightFoot",
+          "worstSegmentFrame": 90,
+          "plantedFootHeightErrorMetres": 0.003279,
+          "plantedFootDriftMetres": 0.012646,
+          "lowestSoleGapMinMetres": 0.000669,
+          "lowestSoleGapMaxMetres": 0.0136,
+          "handPositionErrorArmLengths": 0.107194
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.004455,
+          0.775134,
+          0.920849
+        ],
+        "sampleJointPositions": {
+          "LeftThumbDistal": [
+            0.222826,
+            0.70352,
+            0.850262
+          ],
+          "LeftIndexDistal": [
+            0.234433,
+            0.650095,
+            0.808633
+          ],
+          "LeftMiddleDistal": [
+            0.227439,
+            0.641725,
+            0.792956
+          ],
+          "RightThumbDistal": [
+            -0.209105,
+            0.774059,
+            1.231623
+          ],
+          "RightIndexDistal": [
+            -0.226178,
+            0.702319,
+            1.244032
+          ],
+          "RightMiddleDistal": [
+            -0.219721,
+            0.685046,
+            1.237857
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 96632,
+          "vrmaJointCount": 51,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 0
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 0.79558,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "LeftEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "RightEye",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_FOLDED_JOINT",
+            "severity": "Info",
+            "joint": "Chest",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 5.815726,
+          "worstSegment": "LeftUpperLeg->LeftLowerLeg",
+          "worstSegmentFrame": 61,
+          "plantedFootHeightErrorMetres": 0.000501,
+          "plantedFootDriftMetres": 0,
+          "lowestSoleGapMinMetres": 0.00072,
+          "lowestSoleGapMaxMetres": 0.013593,
+          "handPositionErrorArmLengths": 0.107194
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.004455,
+          0.775129,
+          0.920849
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.004455,
+            0.775129,
+            0.920849
+          ],
+          "Head": [
+            -0.00839,
+            1.310916,
+            0.974927
+          ],
+          "LeftHand": [
+            0.227084,
+            0.776685,
+            0.80469
+          ],
+          "RightHand": [
+            -0.225779,
+            0.788148,
+            1.147364
+          ],
+          "LeftFoot": [
+            0.065761,
+            0.097225,
+            1.201307
+          ],
+          "RightFoot": [
+            -0.078396,
+            0.106503,
+            0.693656
+          ],
+          "LeftToes": [
+            0.054667,
+            0.068678,
+            1.357612
+          ],
+          "RightToes": [
+            -0.087823,
+            0.026083,
+            0.830817
+          ]
+        },
+        "vrmaReadback": null
+      }
+    },
+    {
+      "fixture": "Sendagaya_Shibu",
+      "moderatePose": {
+        "rootScale": 0.90973,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1,
+          "RETARGET_TARGET_ONLY_JOINT_AT_REST": 1
+        },
+        "rootTranslation": [
+          0.054328,
+          0.882438,
+          0.096746
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.054328,
+            0.882438,
+            0.096746
+          ],
+          "Spine": [
+            0.055551,
+            0.935793,
+            0.103681
+          ],
+          "LeftUpperLeg": [
+            0.130035,
+            0.842356,
+            0.08197
+          ],
+          "RightUpperLeg": [
+            -0.021866,
+            0.842355,
+            0.108754
+          ],
+          "Chest": [
+            0.058701,
+            1.049217,
+            0.121544
+          ],
+          "LeftLowerLeg": [
+            0.134927,
+            0.52049,
+            0.226424
+          ],
+          "RightLowerLeg": [
+            -0.014655,
+            0.497844,
+            0.03294
+          ],
+          "UpperChest": [
+            0.058976,
+            1.174058,
+            0.123103
+          ],
+          "LeftFoot": [
+            0.129859,
+            0.106357,
+            0.257289
+          ],
+          "RightFoot": [
+            -0.033696,
+            0.118329,
+            -0.134663
+          ],
+          "Neck": [
+            0.057081,
+            1.292939,
+            0.112357
+          ],
+          "LeftShoulder": [
+            0.079235,
+            1.264955,
+            0.109085
+          ],
+          "RightShoulder": [
+            0.035144,
+            1.264955,
+            0.116859
+          ],
+          "LeftToes": [
+            0.152491,
+            0.069495,
+            0.377197
+          ],
+          "RightToes": [
+            -0.019991,
+            0.025397,
+            -0.048495
+          ],
+          "Head": [
+            0.062622,
+            1.360283,
+            0.139466
+          ],
+          "LeftUpperArm": [
+            0.165655,
+            1.25528,
+            0.097485
+          ],
+          "RightUpperArm": [
+            -0.050032,
+            1.25528,
+            0.135517
+          ],
+          "LeftEye": [
+            0.097465,
+            1.401844,
+            0.185941
+          ],
+          "RightEye": [
+            0.057778,
+            1.400129,
+            0.198543
+          ],
+          "LeftLowerArm": [
+            0.255238,
+            1.062048,
+            0.04545
+          ],
+          "RightLowerArm": [
+            -0.15201,
+            1.062048,
+            0.117258
+          ],
+          "LeftHand": [
+            0.352096,
+            0.894175,
+            0.136895
+          ],
+          "RightHand": [
+            -0.211751,
+            0.894175,
+            0.236315
+          ],
+          "LeftIndexProximal": [
+            0.380729,
+            0.859528,
+            0.187435
+          ],
+          "LeftLittleProximal": [
+            0.387791,
+            0.836071,
+            0.145806
+          ],
+          "LeftMiddleProximal": [
+            0.387436,
+            0.851361,
+            0.174066
+          ],
+          "LeftRingProximal": [
+            0.390721,
+            0.843475,
+            0.160833
+          ],
+          "LeftThumbMetacarpal": [
+            0.343435,
+            0.897751,
+            0.153585
+          ],
+          "RightIndexProximal": [
+            -0.221372,
+            0.859528,
+            0.293601
+          ],
+          "RightLittleProximal": [
+            -0.242246,
+            0.836071,
+            0.256898
+          ],
+          "RightMiddleProximal": [
+            -0.232247,
+            0.851361,
+            0.283332
+          ],
+          "RightRingProximal": [
+            -0.23986,
+            0.843475,
+            0.272021
+          ],
+          "RightThumbMetacarpal": [
+            -0.197904,
+            0.897751,
+            0.249037
+          ],
+          "LeftIndexIntermediate": [
+            0.393434,
+            0.838702,
+            0.209987
+          ],
+          "LeftLittleIntermediate": [
+            0.400905,
+            0.813556,
+            0.163328
+          ],
+          "LeftMiddleIntermediate": [
+            0.401412,
+            0.825652,
+            0.196719
+          ],
+          "LeftRingIntermediate": [
+            0.404814,
+            0.818825,
+            0.180124
+          ],
+          "LeftThumbProximal": [
+            0.34999,
+            0.888929,
+            0.198802
+          ],
+          "RightIndexIntermediate": [
+            -0.225597,
+            0.838702,
+            0.319139
+          ],
+          "RightLittleIntermediate": [
+            -0.248577,
+            0.813556,
+            0.277849
+          ],
+          "RightMiddleIntermediate": [
+            -0.237633,
+            0.825652,
+            0.309399
+          ],
+          "RightRingIntermediate": [
+            -0.246505,
+            0.818825,
+            0.294969
+          ],
+          "RightThumbProximal": [
+            -0.188609,
+            0.888953,
+            0.293776
+          ],
+          "LeftIndexDistal": [
+            0.400643,
+            0.825802,
+            0.224129
+          ],
+          "LeftLittleDistal": [
+            0.409171,
+            0.801036,
+            0.173448
+          ],
+          "LeftMiddleDistal": [
+            0.408413,
+            0.809554,
+            0.211314
+          ],
+          "LeftRingDistal": [
+            0.413521,
+            0.805792,
+            0.192239
+          ],
+          "LeftThumbDistal": [
+            0.356019,
+            0.882285,
+            0.225983
+          ],
+          "RightIndexDistal": [
+            -0.227535,
+            0.825802,
+            0.334894
+          ],
+          "RightLittleDistal": [
+            -0.252883,
+            0.801037,
+            0.290186
+          ],
+          "RightMiddleDistal": [
+            -0.23922,
+            0.809554,
+            0.325509
+          ],
+          "RightRingDistal": [
+            -0.250543,
+            0.805792,
+            0.309331
+          ],
+          "RightThumbDistal": [
+            -0.184985,
+            0.882322,
+            0.321384
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            0.002281,
+            -0.995853,
+            0.026077,
+            0.087126
+          ],
+          "Spine": [
+            -0.043619,
+            0,
+            0,
+            0.999048
+          ],
+          "LeftUpperLeg": [
+            0.190809,
+            0,
+            0,
+            0.981627
+          ],
+          "RightUpperLeg": [
+            -0.121869,
+            -0,
+            -0,
+            0.992546
+          ],
+          "Chest": [
+            -0.043619,
+            0,
+            -0,
+            0.999048
+          ],
+          "LeftLowerLeg": [
+            -0.156435,
+            -0,
+            0,
+            0.987688
+          ],
+          "RightLowerLeg": [
+            -0.087156,
+            -0,
+            -0,
+            0.996195
+          ],
+          "UpperChest": [
+            -0.0349,
+            0,
+            -0,
+            0.999391
+          ],
+          "LeftFoot": [
+            0.052336,
+            0,
+            -0,
+            0.99863
+          ],
+          "RightFoot": [
+            0.0349,
+            0,
+            0,
+            0.999391
+          ],
+          "Neck": [
+            -0.034888,
+            0.026161,
+            0.000914,
+            0.999048
+          ],
+          "LeftShoulder": [
+            0,
+            -0,
+            -0.034899,
+            0.999391
+          ],
+          "RightShoulder": [
+            -0,
+            -0,
+            0.0349,
+            0.999391
+          ],
+          "LeftToes": [
+            -0.069756,
+            -0,
+            0,
+            0.997564
+          ],
+          "RightToes": [
+            -0.052336,
+            -0,
+            -0,
+            0.99863
+          ],
+          "Head": [
+            -0.121753,
+            0.043613,
+            0.000761,
+            0.991602
+          ],
+          "LeftUpperArm": [
+            -0,
+            -0,
+            0.5373,
+            0.843391
+          ],
+          "RightUpperArm": [
+            -0,
+            -0,
+            -0.5373,
+            0.843391
+          ],
+          "LeftEye": [
+            0,
+            0.052336,
+            -0,
+            0.99863
+          ],
+          "RightEye": [
+            0,
+            0.052336,
+            0,
+            0.99863
+          ],
+          "LeftLowerArm": [
+            -0,
+            -0.300706,
+            0,
+            0.953717
+          ],
+          "RightLowerArm": [
+            0,
+            0.300706,
+            0,
+            0.953717
+          ],
+          "LeftHand": [
+            0,
+            -0.087156,
+            0,
+            0.996195
+          ],
+          "RightHand": [
+            0,
+            0.087156,
+            -0,
+            0.996195
+          ],
+          "LeftIndexProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbMetacarpal": [
+            -0,
+            0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightLittleProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightMiddleProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightRingProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightThumbMetacarpal": [
+            -0,
+            0,
+            0.023269,
+            0.999729
+          ],
+          "LeftIndexIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbProximal": [
+            0,
+            -0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightLittleIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightMiddleIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightRingIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightThumbProximal": [
+            -0,
+            -0,
+            0.023269,
+            0.999729
+          ],
+          "LeftIndexDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbDistal": [
+            0,
+            0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightLittleDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightMiddleDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightRingDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightThumbDistal": [
+            -0,
+            -0,
+            0.023269,
+            0.999729
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 20028,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 3E-06
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 0.90973,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.715342,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 82,
+          "plantedFootHeightErrorMetres": 0.003604,
+          "plantedFootDriftMetres": 0.008504,
+          "lowestSoleGapMinMetres": -0.005593,
+          "lowestSoleGapMaxMetres": 0.017016,
+          "handPositionErrorArmLengths": 0.160449
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.00535,
+          0.88635,
+          1.097449
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.00535,
+            0.88635,
+            1.097449
+          ],
+          "Head": [
+            -0.011178,
+            1.366462,
+            1.115255
+          ],
+          "LeftHand": [
+            0.171036,
+            0.847095,
+            0.990525
+          ],
+          "RightHand": [
+            -0.170179,
+            0.878802,
+            1.296856
+          ],
+          "LeftFoot": [
+            0.025144,
+            0.117664,
+            1.328043
+          ],
+          "RightFoot": [
+            -0.031262,
+            0.137918,
+            0.801354
+          ],
+          "LeftToes": [
+            0.018141,
+            0.078679,
+            1.449205
+          ],
+          "RightToes": [
+            -0.039749,
+            0.059777,
+            0.901709
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 0.90973,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.715347,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 77,
+          "plantedFootHeightErrorMetres": 0.003604,
+          "plantedFootDriftMetres": 0.008504,
+          "lowestSoleGapMinMetres": -0.005593,
+          "lowestSoleGapMaxMetres": 0.017016,
+          "handPositionErrorArmLengths": 0.160449
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.00535,
+          0.88635,
+          1.097449
+        ],
+        "sampleJointPositions": {
+          "LeftThumbDistal": [
+            0.161267,
+            0.773483,
+            1.039677
+          ],
+          "LeftIndexDistal": [
+            0.180912,
+            0.731536,
+            0.99418
+          ],
+          "LeftMiddleDistal": [
+            0.172129,
+            0.729136,
+            0.976691
+          ],
+          "RightThumbDistal": [
+            -0.148857,
+            0.868244,
+            1.38297
+          ],
+          "RightIndexDistal": [
+            -0.174739,
+            0.800844,
+            1.386021
+          ],
+          "RightMiddleDistal": [
+            -0.166898,
+            0.786008,
+            1.374432
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 96616,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 1E-06
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 0.90973,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.715342,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 82,
+          "plantedFootHeightErrorMetres": 0.000516,
+          "plantedFootDriftMetres": 0,
+          "lowestSoleGapMinMetres": -0.004124,
+          "lowestSoleGapMaxMetres": 0.017035,
+          "handPositionErrorArmLengths": 0.160449
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.00535,
+          0.886372,
+          1.097449
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.00535,
+            0.886372,
+            1.097449
+          ],
+          "Head": [
+            -0.011178,
+            1.366485,
+            1.115255
+          ],
+          "LeftHand": [
+            0.171036,
+            0.847117,
+            0.990525
+          ],
+          "RightHand": [
+            -0.170179,
+            0.878824,
+            1.296856
+          ],
+          "LeftFoot": [
+            0.025144,
+            0.117687,
+            1.328043
+          ],
+          "RightFoot": [
+            -0.031262,
+            0.13794,
+            0.801354
+          ],
+          "LeftToes": [
+            0.018141,
+            0.078701,
+            1.449205
+          ],
+          "RightToes": [
+            -0.039749,
+            0.0598,
+            0.901709
+          ]
+        },
+        "vrmaReadback": null
+      }
+    },
+    {
+      "fixture": "Sakurada_Fumiriya",
+      "moderatePose": {
+        "rootScale": 1.147049,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1,
+          "RETARGET_TARGET_ONLY_JOINT_AT_REST": 1
+        },
+        "rootTranslation": [
+          0.068062,
+          1.112638,
+          0.127518
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.068062,
+            1.112638,
+            0.127518
+          ],
+          "Spine": [
+            0.066913,
+            1.253013,
+            0.121002
+          ],
+          "LeftUpperLeg": [
+            0.151339,
+            1.068547,
+            0.111264
+          ],
+          "RightUpperLeg": [
+            -0.015753,
+            1.068547,
+            0.140727
+          ],
+          "Chest": [
+            0.066624,
+            1.332103,
+            0.119367
+          ],
+          "LeftLowerLeg": [
+            0.158198,
+            0.584487,
+            0.320167
+          ],
+          "RightLowerLeg": [
+            -0.007018,
+            0.555309,
+            0.020259
+          ],
+          "UpperChest": [
+            0.067573,
+            1.409374,
+            0.124747
+          ],
+          "LeftFoot": [
+            0.150796,
+            0.128445,
+            0.346205
+          ],
+          "RightFoot": [
+            -0.028829,
+            0.141214,
+            -0.17146
+          ],
+          "Neck": [
+            0.070764,
+            1.559838,
+            0.142846
+          ],
+          "LeftShoulder": [
+            0.094947,
+            1.52905,
+            0.138189
+          ],
+          "RightShoulder": [
+            0.046447,
+            1.52905,
+            0.146741
+          ],
+          "LeftToes": [
+            0.178564,
+            0.084242,
+            0.493731
+          ],
+          "RightToes": [
+            -0.011794,
+            0.02788,
+            -0.064904
+          ],
+          "Head": [
+            0.078242,
+            1.642146,
+            0.17905
+          ],
+          "LeftUpperArm": [
+            0.21816,
+            1.515136,
+            0.120864
+          ],
+          "RightUpperArm": [
+            -0.07526,
+            1.515136,
+            0.172602
+          ],
+          "LeftEye": [
+            0.113453,
+            1.681204,
+            0.225998
+          ],
+          "RightEye": [
+            0.073567,
+            1.67948,
+            0.238663
+          ],
+          "LeftLowerArm": [
+            0.307963,
+            1.321517,
+            0.068416
+          ],
+          "RightLowerArm": [
+            -0.177586,
+            1.321517,
+            0.154032
+          ],
+          "LeftHand": [
+            0.420389,
+            1.126512,
+            0.174741
+          ],
+          "RightHand": [
+            -0.246868,
+            1.126512,
+            0.292396
+          ],
+          "LeftIndexProximal": [
+            0.451198,
+            1.088211,
+            0.23059
+          ],
+          "LeftLittleProximal": [
+            0.460776,
+            1.063315,
+            0.18464
+          ],
+          "LeftMiddleProximal": [
+            0.45917,
+            1.079625,
+            0.215957
+          ],
+          "LeftRingProximal": [
+            0.463368,
+            1.071263,
+            0.201374
+          ],
+          "LeftThumbMetacarpal": [
+            0.410282,
+            1.129946,
+            0.19289
+          ],
+          "RightIndexProximal": [
+            -0.256718,
+            1.088211,
+            0.355414
+          ],
+          "RightLittleProximal": [
+            -0.281434,
+            1.063315,
+            0.31551
+          ],
+          "RightMiddleProximal": [
+            -0.269213,
+            1.079625,
+            0.34439
+          ],
+          "RightRingProximal": [
+            -0.278146,
+            1.071263,
+            0.332122
+          ],
+          "RightThumbMetacarpal": [
+            -0.231163,
+            1.129946,
+            0.305993
+          ],
+          "LeftIndexIntermediate": [
+            0.465057,
+            1.065257,
+            0.255421
+          ],
+          "LeftLittleIntermediate": [
+            0.475279,
+            1.038597,
+            0.203918
+          ],
+          "LeftMiddleIntermediate": [
+            0.474544,
+            1.05133,
+            0.240858
+          ],
+          "LeftRingIntermediate": [
+            0.478951,
+            1.044193,
+            0.222593
+          ],
+          "LeftThumbProximal": [
+            0.417381,
+            1.12041,
+            0.242677
+          ],
+          "RightIndexIntermediate": [
+            -0.261248,
+            1.065257,
+            0.383487
+          ],
+          "RightLittleIntermediate": [
+            -0.288468,
+            1.038598,
+            0.338587
+          ],
+          "RightMiddleIntermediate": [
+            -0.275144,
+            1.051331,
+            0.373047
+          ],
+          "RightRingIntermediate": [
+            -0.285532,
+            1.044194,
+            0.357391
+          ],
+          "RightThumbProximal": [
+            -0.220817,
+            1.120437,
+            0.355214
+          ],
+          "LeftIndexDistal": [
+            0.472935,
+            1.051033,
+            0.270973
+          ],
+          "LeftLittleDistal": [
+            0.484449,
+            1.024895,
+            0.215072
+          ],
+          "LeftMiddleDistal": [
+            0.482273,
+            1.03359,
+            0.256864
+          ],
+          "LeftRingDistal": [
+            0.488557,
+            1.029901,
+            0.235946
+          ],
+          "LeftThumbDistal": [
+            0.423993,
+            1.113238,
+            0.272614
+          ],
+          "RightIndexDistal": [
+            -0.263332,
+            1.051033,
+            0.400796
+          ],
+          "RightLittleDistal": [
+            -0.29327,
+            1.024896,
+            0.352205
+          ],
+          "RightMiddleDistal": [
+            -0.276933,
+            1.03359,
+            0.390731
+          ],
+          "RightRingDistal": [
+            -0.289992,
+            1.029902,
+            0.373225
+          ],
+          "RightThumbDistal": [
+            -0.2168,
+            1.113279,
+            0.385611
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            0.002281,
+            -0.995853,
+            0.026077,
+            0.087126
+          ],
+          "Spine": [
+            -0.043619,
+            0,
+            0,
+            0.999048
+          ],
+          "LeftUpperLeg": [
+            0.190809,
+            0,
+            0,
+            0.981627
+          ],
+          "RightUpperLeg": [
+            -0.121869,
+            -0,
+            -0,
+            0.992546
+          ],
+          "Chest": [
+            -0.043619,
+            0,
+            -0,
+            0.999048
+          ],
+          "LeftLowerLeg": [
+            -0.156435,
+            -0,
+            0,
+            0.987688
+          ],
+          "RightLowerLeg": [
+            -0.087156,
+            -0,
+            -0,
+            0.996195
+          ],
+          "UpperChest": [
+            -0.0349,
+            0,
+            -0,
+            0.999391
+          ],
+          "LeftFoot": [
+            0.052336,
+            0,
+            -0,
+            0.99863
+          ],
+          "RightFoot": [
+            0.0349,
+            0,
+            0,
+            0.999391
+          ],
+          "Neck": [
+            -0.034888,
+            0.026161,
+            0.000914,
+            0.999048
+          ],
+          "LeftShoulder": [
+            0,
+            -0,
+            -0.034899,
+            0.999391
+          ],
+          "RightShoulder": [
+            -0,
+            -0,
+            0.0349,
+            0.999391
+          ],
+          "LeftToes": [
+            -0.069756,
+            -0,
+            0,
+            0.997564
+          ],
+          "RightToes": [
+            -0.052336,
+            -0,
+            -0,
+            0.99863
+          ],
+          "Head": [
+            -0.121753,
+            0.043613,
+            0.000761,
+            0.991602
+          ],
+          "LeftUpperArm": [
+            -0,
+            -0,
+            0.5373,
+            0.843391
+          ],
+          "RightUpperArm": [
+            -0,
+            -0,
+            -0.5373,
+            0.843391
+          ],
+          "LeftEye": [
+            0,
+            0.052336,
+            -0,
+            0.99863
+          ],
+          "RightEye": [
+            0,
+            0.052336,
+            0,
+            0.99863
+          ],
+          "LeftLowerArm": [
+            -0,
+            -0.300706,
+            0,
+            0.953717
+          ],
+          "RightLowerArm": [
+            0,
+            0.300706,
+            0,
+            0.953717
+          ],
+          "LeftHand": [
+            0,
+            -0.087156,
+            0,
+            0.996195
+          ],
+          "RightHand": [
+            0,
+            0.087156,
+            -0,
+            0.996195
+          ],
+          "LeftIndexProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbMetacarpal": [
+            -0,
+            0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightLittleProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightMiddleProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightRingProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightThumbMetacarpal": [
+            -0,
+            0,
+            0.023269,
+            0.999729
+          ],
+          "LeftIndexIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbProximal": [
+            0,
+            -0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightLittleIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightMiddleIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightRingIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightThumbProximal": [
+            -0,
+            -0,
+            0.023269,
+            0.999729
+          ],
+          "LeftIndexDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbDistal": [
+            0,
+            0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightLittleDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightMiddleDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightRingDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightThumbDistal": [
+            -0,
+            -0,
+            0.023269,
+            0.999729
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 20028,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 3E-06
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 1.147049,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.739798,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 90,
+          "plantedFootHeightErrorMetres": 0.003493,
+          "plantedFootDriftMetres": 0.011787,
+          "lowestSoleGapMinMetres": -0.006574,
+          "lowestSoleGapMaxMetres": 0.021653,
+          "handPositionErrorArmLengths": 0.145141
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.007185,
+          1.11757,
+          1.389273
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.007185,
+            1.11757,
+            1.389273
+          ],
+          "Head": [
+            -0.00939,
+            1.65462,
+            1.41519
+          ],
+          "LeftHand": [
+            0.218652,
+            1.075268,
+            1.27821
+          ],
+          "RightHand": [
+            -0.210949,
+            1.114376,
+            1.617824
+          ],
+          "LeftFoot": [
+            0.015983,
+            0.139407,
+            1.681588
+          ],
+          "RightFoot": [
+            -0.024062,
+            0.168092,
+            1.007014
+          ],
+          "LeftToes": [
+            0.007292,
+            0.09259,
+            1.830657
+          ],
+          "RightToes": [
+            -0.034456,
+            0.073031,
+            1.130886
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 1.147049,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.739798,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 90,
+          "plantedFootHeightErrorMetres": 0.003493,
+          "plantedFootDriftMetres": 0.011787,
+          "lowestSoleGapMinMetres": -0.006574,
+          "lowestSoleGapMaxMetres": 0.021653,
+          "handPositionErrorArmLengths": 0.145141
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.007185,
+          1.11757,
+          1.389273
+        ],
+        "sampleJointPositions": {
+          "LeftThumbDistal": [
+            0.20721,
+            0.994323,
+            1.332286
+          ],
+          "LeftIndexDistal": [
+            0.228641,
+            0.948024,
+            1.282516
+          ],
+          "LeftMiddleDistal": [
+            0.219861,
+            0.945485,
+            1.263305
+          ],
+          "RightThumbDistal": [
+            -0.186827,
+            1.102758,
+            1.712369
+          ],
+          "RightIndexDistal": [
+            -0.215038,
+            1.028666,
+            1.716027
+          ],
+          "RightMiddleDistal": [
+            -0.207282,
+            1.012508,
+            1.703388
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 96616,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 1E-06
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 1.147049,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.739798,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 90,
+          "plantedFootHeightErrorMetres": 0.000514,
+          "plantedFootDriftMetres": 0,
+          "lowestSoleGapMinMetres": -0.004909,
+          "lowestSoleGapMaxMetres": 0.021675,
+          "handPositionErrorArmLengths": 0.145141
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.007185,
+          1.117598,
+          1.389273
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.007185,
+            1.117598,
+            1.389273
+          ],
+          "Head": [
+            -0.00939,
+            1.654647,
+            1.41519
+          ],
+          "LeftHand": [
+            0.218652,
+            1.075296,
+            1.27821
+          ],
+          "RightHand": [
+            -0.210949,
+            1.114404,
+            1.617824
+          ],
+          "LeftFoot": [
+            0.015983,
+            0.139434,
+            1.681588
+          ],
+          "RightFoot": [
+            -0.024062,
+            0.168119,
+            1.007014
+          ],
+          "LeftToes": [
+            0.007292,
+            0.092617,
+            1.830657
+          ],
+          "RightToes": [
+            -0.034456,
+            0.073058,
+            1.130886
+          ]
+        },
+        "vrmaReadback": null
+      }
+    },
+    {
+      "fixture": "Sendagaya_Shino",
+      "moderatePose": {
+        "rootScale": 0.935032,
+        "diagnostics": {
+          "RETARGET_DROPPED_JOINT": 1,
+          "RETARGET_INTERPOLATED_JOINT": 1,
+          "RETARGET_TARGET_ONLY_JOINT_AT_REST": 1
+        },
+        "rootTranslation": [
+          0.055793,
+          0.906981,
+          0.100314
+        ],
+        "worldPositions": {
+          "Hips": [
+            0.055793,
+            0.906981,
+            0.100314
+          ],
+          "Spine": [
+            0.057016,
+            0.960336,
+            0.107249
+          ],
+          "LeftUpperLeg": [
+            0.131253,
+            0.867076,
+            0.08414
+          ],
+          "RightUpperLeg": [
+            -0.020648,
+            0.867076,
+            0.110925
+          ],
+          "Chest": [
+            0.060165,
+            1.07376,
+            0.125112
+          ],
+          "LeftLowerLeg": [
+            0.136325,
+            0.532874,
+            0.233595
+          ],
+          "RightLowerLeg": [
+            -0.013319,
+            0.509671,
+            0.031798
+          ],
+          "UpperChest": [
+            0.060445,
+            1.200726,
+            0.126697
+          ],
+          "LeftFoot": [
+            0.131015,
+            0.108325,
+            0.26466
+          ],
+          "RightFoot": [
+            -0.032917,
+            0.120887,
+            -0.140533
+          ],
+          "Neck": [
+            0.05855,
+            1.319607,
+            0.115951
+          ],
+          "LeftShoulder": [
+            0.080704,
+            1.291623,
+            0.112678
+          ],
+          "RightShoulder": [
+            0.036613,
+            1.291623,
+            0.120453
+          ],
+          "LeftToes": [
+            0.153647,
+            0.070396,
+            0.384757
+          ],
+          "RightToes": [
+            -0.019244,
+            0.026938,
+            -0.054738
+          ],
+          "Head": [
+            0.064173,
+            1.388453,
+            0.143484
+          ],
+          "LeftUpperArm": [
+            0.167124,
+            1.281948,
+            0.101079
+          ],
+          "RightUpperArm": [
+            -0.048563,
+            1.281948,
+            0.139111
+          ],
+          "LeftEye": [
+            0.099259,
+            1.432015,
+            0.19155
+          ],
+          "RightEye": [
+            0.059891,
+            1.430313,
+            0.204051
+          ],
+          "LeftLowerArm": [
+            0.256707,
+            1.088716,
+            0.049044
+          ],
+          "RightLowerArm": [
+            -0.15054,
+            1.088716,
+            0.120852
+          ],
+          "LeftHand": [
+            0.353565,
+            0.920843,
+            0.140488
+          ],
+          "RightHand": [
+            -0.210282,
+            0.920843,
+            0.239909
+          ],
+          "LeftIndexProximal": [
+            0.382198,
+            0.886196,
+            0.191029
+          ],
+          "LeftLittleProximal": [
+            0.38926,
+            0.862739,
+            0.1494
+          ],
+          "LeftMiddleProximal": [
+            0.388905,
+            0.878029,
+            0.17766
+          ],
+          "LeftRingProximal": [
+            0.39219,
+            0.870143,
+            0.164427
+          ],
+          "LeftThumbMetacarpal": [
+            0.344904,
+            0.924419,
+            0.157179
+          ],
+          "RightIndexProximal": [
+            -0.219902,
+            0.886196,
+            0.297195
+          ],
+          "RightLittleProximal": [
+            -0.240776,
+            0.862739,
+            0.260492
+          ],
+          "RightMiddleProximal": [
+            -0.230777,
+            0.878029,
+            0.286926
+          ],
+          "RightRingProximal": [
+            -0.23839,
+            0.870143,
+            0.275615
+          ],
+          "RightThumbMetacarpal": [
+            -0.196434,
+            0.924419,
+            0.252631
+          ],
+          "LeftIndexIntermediate": [
+            0.394903,
+            0.86537,
+            0.213581
+          ],
+          "LeftLittleIntermediate": [
+            0.402375,
+            0.840224,
+            0.166922
+          ],
+          "LeftMiddleIntermediate": [
+            0.402881,
+            0.85232,
+            0.200313
+          ],
+          "LeftRingIntermediate": [
+            0.406283,
+            0.845493,
+            0.183718
+          ],
+          "LeftThumbProximal": [
+            0.351459,
+            0.915596,
+            0.202396
+          ],
+          "RightIndexIntermediate": [
+            -0.224128,
+            0.86537,
+            0.322733
+          ],
+          "RightLittleIntermediate": [
+            -0.247107,
+            0.840225,
+            0.281443
+          ],
+          "RightMiddleIntermediate": [
+            -0.236163,
+            0.85232,
+            0.312993
+          ],
+          "RightRingIntermediate": [
+            -0.245035,
+            0.845493,
+            0.298563
+          ],
+          "RightThumbProximal": [
+            -0.187139,
+            0.915621,
+            0.29737
+          ],
+          "LeftIndexDistal": [
+            0.402112,
+            0.85247,
+            0.227723
+          ],
+          "LeftLittleDistal": [
+            0.41064,
+            0.827704,
+            0.177042
+          ],
+          "LeftMiddleDistal": [
+            0.409882,
+            0.836222,
+            0.214908
+          ],
+          "LeftRingDistal": [
+            0.41499,
+            0.83246,
+            0.195833
+          ],
+          "LeftThumbDistal": [
+            0.357489,
+            0.908953,
+            0.229577
+          ],
+          "RightIndexDistal": [
+            -0.226065,
+            0.85247,
+            0.338488
+          ],
+          "RightLittleDistal": [
+            -0.251413,
+            0.827705,
+            0.29378
+          ],
+          "RightMiddleDistal": [
+            -0.23775,
+            0.836222,
+            0.329103
+          ],
+          "RightRingDistal": [
+            -0.249073,
+            0.83246,
+            0.312925
+          ],
+          "RightThumbDistal": [
+            -0.183516,
+            0.90899,
+            0.324978
+          ]
+        },
+        "localRotations": {
+          "Hips": [
+            0.002281,
+            -0.995853,
+            0.026077,
+            0.087126
+          ],
+          "Spine": [
+            -0.043619,
+            0,
+            0,
+            0.999048
+          ],
+          "LeftUpperLeg": [
+            0.190809,
+            0,
+            0,
+            0.981627
+          ],
+          "RightUpperLeg": [
+            -0.121869,
+            -0,
+            -0,
+            0.992546
+          ],
+          "Chest": [
+            -0.043619,
+            0,
+            -0,
+            0.999048
+          ],
+          "LeftLowerLeg": [
+            -0.156435,
+            -0,
+            0,
+            0.987688
+          ],
+          "RightLowerLeg": [
+            -0.087156,
+            -0,
+            -0,
+            0.996195
+          ],
+          "UpperChest": [
+            -0.0349,
+            0,
+            -0,
+            0.999391
+          ],
+          "LeftFoot": [
+            0.052336,
+            0,
+            -0,
+            0.99863
+          ],
+          "RightFoot": [
+            0.0349,
+            0,
+            0,
+            0.999391
+          ],
+          "Neck": [
+            -0.034888,
+            0.026161,
+            0.000914,
+            0.999048
+          ],
+          "LeftShoulder": [
+            0,
+            -0,
+            -0.034899,
+            0.999391
+          ],
+          "RightShoulder": [
+            -0,
+            -0,
+            0.0349,
+            0.999391
+          ],
+          "LeftToes": [
+            -0.069756,
+            -0,
+            0,
+            0.997564
+          ],
+          "RightToes": [
+            -0.052336,
+            -0,
+            -0,
+            0.99863
+          ],
+          "Head": [
+            -0.121753,
+            0.043613,
+            0.000761,
+            0.991602
+          ],
+          "LeftUpperArm": [
+            -0,
+            -0,
+            0.5373,
+            0.843391
+          ],
+          "RightUpperArm": [
+            -0,
+            -0,
+            -0.5373,
+            0.843391
+          ],
+          "LeftEye": [
+            0,
+            0.052336,
+            -0,
+            0.99863
+          ],
+          "RightEye": [
+            0,
+            0.052336,
+            0,
+            0.99863
+          ],
+          "LeftLowerArm": [
+            -0,
+            -0.300706,
+            0,
+            0.953717
+          ],
+          "RightLowerArm": [
+            0,
+            0.300706,
+            0,
+            0.953717
+          ],
+          "LeftHand": [
+            0,
+            -0.087156,
+            0,
+            0.996195
+          ],
+          "RightHand": [
+            0,
+            0.087156,
+            -0,
+            0.996195
+          ],
+          "LeftIndexProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingProximal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbMetacarpal": [
+            -0,
+            0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightLittleProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightMiddleProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightRingProximal": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightThumbMetacarpal": [
+            -0,
+            0,
+            0.023269,
+            0.999729
+          ],
+          "LeftIndexIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingIntermediate": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbProximal": [
+            0,
+            -0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightLittleIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightMiddleIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightRingIntermediate": [
+            -0,
+            0.029085,
+            -0,
+            0.999577
+          ],
+          "RightThumbProximal": [
+            -0,
+            -0,
+            0.023269,
+            0.999729
+          ],
+          "LeftIndexDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftLittleDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftMiddleDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftRingDistal": [
+            0,
+            -0.029085,
+            -0,
+            0.999577
+          ],
+          "LeftThumbDistal": [
+            0,
+            0,
+            -0.023269,
+            0.999729
+          ],
+          "RightIndexDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightLittleDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightMiddleDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightRingDistal": [
+            -0,
+            0.029085,
+            0,
+            0.999577
+          ],
+          "RightThumbDistal": [
+            -0,
+            -0,
+            0.023269,
+            0.999729
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 20020,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 1,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 3E-06
+        }
+      },
+      "walkDemoFk": {
+        "frameCount": 91,
+        "rootScale": 0.935032,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.715358,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 79,
+          "plantedFootHeightErrorMetres": 0.003418,
+          "plantedFootDriftMetres": 0.008699,
+          "lowestSoleGapMinMetres": -0.005792,
+          "lowestSoleGapMaxMetres": 0.017538,
+          "handPositionErrorArmLengths": 0.160449
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005545,
+          0.911002,
+          1.128849
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.005545,
+            0.911002,
+            1.128849
+          ],
+          "Head": [
+            -0.011404,
+            1.394799,
+            1.14669
+          ],
+          "LeftHand": [
+            0.170824,
+            0.873871,
+            1.021877
+          ],
+          "RightHand": [
+            -0.170391,
+            0.905578,
+            1.328208
+          ],
+          "LeftFoot": [
+            0.02363,
+            0.119884,
+            1.364479
+          ],
+          "RightFoot": [
+            -0.029726,
+            0.141233,
+            0.821815
+          ],
+          "LeftToes": [
+            0.016583,
+            0.079827,
+            1.485805
+          ],
+          "RightToes": [
+            -0.038165,
+            0.06203,
+            0.921963
+          ]
+        },
+        "vrmaReadback": null
+      },
+      "walkDemoSoma77": {
+        "frameCount": 91,
+        "rootScale": 0.935032,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": true,
+        "usedContactIk": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.715357,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 79,
+          "plantedFootHeightErrorMetres": 0.003418,
+          "plantedFootDriftMetres": 0.008699,
+          "lowestSoleGapMinMetres": -0.005792,
+          "lowestSoleGapMaxMetres": 0.017538,
+          "handPositionErrorArmLengths": 0.160449
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005545,
+          0.911002,
+          1.128849
+        ],
+        "sampleJointPositions": {
+          "LeftThumbDistal": [
+            0.161055,
+            0.80026,
+            1.07103
+          ],
+          "LeftIndexDistal": [
+            0.1807,
+            0.758312,
+            1.025532
+          ],
+          "LeftMiddleDistal": [
+            0.171916,
+            0.755913,
+            1.008043
+          ],
+          "RightThumbDistal": [
+            -0.149069,
+            0.895021,
+            1.414323
+          ],
+          "RightIndexDistal": [
+            -0.17495,
+            0.827621,
+            1.417374
+          ],
+          "RightMiddleDistal": [
+            -0.167109,
+            0.812785,
+            1.405785
+          ]
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 96612,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 91,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 1E-06
+        }
+      },
+      "walkDemoContactIk": {
+        "frameCount": 91,
+        "rootScale": 0.935032,
+        "signFlipCount": 0,
+        "usedSoma77Expansion": false,
+        "usedContactIk": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 91
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.715358,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 79,
+          "plantedFootHeightErrorMetres": 0.000516,
+          "plantedFootDriftMetres": 3.9E-05,
+          "lowestSoleGapMinMetres": -0.004285,
+          "lowestSoleGapMaxMetres": 0.017557,
+          "handPositionErrorArmLengths": 0.160449
+        },
+        "sampleFrame": 45,
+        "sampleRootTranslation": [
+          -0.005545,
+          0.911025,
+          1.128849
+        ],
+        "sampleJointPositions": {
+          "Hips": [
+            -0.005545,
+            0.911025,
+            1.128849
+          ],
+          "Head": [
+            -0.011404,
+            1.394822,
+            1.14669
+          ],
+          "LeftHand": [
+            0.170824,
+            0.873894,
+            1.021877
+          ],
+          "RightHand": [
+            -0.170391,
+            0.905601,
+            1.328208
+          ],
+          "LeftFoot": [
+            0.02363,
+            0.119907,
+            1.364479
+          ],
+          "RightFoot": [
+            -0.029726,
+            0.141256,
+            0.821815
+          ],
+          "LeftToes": [
+            0.016583,
+            0.07985,
+            1.485805
+          ],
+          "RightToes": [
+            -0.038165,
+            0.062053,
+            0.921963
+          ]
+        },
+        "vrmaReadback": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,942 @@
+{
+  "schemaVersion": "golden-dataset/1",
+  "pairCount": 42,
+  "pairs": [
+    {
+      "source": "humanis-default",
+      "target": "humanis-wick",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.069911,
+      "somaToTargetScale": 0.58,
+      "rootScale": 0.620548,
+      "maxWorldDeltaDegrees": 4.000003,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 1E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.037233,
+        0.561384,
+        0.062055
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 7,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 2
+      }
+    },
+    {
+      "source": "humanis-default",
+      "target": "VRM1_Constraint_Twist_Sample",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069911,
+      "somaToTargetScale": 0.908076,
+      "rootScale": 0.971561,
+      "maxWorldDeltaDegrees": 2.7E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.058294,
+        0.878929,
+        0.100732
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "humanis-default",
+      "target": "Seed-san",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.069911,
+      "somaToTargetScale": 0.79558,
+      "rootScale": 0.8512,
+      "maxWorldDeltaDegrees": 4.000003,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.051072,
+        0.770044,
+        0.051273
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 3,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "humanis-default",
+      "target": "Sendagaya_Shibu",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069911,
+      "somaToTargetScale": 0.90973,
+      "rootScale": 0.97333,
+      "maxWorldDeltaDegrees": 2.1E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.058144,
+        0.88053,
+        0.103106
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "humanis-default",
+      "target": "Sakurada_Fumiriya",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069911,
+      "somaToTargetScale": 1.147049,
+      "rootScale": 1.227241,
+      "maxWorldDeltaDegrees": 2.1E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.072873,
+        1.110232,
+        0.135537
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "humanis-default",
+      "target": "Sendagaya_Shino",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069911,
+      "somaToTargetScale": 0.935032,
+      "rootScale": 1.000401,
+      "maxWorldDeltaDegrees": 2.1E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.059715,
+        0.90502,
+        0.106851
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "humanis-wick",
+      "target": "humanis-default",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.724138,
+      "somaToTargetScale": 0.934657,
+      "rootScale": 1.611478,
+      "maxWorldDeltaDegrees": 2.3E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 4E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.096401,
+        0.886313,
+        0.169196
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 9
+      }
+    },
+    {
+      "source": "humanis-wick",
+      "target": "VRM1_Constraint_Twist_Sample",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.724138,
+      "somaToTargetScale": 0.908076,
+      "rootScale": 1.565649,
+      "maxWorldDeltaDegrees": 2.1E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.093939,
+        0.861107,
+        0.160141
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 9
+      }
+    },
+    {
+      "source": "humanis-wick",
+      "target": "Seed-san",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.724138,
+      "somaToTargetScale": 0.79558,
+      "rootScale": 1.37169,
+      "maxWorldDeltaDegrees": 2.9E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.082301,
+        0.754429,
+        0.103322
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 3,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 9
+      }
+    },
+    {
+      "source": "humanis-wick",
+      "target": "Sendagaya_Shibu",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.724138,
+      "somaToTargetScale": 0.90973,
+      "rootScale": 1.5685,
+      "maxWorldDeltaDegrees": 2.2E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.093855,
+        0.862675,
+        0.162623
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 9
+      }
+    },
+    {
+      "source": "humanis-wick",
+      "target": "Sakurada_Fumiriya",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.724138,
+      "somaToTargetScale": 1.147049,
+      "rootScale": 1.977672,
+      "maxWorldDeltaDegrees": 2.2E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.117899,
+        1.087719,
+        0.21058
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 9
+      }
+    },
+    {
+      "source": "humanis-wick",
+      "target": "Sendagaya_Shino",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.724138,
+      "somaToTargetScale": 0.935032,
+      "rootScale": 1.612124,
+      "maxWorldDeltaDegrees": 2.2E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.096418,
+        0.886668,
+        0.168023
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 9
+      }
+    },
+    {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "target": "humanis-default",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.101229,
+      "somaToTargetScale": 0.934657,
+      "rootScale": 1.029271,
+      "maxWorldDeltaDegrees": 2.4E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 4E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.061468,
+        0.903779,
+        0.110975
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "target": "humanis-wick",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.101229,
+      "somaToTargetScale": 0.58,
+      "rootScale": 0.638713,
+      "maxWorldDeltaDegrees": 4.000003,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 1E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.038323,
+        0.560839,
+        0.063871
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 7,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 2
+      }
+    },
+    {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "target": "Seed-san",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.101229,
+      "somaToTargetScale": 0.79558,
+      "rootScale": 0.876116,
+      "maxWorldDeltaDegrees": 4.000003,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 4E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.052567,
+        0.769297,
+        0.053765
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 3,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "target": "Sendagaya_Shibu",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.101229,
+      "somaToTargetScale": 0.90973,
+      "rootScale": 1.001821,
+      "maxWorldDeltaDegrees": 2.9E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.059854,
+        0.879675,
+        0.105955
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "target": "Sakurada_Fumiriya",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.101229,
+      "somaToTargetScale": 1.147049,
+      "rootScale": 1.263164,
+      "maxWorldDeltaDegrees": 2.9E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.075028,
+        1.109155,
+        0.13913
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "VRM1_Constraint_Twist_Sample",
+      "target": "Sendagaya_Shino",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.101229,
+      "somaToTargetScale": 0.935032,
+      "rootScale": 1.029684,
+      "maxWorldDeltaDegrees": 2.9E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.061472,
+        0.904141,
+        0.109779
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Seed-san",
+      "target": "humanis-default",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.256945,
+      "somaToTargetScale": 0.934657,
+      "rootScale": 1.174812,
+      "maxWorldDeltaDegrees": 2.3E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.070201,
+        0.899413,
+        0.125529
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 6
+      }
+    },
+    {
+      "source": "Seed-san",
+      "target": "humanis-wick",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.256945,
+      "somaToTargetScale": 0.58,
+      "rootScale": 0.729028,
+      "maxWorldDeltaDegrees": 1.7E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 0,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.043742,
+        0.558129,
+        0.072903
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 7,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 5
+      }
+    },
+    {
+      "source": "Seed-san",
+      "target": "VRM1_Constraint_Twist_Sample",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.256945,
+      "somaToTargetScale": 0.908076,
+      "rootScale": 1.141402,
+      "maxWorldDeltaDegrees": 2.2E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 1E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.068484,
+        0.873834,
+        0.117716
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 6
+      }
+    },
+    {
+      "source": "Seed-san",
+      "target": "Sendagaya_Shibu",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.256945,
+      "somaToTargetScale": 0.90973,
+      "rootScale": 1.14348,
+      "maxWorldDeltaDegrees": 1.7E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.068353,
+        0.875426,
+        0.120121
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 6
+      }
+    },
+    {
+      "source": "Seed-san",
+      "target": "Sakurada_Fumiriya",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.256945,
+      "somaToTargetScale": 1.147049,
+      "rootScale": 1.441778,
+      "maxWorldDeltaDegrees": 1.7E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.085745,
+        1.103796,
+        0.156991
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 6
+      }
+    },
+    {
+      "source": "Seed-san",
+      "target": "Sendagaya_Shino",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.256945,
+      "somaToTargetScale": 0.935032,
+      "rootScale": 1.175283,
+      "maxWorldDeltaDegrees": 1.7E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 2E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.070208,
+        0.899773,
+        0.124339
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 6
+      }
+    },
+    {
+      "source": "Sendagaya_Shibu",
+      "target": "humanis-default",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.099227,
+      "somaToTargetScale": 0.934657,
+      "rootScale": 1.0274,
+      "maxWorldDeltaDegrees": 2.5E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 4E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.061356,
+        0.903835,
+        0.110788
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shibu",
+      "target": "humanis-wick",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.099227,
+      "somaToTargetScale": 0.58,
+      "rootScale": 0.637552,
+      "maxWorldDeltaDegrees": 4.000008,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 1E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.038253,
+        0.560873,
+        0.063755
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 7,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 2
+      }
+    },
+    {
+      "source": "Sendagaya_Shibu",
+      "target": "VRM1_Constraint_Twist_Sample",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.099227,
+      "somaToTargetScale": 0.908076,
+      "rootScale": 0.998182,
+      "maxWorldDeltaDegrees": 2.3E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.059891,
+        0.878131,
+        0.103394
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shibu",
+      "target": "Seed-san",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.099227,
+      "somaToTargetScale": 0.79558,
+      "rootScale": 0.874523,
+      "maxWorldDeltaDegrees": 4.000009,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.052471,
+        0.769344,
+        0.053605
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 3,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shibu",
+      "target": "Sakurada_Fumiriya",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.099227,
+      "somaToTargetScale": 1.147049,
+      "rootScale": 1.260868,
+      "maxWorldDeltaDegrees": 2.6E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.074891,
+        1.109223,
+        0.1389
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shibu",
+      "target": "Sendagaya_Shino",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.099227,
+      "somaToTargetScale": 0.935032,
+      "rootScale": 1.027813,
+      "maxWorldDeltaDegrees": 2.6E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.06136,
+        0.904198,
+        0.109592
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sakurada_Fumiriya",
+      "target": "humanis-default",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 0.871802,
+      "somaToTargetScale": 0.934657,
+      "rootScale": 0.814836,
+      "maxWorldDeltaDegrees": 2.5E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 4E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.048602,
+        0.910212,
+        0.089532
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sakurada_Fumiriya",
+      "target": "humanis-wick",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 0.871802,
+      "somaToTargetScale": 0.58,
+      "rootScale": 0.505645,
+      "maxWorldDeltaDegrees": 4.000008,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 1E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.030339,
+        0.564831,
+        0.050565
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 7,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 2
+      }
+    },
+    {
+      "source": "Sakurada_Fumiriya",
+      "target": "VRM1_Constraint_Twist_Sample",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 0.871802,
+      "somaToTargetScale": 0.908076,
+      "rootScale": 0.791663,
+      "maxWorldDeltaDegrees": 2.3E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.0475,
+        0.884326,
+        0.082742
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sakurada_Fumiriya",
+      "target": "Seed-san",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 0.871802,
+      "somaToTargetScale": 0.79558,
+      "rootScale": 0.693588,
+      "maxWorldDeltaDegrees": 4.000009,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.041615,
+        0.774772,
+        0.035512
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 3,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sakurada_Fumiriya",
+      "target": "Sendagaya_Shibu",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 0.871802,
+      "somaToTargetScale": 0.90973,
+      "rootScale": 0.793104,
+      "maxWorldDeltaDegrees": 2.6E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.047331,
+        0.885937,
+        0.085084
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sakurada_Fumiriya",
+      "target": "Sendagaya_Shino",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 0.871802,
+      "somaToTargetScale": 0.935032,
+      "rootScale": 0.815163,
+      "maxWorldDeltaDegrees": 2.6E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.048601,
+        0.910577,
+        0.088327
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shino",
+      "target": "humanis-default",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069482,
+      "somaToTargetScale": 0.934657,
+      "rootScale": 0.999599,
+      "maxWorldDeltaDegrees": 2.5E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 4E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.059688,
+        0.904669,
+        0.108008
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shino",
+      "target": "humanis-wick",
+      "mappedJointCount": 21,
+      "sourceToSomaScale": 1.069482,
+      "somaToTargetScale": 0.58,
+      "rootScale": 0.6203,
+      "maxWorldDeltaDegrees": 4.000008,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 1E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.037218,
+        0.561391,
+        0.06203
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 7,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 2
+      }
+    },
+    {
+      "source": "Sendagaya_Shino",
+      "target": "VRM1_Constraint_Twist_Sample",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069482,
+      "somaToTargetScale": 0.908076,
+      "rootScale": 0.971171,
+      "maxWorldDeltaDegrees": 2.3E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.05827,
+        0.878941,
+        0.100693
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shino",
+      "target": "Seed-san",
+      "mappedJointCount": 25,
+      "sourceToSomaScale": 1.069482,
+      "somaToTargetScale": 0.79558,
+      "rootScale": 0.850859,
+      "maxWorldDeltaDegrees": 4.000009,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.051052,
+        0.770054,
+        0.051239
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 3,
+        "RETARGET_FOLDED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shino",
+      "target": "Sendagaya_Shibu",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069482,
+      "somaToTargetScale": 0.90973,
+      "rootScale": 0.97294,
+      "maxWorldDeltaDegrees": 2.6E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.058121,
+        0.880542,
+        0.103067
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    },
+    {
+      "source": "Sendagaya_Shino",
+      "target": "Sakurada_Fumiriya",
+      "mappedJointCount": 28,
+      "sourceToSomaScale": 1.069482,
+      "somaToTargetScale": 1.147049,
+      "rootScale": 1.226749,
+      "maxWorldDeltaDegrees": 2.6E-05,
+      "fkPositionErrorMetres": 0,
+      "boneLengthDeviation": 3E-06,
+      "rootDisplacementErrorMetres": 0,
+      "targetRootTranslation": [
+        0.072843,
+        1.110247,
+        0.135488
+      ],
+      "diagnostics": {
+        "RETARGET_DROPPED_JOINT": 1,
+        "RETARGET_INTERPOLATED_JOINT": 2,
+        "RETARGET_TARGET_ONLY_JOINT_AT_REST": 3
+      }
+    }
+  ]
+}

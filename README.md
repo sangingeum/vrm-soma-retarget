@@ -144,7 +144,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip
   Validation/                metrics, pass bars, contact rules, ground alignment
   Vrma/                      VrmaExporter (a .vrma written)
-tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
+tests/VrmSomaRetarget.Tests/ xUnit tests: worked numbers, round trips, VRMA export, public-API snapshot, and GoldenDataset/ (7-fixture regression dataset)
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
 docs/                        ARCHITECTURE.md (layers, data flow, invariants and extension points), API.md (frozen 1.0 public API contract and SemVer stability policy), API-REFERENCE.md (generated XML-backed API reference with consumer snippets), TROUBLESHOOTING.md (all 41 diagnostic codes, common failure modes and known limits), RELEASING.md (SemVer versioning and release procedure), REPRODUCIBLE-VALIDATION.md (standard Unity and ONNX validation runbook), DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
@@ -196,7 +196,8 @@ directory.
 CI (`.github/workflows/ci.yml`) runs five jobs on every push to `main` and every pull request:
 
 - `build-and-test` — .NET 10.0.x: restore, Release build (`netstandard2.1` + `net10.0`), and the
-  512-test suite (including the dual-TFM public-API contract, assembly-version coherence, and README smoke tests).
+  518-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
+  smoke, and 7-fixture golden regression dataset tests).
 - `validate-exports` — Node 22: the Khronos glTF Validator over every committed `.vrma` file, then
   three-vrm playback of every `.vrma`.
 - `pack-and-nuget-smoke` — .NET 10.0.x: dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`

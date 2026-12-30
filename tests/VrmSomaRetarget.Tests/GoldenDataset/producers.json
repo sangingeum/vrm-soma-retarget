@@ -1,0 +1,214 @@
+{
+  "schemaVersion": "golden-dataset/1",
+  "motionBricks": {
+    "file": "motionbricks-pred-global-motions.npz",
+    "sha256": "a3cfe54cf63b22dc4e38c73d77c7611bea9b6cb533ffd702747a927e178097f0",
+    "rawFrameCount": 56,
+    "validFrameCount": 50,
+    "fps": 30,
+    "convention": "Absolute",
+    "restReference": "ProducerTpose",
+    "decodeDiagnostics": {
+      "SOMA_CONTACT_CLAMPED": 1
+    },
+    "frame0Root": [
+      -0.003453,
+      0.97988,
+      4.6E-05
+    ],
+    "midFrameRoot": [
+      0.855488,
+      0.963161,
+      -0.137633
+    ],
+    "retargets": [
+      {
+        "targetFixture": "humanis-default",
+        "rootScale": 0.934657,
+        "usedSoma77Expansion": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 50
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 50
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 50
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.72944,
+          "worstSegment": "RightLowerArm->RightHand",
+          "worstSegmentFrame": 18,
+          "plantedFootHeightErrorMetres": 0.007629,
+          "plantedFootDriftMetres": 0.050852,
+          "lowestSoleGapMinMetres": -0.013223,
+          "lowestSoleGapMaxMetres": 0.008492,
+          "handPositionErrorArmLengths": 0.155463
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 63756,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 50,
+          "readbackMaxPositionDiffMetres": 1E-06,
+          "readbackMaxRotationDiffDegrees": 5E-06
+        }
+      },
+      {
+        "targetFixture": "Sakurada_Fumiriya",
+        "rootScale": 1.147049,
+        "usedSoma77Expansion": false,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 50
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 50
+          },
+          {
+            "code": "RETARGET_TARGET_ONLY_JOINT_AT_REST",
+            "severity": "Info",
+            "joint": null,
+            "firstFrame": 0,
+            "occurrenceCount": 50
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.739777,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 35,
+          "plantedFootHeightErrorMetres": 0.008521,
+          "plantedFootDriftMetres": 0.053075,
+          "lowestSoleGapMinMetres": -0.015229,
+          "lowestSoleGapMaxMetres": 0.010551,
+          "handPositionErrorArmLengths": 0.150721
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 61796,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 50,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 0
+        }
+      }
+    ]
+  },
+  "kimodo": {
+    "file": "kimodo-somaskel77.npz",
+    "sha256": "a88a04b78f56973923dfd633186855a4758f6b56ffea861acc1ee9f73a9d8acd",
+    "frameCount": 32,
+    "fps": 30,
+    "convention": "TposeRelative",
+    "hasClip77": true,
+    "decodeDiagnostics": {},
+    "frame0Root": [
+      -0.084336,
+      0.99359,
+      0.077305
+    ],
+    "midFrameRoot": [
+      -0.111838,
+      0.941397,
+      0.356588
+    ],
+    "nativeSoma77Retargets": [
+      {
+        "targetFixture": "humanis-default",
+        "rootScale": 0.934657,
+        "usedSoma77Expansion": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 32
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 32
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.729437,
+          "worstSegment": "RightLowerArm->RightHand",
+          "worstSegmentFrame": 3,
+          "plantedFootHeightErrorMetres": 0.021421,
+          "plantedFootDriftMetres": 0.01788,
+          "lowestSoleGapMinMetres": -0.002842,
+          "lowestSoleGapMaxMetres": 0.052467,
+          "handPositionErrorArmLengths": 0.157176
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 48484,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 32,
+          "readbackMaxPositionDiffMetres": 1E-06,
+          "readbackMaxRotationDiffDegrees": 1.3E-05
+        }
+      },
+      {
+        "targetFixture": "Sakurada_Fumiriya",
+        "rootScale": 1.147049,
+        "usedSoma77Expansion": true,
+        "clipDiagnostics": [
+          {
+            "code": "RETARGET_DROPPED_JOINT",
+            "severity": "Warning",
+            "joint": "Jaw",
+            "firstFrame": 0,
+            "occurrenceCount": 32
+          },
+          {
+            "code": "RETARGET_INTERPOLATED_JOINT",
+            "severity": "Info",
+            "joint": "Neck2",
+            "firstFrame": 0,
+            "occurrenceCount": 32
+          }
+        ],
+        "sourceRelative": {
+          "maxSegmentDirectionErrorDegrees": 4.739779,
+          "worstSegment": "LeftLowerArm->LeftHand",
+          "worstSegmentFrame": 22,
+          "plantedFootHeightErrorMetres": 0.008626,
+          "plantedFootDriftMetres": 0.009892,
+          "lowestSoleGapMinMetres": 0.000248,
+          "lowestSoleGapMaxMetres": 0.078673,
+          "handPositionErrorArmLengths": 0.140016
+        },
+        "vrmaReadback": {
+          "vrmaByteLength": 46524,
+          "vrmaJointCount": 52,
+          "readbackFrameCount": 32,
+          "readbackMaxPositionDiffMetres": 0,
+          "readbackMaxRotationDiffDegrees": 0
+        }
+      }
+    ]
+  }
+}

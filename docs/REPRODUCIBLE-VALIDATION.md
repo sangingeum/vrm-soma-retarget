@@ -13,7 +13,7 @@ split across [`tools/unity-visual-check/README.md`](../tools/unity-visual-check/
 
 | Validation layer | Runs in CI? | Why |
 | --- | --- | --- |
-| `.NET` build (`netstandard2.1` + `net10.0`), 512 xUnit tests (incl. public-API contract, version coherence, README smoke, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
+| `.NET` build (`netstandard2.1` + `net10.0`), 518 xUnit tests (incl. public-API contract, version coherence, README smoke, 7-fixture golden regression dataset, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
 | Khronos glTF Validator (`tools/gltf-validate`) + `@pixiv/three-vrm-animation` playback (`tools/three-vrm-check`) | **Yes** (`validate-exports`) | Pure Node 22 over the committed `.vrma` files. |
 | NuGet dual-TFM pack & external-project smoke (`tools/nuget-smoke.sh`) | **Yes** (`pack-and-nuget-smoke`) | Pure `.NET` SDK + Python stdlib, offline-safe; uploads `.nupkg` artifact. |
 | MotionBricks demo unit tests (`tools/motionbricks-demo/test_generate.py`) | **Yes** (`python-tool-tests`) | `uv` + `pytest` + `numpy` only (21 tests); does **not** require the ONNX model. |
@@ -54,7 +54,33 @@ dotnet test -c Release --no-build --logger "console;verbosity=normal"
 Expected baseline results:
 
 - `dotnet build -c Release`: 0 warnings, 0 errors across `netstandard2.1` and `net10.0`.
-- `dotnet test -c Release`: 512 passed, 0 failed, 0 skipped.
+- `dotnet test -c Release`: 518 passed, 0 failed, 0 skipped (including `GoldenDatasetTests` pinning all 7 VRM fixtures).
+
+### 3.1 Golden Regression Dataset (Seven Fixtures)
+
+`tests/VrmSomaRetarget.Tests/GoldenDataset/` commits five human-readable JSON files (`golden-dataset/1`)
+enforced on every CI `build-and-test` run by [`GoldenDatasetTests`](../tests/VrmSomaRetarget.Tests/GoldenDatasetTests.cs):
+
+| File | What it pins |
+| --- | --- |
+| `manifest.json` | Schema version, explicit tolerances (`1e-5 m` position, `1e-3 deg` rotation, `1e-5` scale/ratio), SOMA rest reference (`ProducerTpose`), and all 7 fixtures' SHA-256 hashes, VRM versions, heights, hip heights, joint counts, and load diagnostics. |
+| `rest-poses.json` | Canonical rest pose per fixture (ordered humanoid joints with local/world positions and quaternions). |
+| `soma-to-vrm.json` | Single-pose SOMA → VRM transfer + `.vrma` export/readback, plus `source-clip-demo.json` clip transfers across all 7 fixtures under standard FK, SOMA-77 finger expansion (`TransferExpanded`), and opt-in foot-contact IK (`ContactIkOptions`). |
+| `cross-rig-pairs.json` | All 42 ordered cross-rig pairs (`VRM -> SOMA 6D tensor -> target VRM`) with root scales, world-delta/FK/bone-length/root metrics, target root translations, and diagnostic counts. |
+| `producers.json` | MotionBricks (`motionbricks-pred-global-motions.npz`) and Kimodo (`kimodo-somaskel77.npz`) decode outputs, file SHA-256s, and end-to-end retarget + `.vrma` readback metrics on `humanis-default` (VRM 1.0) and `Sakurada_Fumiriya` (VRM 0.x). |
+
+**Deliberate refresh procedure:** Any unrecorded change to fixture hashes, rest poses, retargeted
+positions/rotations, diagnostics, or metrics fails `GoldenDatasetTests` with a per-field diff. To
+refresh after an intentional change:
+
+```bash
+VRM_SOMA_UPDATE_GOLDEN_DATASET=1 dotnet test -c Release --filter GoldenDatasetTests
+```
+
+That command rewrites the diverged JSON file(s) under `tests/VrmSomaRetarget.Tests/GoldenDataset/`
+and **fails on purpose** so it cannot pass silently in CI. Review `git diff tests/VrmSomaRetarget.Tests/GoldenDataset/`,
+update `CHANGELOG.md` and commit the refreshed JSON in the same commit explaining why, then re-run
+`dotnet build -c Release && dotnet test -c Release --no-build` without the environment variable.
 - `tools/gltf-validate`: `6 files validated, 0 errors, 0 warnings`.
 - `tools/three-vrm-check`: `6 files played`, worst joint error `<= 1e-5 m` (committed tip: `2.49e-6 m`).
 
