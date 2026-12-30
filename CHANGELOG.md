@@ -20,6 +20,11 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   (dual-TFM `netstandard2.1` + `net10.0`, `README.md`, `LICENSE`, SPDX `Apache-2.0`, repository
   and release-notes metadata) and isolated external-project verification script
   ([`tools/nuget-smoke.sh`](tools/nuget-smoke.sh)).
+- **Reproducible Unity & ONNX validation runbook:** Consolidated canonical validation procedure
+  in [`docs/REPRODUCIBLE-VALIDATION.md`](docs/REPRODUCIBLE-VALIDATION.md) (pinned versions,
+  MotionBricks ONNX SHA-256, exact commands, expected report metrics, fail bars, and CI boundary)
+  with prerequisite-checking wrappers [`tools/onnx-repro.sh`](tools/onnx-repro.sh) and
+  [`tools/unity-repro.sh`](tools/unity-repro.sh).
 
 ## [0.1.0] - 2026-12-30
 

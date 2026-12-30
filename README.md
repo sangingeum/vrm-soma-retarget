@@ -146,7 +146,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, API.md (frozen 1.0 public API contract and SemVer stability policy), RELEASING.md (SemVer versioning and release procedure), MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, API.md (frozen 1.0 public API contract and SemVer stability policy), RELEASING.md (SemVer versioning and release procedure), REPRODUCIBLE-VALIDATION.md (standard Unity and ONNX validation runbook), MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 
@@ -201,8 +201,12 @@ Kimodo sample (NVlabs/ProtoMotions), documented in
 [docs/validation/motionbricks.md](docs/validation/motionbricks.md) and
 [docs/validation/producers.md](docs/validation/producers.md). The committed producer slice
 `fixtures/producers/motionbricks-pred-global-motions.npz` lets the decoder tests run without the
-model. The full validation record is in [docs/validation/status.md](docs/validation/status.md);
-[CONTRIBUTING.md](CONTRIBUTING.md) lists the CI commands.
+model. For reproducing the local-only Unity and ONNX validation layers (pinned versions, model
+SHA-256, exact commands, expected outputs and runnable wrappers `tools/onnx-repro.sh` /
+`tools/unity-repro.sh`), follow
+[docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md). The full validation record is
+in [docs/validation/status.md](docs/validation/status.md); [CONTRIBUTING.md](CONTRIBUTING.md)
+lists the CI commands.
 
 The library's foot-contact solve stays opt-in (`TransferClip.Transfer(clip, target)` passes no
 options) and the generator applies it only with `--contact-ik` or `--contact-ik-inplace`. The

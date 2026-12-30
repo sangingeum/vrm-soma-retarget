@@ -8,6 +8,9 @@ degrees in the SOMA rest-world frame) and a root offset from the SOMA hips rest 
 The model is not part of this repository. Download it from the MotionBricks release/checkpoint
 (the manifest is `assets/onnx/soma/soma_n1.json`, ONNX SHA-256
 `856419dc72aeb14e591eebf4dd0ea05734a2506ddb00bcd39dd6dac2ad60f4fb`) and point `--model` at it.
+For the canonical ONNX + Unity reproduction runbook (exact pins, SHA-256 checks, expected clip
+hashes and the `tools/onnx-repro.sh` wrapper), see
+[`docs/REPRODUCIBLE-VALIDATION.md`](../../docs/REPRODUCIBLE-VALIDATION.md).
 
 ```sh
 uv run --with onnxruntime --with numpy python tools/motionbricks-demo/generate.py \

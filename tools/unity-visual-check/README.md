@@ -3,7 +3,10 @@
 A small headless Unity project that loads VRM characters with [UniVRM](https://github.com/vrm-c/UniVRM),
 applies the same retargeted animation to each of them, renders frames and measures what the
 engine actually drew and where the bones ended up. It is the Unity side of the validation
-recorded in [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md).
+recorded in [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md); for the
+canonical end-to-end reproduction runbook (pins, exact commands, expected report fields and the
+`tools/unity-repro.sh` wrapper), see
+[`docs/REPRODUCIBLE-VALIDATION.md`](../../docs/REPRODUCIBLE-VALIDATION.md).
 
 The animation and the expected numbers are produced by the library, not by hand:
 [`tools/visual-clip-generator`](../visual-clip-generator) authors a synthetic 2.0 s clip in
