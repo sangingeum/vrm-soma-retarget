@@ -283,7 +283,7 @@ sweep and the seated-garment behaviour track landed:
 
 ## Related documents
 
-- [REPORT.md](REPORT.md) - **final `0.1.0` milestone validation report** (test layers, 5 demos, 7-fixture proportions, producers, batch/benchmarks, honest limitations)
+- [REPORT.md](REPORT.md) · [FINAL-REPORT.md](FINAL-REPORT.md) - **final `0.1.0` milestone validation report** and acceptance / freeze evidence (test layers, 5 demos, 7-fixture proportions, producers, batch/benchmarks, honest limitations)
 - [ROADMAP.md](../ROADMAP.md) - milestone roadmap, deferred scope, host-studio boundaries, and NVIDIA watchlist summary
 - [DEMOS.md](../DEMOS.md) - rendered demo gallery across all five Unity scenarios
 - [benchmarks.md](benchmarks.md) - reproducible 1–500 character CPU retargeting, live update latency, allocation, and memory scaling record

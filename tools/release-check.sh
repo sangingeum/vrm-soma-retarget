@@ -131,10 +131,15 @@ TAG="v${VERSION}"
 if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
     HEAD_SHA="$(git rev-parse HEAD)"
     TAG_SHA="$(git rev-parse "${TAG}^{commit}")"
-    if [[ "${HEAD_SHA}" != "${TAG_SHA}" ]]; then
+    if [[ "${HEAD_SHA}" == "${TAG_SHA}" ]]; then
+        ok "tag '${TAG}' points to HEAD (${HEAD_SHA:0:7})"
+    elif [[ "${REQUIRE_TAG}" -eq 1 ]]; then
         fail "tag '${TAG}' points to ${TAG_SHA}, expected HEAD (${HEAD_SHA})"
+    elif git merge-base --is-ancestor "${TAG_SHA}" "${HEAD_SHA}"; then
+        ok "tag '${TAG}' (${TAG_SHA:0:7}) is an ancestor of HEAD (${HEAD_SHA:0:7}); post-release commit"
+    else
+        fail "tag '${TAG}' points to ${TAG_SHA}, which is not an ancestor of HEAD (${HEAD_SHA})"
     fi
-    ok "tag '${TAG}' points to HEAD (${HEAD_SHA:0:7})"
 elif [[ "${REQUIRE_TAG}" -eq 1 ]]; then
     fail "tag '${TAG}' does not exist (--require-tag was specified)"
 else

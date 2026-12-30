@@ -124,7 +124,7 @@ in [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) and
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 5-layer system overview, 13-namespace module graph, data flow, and extension points |
 | [docs/API.md](docs/API.md) · [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | 1.0 API candidate inventory (149 types / 13 namespaces), SemVer policy, and generated member reference |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 83 `DiagnosticCodes`, failure remedies, and known limits |
-| [docs/validation/REPORT.md](docs/validation/REPORT.md) · [docs/validation/benchmarks.md](docs/validation/benchmarks.md) | Validation report (7 fixtures, 42 pairs, 5 demos) and 1–500 character CPU scaling benchmarks |
+| [docs/validation/REPORT.md](docs/validation/REPORT.md) · [docs/validation/FINAL-REPORT.md](docs/validation/FINAL-REPORT.md) · [docs/validation/benchmarks.md](docs/validation/benchmarks.md) | Validation report, final acceptance & freeze record, and 1–500 character CPU scaling benchmarks |
 | [unity/README.md](unity/README.md) · [docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md) | UPM package usage, Runtime/Editor/UniVRM split, Job System, and Unity compatibility matrix |
 | [docs/MIXAMO.md](docs/MIXAMO.md) · [docs/BVH.md](docs/BVH.md) · [docs/CUSTOM-SKELETON-MAPPING.md](docs/CUSTOM-SKELETON-MAPPING.md) | Source adapter conventions, JSON schemas, auto-mapping, and manual bone overrides |
 | [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) · [docs/RELEASING.md](docs/RELEASING.md) | Local Unity/ONNX reproduction runbook, release procedure, and [CHANGELOG.md](CHANGELOG.md) |

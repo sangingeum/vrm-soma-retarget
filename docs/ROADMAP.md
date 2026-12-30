@@ -7,6 +7,11 @@ last-verified: 2026-12-31
 related-code: Directory.Build.props, src/VrmSomaRetarget/, unity/com.sangingeum.vrm-soma-retarget/, docs/research/nvidia-humanoid-works.md
 -->
 
+> **Freeze status (`2026-12-31`):** Following final acceptance of the **`v0.1.0`** milestone
+> ([`docs/validation/FINAL-REPORT.md`](validation/FINAL-REPORT.md)), this repository is **frozen**:
+> no new features or architectural changes are planned. Maintenance is limited to critical bug
+> fixes, documentation corrections, and dependency or security updates.
+
 This roadmap records what is implemented in the **`0.1.0` milestone**, what was intentionally
 deferred or scoped to downstream host applications, what remains before tagging `1.0.0`, and the
 prioritized 6–12 month NVIDIA ecosystem watchlist.

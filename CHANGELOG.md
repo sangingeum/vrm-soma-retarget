@@ -6,15 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The single source of truth
 for the version number is `<Version>` in [`Directory.Build.props`](Directory.Build.props).
 
-> **Note on `0.1.0` milestone status:** `0.1.0` is the pre-1.0 milestone release whose
-> **1.0 API candidate** surface (`149` public types across `13` namespaces, `83` diagnostic codes)
-> is locked and verified by contract tests ([`docs/API.md`](docs/API.md)), pending external
-> downstream feedback. Full SemVer `1.x` backwards-compatibility guarantees take effect once
-> `1.0.0` is tagged after downstream host integration validation.
+> **Note on `0.1.0` milestone status (ACCEPTED & FROZEN, `2026-12-31`):** `0.1.0` is the
+> accepted pre-1.0 milestone release whose **1.0 API candidate** surface (`149` public types across
+> `13` namespaces, `83` diagnostic codes) is locked and verified by contract tests
+> ([`docs/API.md`](docs/API.md), [`docs/validation/FINAL-REPORT.md`](docs/validation/FINAL-REPORT.md)),
+> pending external downstream feedback. Following acceptance, this milestone is **frozen**: no new
+> features or architectural changes; maintenance is restricted to critical bug fixes, documentation
+> corrections, and dependency or security updates. Full SemVer `1.x` backwards-compatibility
+> guarantees take effect once `1.0.0` is tagged after downstream host integration validation.
 
 ## [Unreleased]
 
-No unreleased changes yet.
+- Recorded final acceptance evidence and milestone freeze policy in
+  [`docs/validation/FINAL-REPORT.md`](docs/validation/FINAL-REPORT.md),
+  [`docs/ROADMAP.md`](docs/ROADMAP.md), and [`CHANGELOG.md`](CHANGELOG.md).
+- Updated [`tools/release-check.sh`](tools/release-check.sh) so post-release maintenance commits on
+  `main` where an existing release tag is an ancestor of `HEAD` pass unless `--require-tag` is
+  specified.
 
 ## [0.1.0] - 2026-12-31
 
