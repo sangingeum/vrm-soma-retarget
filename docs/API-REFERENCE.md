@@ -170,6 +170,8 @@ public static class VrmSomaRetarget.Bvh.BvhReader
 
 | Member | Summary |
 | --- | --- |
+| `public const int MaxFrameCount = 1000000` | Maximum number of motion frames accepted by `BvhReader.Parse(System.String,System.String)` (~9.2 hours at 30 fps). `DiagnosticCodes.BvhFrameCountExceeded` instead of allocating. |
+| `public const int MaxHierarchyDepth = 256` | Maximum joint hierarchy nesting depth accepted by `BvhReader.Parse(System.String,System.String)` (`ROOT` = depth 1). Deeper hierarchies return an invalid `BvhDocument` with `DiagnosticCodes.BvhHierarchyDepthExceeded`. |
 | `public static BvhCanonicalClip ReadCanonicalFile(string path, BvhConvertOptions? options = null)` | Reads a `.bvh` file from disk and converts it directly into a `BvhCanonicalClip`. |
 | `public static BvhCanonicalClip ToCanonical(BvhDocument document, BvhConvertOptions? options = null)` | Converts a parsed `BvhDocument` into a canonical humanoid `BvhCanonicalClip` (canonical `Skeleton` + sign-continuous `Pose` list). |
 | `public static BvhDocument Parse(string bvhText, string? name = null)` | Parses BVH text (`HIERARCHY` + `MOTION`) into a `BvhDocument`. Malformed headers, unbalanced braces, unknown channels, non-finite values, or mismatched frame counts return an invalid document (`BvhDocument.IsValid` == `false`) with structured diagnostics instead of throwing. |
@@ -244,6 +246,8 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string AutoMapMirroredHandedness = "AUTO_MAP_MIRRORED_HANDEDNESS"` |  |
 | `public const string AutoMapMissingRequiredJoint = "AUTO_MAP_MISSING_REQUIRED_JOINT"` |  |
 | `public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"` |  |
+| `public const string BvhFrameCountExceeded = "BVH_FRAME_COUNT_EXCEEDED"` |  |
+| `public const string BvhHierarchyDepthExceeded = "BVH_HIERARCHY_DEPTH_EXCEEDED"` |  |
 | `public const string BvhMalformed = "BVH_MALFORMED"` |  |
 | `public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE"` |  |
 | `public const string BvhMissingRequiredBone = "BVH_MISSING_REQUIRED_BONE"` |  |

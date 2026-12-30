@@ -1,11 +1,12 @@
 # Public API Contract and Stability Policy
 
-> **Status:** Frozen for the 1.0 release surface (Phase 0 release hardening, 2026-12-30 direction).
-> The machine-verified signature snapshot lives at
+> **Status:** **1.0 API candidate** (public surface frozen as a 1.0 candidate, pending external
+> downstream feedback). The machine-verified signature snapshot lives at
 > [`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`](../tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt)
 > and is enforced on every CI run across both `net10.0` and `netstandard2.1`.
 
-This document defines the frozen public API and data contracts of the `VrmSomaRetarget` library,
+This document defines the 1.0 API candidate public surface and data contracts of the
+`VrmSomaRetarget` library,
 the Semantic Versioning (SemVer) stability promise, how the surface is tested against accidental
 breaks, and the required procedure for making an intentional API change. For consumer usage
 snippets and member-by-member XML documentation, see [`docs/API-REFERENCE.md`](API-REFERENCE.md);
@@ -143,7 +144,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
 - `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).
 - `readonly struct ClipDiagnostic` — clip-aggregated diagnostic with `FirstFrame` and `OccurrenceCount`.
-- `static class DiagnosticCodes` — all 81 named diagnostic code string constants.
+- `static class DiagnosticCodes` — all 83 named diagnostic code string constants.
 
 ### `VrmSomaRetarget.Clips` (4 types)
 
@@ -325,14 +326,14 @@ Every intentional change to the public surface must follow this procedure:
    - Record the API change in [`CHANGELOG.md`](../CHANGELOG.md) noting whether it is additive
      (minor) or breaking (major), following [`docs/RELEASING.md`](RELEASING.md).
 
-## 6. Next Steps (Release Hardening Roadmap)
+## 6. Release Hardening Baseline
 
-This API freeze, the SemVer release procedure ([`docs/RELEASING.md`](RELEASING.md), `T-001346`),
-dual-TFM NuGet packaging with the external-project smoke test (`tools/nuget-smoke.sh`, `T-001347`),
-the extended five-job CI pipeline (`.github/workflows/ci.yml`, `T-001349`), the consumer-facing
+This 1.0 API candidate surface, the SemVer release procedure ([`docs/RELEASING.md`](RELEASING.md)),
+dual-TFM NuGet packaging with the external-project smoke test (`tools/nuget-smoke.sh`),
+the extended five-job CI pipeline (`.github/workflows/ci.yml`), the consumer-facing
 release documentation ([`docs/ARCHITECTURE.md`](ARCHITECTURE.md),
-[`docs/API-REFERENCE.md`](API-REFERENCE.md), [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md),
-`T-001350`), the asset licence audit ([`docs/LICENSES.md`](LICENSES.md), `T-001351`), the Unity compatibility
-matrix ([`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md), `T-001352`), and the seven-fixture
-golden regression dataset (`tests/VrmSomaRetarget.Tests/GoldenDataset/`, `T-001353`) are all
+[`docs/API-REFERENCE.md`](API-REFERENCE.md), [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md)),
+the asset licence audit ([`docs/LICENSES.md`](LICENSES.md)), the Unity compatibility
+matrix ([`docs/UNITY-COMPATIBILITY.md`](UNITY-COMPATIBILITY.md)), and the seven-fixture
+golden regression dataset (`tests/VrmSomaRetarget.Tests/GoldenDataset/`) are all
 landed, completing the Phase 0 release-hardening baseline.

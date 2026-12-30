@@ -148,7 +148,7 @@ Let `X.Y.Z` be the target release version (for example `1.0.0` or `1.1.0-rc.1`).
 
 ## 4. Related Release Documents
 
-- **Frozen API contract & SemVer policy:** [`docs/API.md`](API.md)
+- **1.0 API candidate & SemVer policy:** [`docs/API.md`](API.md)
 - **Generated API reference:** [`docs/API-REFERENCE.md`](API-REFERENCE.md) (regenerate with
   `python3 tools/generate-api-reference.py`)
 - **Architecture & troubleshooting:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md),

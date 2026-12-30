@@ -8,7 +8,7 @@ representations, and exports VRM Animation 1.0 (`.vrma`) files.
 This document describes the runtime architecture, module dependency graph, end-to-end data flow,
 coordinate and rest-pose invariants, and extension points. For the mathematical derivations and
 measured evidence, see [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](MATH-EVIDENCE.md);
-for the frozen 1.0 surface and SemVer contract, see [`docs/API.md`](API.md) and
+for the 1.0 API candidate surface and SemVer contract, see [`docs/API.md`](API.md) and
 [`docs/API-REFERENCE.md`](API-REFERENCE.md).
 
 ## 1. System Layers & Module Architecture
@@ -20,7 +20,7 @@ engine isolation:
 flowchart TB
     subgraph Tools["Tools & Validation (tools/, tests/, fixtures/)"]
         T1["retarget-cli · visual-clip-generator · demo-clip-checks · benchmarks"]
-        T2["unity-visual-check · gltf-validate · three-vrm-check · 688 xUnit + 25 pytest"]
+        T2["unity-visual-check · gltf-validate · three-vrm-check · 693 xUnit + 25 pytest"]
     end
 
     subgraph Unity["Unity Runtime UPM Package (unity/com.sangingeum.vrm-soma-retarget)"]
@@ -41,7 +41,7 @@ flowchart TB
     end
 
     subgraph Canonical["Canonical Humanoid Layer (src/VrmSomaRetarget/Canonical & Mapping)"]
-        C1["HumanoidJoint (61) · SkeletonDefinition · Skeleton · Pose · Mat3 · QuaternionMath · SimdQuaternionMath · DiagnosticCodes (81) · BoneMappingOverride"]
+        C1["HumanoidJoint (61) · SkeletonDefinition · Skeleton · Pose · Mat3 · QuaternionMath · SimdQuaternionMath · DiagnosticCodes (83) · BoneMappingOverride"]
     end
 
     Tools --> Unity
@@ -56,11 +56,11 @@ flowchart TB
 
 | System Layer | Location | Responsibility | Engine Dependency |
 | --- | --- | --- | --- |
-| **Canonical** | `src/VrmSomaRetarget/Canonical/`, `Mapping/` | Engine-independent 61-joint humanoid model, FK, SIMD quaternion math, diagnostics (`81` codes), and bone-mapping overrides. | None (`System.Numerics`) |
+| **Canonical** | `src/VrmSomaRetarget/Canonical/`, `Mapping/` | Engine-independent 61-joint humanoid model, FK, SIMD quaternion math, diagnostics (`83` codes), and bone-mapping overrides. | None (`System.Numerics`) |
 | **Producers & Source Adapters** | `src/VrmSomaRetarget/{Producers,Clips,Vrm,Soma,Mixamo,Bvh,Custom}/` | Ingests VRM 1.0/0.x, SOMA-30/77, MotionBricks tensors, Kimodo NPZ, keyframe JSON, Mixamo, BVH, and custom/auto-mapped skeletons into canonical skeletons and clips. | None (`System.Text.Json` on `netstandard2.1`) |
 | **Retarget Core & Export** | `src/VrmSomaRetarget/{Retarget,Validation,Collision,Vrma}/` | Rest-normalized rotation transfer, root scaling, opt-in contact/quality passes, batching, caching, animation compression, zero-alloc runtime playback, validation metrics, and `.vrma` export. | None |
 | **Unity Runtime** | `unity/com.sangingeum.vrm-soma-retarget/` | Precompiled `netstandard2.1` plugins, Unity coordinate/transform binding, `UnityHumanoidAdapter`, `UnityCharacterProfile`, `SomaClipPlayerBehaviour`, opt-in `UnityJobPoseSampler`, optional UniVRM 1.0 adapter, and Editor tools. | Unity `6000.0+` (UniVRM optional) |
-| **Tools & Validation** | `tools/`, `tests/`, `fixtures/` | CLI converter, 1–500 character benchmark harness, demo clip generator & geometric checks, glTF/three-vrm validators, headless Unity visual harness, 7 VRM fixtures, golden dataset, and 688 `.NET` + 25 Python tests. | Host-side tooling (Node 22 / Python / Unity optional) |
+| **Tools & Validation** | `tools/`, `tests/`, `fixtures/` | CLI converter, 1–500 character benchmark harness, demo clip generator & geometric checks, glTF/three-vrm validators, headless Unity visual harness, 7 VRM fixtures, golden dataset, and 693 `.NET` + 25 Python tests. | Host-side tooling (Node 22 / Python / Unity optional) |
 
 ### Namespace Dependency Graph (`VrmSomaRetarget` Assembly)
 
@@ -259,10 +259,10 @@ flowchart LR
 
 ## 6. Where to Go Next
 
+- **Rendered demos gallery:** [`docs/DEMOS.md`](DEMOS.md)
 - **Final validation report:** [`docs/validation/REPORT.md`](validation/REPORT.md)
 - **Project roadmap & deferred scope:** [`docs/ROADMAP.md`](ROADMAP.md)
-- **Presentation & acceptance outline:** [`docs/ACCEPTANCE.md`](ACCEPTANCE.md)
-- **Frozen 1.0 API surface & SemVer policy:** [`docs/API.md`](API.md)
+- **1.0 API candidate surface & SemVer policy:** [`docs/API.md`](API.md)
 - **Full type-by-type API reference with snippets:** [`docs/API-REFERENCE.md`](API-REFERENCE.md)
 - **Diagnostic codes & failure remedies:** [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md)
 - **Mixamo source adapter & conventions:** [`docs/MIXAMO.md`](MIXAMO.md)

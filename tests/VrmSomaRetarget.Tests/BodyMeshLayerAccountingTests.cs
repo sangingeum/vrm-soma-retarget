@@ -48,7 +48,7 @@ public class BodyMeshLayerAccountingTests
     [Fact]
     public void RecordedLayerSplitClipCounts_SatisfyTheIdentityWithTheirResidualLayerOnly()
     {
-        // The eight clip counts of the layer-split report (T-001288), with the residual
+        // The eight clip counts of the layer-split report, with the residual
         // layerOnly = skin + clothing - both + neither - whole printed here for each clip.
         var poseLayerOnly = BodyMeshLayerAccounting.LayerOnlyResidual(449968, 137814, 433396, 124330, 3092);
         Assert.Equal(4, poseLayerOnly);

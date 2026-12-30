@@ -31,7 +31,7 @@ namespace UnityVisualCheck.Editor
         public static readonly Color32 ClothingGeometryColor = new Color32(255, 90, 255, 255);
         public static readonly Color32 SkinWorstColor = new Color32(255, 255, 255, 255);
 
-        /// <summary>T-001289 region colours, in the report's region order: pelvis, abdomen, chest, upper legs, lower legs, arms, other/unclassified.</summary>
+        /// <summary>spatial skin-penetration diagnostic region colours, in the report's region order: pelvis, abdomen, chest, upper legs, lower legs, arms, other/unclassified.</summary>
         public static readonly Color32[] RegionColors =
         {
             new Color32(255, 84, 84, 255),
@@ -80,7 +80,7 @@ namespace UnityVisualCheck.Editor
             Array.Copy(pixels, annotated, pixels.Length);
 
             // 1. Body collider wireframes: the head and tail rings of each capsule and the
-            //    longitudinal generatrices between them, projected with the frame camera.
+            // longitudinal generatrices between them, projected with the frame camera.
             if (frame.ColliderHeads != null && frame.ColliderTails != null && frame.ColliderRadii != null)
             {
                 var colliderCount = Mathf.Min(frame.ColliderHeads.Length, Mathf.Min(frame.ColliderTails.Length, frame.ColliderRadii.Length));
@@ -91,7 +91,7 @@ namespace UnityVisualCheck.Editor
             }
 
             // 2. Cloth particles: free particles light green (1 px radius), pinned waistband
-            //    particles yellow (2 px radius).
+            // particles yellow (2 px radius).
             if (frame.ParticlePositions != null)
             {
                 var pinnedCount = 0;
@@ -123,7 +123,7 @@ namespace UnityVisualCheck.Editor
             }
 
             // 3. Penetration markers: red, one per skirt-surface sample inside a capsule, drawn
-            //    last so they sit on top of particles and wireframes.
+            // last so they sit on top of particles and wireframes.
             var markersInView = 0;
             if (frame.MarkerPositions != null)
             {
@@ -148,9 +148,9 @@ namespace UnityVisualCheck.Editor
             report.markersInView = markersInView;
 
             // 4. Actual body-mesh penetration markers: orange, one per skirt-surface sample the
-            //    body-mesh inside vote places inside the actual body mesh (T-001277), drawn after
-            //    the red capsule markers so a capsule overlap that is not a real body penetration
-            //    stays red only.
+            // body-mesh inside vote places inside the actual body mesh, drawn after
+            // the red capsule markers so a capsule overlap that is not a real body penetration
+            // stays red only.
             var bodyMarkersInView = 0;
             if (frame.BodyMarkerPositions != null)
             {
@@ -197,7 +197,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001289 penetration diagnostics overlay: writes
+        /// spatial skin-penetration diagnostic penetration diagnostics overlay: writes
         /// <c>penetration-&lt;clip&gt;-f&lt;frame&gt;.png</c> into <paramref name="directory"/>: the eleven
         /// capsules cyan (the worst skin sample's nearest capsule white), cloth particles, the
         /// body-mesh boundary edges of the skin layer (blue) and of the clothing layer (magenta),
@@ -319,16 +319,16 @@ namespace UnityVisualCheck.Editor
                 DrawRing(annotated, width, height, worstX, worstY, 8, SkinWorstColor);
             }
 
-            var title = Sanitise(clipName).ToUpperInvariant() + "  FRAME " + frameNumber.ToString(CultureInfo.InvariantCulture);
+            var title = Sanitise(clipName).ToUpperInvariant() + " FRAME " + frameNumber.ToString(CultureInfo.InvariantCulture);
             var line1 = "SKIN PENETRATION SAMPLES " + skinCount.ToString(CultureInfo.InvariantCulture)
-                + "  WORST " + frame.SkinWorstDepthM.ToString("0.0000", CultureInfo.InvariantCulture) + " M  "
+                + " WORST " + frame.SkinWorstDepthM.ToString("0.0000", CultureInfo.InvariantCulture) + " M "
                 + (string.IsNullOrEmpty(frame.SkinWorstRegion) ? "-" : frame.SkinWorstRegion.ToUpperInvariant())
-                + "  CAPSULE " + (string.IsNullOrEmpty(frame.SkinWorstCapsule) ? "-" : frame.SkinWorstCapsule.ToUpperInvariant());
-            var line2 = "COVERAGE " + outsideCount.ToString(CultureInfo.InvariantCulture) + " OUTSIDE ALL CAPSULES (WHITE RING)  "
+                + " CAPSULE " + (string.IsNullOrEmpty(frame.SkinWorstCapsule) ? "-" : frame.SkinWorstCapsule.ToUpperInvariant());
+            var line2 = "COVERAGE " + outsideCount.ToString(CultureInfo.InvariantCulture) + " OUTSIDE ALL CAPSULES (WHITE RING) "
                 + (skinCount - outsideCount).ToString(CultureInfo.InvariantCulture) + " INSIDE A CAPSULE (SOLVER)"
-                + "  CLOTHING MARKERS " + (frame.ClothMarkerPositions != null ? frame.ClothMarkerPositions.Length : 0).ToString(CultureInfo.InvariantCulture);
+                + " CLOTHING MARKERS " + (frame.ClothMarkerPositions != null ? frame.ClothMarkerPositions.Length : 0).ToString(CultureInfo.InvariantCulture);
             var line3 = "REGION SWATCHES:";
-            var line4 = "CAPSULES CYAN  SKIN BOUNDARY BLUE  CLOTHING BOUNDARY MAGENTA  CLOTHING MARKERS MAGENTA RINGS  WORST TRIANGLE WHITE";
+            var line4 = "CAPSULES CYAN SKIN BOUNDARY BLUE CLOTHING BOUNDARY MAGENTA CLOTHING MARKERS MAGENTA RINGS WORST TRIANGLE WHITE";
             const int scale = 2;
             var x0 = 16;
             var lineStep = 7 * scale + 6;

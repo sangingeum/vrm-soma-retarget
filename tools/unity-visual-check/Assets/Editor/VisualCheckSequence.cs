@@ -13,9 +13,9 @@ namespace UnityVisualCheck.Editor
     /// <summary>
     /// Batch-mode entry point that renders every frame of a clip as a PNG sequence:
     ///
-    ///   Unity -batchmode -projectPath tools/unity-visual-check \
-    ///     -executeMethod UnityVisualCheck.Editor.Sequence.Run \
-    ///     -vcData Assets/VisualCheckDataDemo -vcOut /tmp/demo-frames -vcShader standard
+    /// Unity -batchmode -projectPath tools/unity-visual-check \
+    /// -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+    /// -vcData Assets/VisualCheckDataDemo -vcOut /tmp/demo-frames -vcShader standard
     ///
     /// For every <c>&lt;character&gt;.expected.json</c> in the data directory the harness loads the VRM
     /// fixture, applies <c>&lt;character&gt;.vrma</c> frame by frame onto the humanoid bones, snapshots the
@@ -55,7 +55,7 @@ namespace UnityVisualCheck.Editor
         public const float BorderMargin = 0.02f;
         public const float StripePitchTarget = 0.35f;
 
-        // T-001289: penetration diagnostics state (set once from the options before the clips).
+        // penetration diagnostics state (set once from the options before the clips).
         private static bool PenetrationDiagnosticsOn;
         private static HashSet<int> DiagnosticFrames = new HashSet<int>();
 
@@ -210,7 +210,7 @@ namespace UnityVisualCheck.Editor
 
             SkirtCloth.DebugCloth = debugCloth;
 
-            // T-001289 penetration diagnostics: -vcPenetrationDiagnostics on enables the rig's
+            // spatial skin-penetration diagnostic penetration diagnostics: -vcPenetrationDiagnostics on enables the rig's
             // skin-penetration spatial/temporal diagnostics (read-only), and -vcDiagnosticFrames
             // lists clip frames rendered in addition to the -vcEvery stride with a diagnostic
             // overlay image (penetration-<clip>-f<frame>.png).
@@ -258,7 +258,7 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            // Collision-coverage sweep options (T-001283): the hips capsule radius, the pelvis
+            // Collision-coverage sweep options: the hips capsule radius, the pelvis
             // proxy and the torso capsule. Each defaults to the rig's compiled-in value; the
             // options exist to sweep the coverage matrix without recompiling.
             SkirtCloth.HipsRadiusOverride = 0f;
@@ -276,7 +276,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.HipsRadiusOverride = hipsRadius;
             }
 
-            // T-001290 capsule-refinement sweeps: the lower-leg capsule radius and the hand
+            // targeted-capsule capsule-refinement sweeps: the lower-leg capsule radius and the hand
             // capsule extension. Both default to the rig's compiled-in value (0.050 m and 0 m =
             // the current hand capsule end).
             SkirtCloth.LowerLegRadiusOverride = 0f;
@@ -365,7 +365,7 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            // Waistband pin sweep options (T-001284): the pin compliance and the pinned
+            // Waistband pin sweep options: the pin compliance and the pinned
             // particles' collision filter. Both default to the rig's compiled-in values.
             SkirtCloth.WaistbandPinComplianceOverride = float.NaN;
             if (options.TryGetValue("-vcWaistbandPinCompliance", out var pinComplianceOption))
@@ -409,7 +409,7 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            // Surface-collision sweep options (T-001285): the ObiActor surface-collision switch
+            // Surface-collision sweep options: the ObiActor surface-collision switch
             // and the solver's surface-collision iterations / tolerance. Defaults are the
             // compiled-in values (off, 8, 0.005 m = Obi's defaults).
             var surfaceCollisions = false;
@@ -457,7 +457,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.SurfaceCollisionTolerance = surfaceTolerance;
             }
 
-            // Depenetration and collision-margin sweep options (T-001286): the solver's max
+            // Depenetration and collision-margin sweep options: the solver's max
             // depenetration speed and collision margin. Defaults are the compiled-in values
             // (10 m/s and 0.02 m = Obi's defaults).
             SkirtCloth.MaxDepenetration = 10f;
@@ -490,7 +490,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.CollisionMargin = collisionMargin;
             }
 
-            // Skirt hem fold after an obstacle (T-001325): leave a named obstacle out of the
+            // Skirt hem fold after an obstacle: leave a named obstacle out of the
             // cloth colliders (-vcClothSkipObstacles), and the scheduled skin-radius restore
             // window (-vcSkinRadiusRestoreStart / -vcSkinRadiusRestoreFrames /
             // -vcSkinRadiusRestoreMin). All three default to the unchanged production rig.
@@ -556,7 +556,7 @@ namespace UnityVisualCheck.Editor
                 return 2;
             }
 
-            // Skin-constraint sweep options (T-001331): compliance and radius. Both default to
+            // Skin-constraint sweep options: compliance and radius. Both default to
             // the rig's compiled-in values (0.05, 0.50 m), so the production rig is unchanged.
             SkirtCloth.SkinComplianceOverride = float.NaN;
             if (options.TryGetValue("-vcSkinCompliance", out var skinComplianceOption))
@@ -589,7 +589,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.SkinRadiusOverride = skinRadius;
             }
 
-            // Cloth and body friction options (T-001332): the local rig assigns no collision
+            // Cloth and body friction options: the local rig assigns no collision
             // material, so both sides of every contact combine to Obi's zero-friction default
             // struct. -vcClothFriction puts a friction material on the cloth (it then applies to
             // the body contacts and the floor contacts alike), -vcBodyFriction puts it on the
@@ -691,7 +691,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.BodyFrictionOverride = bodyFriction;
             }
 
-            // Garment behaviour map (T-001333, experiment A): off|ramp|step, default off. The map
+            // Garment behaviour map (experiment A): off|ramp|step, default off. The map
             // classifies particles by rest height into pinned (waistband), leashed (hip / upper
             // thigh) and free (lower skirt / hem) regions and applies a per-particle,
             // constraint-specific weight (ramp = continuous boundary, step = hard boundary).
@@ -714,7 +714,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.BehaviourMapMode = behaviourMapMode;
             }
 
-            // Region-limited sticking constraint (T-001333, experiment C): off by default.
+            // Region-limited sticking constraint (experiment C): off by default.
             SkirtCloth.RegionSticking = false;
             if (options.TryGetValue("-vcRegionSticking", out var regionStickingOption))
             {
@@ -781,8 +781,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.StickMaxFrames = stickMaxFrames;
             }
 
-            // Obstacle (floor and prop) collision-material friction override (T-001333,
-            // experiment B): separates cloth-floor contacts from cloth-body contacts.
+            // Obstacle (floor and prop) collision-material friction override (// experiment B): separates cloth-floor contacts from cloth-body contacts.
             SkirtCloth.ObstacleFrictionOverride = float.NaN;
             if (options.TryGetValue("-vcObstacleFriction", out var obstacleFrictionOption))
             {
@@ -973,7 +972,7 @@ namespace UnityVisualCheck.Editor
             }
 
 
-            // Character collision profile prototype options (T-001287): a character-specific
+            // Character collision profile prototype options: a character-specific
             // bone-local primitive profile loaded into the local Obi rig on top of its eleven
             // base capsules. Default off: the production collider configuration is unchanged.
             SkirtCloth.CollisionProfilePath = string.Empty;
@@ -1235,7 +1234,7 @@ namespace UnityVisualCheck.Editor
                 Console.WriteLine("SEQUENCE FAILURES: " + failures.Count);
                 foreach (var failure in failures)
                 {
-                    Console.WriteLine("  " + failure);
+                    Console.WriteLine(" " + failure);
                 }
 
                 return 1;

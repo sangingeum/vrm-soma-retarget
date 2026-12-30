@@ -1,7 +1,7 @@
 # Technical Survey: NVIDIA Humanoid & SOMA Ecosystem
 
 **Date:** 2026-12-31
-**Scope:** Evaluation of NVIDIA's current open humanoid body, motion-generation, motion-estimation, dataset, retargeting, and whole-body-control works against `vrm-soma-retarget` (`0.1.0` frozen 1.0 API surface, 149 public types / 13 namespaces) and downstream Unity VRM character-simulation consumers (such as Vivarium).
+**Scope:** Evaluation of NVIDIA's current open humanoid body, motion-generation, motion-estimation, dataset, retargeting, and whole-body-control works against `vrm-soma-retarget` (`0.1.0` 1.0 API candidate surface, 149 public types / 13 namespaces) and downstream Unity VRM character-simulation hosts.
 **Status:** Survey & decision record (no code changes, no new dependencies).
 
 > **Executive takeaway:** Across 2025–2026, NVIDIA's humanoid research stack converged on **SOMA** — specifically the **77-joint `somaskel77` skeleton** (`NVlabs/SOMA-X` + `nv-tlabs/kimodo`) — as its shared intermediate human-motion representation across motion diffusion (`Kimodo`, `ARDY`), latent in-betweening (`MotionBricks`), monocular video capture (`GEM-X`), large-scale optical mocap (`BONES-SEED`), GPU physics RL (`ProtoMotions`), and robot retargeting (`NVIDIA/soma-retargeter` → `GR00T-WholeBodyControl`).
@@ -28,7 +28,7 @@ Before evaluating individual projects, the architectural boundary is fixed:
 
 ## 2. Executive Summary & Adoption Matrix
 
-| Project | Role in NVIDIA Stack | Skeletons & Formats | Code / Weights / Data Licence | Commercial Use? | Relation to `vrm-soma-retarget` | Decision (`vrm-soma-retarget` & Vivarium) |
+| Project | Role in NVIDIA Stack | Skeletons & Formats | Code / Weights / Data Licence | Commercial Use? | Relation to `vrm-soma-retarget` | Decision (`vrm-soma-retarget` & Downstream Hosts) |
 | --- | --- | --- | --- | --- | --- | --- |
 | [**NVlabs/SOMA-X**](https://github.com/NVlabs/SOMA-X) | Canonical body/hand/skeleton layer | 77-joint default (`somaskel77`) / 78-joint legacy; `.npz`, `.usda`, `SOMA_procedural_transforms.json`, `.bvh` | Code & native SOMA assets: **Apache-2.0**; optional SMPL/SMPL-X/MANO backends: **third-party restricted** | **Yes** (native SOMA only; exclude SMPL/MANO) | **Complement (spec authority)** — rest-pose reference (`SomaRestReference.SomaXv020`) already restated | **Adopt selectively (spec tracking only)** — already integrated at v0.2.0; do not add `py-soma-x` runtime dep |
 | [**nv-tlabs/kimodo**](https://github.com/nv-tlabs/kimodo) | Offline controllable kinematic motion diffusion (text + keyframes/paths/end-effectors) | `somaskel77` (77-joint SOMA), Unitree G1 (34-joint), SMPL-X (22-joint); `.npz`, `.bvh`, CSV | Code & skeleton assets: **Apache-2.0**; SOMA/G1 weights: **NVIDIA Open Model License**; SMPL-X weights: **R&D only**; text encoder: **Meta Llama 3 Community License** | **Yes** for `Kimodo-SOMA-RP` outputs (with attribution & Llama 3 compliance); **No** for SMPL-X | **Complement (offline Motion Producer)** — `KimodoNpzReader` & `Soma77Adapter` already read `somaskel77` | **Adopt NOW (offline Animation Library authoring)** — use `Kimodo-SOMA-RP` only; never SMPL-X |
@@ -73,7 +73,7 @@ Before evaluating individual projects, the architectural boundary is fixed:
   - Runtime text encoder dependency: `meta-llama/Meta-Llama-3-8B-Instruct` (requires accepting the **Meta Llama 3 Community License** on Hugging Face).
 - **VRM / SOMA compatibility:** **First-class native match.** `KimodoNpzReader` already decodes both 30-joint (`Clip`) and full 77-joint (`Clip77`, driving all 30 VRM finger bones) Kimodo `.npz` files with `TposeRelative` + `ProducerTpose` semantics, and `Soma77Adapter` uses Kimodo's Apache-2.0 `relaxed_hands_rest_pose.npy` template ([`docs/validation/producers.md`](../validation/producers.md)).
 - **Replace or complement:** **Complement (offline Motion Producer).** Generates authored clips offline that enter `KimodoNpzReader` → `TransferClip` / `BatchRetargeter` → `AnimationCompressor` (`CompressedClip`) / `VrmaExporter`.
-- **Adoption decision:** **Adopt NOW for offline Vivarium Animation Library authoring** (`Kimodo-SOMA-RP` only). Text + waypoint/keyframe conditioning is directly useful for creating everyday character behaviors (walking paths, sitting, reaching, gestures) offline and baking them into compressed or `.vrma` assets with zero runtime GPU cost.
+- **Adoption decision:** **Adopt NOW for offline host animation-library authoring** (`Kimodo-SOMA-RP` only). Text + waypoint/keyframe conditioning is directly useful for creating everyday character behaviors (walking paths, sitting, reaching, gestures) offline and baking them into compressed or `.vrma` assets with zero runtime GPU cost.
 
 ### 3.3 `NVlabs/motionbricks` — Modular Latent Motion In-Betweening (ONNX Baseline)
 
@@ -93,7 +93,7 @@ Before evaluating individual projects, the architectural boundary is fixed:
 - **Licence & commercial use:** Code **Apache-2.0**; pretrained checkpoints **NVIDIA Open Model License** (commercial use permitted with attribution; verify individual Hugging Face model cards and any optional Llama text-encoder terms before commercial deployment).
 - **VRM / SOMA compatibility:** **High.** Because ARDY shares the Kimodo/SOMA `.npz` and `.bvh` vocabulary, offline ARDY `.npz` dumps are closely aligned with `KimodoNpzReader` / `BvhReader`. For real-time streaming, ARDY would connect strictly as a **streaming Motion Producer adapter** emitting per-frame `SomaPose` / `Soma77Pose` into `RetargetCore.Transfer` → `RuntimePoseBuffer` + causal `MotionSmoother.StepBuffer` + live `HandContactSolver.SolveBuffer` / `CollisionAwarenessSolver.ResolveBuffer`.
 - **Replace or complement:** **Complement (future Motion Producer adapter).** Must **not** replace `Canonical`, `RetargetCore`, or `RuntimePoseBuffer`.
-- **Adoption decision:** **Adopt LATER (Watch / Phase 2+ optional streaming producer).** Do not add an ARDY live inference dependency before Vivarium's clip-library runtime (`RuntimeClipCrossfader` + `CompressedClip` + `UnityJobPoseSampler`) hits a concrete expressiveness ceiling. Once a live GPU/ONNX streaming server or local TensorRT runtime is justified, ARDY is the #1 candidate because of its ~33 ms latency and native SOMA schema.
+- **Adoption decision:** **Adopt LATER (Watch / Phase 2+ optional streaming producer).** Do not add an ARDY live inference dependency before a host's clip-library runtime (`RuntimeClipCrossfader` + `CompressedClip` + `UnityJobPoseSampler`) hits a concrete expressiveness ceiling. Once a live GPU/ONNX streaming server or local TensorRT runtime is justified, ARDY is the #1 candidate because of its ~33 ms latency and native SOMA schema.
 
 ### 3.5 `NVlabs/GEM-X` — Monocular Video to Whole-Body SOMA Motion
 
@@ -113,7 +113,7 @@ Before evaluating individual projects, the architectural boundary is fixed:
 - **Licence & commercial use:** **Gated custom licence (`bones-seed-license`)**. Free access is strictly limited to (1) non-profit academic scientific research for open publication, or (2) qualifying early-stage startups below Bones Studio's defined revenue/funding caps. **Redistribution of dataset files and general commercial use are prohibited** without a separate paid commercial licence (`licensing@bones.studio`).
 - **VRM / SOMA compatibility:** Format-compatible with `BvhReader` (`BvhNamingConvention.Soma`), and directly aligned with `Soma77Adapter`.
 - **Replace or complement:** **Complement (external offline test/training corpus only).**
-- **Adoption decision:** **Do NOT adopt into `vrm-soma-retarget` or shipping Vivarium assets.** Never commit BONES-SEED clips or derived outputs into the public repository. Only use locally for private R&D stress testing if explicitly eligible under `bones-seed-license` (or under a purchased commercial licence).
+- **Adoption decision:** **Do NOT adopt into `vrm-soma-retarget` or shipping host assets.** Never commit BONES-SEED clips or derived outputs into the public repository. Only use locally for private R&D stress testing if explicitly eligible under `bones-seed-license` (or under a purchased commercial licence).
 
 ### 3.7 `NVlabs/ProtoMotions` — GPU Physics Simulation & RL Character Control
 
@@ -123,7 +123,7 @@ Before evaluating individual projects, the architectural boundary is fixed:
 - **Licence & commercial use:** Code **Apache-2.0**; pretrained checkpoints **NVIDIA Open Model License**; underlying training datasets (AMASS, BONES-SEED) and robot meshes carry separate restricted terms, and some MaskedMimic academic artifacts carry CC BY-NC-SA 4.0 terms.
 - **VRM / SOMA compatibility:** Consumes and produces SOMA-compatible motion files (this repo's 32-frame Kimodo test slice originated from a Kimodo sample hosted in `ProtoMotions`), but its core runtime is a GPU RL physics simulator in Python — incompatible with a lightweight C# Unity runtime running dozens of VRM avatars.
 - **Replace or complement:** **Orthogonal (offline physics RL research stack).** Does **not** replace `RetargetCore`, `FootContactSolver`, `HandContactSolver`, or `CollisionAwarenessSolver`.
-- **Adoption decision:** **Do NOT adopt** for `vrm-soma-retarget` or Vivarium. Unity character animation stays deterministic, kinematic, and CPU-cheap (`0.82 ms/tick` for 500 characters in [`docs/validation/benchmarks.md`](../validation/benchmarks.md)).
+- **Adoption decision:** **Do NOT adopt** for `vrm-soma-retarget` or downstream character runtimes. Unity character animation stays deterministic, kinematic, and CPU-cheap (`0.82 ms/tick` for 500 characters in [`docs/validation/benchmarks.md`](../validation/benchmarks.md)).
 
 ### 3.8 `NVIDIA/soma-retargeter` — SOMA-to-Robot Retargeter (Newton + Warp)
 
@@ -152,7 +152,7 @@ Before evaluating individual projects, the architectural boundary is fixed:
 
 ## 4. Licence & Commercial-Use Compliance Summary
 
-NVIDIA's 2026 humanoid releases consistently separate **code**, **model weights**, and **datasets/third-party backbones**. For commercial use in Vivarium or downstream games:
+NVIDIA's 2026 humanoid releases consistently separate **code**, **model weights**, and **datasets/third-party backbones**. For commercial use in downstream host applications or games:
 
 1. **Green (clean for commercial shipping with standard notices):**
    - **Apache-2.0 code & skeleton assets:** `vrm-soma-retarget`, `SOMA-X` native assets, `Kimodo` skeleton assets (`somaskel77_standard_tpose.bvh`, `relaxed_hands_rest_pose.npy`), `MotionBricks`/`ARDY`/`GEM-X` inference code.
@@ -184,8 +184,8 @@ Actions are strictly bounded to producer seams, spec hygiene, and licensing chec
 
 | Priority | Horizon | Target | Concrete Trigger & Action | Architectural Boundary |
 | --- | --- | --- | --- | --- |
-| **P0 (Now)** | 0–3 months | **`nv-tlabs/kimodo` (`Kimodo-SOMA-RP`)** + **`NVlabs/motionbricks`** | Use offline to author Vivarium's initial Animation Library clips (`somaskel77` `.npz` → `KimodoNpzReader` → `TransferClip` / `AnimationCompressor` / `.vrma`). Keep `Kimodo-SMPLX-RP` and evaluation BVHs strictly excluded. | External offline authoring only; zero runtime dependency in `vrm-soma-retarget`. |
-| **P1 (Watch)** | 3–6 months | **`nv-tlabs/ardy`** | Monitor for (a) ONNX / TensorRT export scripts, (b) non-Llama or lightweight text-conditioning options, and (c) stable `somaskel77` streaming frame schema. If Vivarium later requires real-time prompt-driven streaming motion on GPU, add a small streaming producer adapter feeding `SomaPose` / `Soma77Pose` into `RetargetCore` + `RuntimePoseBuffer`. | Producer adapter only (`VrmSomaRetarget.Producers`); `Canonical` and `RetargetCore` stay frozen. |
+| **P0 (Now)** | 0–3 months | **`nv-tlabs/kimodo` (`Kimodo-SOMA-RP`)** + **`NVlabs/motionbricks`** | Use offline to author initial animation-library clips (`somaskel77` `.npz` → `KimodoNpzReader` → `TransferClip` / `AnimationCompressor` / `.vrma`). Keep `Kimodo-SMPLX-RP` and evaluation BVHs strictly excluded. | External offline authoring only; zero runtime dependency in `vrm-soma-retarget`. |
+| **P1 (Watch)** | 3–6 months | **`nv-tlabs/ardy`** | Monitor for (a) ONNX / TensorRT export scripts, (b) non-Llama or lightweight text-conditioning options, and (c) stable `somaskel77` streaming frame schema. If a downstream host later requires real-time prompt-driven streaming motion on GPU, add a small streaming producer adapter feeding `SomaPose` / `Soma77Pose` into `RetargetCore` + `RuntimePoseBuffer`. | Producer adapter only (`VrmSomaRetarget.Producers`); `Canonical` and `RetargetCore` stay frozen. |
 | **P1 (Watch)** | 3–6 months | **`NVlabs/GEM-X`** | Audit `ATTRIBUTIONS.md` / third-party vision-backbone licences for commercial video-to-mocap authoring. Test a real GEM-X `somaskel77` `.bvh` through `BvhReader`; add a minimal `GemXNpzReader` only if `.npz` carries richer fields (e.g., confidence/contacts) than `.bvh`. | Offline authoring tool + optional `Producers` reader; zero core changes. |
 | **P2 (Maintain)** | 6–12 months | **`NVlabs/SOMA-X`** | Check release notes for any `somaskel77` rest-pose or joint-naming revision (`v0.3+`). Only add a new `SomaRestReference` enum value if upstream ships a breaking rest-pose change used by Kimodo/ARDY. | Additive rest-reference data only; SemVer-compatible. |
-| **P3 (Ignore unless scope changes)** | 6–12+ months | **`ProtoMotions`**, **`BONES-SEED`**, **`soma-retargeter`**, **`GR00T-WholeBodyControl`**, **`IsaacLab`**, **`HOVER`** | No action unless Vivarium explicitly adds GPU RL ragdoll simulation (`ProtoMotions`) or purchases a commercial `BONES-SEED` dataset licence. Robotics repos stay permanently out of scope. | Out of scope for `vrm-soma-retarget`. |
+| **P3 (Ignore unless scope changes)** | 6–12+ months | **`ProtoMotions`**, **`BONES-SEED`**, **`soma-retargeter`**, **`GR00T-WholeBodyControl`**, **`IsaacLab`**, **`HOVER`** | No action unless a downstream host explicitly adds GPU RL ragdoll simulation (`ProtoMotions`) or purchases a commercial `BONES-SEED` dataset licence. Robotics repos stay permanently out of scope. | Out of scope for `vrm-soma-retarget`. |

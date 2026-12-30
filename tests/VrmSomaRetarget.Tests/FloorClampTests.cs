@@ -965,7 +965,7 @@ public class FloorClampTests
         builder.AppendLine($"frames {LyingFirstFrame}–{LyingLastFrame} (the lying window around capture 202).");
         builder.AppendLine();
         builder.AppendLine("**Rest-height contact-joint depth** (`rest_y - y` over the four contact joints, positive = below");
-        builder.AppendLine("the standing rest-height plane — the T-001324 metric). With the sole-plane target a tilted foot");
+        builder.AppendLine("the standing rest-height plane — the prior rest-height metric). With the sole-plane target a tilted foot");
         builder.AppendLine("sits below its standing ankle height by design: the stand-up and sit-floor joints leave the rest");
         builder.AppendLine("height where the foot is tilted, and the lying frames are not lifted at all.");
         builder.AppendLine();
@@ -993,7 +993,7 @@ public class FloorClampTests
         builder.AppendLine();
         builder.AppendLine($"**Anatomy metrics.** Lying ankle height over frames {LyingFirstFrame}–{LyingLastFrame} next to the standing ankle rest height");
         builder.AppendLine("(the lying frames are not lifted, so the ankle stays at the clip's own height); the largest local");
-        builder.AppendLine("leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the T-001326");
+        builder.AppendLine("leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the prior");
         builder.AppendLine("culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved");
         builder.AppendLine("knee lies on the hyperextension side of the thigh's hinge axis (hip-knee-ankle sign, negative =");
         builder.AppendLine("hyperextended), in the stand-up and sit-floor regions:");
@@ -1036,8 +1036,8 @@ public class FloorClampTests
         builder.AppendLine("not model a heel offset behind the ankle, so a foot tilted toes-up rests with its ankle near the");
         builder.AppendLine("floor. The smoother pose_puppet clip keeps the ankle target in front of the hip in the sit-floor");
         builder.AppendLine("frames: the thigh keeps its FK roll, the hinge flexion sign stays on the flexion side in every");
-        builder.AppendLine("stand-up and sit-floor frame (counts above) and the old T-001326 negative sign and knee dip are");
-        builder.AppendLine("gone, so the thigh-roll alignment measured in T-001328 (24.5° frame-to-frame jump on the");
+        builder.AppendLine("stand-up and sit-floor frame (counts above) and the old negative flexion sign and knee dip are");
+        builder.AppendLine("gone, so the thigh-roll alignment measured earlier (24.5° frame-to-frame jump on the");
         builder.AppendLine("planted-solve `sit_on_floor` clip) is still not applied.");
         builder.AppendLine();
     }

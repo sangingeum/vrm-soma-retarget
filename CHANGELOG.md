@@ -6,11 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The single source of truth
 for the version number is `<Version>` in [`Directory.Build.props`](Directory.Build.props).
 
-> **Note on `0.1.0` milestone status:** `0.1.0` is the complete pre-1.0 milestone release whose
-> frozen 1.0 public API surface (`149` public types across `13` namespaces, `81` diagnostic codes)
-> is locked and verified by contract tests ([`docs/API.md`](docs/API.md)). Full SemVer `1.x`
-> backwards-compatibility guarantees take effect once `1.0.0` is tagged after downstream host
-> integration validation.
+> **Note on `0.1.0` milestone status:** `0.1.0` is the pre-1.0 milestone release whose
+> **1.0 API candidate** surface (`149` public types across `13` namespaces, `83` diagnostic codes)
+> is locked and verified by contract tests ([`docs/API.md`](docs/API.md)), pending external
+> downstream feedback. Full SemVer `1.x` backwards-compatibility guarantees take effect once
+> `1.0.0` is tagged after downstream host integration validation.
 
 ## [Unreleased]
 
@@ -25,9 +25,9 @@ scalability, five rendered demos, and full validation documentation.
 ### Added
 
 #### Release Hardening & Packaging
-- **Frozen 1.0 Public API & Contract Tests:** Machine-verified signature snapshot
+- **1.0 API Candidate & Contract Tests:** Machine-verified signature snapshot
   (`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`, `149` public types across `13` namespaces,
-  `81` `DiagnosticCodes`), dual-TFM parity tests (`netstandard2.1` + `net10.0`), README Quick Start
+  `83` `DiagnosticCodes`), dual-TFM parity tests (`netstandard2.1` + `net10.0`), README Quick Start
   consumer tests, and [`docs/API.md`](docs/API.md) / [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md)
   (XML-backed generated reference).
 - **Semantic Versioning & Release Tooling:** Single-source `<Version>` in
@@ -36,10 +36,11 @@ scalability, five rendered demos, and full validation documentation.
   [`tools/release-check.sh`](tools/release-check.sh).
 - **Dual-TFM NuGet Packaging & External Consumer Smoke:** Complete package metadata in
   `src/VrmSomaRetarget/VrmSomaRetarget.csproj` packing both `netstandard2.1` and `net10.0` with
-  XML docs, README, and licence; verified by [`tools/nuget-smoke.sh`](tools/nuget-smoke.sh) in an
-  isolated external console project.
+  deterministic portable PDB paths (`ContinuousIntegrationBuild` + `PathMap`), XML docs, README,
+  and licence; verified by [`tools/nuget-smoke.sh`](tools/nuget-smoke.sh) in an isolated external
+  console project.
 - **5-Job CI Pipeline & Reproducible Local Validation:** `.github/workflows/ci.yml` runs
-  `build-and-test` (`688` `.NET` tests), `validate-exports` (Khronos `gltf-validate` `6/6` +
+  `build-and-test` (`693` `.NET` tests), `validate-exports` (Khronos `gltf-validate` `6/6` +
   `three-vrm-check` `6/6`), `pack-and-nuget-smoke`, `python-tool-tests` (`25` unit tests), and
   `docs-and-release-hygiene` (`tools/check-markdown-links.py`, `release-check.sh`,
   `unity-repro.sh --check-only`). Canonical local runbook in
@@ -51,7 +52,7 @@ scalability, five rendered demos, and full validation documentation.
   `GoldenDatasetTests`); full licence/provenance audit ([`docs/LICENSES.md`](docs/LICENSES.md),
   archived `fixtures/VRM-Public-License-1.0.txt`); Unity compatibility matrix
   ([`docs/UNITY-COMPATIBILITY.md`](docs/UNITY-COMPATIBILITY.md)); troubleshooting catalogue of all
-  81 diagnostic codes ([`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md)).
+  83 diagnostic codes ([`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md)).
 
 #### Core Retargeting, Canonical Model & Export
 - **Canonical Humanoid & Adapters:** 61-joint `HumanoidJoint` vocabulary, `SkeletonDefinition`,
@@ -147,20 +148,31 @@ scalability, five rendered demos, and full validation documentation.
     characters), and the new 10-step `dynamic` multi-action showcase (`257` f, 360° heading tour,
     0 prop hits on all 4 subjects), with per-demo validation pages
     (`docs/validation/{walk,pose-puppet,moving-chair,parkour,dynamic}.md`).
-  - Added final milestone documentation: [`docs/validation/REPORT.md`](docs/validation/REPORT.md),
-    [`docs/ROADMAP.md`](docs/ROADMAP.md), and [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md).
+  - Added final milestone documentation: [`docs/DEMOS.md`](docs/DEMOS.md),
+    [`docs/validation/REPORT.md`](docs/validation/REPORT.md), and
+    [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ### Changed
 
-- Consolidated `README.md`, `docs/ARCHITECTURE.md`, and `docs/validation/status.md` to reflect the
-  completed `0.1.0` milestone surface, verified counts (`149` types, `81` diagnostic codes, `688`
-  `.NET` tests, `25` Python tests), honest limitations, and updated five-demo media.
+- Streamlined `README.md` for first-time visitors (summary, walk GIF, install, concise quick start,
+  and links to [`docs/DEMOS.md`](docs/DEMOS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+  and [`docs/validation/REPORT.md`](docs/validation/REPORT.md)) with verified counts (`149` types,
+  `83` diagnostic codes, `693` `.NET` tests, `25` Python tests).
 - Closed all six Obi skirt-cloth collision-geometry candidate families as rejected under the
   ratified tiered acceptance guard (production Unity visual harness keeps the 11 capsules with
   `-vcCollisionProfile off`).
 
 ### Fixed
 
+- Configured `ContinuousIntegrationBuild` and `PathMap` in `VrmSomaRetarget.csproj` so shipped
+  Unity plugin DLLs and NuGet assemblies emit portable `/_/` PDB paths with no local host paths.
+- Hardened `BvhReader.Parse` with an iterative (non-recursive) hierarchy parser and explicit caps
+  (`MaxFrameCount = 1,000,000` -> `BVH_FRAME_COUNT_EXCEEDED`, `MaxHierarchyDepth = 256` ->
+  `BVH_HIERARCHY_DEPTH_EXCEEDED`) plus `SourceClip` frame-count bounds to prevent OOM and stack
+  overflow on malformed inputs.
+- Validated GLB JSON chunks as strict UTF-8 in `GlbFile.ParseJson` so invalid UTF-8 bytes in
+  `.vrma` or `.vrm` files consistently return `GLB_INVALID_CONTAINER` diagnostics instead of
+  throwing `InvalidOperationException`.
 - Hardened input validation and solver boundaries across `.vrma` channels, exporter sample rates,
   partial-leg `FootContactSolver`, non-finite contacts/guides, duplicate VRM `humanBones`, and GLB
   chunk/cycle checks.

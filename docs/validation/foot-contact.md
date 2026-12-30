@@ -436,7 +436,7 @@ one-leg stand); sit-floor = frames 0–98 (the first generation, stand to sit on
 frames 190–215 (the lying window around capture 202).
 
 **Rest-height contact-joint depth** (`rest_y - y` over the four contact joints, positive = below
-the standing rest-height plane — the T-001324 metric). With the sole-plane target a tilted foot
+the standing rest-height plane — the initial floor-clamp metric). With the sole-plane target a tilted foot
 sits below its standing ankle height by design: the stand-up and sit-floor joints leave the rest
 height where the foot is tilted, and the lying frames are not lifted at all.
 
@@ -457,7 +457,7 @@ floor). All four regions are 0 after the clamp:
 
 **Anatomy metrics.** Lying ankle height over frames 190–215 next to the standing ankle rest height
 (the lying frames are not lifted, so the ankle stays at the clip's own height); the largest local
-leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the T-001326
+leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the floor-clamp re-render
 culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved
 knee lies on the hyperextension side of the thigh's hinge axis (hip-knee-ankle sign, negative =
 hyperextended), in the stand-up and sit-floor regions:
@@ -495,8 +495,8 @@ positions (the rest floor point under each joint carried by the foot's world ori
 not model a heel offset behind the ankle, so a foot tilted toes-up rests with its ankle near the
 floor. The smoother pose_puppet clip keeps the ankle target in front of the hip in the sit-floor
 frames: the thigh keeps its FK roll, the hinge flexion sign stays on the flexion side in every
-stand-up and sit-floor frame (counts above) and the old T-001326 negative sign and knee dip are
-gone, so the thigh-roll alignment measured in T-001328 (24.5° frame-to-frame jump on the
+stand-up and sit-floor frame (counts above) and the old floor-clamp re-render negative sign and knee dip are
+gone, so the thigh-roll alignment measured in sole-plane floor-clamp (24.5° frame-to-frame jump on the
 planted-solve `sit_on_floor` clip) is still not applied.
 
 ### Method [SPEC]

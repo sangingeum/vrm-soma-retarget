@@ -173,5 +173,5 @@ Follow [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md) and
 - **Canonical local Unity & ONNX runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)
 - **Measured Unity 6000.7.0f1 + UniVRM 0.131.4 results:** [`docs/validation/unity-visual.md`](validation/unity-visual.md)
 - **Library architecture & data flow:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)
-- **Frozen 1.0 API & dual-TFM parity:** [`docs/API.md`](API.md)
+- **1.0 API candidate & dual-TFM parity:** [`docs/API.md`](API.md)
 - **Unity UPM package (`com.sangingeum.vrm-soma-retarget`):** [`unity/README.md`](../unity/README.md) — installable UPM package with isolated Core, Runtime, optional UniVRM 1.0, and Editor assemblies plus `Runtime/Plugins/link.xml`. Standalone Mono and IL2CPP player build verification remains the next step.

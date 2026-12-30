@@ -8,7 +8,7 @@ look like? It changes no production code. Companion to
 [the skinned-mesh collision note](skinned-mesh-collision-detection.md).
 
 **Sources.** The rig source (`ObiSkirtClothRig.cs`), the committed `sequence-report.json` files in
-`docs/validation/unity-visual/`, the T-001277 record in
+`docs/validation/unity-visual/`, the body-mesh penetration record in
 [`docs/validation/unity-visual.md`](../validation/unity-visual.md), and a scratch measurement
 prototype (not committed) that re-implements the rig's geometry offline. The prototype reads the
 `Body` mesh and skin from `fixtures/humanis-default/humanis-default.vrm` and the eight committed
@@ -24,7 +24,7 @@ numbers on five independent checks:
 | --- | --- | --- |
 | rest limb mesh extents (`limbMeshExtents`) | hips 363 verts 0.114 / 0.178 / 0.211 m; thigh 184 verts 0.063 / 0.084 / 0.090 m; lower leg 299 verts 0.032 / 0.070 / 0.085 m; ... | identical to 0.001 m for all eleven bones |
 | rest coverage of the 2,869 proxied vertices by any capsule | 2,155 / 2,869 = **75.1 %** | 2,155 / 2,869 = 75.1 % (all 19 per-bone counts match `proxyCoverageByBone`) |
-| the T-001273 pelvis proxy (Hips-dominant vertices in the central band) | 105 verts, radial median 0.068, p95 0.101, max 0.164 m | 105 verts, 0.068 / 0.101 / 0.164 m |
+| the joint/palm/pelvis proxy pelvis proxy (Hips-dominant vertices in the central band) | 105 verts, radial median 0.068, p95 0.101, max 0.164 m | 105 verts, 0.068 / 0.101 / 0.164 m |
 | capsule-capsule intersections on every recorded body-mesh frame | 725 frames, 8,376 pair values | 0 mismatches, worst difference 0.000 m after rounding to 1 mm |
 | `pose_puppet` frame 51 body-mesh minimum y | 0.408 m below the floor | -0.408 m |
 
@@ -182,7 +182,7 @@ head, in the hips frame): spine is +/-0.125 lateral and -0.131..-0.022 sagittal;
 -0.108..+0.088; upperChest +/-0.132 and -0.101..+0.085. A single circular capsule therefore
 over-covers the narrower direction by ~20-30 %.
 
-**The pelvis.** The T-001273 pelvis measurement (Hips-dominant vertices within half a hip-joint
+**The pelvis.** The joint/palm/pelvis proxy pelvis measurement (Hips-dominant vertices within half a hip-joint
 separation of the midline, t in [0,1] on the Hips->crotch axis) selects 105 vertices; across the
 clips the same rest-selected 105 vertices read (distance to the posed Hips->crotch axis):
 
@@ -361,7 +361,7 @@ the effective radius without saying so, because Obi's resting distance depends o
 
 ### 2.5 The committed proxy and body-mesh numbers, per clip
 
-From the T-001277 record (humanis-default, standard invocations):
+From the body-mesh penetration record (humanis-default, standard invocations):
 
 | clip | proxy samples (pinned / free) | proxy frames | proxy worst | body-mesh samples (pinned / free) | body frames | body > 1 cm / > 2 cm | body worst | winding at worst |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
@@ -450,7 +450,7 @@ The rig measures penetration against *capsules*, not vertices, so the calibratio
 * **the coverage question the calibration must answer** is whether the body-mesh samples lie where
   the capsules are: `body-mesh samples with no capsule nearby` (nearest capsule surface further than
   a threshold, say 10 mm) versus `samples inside a capsule`. For the humanis-default reports the
-  split is already visible in the T-001277 table: 449,968 samples inside the torso on `pose_puppet`
+  split is already visible in the body-mesh penetration table: 449,968 samples inside the torso on `pose_puppet`
   with no capsule nearby against 0 proxy samples, and 1,370 on `parkour` 316.
 
 ### 3.3 The profile format
@@ -547,19 +547,19 @@ cannot tell a joint overlap from a pose overlap, and the proxy metric measures a
 from the solver. Each experiment states what changes in the rig, what it is expected to move, its
 cost and the guards that reject it.
 
-**Status (T-001283).** E1 (4.2) and E2 (4.3) were swept on humanis-default: the hips radius
+**Status.** E1 (4.2) and E2 (4.3) were swept on humanis-default: the hips radius
 0.11 / 0.12 / 0.13 m, the pelvis capsule at the measured p95 (0.101 m), and a Spine -> Chest
 torso capsule 0.10 / 0.11 / 0.12 m each failed at least one acceptance guard (drape lap floor
 35 %, parkour proxy deeper than 1 cm <= 555, parkour body-mesh count <= 56,595); no collider
 change was accepted. E2's blouse-bowl guard is the reason: the torso capsule's added body-mesh
 samples are in the bowl band (winding 0.47-0.66), so E2 needs the winding-band split of the
 body-mesh count before a torso primitive (box or lateral pair) can be judged on skin
-penetration. The T-001278 collision-parameter instrumentation landed (surface collisions,
+penetration. The collision-proxy calibration collision-parameter instrumentation landed (surface collisions,
 simplex counts, depenetration / margin / CCD / surface parameters, constraint-group orders and
 iterations); this note's 4.1 proxy-penetration histogram and coverage-class fields are not yet
 reported. E3-E6 remain open. Numbers: see
 [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Collision coverage
-sweep and collision instrumentation (T-001283)".
+sweep and collision instrumentation".
 
 ### 4.1 Instrumentation first (no physics change)
 
@@ -583,7 +583,7 @@ classes:
 The measurement loop already walks every collider for every sample, so recording these costs an
 addition and a compare per collider and no extra geometry tests.
 
-### 4.2 E1 - Pelvis coverage (continuation of T-001278 experiment 1)
+### 4.2 E1 - Pelvis coverage (continuation of collision-proxy calibration experiment 1)
 
 *What to change:* sweep `HipsRadiusM` 0.095 -> 0.11 / 0.12 / 0.13 (and no further: the radius is the
 only constant touched).
@@ -595,7 +595,7 @@ clips the target is the free body-mesh penetration in the pelvis: `parkour` 316 
 643 pinned / 727 free, 33 mm, winding 1.73) and frames 310-313 (3,000+ samples, 63 mm at 312,
 winding 1.89); `pose_puppet`'s pelvis share and `sit_on_floor` / `stand_up` should follow.
 
-*The guard is the 0.164 m failure.* The T-001273 pelvis capsule at its maximum radius 0.164 m (the
+*The guard is the 0.164 m failure.* The joint/palm/pelvis proxy pelvis capsule at its maximum radius 0.164 m (the
 outlier: p95 0.101, p99/max 0.164) collapsed `pose_puppet` drape from 37.19 % lap contact
 and 59.67 % floor contact to 6.31 % / 39.69 %. Reject any radius that approaches that; an explicit
 acceptance floor of lap >= 35 % and floor >= 57 % on `pose_puppet` is proposed, with the existing
@@ -606,7 +606,7 @@ pinned waistband samples, which are not a capsule-coverage result (4.6).
 *Cost:* none beyond the existing collider; pair count stays 55. Run the coarse comparison first
 (`-vcEvery`) on `parkour` 300-322 and `pose_puppet`, then the full eight clips.
 
-### 4.3 E2 - Torso and back coverage (continuation of T-001278 experiment 1)
+### 4.3 E2 - Torso and back coverage (continuation of collision-proxy calibration experiment 1)
 
 *What to change:* add one or two capsules on the spine chain, where 1,573 torso/neck/head/shoulder
 vertices currently sit 16.3 % inside on the effective surface at rest (20.4-35.9 % across clips),
@@ -686,14 +686,14 @@ the measured effect is 5 uncovered hip-top vertices (<= 7 mm) and a hips/thigh o
 joint) only if the hips/thigh overlap stays within the existing numbers, otherwise leave the code
 alone - there is no measurable cloth effect expected either way.
 
-### 4.7 E6 - Pinned waistband (T-001278 experiment 2, not a capsule change)
+### 4.7 E6 - Pinned waistband (collision-proxy calibration experiment 2, not a capsule change)
 
 The pinned samples are most of the body-mesh counts in several clips: `walk` 734 of 734,
 `arms_crossing` 198 of 198, `hand_on_thigh` 169 of 172, `sit_on_floor` 48 of 1,377, `stand_up` 202
 of 1,972, `moving_chair` 6,307 of 8,663, `parkour` 26,076 of 56,595 and `pose_puppet` 84,017 of
 449,968. Any capsule change moves those numbers too, so they are not evidence for or against a
 capsule fit; judge capsule experiments on the free samples (or on samples with winding 1.0-2.0) and
-run the T-001278 experiment 2 changes (pin compliance 2.0 -> 4.0 / 8.0, collision category/mask
+run the collision-proxy calibration experiment 2 changes (pin compliance 2.0 -> 4.0 / 8.0, collision category/mask
 between the pinned particles and the hips/thigh capsules, skin-relative pin target) as their own
 experiment. The waistband ring's radius around the Hips->Spine axis is 0.182-0.272 m, so no
 capsule radius near the hip plausibly swallows the ring; the conflict is the pin target being
@@ -703,7 +703,7 @@ Hips-relative, not the capsule size.
 
 *Collider count:* adding one collider to a set of N colliders adds N collision pairs (11 -> 12 is 55 -> 66, and 11 -> 13 is 55 -> 78, +42 %). The dominant solve cost is the 12 x 12 distance-constraint iterations, so the solve
 budget should not move materially; `solveMeanMsPerFrame` (bar 50 ms/frame) is the measure.
-*Runs:* the eight clips, `-job-worker-count 1`, fixed settings as in T-001277; coarse (`-vcEvery`)
+*Runs:* the eight clips, `-job-worker-count 1`, fixed settings as in body-mesh penetration; coarse (`-vcEvery`)
 for sweeps, full clips before acceptance; one clip repeated for determinism.
 *Bars shared by all experiments:* no non-finite samples, no sequence failures, edge stretch <= 20x,
 mean solve <= 50 ms/frame, arm-end substep motion <= 4 mm and <= 10.6 mm rest edge, zero sweep

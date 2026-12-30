@@ -13,7 +13,7 @@ cloth solve.
 
 **Sources.** The committed `docs/validation/unity-visual/*.sequence-report.json` solve fields, the
 record in [docs/validation/unity-visual.md](../validation/unity-visual.md) (wall times, per-clip
-tables, the T-001276 refresh), and the three companion notes for the cost of the options:
+tables, the self-collision refresh), and the three companion notes for the cost of the options:
 [Obi collision architecture](obi-collision-architecture.md),
 [skinned-mesh collision detection](skinned-mesh-collision-detection.md) and
 [collision proxy calibration](collision-proxy-calibration.md).
@@ -72,7 +72,7 @@ with a `Stopwatch` (`solveFrames`, `solveMeanMsPerFrame`, `solveMinMsPerFrame` /
 
 Sources: `scenario-*.sequence-report.json` and `motionbricks-*.sequence-report.json` (humanis-default
 entries); the walk demo clip's report is rendered into the scratch output directory and is not
-committed - 35.8 ms/frame is the figure the validation record quotes (the T-001276 refresh), and
+committed - 35.8 ms/frame is the figure the validation record quotes (the self-collision refresh), and
 moving_chair / parkour / pose_puppet there read 39.2 / 37.5 / 45.6 ms/frame against the committed
 reports' 39.49 / 37.94 / 46.80 (the same configuration re-run; differences of 1-3 %).
 
@@ -242,11 +242,11 @@ and 39.5 ms in the player today.
 | option | cost | source |
 | --- | --- | --- |
 | **surface collisions on** | broadphase entries 1,848 -> 3,520 (1.90x); narrowphase up to 8 Frank-Wolfe iterations per pair vs one capsule evaluation, early exit at tolerance 0.005; 3 particles per contact projection; collision group projected 7 times per substep (i = 2,4,6,8,10 + final + closing) = 84 per step at 12 substeps; contact count 640-3,496 per step today. Expected a fraction of the frame, not a multiple; not measured. | Obi note 2.2, 1.5 |
-| **self-collisions on** | measured 1.9-2.4x the solve: walk 35.8 -> 69.0, moving_chair 39.2 -> 75.1, parkour 37.5 -> 78.7, pose_puppet 45.6 -> 107.8 ms/frame; left off. | validation record (T-001276) |
+| **self-collisions on** | measured 1.9-2.4x the solve: walk 35.8 -> 69.0, moving_chair 39.2 -> 75.1, parkour 37.5 -> 78.7, pose_puppet 45.6 -> 107.8 ms/frame; left off. | validation record |
 | **+1 collider** (11 -> 12) | 55 -> 66 collider pairs (+20 %); +2 colliders 55 -> 78 (+42 %). Measurement loop's collider tests +9-27 %. The dominant work is the distance iterations, so the solve change is expected small; measure. | proxy calibration 4.2-4.3, 4.8 |
-| **substeps 12 -> 14** | +17 % by the substep count (sit_on_floor 40.2 -> ~47 ms); 12 substeps is the measured need for the fine mesh. 12 -> 6 would roughly halve the solve (a 33.7 ms mean -> ~17 ms) but is a quality change to re-validate. | validation record T-001275 |
-| **collision iterations 6 vs 8** | identical on sit_on_floor (144 samples, -0.0304 m, 38.61 vs 38.59 ms) -> 6 kept. Below 6 untested. | validation record T-001275 |
-| **contact passes 2** | same 12 substeps (6 + 6), same substep length; no solve-count change, but changes the demo clips' results (pose_puppet 0 -> 14 surface samples, stretch 7.63x -> 10.21x). | validation record T-001275 |
+| **substeps 12 -> 14** | +17 % by the substep count (sit_on_floor 40.2 -> ~47 ms); 12 substeps is the measured need for the fine mesh. 12 -> 6 would roughly halve the solve (a 33.7 ms mean -> ~17 ms) but is a quality change to re-validate. | validation record motionbricks-demo |
+| **collision iterations 6 vs 8** | identical on sit_on_floor (144 samples, -0.0304 m, 38.61 vs 38.59 ms) -> 6 kept. Below 6 untested. | validation record motionbricks-demo |
+| **contact passes 2** | same 12 substeps (6 + 6), same substep length; no solve-count change, but changes the demo clips' results (pose_puppet 0 -> 14 surface samples, stretch 7.63x -> 10.21x). | validation record motionbricks-demo |
 | **SDF narrow band rebuilt per frame** | 20 mm: 165 ms, 0.9 MB, 195,360 cells; 10 mm: 206 ms, 6.5 MB, 1.36 M cells; 5 mm: 367 ms, 48.7 MB, 10.2 M cells (prototype .NET 8). 20-60x the Editor solve. | collision-detection note 4.2 |
 | **SDF full grid, 10 mm** | 2,177 ms build, 5.2 MB. | collision-detection note 4.2 |
 | **inclusion field** | 20 mm 16 ms / 0.2 MB; 10 mm 22 ms / 1.3 MB; no internal cells on this mesh. | collision-detection note 4.2 |

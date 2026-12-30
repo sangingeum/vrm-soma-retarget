@@ -148,7 +148,7 @@ namespace UnityVisualCheck.Editor
     /// cloth mesh update job evaluates (particle position x the particle's bind pose, blended by
     /// the vertex's particle influences; cloth particles have identity orientation, so the rest
     /// normals stay valid and are kept).
-    /// T-001272: the skirt cloth mesh is uniformly subdivided (barycentric order 4: 138 vertices /
+    /// the skirt cloth mesh is uniformly subdivided (barycentric order 4: 138 vertices /
     /// 220 triangles become 1869 vertices / 3520 triangles, 1848 welded particles, rest edges at
     /// most 0.026 m instead of 0.102 m) so a rendered triangle can no longer span a hand or
     /// forearm capsule; the 33 source waistband vertices become 213 fine ring vertices (212 pinned
@@ -167,7 +167,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>Fixed simulation step per clip frame, seconds (the clips are 30 fps).</summary>
         public const float StepSeconds = 1f / 30f;
 
-        /// <summary>Substeps per 1/30 s clip step: 12 substeps of 1/360 s each (T-001271: 8; Obi's default 4). With the subdivided cloth (edges 4x shorter) the solver needs the smaller substep and more distance iterations to keep the cloth from tearing across an overlapping capsule pair.</summary>
+        /// <summary>Substeps per 1/30 s clip step: 12 substeps of 1/360 s each (8; Obi's default 4). With the subdivided cloth (edges 4x shorter) the solver needs the smaller substep and more distance iterations to keep the cloth from tearing across an overlapping capsule pair.</summary>
         public const int Substeps = 12;
 
         /// <summary>Contact passes per 1/30 s clip step (-vcClothContactPasses, default 1): Obi generates collider contacts once per StartSimulation call, from the positions at its start, and keeps them fixed through the substeps; with one pass a free-falling skirt hem (2.2 m/s while the seated pose meets the floor) is 3 cm deep in the floor for a frame. Two passes run the clip step as two half-steps of Substeps / 2 substeps (same 12 substeps and 1/360 s substep) and refresh the contacts mid-step.</summary>
@@ -232,7 +232,7 @@ namespace UnityVisualCheck.Editor
         public const int SkinIterations = 2;
         public const int CollisionIterations = 6;
 
-        // --- garment behaviour map (T-001333, experiment A) ---
+        // --- garment behaviour map (experiment A) ---
         /// <summary>Rest-height fraction (0 = hem, 1 = skirt top) at or above which a particle carries the full leash weight (the leashed hip / upper-thigh region).</summary>
         public const float BehaviourLeashTop = 0.62f;
 
@@ -251,10 +251,10 @@ namespace UnityVisualCheck.Editor
         /// <summary>Smallest soft-pin weight that still receives a pin constraint (below it the compliance is so large that the pin is inert).</summary>
         public const float BehaviourPinMinWeight = 0.12f;
 
-        /// <summary>Skin-constraint radius at full leash weight, metres (the T-001332 measured soft-leash radius).</summary>
+        /// <summary>Skin-constraint radius at full leash weight, metres (the cloth-friction and leash measured soft-leash radius).</summary>
         public const float BehaviourLeashRadiusM = 0.15f;
 
-        /// <summary>Skin-constraint compliance at full leash weight (the T-001332 measured soft-leash compliance; 0.0005 x 129600 = 64.8 after the solver's 1/dt^2 scaling).</summary>
+        /// <summary>Skin-constraint compliance at full leash weight (the cloth-friction and leash measured soft-leash compliance; 0.0005 x 129600 = 64.8 after the solver's 1/dt^2 scaling).</summary>
         public const float BehaviourLeashCompliance = 0.0005f;
 
         /// <summary>Maximum bending at full leash weight (the free baseline is 0.08).</summary>
@@ -263,7 +263,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>Bending compliance at full leash weight (the free baseline is 0.05).</summary>
         public const float BehaviourLeashBendCompliance = 0.005f;
 
-        // --- region-limited sticking constraint (T-001333, experiment C) ---
+        // --- region-limited sticking constraint (experiment C) ---
         /// <summary>Axial parameter band of the upper-leg (thigh) capsules in the sticking region.</summary>
         public const float StickThighTMin = 0.05f;
         public const float StickThighTMax = 0.95f;
@@ -275,7 +275,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>Collision-clearance band (capsule surface to particle surface) within which a free particle activates a sticking constraint: the same 1 cm as the lap-contact test.</summary>
         public const float StickActivationBandM = 0.01f;
 
-        // --- constraint diagnostics (T-001333) ---
+        // --- constraint diagnostics ---
         /// <summary>Violation above which a constraint counts as active in the diagnostics, metres (0.1 mm).</summary>
         public const float ConstraintDiagnosticEpsilonM = 1e-4f;
         private const int DiagSkin = 0;
@@ -293,7 +293,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>Contact offset added to every collider (ObiCollider.Thickness), metres: collisions keep the particle sphere this far outside the collider surface, so a resting contact is a positive clearance and not counted as an overlap.</summary>
         public const float ColliderThicknessM = 0.002f;
 
-        /// <summary>Contact offset of the two hand capsules, metres (T-001272: 0.004). The hand capsule is 0.039 m in radius (the measured hand mesh radial max), so the effective collision surface is 0.043 m and the particle standoff 0.047 m. T-001271's 0.016 m offset (effective 0.058 m, standoff 0.062 m) was sized for the coarse 0.102 m edge and made the hand exclusion overlap the thigh; with the subdivided cloth (0.026 m rest edges, about 0.07 m where a squeeze stretches them) the offset sets the chord of a stretched fine edge against the hand capsule. 0.005 m sat on the edge of the hand-on-thigh squeeze (moving_chair landed on two attractors: mesh-surface samples deeper than 1 cm 18 vs 256-337, worst 0.011 vs 0.030 m) and 0.002 m is stable but deeper (sustained run max 0.012-0.013 m); 0.004 m is stable in two runs (moving_chair 12 and 39 samples deeper than 1 cm, longest run 108..125 max 0.011-0.012 m).</summary>
+        /// <summary>Contact offset of the two hand capsules, metres (0.004). The hand capsule is 0.039 m in radius (the measured hand mesh radial max), so the effective collision surface is 0.043 m and the particle standoff 0.047 m. waistband-hold pass's 0.016 m offset (effective 0.058 m, standoff 0.062 m) was sized for the coarse 0.102 m edge and made the hand exclusion overlap the thigh; with the subdivided cloth (0.026 m rest edges, about 0.07 m where a squeeze stretches them) the offset sets the chord of a stretched fine edge against the hand capsule. 0.005 m sat on the edge of the hand-on-thigh squeeze (moving_chair landed on two attractors: mesh-surface samples deeper than 1 cm 18 vs 256-337, worst 0.011 vs 0.030 m) and 0.002 m is stable but deeper (sustained run max 0.012-0.013 m); 0.004 m is stable in two runs (moving_chair 12 and 39 samples deeper than 1 cm, longest run 108..125 max 0.011-0.012 m).</summary>
         public const float HandColliderThicknessM = 0.002f;
 
         /// <summary>Contact offsets of the lower-leg, upper-arm and forearm capsules, metres: the same edge-chord bound as the hand (the longest skirt edge is 0.102 m, so a capsule whose radius is below 0.051 m can be spanned by one edge; the offset keeps the longest chord within 1 cm of the capsule surface). The effective collision radius is the capsule radius plus this offset: lower leg 0.056 m (calf mesh max 0.085 m), upper arm 0.078 m (sleeve max 0.074 m), forearm 0.068 m (sleeve max 0.066 m).</summary>
@@ -319,7 +319,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>Height an inactive obstacle's collision box is parked at, metres (far below the floor, out of the broadphase).</summary>
         public const float ObstacleParkedY = -1000f;
 
-        // --- animation -> physics synchronisation proof (T-001273) ---
+        // --- animation -> physics synchronisation proof ---
         /// <summary>Bone motion of a collider centre between two frames above which the frame counts as a moved check (metres): a stale collider copy would still read the previous frame's centre.</summary>
         public const float SyncMoveEpsilonM = 0.0005f;
 
@@ -329,14 +329,14 @@ namespace UnityVisualCheck.Editor
         /// <summary>The order of one clip frame's animation -> physics -> render chain, as reported.</summary>
         public const string SyncOrderText = "clip pose applied to the humanoid bones -> skeleton transforms final -> collider transforms set from the bones -> Physics.SyncTransforms -> collider world update -> cloth solve -> measurements -> bake and render";
 
-        // --- fast-hand tunnelling check (T-001274) ---
+        // --- fast-hand tunnelling check ---
         /// <summary>Proximity gate of the swept-segment/edge check: a frame counts as near the skirt when an arm-end capsule axis passes within this distance of a cloth vertex, metres.</summary>
         public const float ArmSweepNearM = 0.06f;
 
-        /// <summary>The four T-001272 arm-end capsules tracked by the per-substep motion and swept-segment check (leftHand, rightHand, leftForearm, rightForearm).</summary>
+        /// <summary>The four fine-mesh cloth arm-end capsules tracked by the per-substep motion and swept-segment check (leftHand, rightHand, leftForearm, rightForearm).</summary>
         public const int ArmEndColliderCount = 4;
 
-        /// <summary>Surface-sample clearance at or below which an arm-end capsule counts as touching the cloth (T-001274), metres: the 4 mm particle radius plus contact slack.</summary>
+        /// <summary>Surface-sample clearance at or below which an arm-end capsule counts as touching the cloth, metres: the 4 mm particle radius plus contact slack.</summary>
         public const float ArmContactBandM = 0.008f;
 
         // --- body colliders (capsules along the humanoid bones) ---
@@ -345,16 +345,16 @@ namespace UnityVisualCheck.Editor
         public const float LowerLegRadiusM = 0.05f;
         public const float UpperArmRadiusM = 0.045f;
         public const float ForearmRadiusM = 0.032f;
-        /// <summary>Radius of the two hand capsules, metres: the measured hand mesh radial max at rest is 0.039 m (median 0.024, p95 0.037), so the capsule radius is 0.039 m (0.042 m in T-001271); with the 0.004 m contact offset the effective collision surface is 0.043 m, covering the visible hand.</summary>
+        /// <summary>Radius of the two hand capsules, metres: the measured hand mesh radial max at rest is 0.039 m (median 0.024, p95 0.037), so the capsule radius is 0.039 m (0.042 m in waistband-hold); with the 0.004 m contact offset the effective collision surface is 0.043 m, covering the visible hand.</summary>
         public const float HandRadiusM = 0.039f;
 
-        /// <summary>Length of the hand capsule when the humanoid has no middle-finger proximal bone, as a fraction of the forearm bone length: 0.30 x 0.216 m = 0.065 m on humanis-default, the measured wrist-to-middle-finger length (the T-001272 constant was 0.09 m, an absolute humanis-default length).</summary>
+        /// <summary>Length of the hand capsule when the humanoid has no middle-finger proximal bone, as a fraction of the forearm bone length: 0.30 x 0.216 m = 0.065 m on humanis-default, the measured wrist-to-middle-finger length (the fine-mesh cloth constant was 0.09 m, an absolute humanis-default length).</summary>
         public const float HandFallbackLengthFraction = 0.30f;
 
         /// <summary>Fraction of the thigh the upper-leg capsule leaves uncovered at the hip joint (0.12 of 0.36 m = 4.3 cm): the seated thigh must not swallow the waistband ring that is pinned on the Hips bone.</summary>
         public const float UpperLegHeadFraction = 0.12f;
 
-        // --- joint and pelvis proxies (T-001273): sized from the character's own mesh and bone lengths ---
+        // --- joint and pelvis proxies: sized from the character's own mesh and bone lengths ---
         /// <summary>Fraction of the adjacent bone length a joint capsule (elbow, wrist, knee) reaches beyond the joint on each side: the span is [joint + (joint - prev) normalised x f x |joint - prev|, joint + (next - joint) normalised x f x |next - joint|].</summary>
         public const float JointSpanFraction = 0.15f;
 
@@ -367,27 +367,27 @@ namespace UnityVisualCheck.Editor
         /// <summary>Half-width of the pelvis measurement band as a fraction of the hip-joint separation: the pelvis capsule radius is the measured radial extent of the Hips-dominant vertices within this band of the midline (the hip sides outside it are the thigh capsules' side).</summary>
         public const float PelvisBandFraction = 0.5f;
 
-        // Which T-001273 proxy groups are active. Measured round 7: the pelvis capsule (radius
+        // Which joint/palm/pelvis proxy proxy groups are active. Measured round 7: the pelvis capsule (radius
         // 0.164 m, the measured pelvis depth) cannot be sized without engulfing the lap / floor
         // wedge (pose_puppet drape lap contact 37.19 -> 6.31 %), and the wrist / palm capsules at
         // their mesh radii inflate the hand base over the R6 hand capsule; only the groups kept
-        // below stay within the T-001272 numbers (see the round report).
+        // below stay within the fine-mesh cloth numbers (see the round report).
         public const bool ProxyElbows = false;
         public const bool ProxyWrists = false;
         public const bool ProxyPalms = false;
         public const bool ProxyKnees = false;
         public const bool ProxyPelvis = false;
 
-        /// <summary>T-001283 torso capsule: a Spine -> Chest capsule over the torso/back (the
-        /// lying pose_puppet contribution); radius 0 disables it. The T-001280 torso radial p95s
+        /// <summary>collision-coverage sweep torso capsule: a Spine -> Chest capsule over the torso/back (the
+        /// lying pose_puppet contribution); radius 0 disables it. The skinned-mesh collision torso radial p95s
         /// are 0.135 (spine), 0.107 (chest) and 0.130 (upperChest).</summary>
         public const bool ProxyTorso = false;
         public const float TorsoRadiusM = 0f;
 
-        /// <summary>T-001283 pelvis proxy sizing: when true the pelvis capsule uses the measured
-        /// p95 radial extent of the pelvis band (0.101 m, T-001280) instead of the outward maximum
+        /// <summary>collision-coverage sweep pelvis proxy sizing: when true the pelvis capsule uses the measured
+        /// p95 radial extent of the pelvis band (0.101 m) instead of the outward maximum
         /// (0.164 m) that collapsed the pose_puppet drape (lap 37.19 -> 6.31 %, floor 59.67 ->
-        /// 39.69 %, T-001273 round 7).</summary>
+        /// 39.69 %, joint/palm/pelvis proxy round 7).</summary>
         public const bool PelvisProxyP95 = false;
 
         /// <summary>A waistband vertex carries skin weight on the hips bone (any influence on the Hips bone: the waistband's hips weight is about 0.3 on average, the rest on the skirt chains).</summary>
@@ -408,7 +408,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>Uniform barycentric subdivision order of the skirt cloth mesh: every source triangle becomes order^2 = 16 fine triangles with edges 4x shorter (rest edges at most 0.026 m instead of 0.102 m). The coarse 0.102 m edges stretched to 0.11-0.16 m in collision and spanned the hand and forearm capsules while every particle sat at the collider standoff; the rendered triangle surface was up to 0.038 m inside the hand capsule. A fine mesh keeps the rendered surface on the particles.</summary>
         public const int ClothMeshSubdivision = 4;
 
-        // --- T-001289: skin-penetration diagnostic regions ---
+        // --- skin-penetration diagnostic regions ---
         private const int PenetrationRegionCount = 7;
         private const int PenetrationRegionPelvis = 0;
         private const int PenetrationRegionAbdomen = 1;
@@ -442,7 +442,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// One primitive of the loaded character collision profile (T-001287): a capsule or
+        /// One primitive of the loaded character collision profile: a capsule or
         /// oriented box expressed in the local rest frame of its humanoid bone. The local
         /// geometry is converted once from the glTF bone-local profile coordinates; every frame
         /// the collider transform is set from the bone (never from a hardcoded world position).
@@ -484,7 +484,7 @@ namespace UnityVisualCheck.Editor
             public float Length;
         }
 
-        /// <summary>One active region-limited sticking constraint (T-001333): the particle, the collider it is held on, the recorded offset in that collider's local space and the frame it activated.</summary>
+        /// <summary>One active region-limited sticking constraint: the particle, the collider it is held on, the recorded offset in that collider's local space and the frame it activated.</summary>
         private sealed class StuckParticle
         {
             public int Particle;
@@ -615,7 +615,7 @@ namespace UnityVisualCheck.Editor
         private long _stickHoldCount;
         private readonly List<int> _stickActiveByFrame = new List<int>();
 
-        // Garment behaviour map (T-001333, experiment A): the per-particle weights and the
+        // Garment behaviour map (experiment A): the per-particle weights and the
         // effective values applied to the constraint batches, plus the report ranges.
         private float[] _behaviourWeight;
         private float[] _behaviourPinWeight;
@@ -641,7 +641,7 @@ namespace UnityVisualCheck.Editor
         private float _behaviourBendMaxBendingMin = float.NaN;
         private float _behaviourBendMaxBendingMax = float.NaN;
 
-        // Constraint diagnostics (T-001333): solver index to local particle index, and the
+        // Constraint diagnostics: solver index to local particle index, and the
         // per-group accumulators (indexed by DiagSkin..DiagSticking).
         private int[] _solverToLocal = new int[0];
         private readonly long[] _diagConstraintInstances = new long[DiagGroupCount];
@@ -715,9 +715,9 @@ namespace UnityVisualCheck.Editor
         private long _waistbandDisplacementSamples;
 
         // --- arm-end per-frame surface measurement ---
-        // The four T-001272 arm-end capsules keep their own limb index (leftHand, rightHand,
+        // The four fine-mesh cloth arm-end capsules keep their own limb index (leftHand, rightHand,
         // leftForearm, rightForearm), so their frames, samples, depths and runs stay comparable
-        // with the earlier rounds; the six T-001273 arm-end proxies (wrist, palm, elbow on each
+        // with the earlier rounds; the six joint/palm/pelvis proxy arm-end proxies (wrist, palm, elbow on each
         // side) are six more limb indices, and the arm-end aggregate covers all ten.
         private const int ArmLimbCount = 10;
         private static readonly string[] ArmLimbNames = { "leftHand", "rightHand", "leftForearm", "rightForearm", "leftWrist", "rightWrist", "leftPalm", "rightPalm", "leftElbow", "rightElbow" };
@@ -820,7 +820,7 @@ namespace UnityVisualCheck.Editor
             public string Profile;
         }
 
-        /// <summary>One T-001273 joint, palm or pelvis proxy: its name, the measured rest-pose radius and the numbers that produced it (for the report).</summary>
+        /// <summary>One joint/palm/pelvis proxy joint, palm or pelvis proxy: its name, the measured rest-pose radius and the numbers that produced it (for the report).</summary>
         private sealed class JointProxy
         {
             public string Name;
@@ -892,7 +892,7 @@ namespace UnityVisualCheck.Editor
         private string _worstFreeHandOverlapHand = string.Empty;
         private GravityProbeResult _gravityProbe;
 
-        // --- T-001273: joint and pelvis proxies, their radius measurements and coverage ---
+        // --- joint and pelvis proxies, their radius measurements and coverage ---
         private Vector3[] _restWorldVertices;
         private int[] _restDominantBone;
         private readonly List<JointProxy> _jointProxies = new List<JointProxy>();
@@ -907,7 +907,7 @@ namespace UnityVisualCheck.Editor
         private int _proxyMaxAdjacentGapFrame = -1;
         private string _proxyMaxAdjacentGapPair = string.Empty;
 
-        // --- T-001287: character collision profile prototype (bone-local primitives added on top of the base capsules) ---
+        // --- character collision profile prototype (bone-local primitives added on top of the base capsules) ---
         private CollisionProfileFile _collisionProfile;
         private string _collisionProfileError = string.Empty;
         private readonly List<ProfileCollider> _profileColliders = new List<ProfileCollider>();
@@ -942,7 +942,7 @@ namespace UnityVisualCheck.Editor
         private Vector3[] _profilePrevCentre = new Vector3[0];
         private bool _profileSyncPrevValid;
 
-        // --- T-001273: animation -> physics synchronisation proof ---
+        // --- animation -> physics synchronisation proof ---
         private int _syncFrames;
         private int _syncChecks;
         private int _syncMovedChecks;
@@ -960,7 +960,7 @@ namespace UnityVisualCheck.Editor
         private Vector3[] _syncPrevCentre;
         private bool _syncPrevValid;
 
-        // --- solver cost and fast-hand tunnelling check (T-001274) ---
+        // --- solver cost and fast-hand tunnelling check ---
         private int _solveFrames;
         private double _solveTotalMs;
         private double _solveMinMs = double.PositiveInfinity;
@@ -1048,7 +1048,7 @@ namespace UnityVisualCheck.Editor
         private float _debugBestMaxDepth = -1f;
         private float _debugBestMinClearance = float.PositiveInfinity;
 
-        // --- T-001289: skin-penetration spatial and temporal diagnostics ---
+        // --- skin-penetration spatial and temporal diagnostics ---
         private bool _penetrationDiagnostics;
         private string _characterName = string.Empty;
         private Transform[] _humanoidJointTransforms = new Transform[0];
@@ -1107,7 +1107,7 @@ namespace UnityVisualCheck.Editor
             public int ClothSamples;
         }
 
-        // --- T-001277: actual body-mesh penetration (separate from the capsule proxy metric) ---
+        // --- actual body-mesh penetration (separate from the capsule proxy metric) ---
         // The body mesh is the renderer the skirt was cut from (Body: 4 sub-meshes, 10994 triangles)
         // minus the skirt's own 220 triangles: 10774 triangles. Every frame the renderer is baked
         // (BakeMesh, the same call the renderer's snapshot mesh uses) and a bounding-volume
@@ -1170,7 +1170,7 @@ namespace UnityVisualCheck.Editor
         private int _bodyMeshWorstWindingFrame = -1;
         private readonly List<BodyMeshFrameRecord> _bodyMeshFrames = new List<BodyMeshFrameRecord>();
 
-        // --- T-001288: the body-mesh metric split by layer ---
+        // --- the body-mesh metric split by layer ---
         // The Body renderer's sub-meshes are classified by material name: the skin layer is every
         // sub-mesh whose material name contains SKIN (the body skin), the clothing layer is every
         // other sub-mesh of the same renderer (the blouse top Tops_01_CLOTH, the shoes
@@ -1374,11 +1374,11 @@ namespace UnityVisualCheck.Editor
             _solver.bendingConstraintParameters.iterations = BendingIterations;
             _solver.skinConstraintParameters.iterations = SkinIterations;
             _solver.collisionConstraintParameters.iterations = CollisionIterations;
-            // Surface-collision sweep (T-001285): the solver's Frank-Wolfe iteration count and
+            // Surface-collision sweep: the solver's Frank-Wolfe iteration count and
             // tolerance (Obi's defaults 8 / 0.005 m; only read when surfaceCollisions is on).
             _solver.parameters.surfaceCollisionIterations = SkirtCloth.SurfaceCollisionIterations;
             _solver.parameters.surfaceCollisionTolerance = SkirtCloth.SurfaceCollisionTolerance;
-            // Depenetration and collision-margin sweep (T-001286): the solver's one-step
+            // Depenetration and collision-margin sweep: the solver's one-step
             // depenetration velocity cap and contact-generation margin (the rig's defaults
             // 10 m/s / 0.02 m = Obi's defaults; set explicitly so the reported values come from
             // the path that runs).
@@ -1439,7 +1439,7 @@ namespace UnityVisualCheck.Editor
                 _fineTriangles.Length / 3,
                 _skirtVertices.Length));
 
-            // Surface-collision sweep (T-001285): ObiSkinnedClothBlueprint.Initialize generates
+            // Surface-collision sweep: ObiSkinnedClothBlueprint.Initialize generates
             // deformableTriangles but never calls CreateSimplices (the plain ObiClothBlueprint
             // does), so blueprint.triangles stays null and PushSimplices would add zero
             // simplices even with surfaceCollisions on. The topology is the same, so the
@@ -1501,7 +1501,7 @@ namespace UnityVisualCheck.Editor
             // Application.isPlaying, so in this batch-mode edit-mode session the SelfCollide flag
             // is set on the particles' phases by hand further down (after _solverIndex is built).
             _cloth.selfCollisions = SkirtCloth.SelfCollisions;
-            // Surface-collision sweep (T-001285): set once the actor is loaded (isLoaded is
+            // Surface-collision sweep: set once the actor is loaded (isLoaded is
             // checked above), so ObiActor.surfaceCollisions marks solver.dirtySimplices with the
             // blueprint's simplex types (point + triangle for cloth); the first StartSimulation's
             // PushSimplices then rebuilds the simplex list and solver.simplexCounts (1,848 point
@@ -1510,7 +1510,7 @@ namespace UnityVisualCheck.Editor
             _cloth.surfaceCollisions = SkirtCloth.SurfaceCollisions;
             _solver.particleCollisionConstraintParameters.iterations = ParticleCollisionIterations;
 
-            // Cloth friction material (T-001332 sweep): the rig has no collision material anywhere,
+            // Cloth friction material (cloth-friction and leash sweep): the rig has no collision material anywhere,
             // so every cloth contact combines to Obi's zero-friction default struct. A material
             // here applies to all of the cloth's contacts (body capsules and floor alike).
             ApplyClothCollisionMaterial();
@@ -1940,7 +1940,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001284 pin collision filter (-vcPinCollisionFilter): gives the pinned waistband particles
+        /// waistband-pin sweep pin collision filter (-vcPinCollisionFilter): gives the pinned waistband particles
         /// their own Obi collision category and drops that category from the masks of the body
         /// capsules the mode names, so those colliders generate no contacts with the pin ring (the
         /// manual's advice for an attachment inside a collider). Obi tests a category/mask pair per
@@ -2014,7 +2014,7 @@ namespace UnityVisualCheck.Editor
                 : string.Empty;
         }
 
-        /// <summary>Adds the T-001283 torso capsule: Spine -> Chest at the configured radius, when active.</summary>
+        /// <summary>Adds the collision-coverage sweep torso capsule: Spine -> Chest at the configured radius, when active.</summary>
         private void AddTorsoCollider(Humanoid humanoid)
         {
             var radius = TorsoColliderRadius;
@@ -2390,7 +2390,7 @@ namespace UnityVisualCheck.Editor
             return float.PositiveInfinity;
         }
 
-        /// <summary>Cloth friction material (T-001332 sweep): an ObiCollisionMaterial with the swept static/dynamic friction and adhesion put on the cloth actor, so every cloth contact uses it (the colliders carry no material of their own). Does nothing when the sweep sets none of the friction options.</summary>
+        /// <summary>Cloth friction material (cloth-friction and leash sweep): an ObiCollisionMaterial with the swept static/dynamic friction and adhesion put on the cloth actor, so every cloth contact uses it (the colliders carry no material of their own). Does nothing when the sweep sets none of the friction options.</summary>
         private void ApplyClothCollisionMaterial()
         {
             var staticFriction = ClothStaticFrictionValue;
@@ -2418,7 +2418,7 @@ namespace UnityVisualCheck.Editor
                 material.stickDistance));
         }
 
-        /// <summary>Body capsule friction material (T-001332 sweep): the same material put on every body collider (the cloth and the floor obstacle keep their zero-friction default), so a cloth-body contact combines to this material and a cloth-floor contact stays frictionless. Does nothing when -vcBodyFriction is not given.</summary>
+        /// <summary>Body capsule friction material (cloth-friction and leash sweep): the same material put on every body collider (the cloth and the floor obstacle keep their zero-friction default), so a cloth-body contact combines to this material and a cloth-floor contact stays frictionless. Does nothing when -vcBodyFriction is not given.</summary>
         private void ApplyBodyCollisionMaterial()
         {
             if (float.IsNaN(SkirtCloth.BodyFrictionOverride))
@@ -2444,7 +2444,7 @@ namespace UnityVisualCheck.Editor
                 _colliders.Count));
         }
 
-        /// <summary>Obstacle friction material (T-001333, experiment B): an ObiCollisionMaterial with the -vcObstacleFriction value put on the floor and prop obstacle colliders only, so cloth-floor contacts can be measured apart from cloth-body contacts. Does nothing when -vcObstacleFriction is not given.</summary>
+        /// <summary>Obstacle friction material (experiment B): an ObiCollisionMaterial with the -vcObstacleFriction value put on the floor and prop obstacle colliders only, so cloth-floor contacts can be measured apart from cloth-body contacts. Does nothing when -vcObstacleFriction is not given.</summary>
         private void ApplyObstacleCollisionMaterial()
         {
             if (float.IsNaN(SkirtCloth.ObstacleFrictionOverride))
@@ -2493,7 +2493,7 @@ namespace UnityVisualCheck.Editor
             return t * t * (3f - 2f * t);
         }
 
-        /// <summary>Applies the garment behaviour map weights (T-001333, experiment A): for every particle the rest-height fraction h (0 hem, 1 skirt top) gives a leash weight w (1 in the leashed hip / upper-thigh band, ramping to 0 in the free lower skirt / hem) and a pin weight (1 at the waistband ring, ramping down over the soft-pin band below it). The constraint semantics are per constraint: skin leash radius and compliance from w (the waistband ring is excluded from the leash because the pin holds it), pin linear compliance from the pin weight (PinCompliance / weight^2, with a soft-pin constraint for every particle above the minimum weight), distance compression slack from w (leashed edges hold their rest length, free edges keep the baseline slack) and bending compliance / max bending from w (leashed stiffer, free baseline). The skin batch is updated here; the distance and bending values are written to the solver's merged batches after the first solver step (ApplyBehaviourMapToSolverBatches), because the solver's merge re-creates those two groups from the actor-wide properties.</summary>
+        /// <summary>Applies the garment behaviour map weights (experiment A): for every particle the rest-height fraction h (0 hem, 1 skirt top) gives a leash weight w (1 in the leashed hip / upper-thigh band, ramping to 0 in the free lower skirt / hem) and a pin weight (1 at the waistband ring, ramping down over the soft-pin band below it). The constraint semantics are per constraint: skin leash radius and compliance from w (the waistband ring is excluded from the leash because the pin holds it), pin linear compliance from the pin weight (PinCompliance / weight^2, with a soft-pin constraint for every particle above the minimum weight), distance compression slack from w (leashed edges hold their rest length, free edges keep the baseline slack) and bending compliance / max bending from w (leashed stiffer, free baseline). The skin batch is updated here; the distance and bending values are written to the solver's merged batches after the first solver step (ApplyBehaviourMapToSolverBatches), because the solver's merge re-creates those two groups from the actor-wide properties.</summary>
         private void ApplyBehaviourMapWeights()
         {
             var mode = SkirtCloth.BehaviourMapMode;
@@ -2660,7 +2660,7 @@ namespace UnityVisualCheck.Editor
                 _behaviourSkinComplianceMax));
         }
 
-        /// <summary>Writes the behaviour map's per-constraint distance and bending values into the solver's merged batches (T-001333, experiment A). The solver's merge rebuilds those two groups from the actor-wide stretch / compression / bending properties and ignores the blueprint's per-constraint values, so the per-edge and per-triple weights are written to the solver-level batches after the first solver step; they persist as long as the distance or bending group is not marked dirty again. Distance: compression slack = (1 - mean weight of the edge's two particles) x rest length x maxCompression (leashed edges hold their rest length, free edges keep the baseline slack); stretch compliance stays 0. Bending: compliance and max bending interpolate from the baseline at weight 0 to the stiffer leashed values at weight 1.</summary>
+        /// <summary>Writes the behaviour map's per-constraint distance and bending values into the solver's merged batches (experiment A). The solver's merge rebuilds those two groups from the actor-wide stretch / compression / bending properties and ignores the blueprint's per-constraint values, so the per-edge and per-triple weights are written to the solver-level batches after the first solver step; they persist as long as the distance or bending group is not marked dirty again. Distance: compression slack = (1 - mean weight of the edge's two particles) x rest length x maxCompression (leashed edges hold their rest length, free edges keep the baseline slack); stretch compliance stays 0. Bending: compliance and max bending interpolate from the baseline at weight 0 to the stiffer leashed values at weight 1.</summary>
         private void ApplyBehaviourMapToSolverBatches()
         {
             var mode = SkirtCloth.BehaviourMapMode;
@@ -2792,7 +2792,7 @@ namespace UnityVisualCheck.Editor
                 : t >= StickKneeTMin && t <= StickKneeTMax;
         }
 
-        /// <summary>Region-limited sticking constraint update (T-001333, experiment C): activates a positional pin on every free particle that comes within the 1 cm contact band of the top-facing thigh or knee collar region of the limb capsules (offset recorded in the capsule transform's own frame, so the point follows the limb), and releases a stuck particle when it is pulled more than StickReleaseM from its recorded target or (with -vcStickMaxFrames > 0) held longer than that many frames. Runs before the frame's solver step, after the colliders moved to this frame's bones; activation reads the previous step's positions and release reads the current position against the current collider transform.</summary>
+        /// <summary>Region-limited sticking constraint update (experiment C): activates a positional pin on every free particle that comes within the 1 cm contact band of the top-facing thigh or knee collar region of the limb capsules (offset recorded in the capsule transform's own frame, so the point follows the limb), and releases a stuck particle when it is pulled more than StickReleaseM from its recorded target or (with -vcStickMaxFrames > 0) held longer than that many frames. Runs before the frame's solver step, after the colliders moved to this frame's bones; activation reads the previous step's positions and release reads the current position against the current collider transform.</summary>
         private void UpdateRegionSticking(int frame)
         {
             if (!SkirtCloth.RegionSticking)
@@ -2823,7 +2823,7 @@ namespace UnityVisualCheck.Editor
                 {
                     // The sticky region is the top-facing band of the limb capsule: when the limb
                     // rotates so the held point no longer faces up (standing up, lying), or leaves
-                    // the axial band, the sticking constraint releases (T-001333: without this
+                    // the axial band, the sticking constraint releases (without this
                     // rule a held particle was carried through the whole clip, mean hold 54 and
                     // max 316 frames).
                     var inBand = StickRegionGeometry(collider, collider.Name, SolverPosition(s.Particle), _particleRadius[s.Particle], out _, out var heldTopFacing, out _);
@@ -2951,7 +2951,7 @@ namespace UnityVisualCheck.Editor
             _cloth.SetConstraintsDirty(Oni.ConstraintType.Pin);
         }
 
-        /// <summary>Constraint diagnostics (T-001333): measured after every clip step over the five constraint groups. Per group: active constraint ratio (violation > epsilon), active particle ratio, maximum and mean violation in metres, solver lambda magnitude read back from the solver's merged constraint batch after the step, and the constraint conflict share (the group is active on a particle whose particle sphere overlaps a body capsule). Read-only: it changes no constraint and no solver value.</summary>
+        /// <summary>Constraint diagnostics: measured after every clip step over the five constraint groups. Per group: active constraint ratio (violation > epsilon), active particle ratio, maximum and mean violation in metres, solver lambda magnitude read back from the solver's merged constraint batch after the step, and the constraint conflict share (the group is active on a particle whose particle sphere overlaps a body capsule). Read-only: it changes no constraint and no solver value.</summary>
         private void MeasureConstraintDiagnostics(int frame)
         {
             if (_diagActiveFlags == null || _diagActiveFlags.Length != _particleCount)
@@ -3365,7 +3365,7 @@ namespace UnityVisualCheck.Editor
                 : 0f;
         }
 
-        // --- T-001273 joint, palm and pelvis proxies ---
+        // --- joint/palm/pelvis proxy joint, palm and pelvis proxies ---
         /// <summary>Direction from one point to another, or the fallback when they coincide.</summary>
         private static Vector3 SafeDirection(Vector3 from, Vector3 to, Vector3 fallback)
         {
@@ -3399,7 +3399,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001273 joint, palm and pelvis proxies: a wrist, palm (knuckle bar) and elbow capsule on
+        /// joint/palm/pelvis proxy joint, palm and pelvis proxies: a wrist, palm (knuckle bar) and elbow capsule on
         /// each arm, a knee capsule on each leg and one pelvis capsule between the Hips bone and the
         /// crotch. Every axis is built from bone transforms and bone-length fractions and every
         /// radius is measured from the character's own mesh at rest (dominant-weight vertices around
@@ -3587,7 +3587,7 @@ namespace UnityVisualCheck.Editor
             });
         }
 
-        /// <summary>Names of the T-001273 proxies that are active capsules (e.g. "elbows, knees") and their count.</summary>
+        /// <summary>Names of the joint/palm/pelvis proxy proxies that are active capsules (e.g. "elbows, knees") and their count.</summary>
         private string JointProxyCreatedText()
         {
             var parts = new List<string>();
@@ -3602,7 +3602,7 @@ namespace UnityVisualCheck.Editor
             return parts.Count + (parts.Count > 0 ? " (" + string.Join(", ", parts) + ")" : string.Empty);
         }
 
-        /// <summary>Number of the measured T-001273 proxies that are created as capsules.</summary>
+        /// <summary>Number of the measured joint/palm/pelvis proxy proxies that are created as capsules.</summary>
         private int JointProxyCreatedCount()
         {
             var count = 0;
@@ -4098,7 +4098,7 @@ namespace UnityVisualCheck.Editor
             // physics first: without this the collider AABBs never follow the bones and the
             // broadphase finds no contacts at all.
             //
-            // T-001273 animation -> physics order, every frame: the clip pose has been applied to
+            // joint/palm/pelvis proxy animation -> physics order, every frame: the clip pose has been applied to
             // the humanoid bones (Harness.ApplyFrame), the skeleton transforms are final, this loop
             // sets every collider transform from those bones, Physics.SyncTransforms() syncs the
             // Unity physics shapes (CapsuleCollider.bounds, which the Obi shape tracker reads),
@@ -4117,7 +4117,7 @@ namespace UnityVisualCheck.Editor
 
         /// <summary>
         /// World endpoints of one body capsule for the current pose: the bone positions for a bone
-        /// segment (with the upper-leg head fraction), or the explicit delegates of a T-001273
+        /// segment (with the upper-leg head fraction), or the explicit delegates of a joint/palm/pelvis proxy
         /// joint-span, palm (knuckle bar) or pelvis proxy. UpdateColliders places the capsule from
         /// these endpoints and the synchronisation proof re-reads them from the bones after the
         /// collider world update.
@@ -4164,7 +4164,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// The animation -> physics synchronisation proof (T-001273): after the collider world
+        /// The animation -> physics synchronisation proof: after the collider world
         /// update, re-reads the endpoints from the bones and compares the capsule's three copies -
         /// its Unity transform, its Unity physics shape (CapsuleCollider.bounds, which only holds
         /// this frame's pose when Physics.SyncTransforms() has run) and the Obi collider world's
@@ -4408,7 +4408,7 @@ namespace UnityVisualCheck.Editor
 
                 if (i == 0)
                 {
-                    // T-001333 behaviour map: the solver's merge re-creates the distance and
+                    // garment behaviour-map behaviour map: the solver's merge re-creates the distance and
                     // bending groups from the actor-wide properties, so the per-constraint weights
                     // are written to the solver's merged batches after the first step.
                     ApplyBehaviourMapToSolverBatches();
@@ -4508,7 +4508,7 @@ namespace UnityVisualCheck.Editor
                 return;
             }
 
-            // The behaviour map (T-001333) sets a per-particle skin radius and compliance once in
+            // The behaviour map sets a per-particle skin radius and compliance once in
             // ApplyBehaviourMapWeights; the global radius sweep (and the restore window) would
             // overwrite it, so the two are not combined.
             if (!string.IsNullOrEmpty(SkirtCloth.BehaviourMapMode) && !string.Equals(SkirtCloth.BehaviourMapMode, "off", StringComparison.OrdinalIgnoreCase))
@@ -4703,7 +4703,7 @@ namespace UnityVisualCheck.Editor
                         _waistbandMaxDisplacement = displacement;
                     }
 
-                    // T-001284 skin-relative pin offset: the pin target (the rest ring carried
+                    // waistband-pin sweep skin-relative pin offset: the pin target (the rest ring carried
                     // rigidly by the Hips bone) against the posed skinned (rigid) skirt position
                     // of the same particle, measured every frame. Measured, not changed: the pin
                     // still holds the Hips-relative rest offset.
@@ -5032,7 +5032,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// Fast-hand tunnelling check (T-001274): the swept-segment / edge test of the four arm-end
+        /// Fast-hand tunnelling check: the swept-segment / edge test of the four arm-end
         /// capsules (hands and forearms) between frames. On a frame where an arm-end capsule axis
         /// passes within <see cref="ArmSweepNearM"/> of a cloth vertex, the capsule axis swept from
         /// its previous frame's segment (H0-T0) to this frame's segment (H1-T1) forms a quad
@@ -5181,7 +5181,7 @@ namespace UnityVisualCheck.Editor
             {
                 var particle = _pinParticles[k];
                 var offset = targetToLocal.MultiplyPoint3x4(_restPosition[particle]);
-                // the same offset the measurement reads back (T-001284 skin-relative pin offset)
+                // the same offset the measurement reads back (waistband-pin sweep skin-relative pin offset)
                 _pinOffsets[k] = offset;
                 _pinBatch.AddConstraint(
                     _solverIndex[particle],
@@ -5194,7 +5194,7 @@ namespace UnityVisualCheck.Editor
                 _pinBatch.activeConstraintCount++;
             }
 
-            // Behaviour-map soft-pin band (T-001333, experiment A): the particles above the
+            // Behaviour-map soft-pin band (experiment A): the particles above the
             // minimum pin weight just below the waistband ring get a softer pin on the same Hips
             // target, compliance PinCompliance / weight^2 (weight 1 at the ring, fading to inert
             // at the minimum weight). Off when the map is off (the array is empty).
@@ -5283,7 +5283,7 @@ namespace UnityVisualCheck.Editor
                 dominant[v] = best;
             }
 
-            // Kept for the T-001273 joint, palm and pelvis proxy measurement and the coverage check.
+            // Kept for the joint/palm/pelvis proxy joint, palm and pelvis proxy measurement and the coverage check.
             _restWorldVertices = world;
             _restDominantBone = dominant;
 
@@ -6426,7 +6426,7 @@ namespace UnityVisualCheck.Editor
                 _profileSurfaceOverlapFrames++;
             }
 
-            // Arm-end contact run (T-001274): a frame where any arm-end capsule comes within
+            // Arm-end contact run: a frame where any arm-end capsule comes within
             // ArmContactBandM of a cloth surface sample counts as a hand/forearm contact frame.
             if (frameArmMinClearance <= ArmContactBandM)
             {
@@ -6725,12 +6725,12 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001277 actual body-mesh penetration: the topology of the body mesh (the renderer the
+        /// body-mesh penetration actual body-mesh penetration: the topology of the body mesh (the renderer the
         /// skirt was cut from, minus the skirt's 220 triangles), its rest-pose welded-components /
         /// open-edge statistics and the sign of Cross(ab, ac) against the mesh's own normals.
         /// </summary>
         /// <summary>
-        /// T-001289: the humanoid joint list for the penetration diagnostics - every humanoid bone
+        /// the humanoid joint list for the penetration diagnostics - every humanoid bone
         /// origin the VRM humanoid returns (including finger joints), with its anatomical region:
         /// pelvis = Hips; abdomen = Spine; chest = Chest/UpperChest; upper legs = Left/RightUpperLeg;
         /// lower legs = Left/RightLowerLeg; arms = shoulders, upper/lower arms, hands and fingers;
@@ -6766,7 +6766,7 @@ namespace UnityVisualCheck.Editor
             _humanoidRegionByTransform = regions;
         }
 
-        /// <summary>The anatomical region of one humanoid bone (T-001289 region rule).</summary>
+        /// <summary>The anatomical region of one humanoid bone (spatial skin-penetration diagnostic region rule).</summary>
         private static int PenetrationRegionOf(HumanBodyBones bone)
         {
             switch (bone)
@@ -6804,7 +6804,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001289: per-vertex skin-weight evidence and per-skin-triangle region for the body
+        /// per-vertex skin-weight evidence and per-skin-triangle region for the body
         /// skin layer. A vertex's influence count is its bone-weight entries above zero and its
         /// dominant weight the largest single entry; weights are summed per anatomical region
         /// over its humanoid bones (weights on non-humanoid bones count toward
@@ -6945,7 +6945,7 @@ namespace UnityVisualCheck.Editor
                 isSkirt[_skirt.vertices[i]] = true;
             }
 
-            // T-001288 layer split: every sub-mesh is classified by its material name (the same rule
+            // layer-split layer split: every sub-mesh is classified by its material name (the same rule
             // the offline profile fitter uses: a material name containing SKIN is the body skin,
             // every other sub-mesh of the renderer is the clothing layer - the blouse top
             // Tops_01_CLOTH, the shoes Shoes_01_CLOTH and the hair back HairBack_00_HAIR). The skin
@@ -7068,7 +7068,7 @@ namespace UnityVisualCheck.Editor
                 _bodyNormalSign));
             Console.WriteLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "SKIRT-CLOTH body mesh layers (T-001288): skin [{0}] {1} sub-meshes, {2} triangles, {3} vertices; clothing [{4}] {5} sub-meshes, {6} triangles, {7} vertices; classified by material name (a name containing SKIN is skin, every other sub-mesh is clothing); skin triangles are stored first, so the whole-mesh vote is the exact sum of the two layer votes",
+                "SKIRT-CLOTH body mesh layers: skin [{0}] {1} sub-meshes, {2} triangles, {3} vertices; clothing [{4}] {5} sub-meshes, {6} triangles, {7} vertices; classified by material name (a name containing SKIN is skin, every other sub-mesh is clothing); skin triangles are stored first, so the whole-mesh vote is the exact sum of the two layer votes",
                 _bodySkinMaterialNames,
                 skinSubmeshes,
                 _bodySkinTriangleCount,
@@ -7079,7 +7079,7 @@ namespace UnityVisualCheck.Editor
                 _bodyClothVertexCount));
         }
 
-        /// <summary>Number of distinct vertices used by the body triangles [fromTriangle, toTriangle) - one layer of the T-001288 split.</summary>
+        /// <summary>Number of distinct vertices used by the body triangles [fromTriangle, toTriangle) - one layer of the layer-split split.</summary>
         private int BodyLayerVertexCount(int fromTriangle, int toTriangle)
         {
             var used = new bool[_bodyVertexCount];
@@ -7177,7 +7177,7 @@ namespace UnityVisualCheck.Editor
                 }
             }
 
-            // T-001289: the boundary edges of the skin layer and of the clothing layer
+            // the boundary edges of the skin layer and of the clothing layer
             // separately, so the diagnostic overlay can draw the two geometries in distinct
             // colours. The edges are keyed on the welded vertex ids and emitted as original
             // vertex-index pairs.
@@ -7396,14 +7396,14 @@ namespace UnityVisualCheck.Editor
             return dx * dx + dy * dy + dz * dz;
         }
 
-        /// <summary>Body-mesh inside vote (T-001277): the algebraic ray-crossing count averaged over twenty-four fixed directions. For a closed, consistently oriented mesh this is the winding number (+1 inside per shell, so a point inside the body skin and inside the top reads 2); for the mesh's open components it is the mean over the directions (a skirt sample under the top's open hem reads about 0.1). A sample is inside the body mesh when the mean is above 0.5.</summary>
+        /// <summary>Body-mesh inside vote: the algebraic ray-crossing count averaged over twenty-four fixed directions. For a closed, consistently oriented mesh this is the winding number (+1 inside per shell, so a point inside the body skin and inside the top reads 2); for the mesh's open components it is the mean over the directions (a skirt sample under the top's open hem reads about 0.1). A sample is inside the body mesh when the mean is above 0.5.</summary>
         private float BodyMeshInsideVote(Vector3 p)
         {
             BodyMeshLayerVotes(p, out var whole, out _, out _);
             return whole;
         }
 
-        /// <summary>T-001288 body-mesh layer split: the same 24-direction algebraic crossing vote counted over the skin layer and the clothing layer separately, next to the whole-mesh vote. The triangle list is the skin layer followed by the clothing layer, so wholeVote is the exact sum of the two layer crossing counts and is the T-001277 number unchanged.</summary>
+        /// <summary>layer-split body-mesh layer split: the same 24-direction algebraic crossing vote counted over the skin layer and the clothing layer separately, next to the whole-mesh vote. The triangle list is the skin layer followed by the clothing layer, so wholeVote is the exact sum of the two layer crossing counts and is the body-mesh penetration number unchanged.</summary>
         private void BodyMeshLayerVotes(Vector3 p, out float wholeVote, out float skinVote, out float clothVote)
         {
             var skinCrossings = 0;
@@ -7420,7 +7420,7 @@ namespace UnityVisualCheck.Editor
             clothVote = clothCrossings / (float)_bodyRayDirections.Length;
         }
 
-        /// <summary>Algebraic crossing count of one ray with the body mesh, split by layer (T-001288): +1 per leaving crossing (ray along the outward normal), -1 per entering one (Moller-Trumbore, no back-face culling). Triangles [0, _bodySkinTriangleCount) are the skin layer, the rest the clothing layer.</summary>
+        /// <summary>Algebraic crossing count of one ray with the body mesh, split by layer: +1 per leaving crossing (ray along the outward normal), -1 per entering one (Moller-Trumbore, no back-face culling). Triangles [0, _bodySkinTriangleCount) are the skin layer, the rest the clothing layer.</summary>
         private void BodyMeshRayCrossingsLayer(Vector3 p, Vector3 dir, out int skinCount, out int clothCount)
         {
             skinCount = 0;
@@ -7548,7 +7548,7 @@ namespace UnityVisualCheck.Editor
             return BodyMeshNearestDistanceRange(p, 0, _bodyTriangleCount, out triangle);
         }
 
-        /// <summary>Distance from a point to the nearest triangle of one body-mesh layer (T-001288): the triangles [fromTriangle, toTriangle) of the stored list (the skin layer [0, _bodySkinTriangleCount) first, the clothing layer after it). The whole-mesh distance above is the same query over [0, _bodyTriangleCount).</summary>
+        /// <summary>Distance from a point to the nearest triangle of one body-mesh layer: the triangles [fromTriangle, toTriangle) of the stored list (the skin layer [0, _bodySkinTriangleCount) first, the clothing layer after it). The whole-mesh distance above is the same query over [0, _bodyTriangleCount).</summary>
         private float BodyMeshNearestDistanceRange(Vector3 p, int fromTriangle, int toTriangle, out int triangle)
         {
             var best = float.PositiveInfinity;
@@ -7653,7 +7653,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001277: the same 9900 skirt-surface samples measured against the actual (baked,
+        /// the same 9900 skirt-surface samples measured against the actual (baked,
         /// skinned) body mesh. A sample is inside when the signed distance is negative; depth is
         /// the distance to the nearest body triangle. Also records the frame's capsule-pair
         /// geometry (largest capsule-capsule surface intersection, smallest effective exclusion
@@ -7697,7 +7697,7 @@ namespace UnityVisualCheck.Editor
                 _frameDiagWorstSkinTriangle = -1;
             }
 
-            // T-001284 skin-relative pin offset against the posed skinned waist: the rest ring (the
+            // waistband-pin sweep skin-relative pin offset against the posed skinned waist: the rest ring (the
             // pin target carried rigidly by the Hips bone) against the character's own posed body
             // mesh. The inside vote and the nearest-triangle distance are the same tests the
             // surface samples use: an inside target is inside the waist skin, the distance its
@@ -8119,7 +8119,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001289: records one skin-penetration sample - anatomical region of its nearest skin
+        /// records one skin-penetration sample - anatomical region of its nearest skin
         /// triangle, nearest existing capsule and signed distance to that capsule's surface
         /// (distance to the axis minus the capsule radius, negative inside; matching the
         /// capsule proxy metric's radius), the coverage cause (outside all capsules = missing
@@ -8200,7 +8200,7 @@ namespace UnityVisualCheck.Editor
             }
         }
 
-        /// <summary>Largest capsule-capsule surface intersection, smallest effective exclusion gap and the intersecting pairs of the eleven body capsules at the current frame (T-001277).</summary>
+        /// <summary>Largest capsule-capsule surface intersection, smallest effective exclusion gap and the intersecting pairs of the eleven body capsules at the current frame.</summary>
         private void BodyFrameCapsulePairs(out float intersection, out string intersectionPair, out float minGap, out string minGapPair, out string intersections)
         {
             intersection = 0f;
@@ -8285,7 +8285,7 @@ namespace UnityVisualCheck.Editor
             return end > start ? _vertexParticle[start] : -1;
         }
 
-        /// <summary>The body-proxy chain (T-001273): neighbouring capsules whose surfaces must overlap so that no gap is left along a limb or through the pelvis.</summary>
+        /// <summary>The body-proxy chain: neighbouring capsules whose surfaces must overlap so that no gap is left along a limb or through the pelvis.</summary>
         private static readonly string[][] ProxyAdjacentPairs =
         {
             new[] { "hips", "pelvis" },
@@ -8322,7 +8322,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// Adjacent proxy overlap check (T-001273): for every neighbouring pair in the body-proxy
+        /// Adjacent proxy overlap check: for every neighbouring pair in the body-proxy
         /// chain, the distance between the two capsule axes minus the two radii. A negative value
         /// means the two capsule surfaces overlap; the largest value over all frames and pairs is
         /// reported - the chain has no gap while it stays below zero.
@@ -8374,8 +8374,8 @@ namespace UnityVisualCheck.Editor
         /// Rest-pose coverage of the character's mesh by the body proxies: for every vertex whose
         /// dominant bone is one of the proxied body bones (hips, upper and lower legs, upper arms,
         /// forearms, hands and the four finger-proximal bones of each hand), whether its distance to
-        /// some proxy axis is within that proxy's radius. Reported before (the eleven T-001272
-        /// capsules) and after (with the T-001273 joint, palm and pelvis proxies).
+        /// some proxy axis is within that proxy's radius. Reported before (the eleven fine-mesh cloth
+        /// capsules) and after (with the joint/palm/pelvis proxy joint, palm and pelvis proxies).
         /// </summary>
         private void MeasureProxyCoverage(Humanoid humanoid)
         {
@@ -8923,7 +8923,7 @@ namespace UnityVisualCheck.Editor
             return true;
         }
 
-        /// <summary>The diagnostic debug frame of the frame just stepped (T-001289); null without diagnostics.</summary>
+        /// <summary>The diagnostic debug frame of the frame just stepped; null without diagnostics.</summary>
         public SkirtClothDebugFrame CaptureDiagnosticFrame(int frame)
         {
             return _penetrationDiagnostics ? BuildDebugFrame(frame) : null;
@@ -9062,7 +9062,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>The debug geometry of the frame OfferDebugFrame last accepted (see ISkirtClothRig.DebugFrame).</summary>
         public SkirtClothDebugFrame DebugFrame => _debugFrame;
 
-        /// <summary>T-001289: nearest-rank 95th percentile (sorted ascending, index ceil(0.95 n) - 1); 0 for an empty list.</summary>
+        /// <summary>nearest-rank 95th percentile (sorted ascending, index ceil(0.95 n) - 1); 0 for an empty list.</summary>
         private static float NearestRankPercentile95(List<float> values)
         {
             if (values == null || values.Count == 0)
@@ -9086,7 +9086,7 @@ namespace UnityVisualCheck.Editor
             return sorted[index];
         }
 
-        /// <summary>T-001289: median of a list (mean of the two middle values for an even count); 0 for an empty list.</summary>
+        /// <summary>median of a list (mean of the two middle values for an even count); 0 for an empty list.</summary>
         private static float MedianValue(List<float> values)
         {
             if (values == null || values.Count == 0)
@@ -9179,7 +9179,7 @@ namespace UnityVisualCheck.Editor
         }
 
         /// <summary>
-        /// T-001289: builds the spatial and temporal skin-penetration report from the samples
+        /// builds the spatial and temporal skin-penetration report from the samples
         /// recorded during the run: per-region and per-capsule totals, the coverage cause split
         /// (outside all capsules = missing coverage; inside a capsule but still penetrated =
         /// solver / contact-resolution failure), the skinning evidence, and one row per frame

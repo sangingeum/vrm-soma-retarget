@@ -53,7 +53,19 @@ var vrm = VrmAdapter.ReadFile("fixtures/humanis-default/humanis-default.vrm");
 var poses = BvhReader.RetargetTo(canonical, vrm.Skeleton!, out var diagnostics);
 ```
 
-## 4. Fixtures
+## 4. Safety Limits
+
+To protect callers from malformed or untrusted `.bvh` inputs, `BvhReader.Parse` uses an iterative
+(non-recursive) hierarchy parser and enforces two documented caps before allocating frame buffers:
+
+- **`BvhReader.MaxFrameCount` (`1,000,000`):** larger `Frames:` declarations return an invalid
+  `BvhDocument` with `DiagnosticCodes.BvhFrameCountExceeded` (`BVH_FRAME_COUNT_EXCEEDED`) instead of
+  throwing `OutOfMemoryException`.
+- **`BvhReader.MaxHierarchyDepth` (`256`, `ROOT` = depth 1):** deeper joint hierarchies return an
+  invalid `BvhDocument` with `DiagnosticCodes.BvhHierarchyDepthExceeded`
+  (`BVH_HIERARCHY_DEPTH_EXCEEDED`) without growing the managed call stack.
+
+## 5. Fixtures
 
 - [`fixtures/bvh/synthetic-humanoid-walk.bvh`](../fixtures/bvh/synthetic-humanoid-walk.bvh) —
   synthetic 23-joint (72-channel, 3-frame, 30 Hz) humanoid BVH clip authored in-repo (Apache-2.0).

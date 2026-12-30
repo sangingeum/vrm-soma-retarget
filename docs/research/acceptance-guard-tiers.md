@@ -1,18 +1,18 @@
-# Acceptance guard tiers: the tiered guard model and the T-001290 sweep re-scored under it (T-001294)
+# Acceptance guard tiers: the tiered guard model and the targeted-capsule sweep re-scored under it
 
 This note proposes a tiered guard model for the Unity visual-check acceptance numbers and
-re-scores the T-001290 capsule-refinement sweep under it: the 58 runs (8 base, 50 candidate
+re-scores the targeted-capsule capsule-refinement sweep under it: the 58 runs (8 base, 50 candidate
 cells) whose matrix is the section "Targeted capsule refinements from the skin-penetration
-diagnostics (T-001290)" in [`docs/validation/unity-visual.md`](../validation/unity-visual.md),
+diagnostics" in [`docs/validation/unity-visual.md`](../validation/unity-visual.md),
 with the reports under `artifacts/unity-visual-t1290/sweep/` (local, not committed).
 
 **Status: ratified by the owner on 2026-12-29.** The model applies to acceptance rounds from
 that date. The ratification changes no production configuration, threshold, guard or report:
-the T-001290 decision stands (no candidate passes the model either; the eleven production
+the targeted-capsule decision stands (no candidate passes the model either; the eleven production
 capsules and their values are unchanged). The two prerequisites of section 4.1.6 have since
 been met: the sequence report carries the memory fields (section 2.5), and a solve-time outlier
 is repeated on a quiet host before it counts (section 2.5). The two parkour baseline defects
-are recorded as accepted baseline defects (section 2.2; T-001298): `parkour.json` stays the
+are recorded as accepted baseline defects (section 2.2): `parkour.json` stays the
 committed clip and the recorded baseline is the exemption under the unchanged absolute bars.
 
 The model answers a point raised in a review of the validation approach (2026-12-28): the guard
@@ -45,7 +45,7 @@ collapsed into one score.
   absolutely; it is not rescued by a relative argument.
 - **One new critical rule exposes a baseline defect.** The parkour baseline is already outside
   two absolute bars, arm sweep crossings 58 (bar 0) and arm-end substep motion 1.344x the
-  particle radius (bar 1.0x). Recorded as accepted baseline defects (T-001298, section 2.2): the
+  particle radius (bar 1.0x). Recorded as accepted baseline defects (section 2.2): the
   committed `parkour.json` stays, because the repaired alternative doubles skirt skin penetration;
   the two arm-extension candidates raise the substep value further (1.363x, 1.382x) and are
   critical FAILs there.
@@ -71,7 +71,7 @@ stand_up's 7 samples and 0.0007 % of pose_puppet's 137,814 - the same "must not 
 different barrier on every clip. The two 61-frame hand scenarios (172 and 198 samples) are
 where the relative question bites: one sample is 0.5-0.6 %, two samples about 1 %.
 
-### 1.2 What the binary guard did to the T-001290 sweep
+### 1.2 What the binary guard did to the targeted-capsule sweep
 
 Of the 50 candidate cells the binary guard passes 21 and rejects 29. Several rejections are for
 a one-sample or sub-millimetre movement:
@@ -135,9 +135,9 @@ list carries over from the scenario thresholds: `armSweepCrossings` 58 (bar 0;
 radius; `:9636`). Both are
 the clip's own content - the right forearm passes through the right thigh over frames 282-293
 ([motionbricks-demos.md](../validation/motionbricks-demos.md) `:676-677`) - not a retargeting
-defect. **Decision (T-001298):** the committed `parkour.json` stays the MotionBricks output and
+defect. **Decision:** the committed `parkour.json` stays the MotionBricks output and
 the two violations are recorded as accepted baseline defects. The measured alternative
-`parkour-repaired.json` (T-001295) zeroes the crossings (58 -> 0) and the centreline hits
+`parkour-repaired.json` zeroes the crossings (58 -> 0) and the centreline hits
 (28 -> 0 on SOMA, 25 / 18 / 27 -> 0 on the three characters; `motionbricks-demos.md` `:712-715`)
 but doubles humanis-default skirt skin penetration (skin-layer inside 26,071 -> 53,341, > 2 cm
 3,035 -> 3,974, prop overlap 145 -> 289 samples over 6 -> 10 frames; `:730-746`) - not a free
@@ -177,15 +177,15 @@ tolerance is recorded (WARN); past it the metric is a major regression and the c
   the baseline and at most 50 ms -> WARN.
 - **Quiet-host repeat rule.** A solve-time outlier is repeated on a quiet host before it
   counts: no concurrent disk scan, build or render. Only the repeated value is scored; both
-  numbers are recorded. Precedent (T-001290): moving_chair base read 55.4 ms and hand_on_thigh
+  numbers are recorded. Precedent: moving_chair base read 55.4 ms and hand_on_thigh
   he020 read 51.1 ms while a disk scan held the host; the quiet-host repeats read 39.1 and
   33.6 ms, inside the 50 ms bar.
 - **Memory** (`workingSetRiseBytes`, from `workingSetStartBytes` and `workingSetEndBytes`; plus
   `peakWorkingSetBytes`, `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`):
-  the sequence report carries these per character/clip fields from T-001297 on (reports
+  the sequence report carries these per character/clip fields from tiered-guard acceptance on (reports
   committed before it predate the field). The rule: the working set must not rise more than
   5 % over the baseline - a larger rise is a Performance WARN; there is no absolute bar. The
-  T-001290 sweep predates the field, so nothing in that sweep measures it.
+  targeted-capsule sweep predates the field, so nothing in that sweep measures it.
 
 ### 2.6 Tier 5 - Minor variation (WARN; past the band a major regression)
 
@@ -255,16 +255,16 @@ than 1 cm where there were none is not a relative argument, it is a new defect, 
   `minParticleHeightM`, hand overlap. Several of them move in the sweep (e.g. parkour hips100
   total proxy 1,906 -> 2,049); they are open items, not verdict inputs.
 
-## 3. Re-scoring the T-001290 sweep (58 runs)
+## 3. Re-scoring the targeted-capsule sweep (58 runs)
 
 ### 3.1 Method
 
 - Corpus: the 58 reports under `artifacts/unity-visual-t1290/sweep` (8 base runs and 50
   candidate cells); every candidate cell is compared with the base run of its own clip.
-- The Old column reproduces the T-001290 binary guard (the rules of `analyze.py`); the New
+- The Old column reproduces the targeted-capsule binary guard (the rules of `analyze.py`); the New
   column applies section 2. The scorer is `artifacts/unity-visual-t1290/rescore_tiers.py`
   (local, not committed).
-- Scored metrics are the ones the T-001290 guard scored (skin inside, > 1 cm, > 2 cm, worst
+- Scored metrics are the ones the targeted-capsule guard scored (skin inside, > 1 cm, > 2 cm, worst
   depth, whole-body inside, proxy > 1 cm, free > 1 cm, arm run, stretch, solve, drape lap /
   floor, sweep crossings, failures) plus the new critical predicates of 2.2. Of those, the
   non-finite count, the mesh floor, the measurement validity fields and the failure set hold
@@ -407,7 +407,7 @@ sample, 7 um or a drape fraction. The levers and what they would buy are the tab
    outside the band (the walk proxy > 1 cm 0 -> 5 case).
 4. WARN does not veto a candidate: a candidate whose only violations are WARNs goes to the
    owner with the movements named; any FAIL rejects the cell.
-5. Not retroactive: the T-001290 decision stands, and under the tiered model no candidate
+5. Not retroactive: the targeted-capsule decision stands, and under the tiered model no candidate
    becomes acceptable anyway (section 4.3).
 6. The two prerequisites before the quality / performance tiers are used in anger are met: the
    sequence report carries the memory fields (section 2.5; per character/clip
@@ -415,7 +415,7 @@ sample, 7 um or a drape fraction. The levers and what they would buy are the tab
    `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`), and a solve-time outlier
    is repeated on a quiet host before it counts (section 2.5).
 7. The two parkour baseline defects (crossings 58, arm substep 1.344x) are recorded as accepted
-   baseline defects (T-001298): `parkour.json` stays the committed clip and
+   baseline defects: `parkour.json` stays the committed clip and
    `parkour-repaired.json` the measured alternative; the absolute bars stay the targets and the
    recorded baseline is the exemption (section 2.2).
 
@@ -435,7 +435,7 @@ its clips: ll055 and ll065 fail 2 of 6; ll075, ll085, he020 and hips105 fail 3; 
 hips100 fail 4. What changes is the composition of the rejection, not the verdict: e.g. ll075
 moves from 4 FAIL cells to 3 FAIL + 1 WARN, and hips100 from 5 FAIL to 4 FAIL + 1 WARN, but
 their remaining breaches are large (moving_chair skin +20 / whole-body +48 for ll075; walk
-proxy > 1 cm 0 -> 5 and worst depth +10.8 % for hips100). The T-001290 decision and the
+proxy > 1 cm 0 -> 5 and worst depth +10.8 % for hips100). The targeted-capsule decision and the
 production capsules stay as they are.
 
 ### 4.4 What the owner would be ratifying
@@ -446,19 +446,19 @@ production capsules stay as they are.
 - the base-zero rule and the WARN-does-not-veto rule;
 - the critical arm-end tunnelling rule and the parkour baseline defect it exposes;
 - and explicitly not: any change to the production eleven capsules, any threshold applied in
-  code, or any change to the T-001290 decision.
+  code, or any change to the targeted-capsule decision.
 
 ## 5. Limits and open items
 
 - One sweep (50 candidate cells, 8 clips, one character, one garment, coarse render stride).
   The thresholds are a policy choice, not a measurement; section 3.6 names the levers.
-- Memory is instrumented from T-001297 on (per character/clip working-set and allocation
-  fields, section 2.5); the T-001290 sweep predates the field, so its cells carry no memory
+- Memory is instrumented from tiered-guard acceptance on (per character/clip working-set and allocation
+  fields, section 2.5); the targeted-capsule sweep predates the field, so its cells carry no memory
   numbers. Visual inspection (a reviewer pass, no number) remains unmeasured by a guard.
 - Not scored (diagnostics only, some of which move): total proxy count, whole-body > 1 cm /
   > 2 cm / worst depth, prop and floor overlap, `minParticleHeightM`, hand overlap.
 - The two parkour baseline defects are inherited from the baseline and recorded as accepted
-  baseline defects (T-001298, section 2.2); `parkour.json` stays the committed clip,
+  baseline defects (section 2.2); `parkour.json` stays the committed clip,
   `parkour-repaired.json` stays the measured alternative, and no media were re-rendered.
 - The re-score is read-only: no code, configuration, threshold or report changed; the scorer is
   local (`artifacts/unity-visual-t1290/rescore_tiers.py`), not committed.

@@ -89,10 +89,10 @@ sequence failures on `moving_chair`, `parkour` and `pose_puppet`.
 
 | note | question it closed | the answer the framework builds on |
 | --- | --- | --- |
-| [Obi 7.2 collision architecture](obi-collision-architecture.md) (T-001278) | what the collision model is and what the rig uses | contacts are generated once per solver step, not per substep; 12 substeps and 6 collision iterations (7 collision projections per substep, the last word in each); thickness is added to the collider radius (effective radius `r + t`); capsule proxies cover 75.1 % of the 2,869 proxied vertices; the pelvis (0.164 m measured) outgrows its 0.095 m capsule and the torso has no capsule; the blouse is an open bowl and is deliberately not a collider; self-collision costs 1.9-2.4x and is off; the experiment list |
-| [Skinned-mesh collision detection](skinned-mesh-collision-detection.md) (T-001279) | how to detect penetration against the animated body mesh | the 24-direction algebraic crossing vote is the only measured method that stays right across the open mesh: false positives 0.018 %, false negatives 5.2 % against exact winding > 0.5, 100 % above 0.75; 0.6-1.2 s/frame in the Editor; SDFs, inclusion fields and nearest-surface sign tests fail; a per-bone distance field is cheap to query (3.3 ms per 9,900) but rigid and open at the joints; the recommended runtime form is a per-character collision profile of bone-local primitives |
-| [Collision proxy calibration](collision-proxy-calibration.md) (T-001280) | how the capsule proxies fit and what a character-independent profile looks like | the eight-step calibration procedure; the `character-collision-profile/1` JSON (bone-local primitives, per-primitive derivation record, coverage summary, guards); coverage by region (proxied 75.1 % at radius, 89.6 % at the effective surface; torso 16.3 %; pelvis p95 0.101 m against a 0.164 m maximum); structural and pose-driven overlaps; constants cannot be character-independent (the 0.30 x forearm hand fallback is 15 mm short on Seed-san); the automatic calibration of a new VRM |
-| [Performance evaluation](performance-evaluation.md) (T-001281) | what the solve and the validation metric cost against the frame budget | solve mean 33.7-46.8 ms/frame in the Editor (1 worker) and 39.48 ms in a Mono player (1.41x the Editor like-for-like); 30 fps is 33.3 ms and is not met; the body-mesh metric is 0.6-1.2 s/frame, of which the vote is 767 ms of 798 ms and `BakeMesh` 0.16 ms; the option costs; the acceptance criteria for the implementation rounds |
+| [Obi 7.2 collision architecture](obi-collision-architecture.md) | what the collision model is and what the rig uses | contacts are generated once per solver step, not per substep; 12 substeps and 6 collision iterations (7 collision projections per substep, the last word in each); thickness is added to the collider radius (effective radius `r + t`); capsule proxies cover 75.1 % of the 2,869 proxied vertices; the pelvis (0.164 m measured) outgrows its 0.095 m capsule and the torso has no capsule; the blouse is an open bowl and is deliberately not a collider; self-collision costs 1.9-2.4x and is off; the experiment list |
+| [Skinned-mesh collision detection](skinned-mesh-collision-detection.md) | how to detect penetration against the animated body mesh | the 24-direction algebraic crossing vote is the only measured method that stays right across the open mesh: false positives 0.018 %, false negatives 5.2 % against exact winding > 0.5, 100 % above 0.75; 0.6-1.2 s/frame in the Editor; SDFs, inclusion fields and nearest-surface sign tests fail; a per-bone distance field is cheap to query (3.3 ms per 9,900) but rigid and open at the joints; the recommended runtime form is a per-character collision profile of bone-local primitives |
+| [Collision proxy calibration](collision-proxy-calibration.md) | how the capsule proxies fit and what a character-independent profile looks like | the eight-step calibration procedure; the `character-collision-profile/1` JSON (bone-local primitives, per-primitive derivation record, coverage summary, guards); coverage by region (proxied 75.1 % at radius, 89.6 % at the effective surface; torso 16.3 %; pelvis p95 0.101 m against a 0.164 m maximum); structural and pose-driven overlaps; constants cannot be character-independent (the 0.30 x forearm hand fallback is 15 mm short on Seed-san); the automatic calibration of a new VRM |
+| [Performance evaluation](performance-evaluation.md) | what the solve and the validation metric cost against the frame budget | solve mean 33.7-46.8 ms/frame in the Editor (1 worker) and 39.48 ms in a Mono player (1.41x the Editor like-for-like); 30 fps is 33.3 ms and is not met; the body-mesh metric is 0.6-1.2 s/frame, of which the vote is 767 ms of 798 ms and `BakeMesh` 0.16 ms; the option costs; the acceptance criteria for the implementation rounds |
 
 ### 1.3 The one cell that works today
 
@@ -216,7 +216,7 @@ what cost. "New" means the metric does not exist and the framework needs it.
 | winding at the worst sample | is that sample in the body skin or in the open top's bowl? | `bodyMeshSurfaceWorstWinding`, per-frame `bodyWorstWinding` | exists; 1.05-1.95 inside the body skin, 0.4-0.7 in the bowl, about 0 outside | 0.6 ms/frame (one exact winding) |
 | tunnelling | can an arm capsule pass a particle or an edge inside one substep? | `armEndMaxFrameMoveM`, `armEndWorstSubstepMoveM`, `armEndSubstepOverParticleRadius`, `armEndSubstepOverRestEdgeMin`, `armEndSubstepOverRestEdgeMedian`, `armSweepCrossings`, `armSweepEdgeTests`, `armSweepNearFrames` | exists; bar: 0 crossings; <= 1x particle radius (4 mm); <= 1x min rest edge (10.6 mm) | 1.3 ms/frame |
 | hand contact and overlap | does the hand touch the cloth, or is cloth inside the hand capsule? | `armEndContactFrames`, `armEndContactLongestRunFrames`, `handOverlapSamples`, `worstHandOverlapDepthM`, `worstFreeHandOverlapDepthM` | exists; bar: contact run >= 5 frames on the two hand scenarios; hand-overlap frames 0 | cheap |
-| profile coverage | do the primitives cover the body? | character profile `coverage` (vertex counts, inside radius, inside effective, by region) | procedure exists offline; the rest-pose fitter is committed as `tools/collision-profile` (T-001287); the posed-clip calibration is not committed | offline, seconds |
+| profile coverage | do the primitives cover the body? | character profile `coverage` (vertex counts, inside radius, inside effective, by region) | procedure exists offline; the rest-pose fitter is committed as `tools/collision-profile`; the posed-clip calibration is not committed | offline, seconds |
 
 Reading rules the record establishes and the framework must keep: the proxy metric
 over-counts where a capsule is wider than the limb and under-counts where the body has no
@@ -313,7 +313,7 @@ The `character-collision-profile/1` format of the proxy-calibration note is the 
 section, unchanged: primitives in bone-local rest coordinates (glTF right-handed, +Y up, +Z
 forward; Unity world = (-x, y, z)), each with a **derivation record** - the evidence the radius
 came from - and a coverage summary, plus the validation clip list and its guards. The implemented
-schema (T-001287, recorded in
+schema (recorded in
 [docs/validation/collision-profile.md](../validation/collision-profile.md)) differs from the
 worked example below in details the [reuse audit](reuse-audit.md) lists: the `validation` block
 was not implemented, `byRegion` is an array, and the box and convex-hull fields were added. The
@@ -494,7 +494,7 @@ framework step it becomes. It is mesh-driven and copies no number between charac
 
 Step 8 is the expensive step (it needs Unity and the cloth solve). Steps 1-7 are the offline
 part and need no Unity: the calibration note records that they run in a few seconds in a
-compiled language. The rest-pose fitter is committed as `tools/collision-profile` (T-001287;
+compiled language. The rest-pose fitter is committed as `tools/collision-profile` (collision-profile prototype;
 schema and record in
 [docs/validation/collision-profile.md](../validation/collision-profile.md)): it reads the GLB
 with its own reader (including normalised integer `JOINTS_0`/`WEIGHTS_0` accessors), fits
@@ -590,7 +590,7 @@ X64_SSE2 while the host has AVX2). A per-cell performance number must be a playe
 measurement.
 
 **The posed calibration is not committed.** A rest-pose fitter is committed as
-`tools/collision-profile` (T-001287): it reads skin joints and weights with its own GLB reader
+`tools/collision-profile`: it reads skin joints and weights with its own GLB reader
 and writes the `character-collision-profile/1` collision layer for three fixtures. The
 posed-clip sampling (step 3), the overlap check (step 6), inverse bind matrices and the
 pre-import report are still open, and the library's own accessor reader (`GltfAccessors`)
@@ -626,8 +626,7 @@ code yet.
 **Phase 1 - the profile spine, one character.**
 
 - Commit the offline profile fit as a tool, and the `character-physics-profile/1` for
-  humanis-default. The rest-pose fitter and `character-collision-profile/1` are committed
-  (T-001287) for three fixtures; the posed calibration, the wrapper and the humanis-default
+  humanis-default. The rest-pose fitter and `character-collision-profile/1` are committed for three fixtures; the posed calibration, the wrapper and the humanis-default
   physics profile remain. Regression check: it reproduces the record's fit numbers (11 capsules,
   75.1 % proxy coverage, pelvis p95 0.101 m, torso 16.3 %, the capsule-capsule intersections on
   the recorded frames).
@@ -717,7 +716,7 @@ code yet.
 
 - It is a proposal: no code was changed by this note and the proposed `character-physics-profile/1`,
   `garment-profile/1` and `motion-profile/1` schemas are not implemented; the collision layer
-  `character-collision-profile/1` it builds on is implemented (T-001287). Every existing number
+  `character-collision-profile/1` it builds on is implemented. Every existing number
   is quoted from the four research notes, the validation record or the committed reports.
 - The cost arithmetic (section 2.4) uses the measured per-frame wall times and the eight-clip
   average; a different motion set or a different worker count moves it. The 0.9 s/frame
@@ -732,13 +731,13 @@ code yet.
 
 ## Sources
 
-- [Obi 7.2 collision architecture](obi-collision-architecture.md) (T-001278).
-- [Skinned-mesh collision detection](skinned-mesh-collision-detection.md) (T-001279).
-- [Collision proxy calibration](collision-proxy-calibration.md) (T-001280).
-- [Performance evaluation](performance-evaluation.md) (T-001281).
-- [Character collision profile](../validation/collision-profile.md) (T-001287), the committed
+- [Obi 7.2 collision architecture](obi-collision-architecture.md).
+- [Skinned-mesh collision detection](skinned-mesh-collision-detection.md).
+- [Collision proxy calibration](collision-proxy-calibration.md).
+- [Performance evaluation](performance-evaluation.md).
+- [Character collision profile](../validation/collision-profile.md), the committed
   `fixtures/<character>/<character>.collision-profile.json` files and the fitting report.
-- [Reuse audit](reuse-audit.md) (T-001291).
+- [Reuse audit](reuse-audit.md).
 - [Unity visual validation](../validation/unity-visual.md) and the committed
   `docs/validation/unity-visual/*.sequence-report.json`.
 - `tools/unity-visual-check/README.md` (the skirt cloth rig, its settings and report fields);
