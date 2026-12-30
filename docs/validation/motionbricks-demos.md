@@ -1007,6 +1007,57 @@ Unity 6000.7.0f1 sequence harness:
   `2 423 924` bytes, was removed in T-001337). Full record:
   [unity-visual.md](unity-visual.md#floor-clamp-parkour-re-render-moving_chair-clamp-check-and-behaviour-map-single-variable-sweeps-t-001334).
 
+## Floor-clamp thigh-rotation guard and `pose_puppet` re-render (T-001338)
+
+Visual inspection of the T-001337 `pose_puppet` GIF showed two linked defects on `humanis-default`
+during the sit-down (`knees_up`, frames 30–50): her legs drifted backward and the front Obi skirt
+passed through the thighs and clung behind them for the remainder of the clip.
+
+**Root cause.** `humanis-default` has a tall rest ankle (`restFoot.Y = 0.1352 m`, 14.5 % of
+`hipHeight = 0.9347 m`) and a longer shin than thigh (`lowerLength = 0.4013 m > upperLength =
+0.3592 m`). At frame 47, `hips.Y` drops to `0.150–0.196 m` (`rightUpperLeg.Y = 0.108 m`) while the
+unclamped ankle sits near the floor (`0.009–0.044 m`). Lifting the ankle purely vertically at fixed
+`(X, Z)` by `+9.1..+16.6 cm` without lifting the root left `hipY + u = 0.4672 m < footY + l =
+0.5365 m` (`6.93 cm` shortfall), collapsed hip-to-ankle reach to `0.120 m`, drove
+`along = (u² − l² + r²) / (2 r) = −0.0718 m` negative, and rotated `RightUpperLeg` **`49.27°`
+backward** (`knee.Z: +0.235 → −0.052 m`, closing `torso_thigh_deg` from `46.1°` to `15.8°`). That
+backward fold crushed the Obi front skirt against the thighs and chest at frames 32–44 (`hemMaxLift
++0.2292 m @ 36`, `stretch 13.58× @ 35`), forcing it through the thigh colliders onto the back of
+the thighs where it remained pinned (`seated lap 4.62 / 2.29 %`).
+
+**Fix.** Before per-foot leg IK, `FootContactSolver` (`ContactIkOptions.FloorClamp`) now checks
+whether leg-only vertical clamping would rotate either thigh more than
+`MaxFloorClampThighRotationDegrees = 6°` from its pre-clamp direction; when exceeded, it bisects
+the smallest vertical root lift `Δy` keeping both thighs within `6°`, adds `(0, Δy, 0)` to the
+root, and solves any remaining sole deficit on the legs (`docs/MATH.md` §11.8, regression test
+`FloorClampTests.FloorClamp_OnPosePuppetSitDown_DoesNotFoldHumanisLegsBackward`). Updated `.NET`
+floor-clamp summary on `pose_puppet` (`moving_chair` and `parkour` are unchanged to the last
+decimal place):
+
+| Clip | Character | Frames (clamped) | Sole depth off → clamp (mm) | Max joint rot vs off (deg) | Leg segment change (deg) | Added jump (deg) | Knee hyperext frames off → clamp |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pose_puppet` | `humanis-default` | 385 (289) | 165.87 (RightFoot @ 65) → 0.00 | 11.40 (LeftLowerLeg @ 378) | 6.31 | 8.349 | 6 → 6 (min −0.021) |
+| `pose_puppet` | `Seed-san` | 385 (146) | 65.40 (RightFoot @ 67) → 0.09 | 11.30 (LeftLowerLeg @ 382) | 6.00 | 8.480 | 0 → 0 (min +0.004) |
+| `pose_puppet` | `Sakurada_Fumiriya` | 385 (190) | 72.73 (RightFoot @ 70) → 0.00 | 13.04 (LeftLowerLeg @ 379) | 7.16 | 9.431 | 6 → 6 (min −0.020) |
+
+**Re-render and committed media.** Re-rendered `pose_puppet` (385 frames × 3 characters,
+`--floor-clamp`, 5.6 m follow-XZ camera, `-vcSpringBones on -vcSpringGravity 0.3 -vcSkirtCloth obi
+-job-worker-count 1`, crop `x = 672`): `humanis-default`'s legs match `Seed-san` and
+`Sakurada_Fumiriya` through sit-down, `sit_floor`, `lying` and stand-up, and the front skirt stays
+on top of the front thighs / lap throughout (`seated lap 60–140: 4.62 → 28.59 %`, `270–340:
+2.29 → 30.08 %`, lying `drapeLap: 9.73 → 29.08 %`, `hem @ 104: −0.1740 → −0.0580 m`, `hemMaxLift:
++0.2292 @ 36 → +0.0335 m @ 0`, proxy overlaps `100 → 69` with `4 → 1` deeper than 1 cm, stretch
+`13.58× @ 35 → 10.88× @ 323`, `meshMinY −0.0870 @ 41 → −0.0808 m @ 209`). Refreshed:
+
+- `docs/validation/unity-visual/motionbricks-pose-puppet.gif` — `4,922,407` bytes (`4.92 MB`,
+  `960 × 480`, 20 fps, 48 colours, 256 encoded frames; sha256
+  `cb72be85509f3fda5b891e9b12ffc07476a5a029b4cc8c952b5e1b3e32a480cd`).
+- `docs/validation/unity-visual/motionbricks-pose-puppet.sequence-report.json` — `1,140,639` bytes
+  (sha256 `0dcbfb9285beb1eec0b45a0a2ddafcfc24a6f5fe4638d00c753c23b927bc6270`).
+
+Full record:
+[unity-visual.md](unity-visual.md#floor-clamp-thigh-rotation-guard-pose_puppet-re-render-t-001338).
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view

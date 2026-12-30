@@ -150,7 +150,7 @@ their measurements retained in the validation docs and JSON reports):
 | `docs/media/demo-walk-poster.png` | 384,054 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
 | `docs/media/demo-walk-single.gif` | 1,825,780 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
 | `docs/media/demo-walk.mp4` | 712,005 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,948,549 | `4171339` (T-001337 tip rebuild, 2026-12-30; 385 frames, `--floor-clamp`, Obi skirt on `humanis-default`) |
+| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,922,407 | T-001338 (2026-12-30; 385 frames, `--floor-clamp` with 6° thigh-rotation guard, Obi skirt on `humanis-default`) |
 | `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,764,776 | `d7368cb` (T-001272 unclamped; reproduced byte-identically in T-001337, 2026-12-30) |
 | `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,820,639 | `a8ee9a0` (T-001334, 2026-12-30; 411 frames, `--floor-clamp`, VRM spring-bone skirt) |
 

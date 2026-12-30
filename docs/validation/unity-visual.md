@@ -3234,4 +3234,57 @@ the 3 MotionBricks MP4s, the 8 cloth debug PNGs, the 8 penetration diagnostic PN
 collision-profile before/after PNGs) were removed from the repository, leaving only the seven
 README media files while preserving all measured tables and JSON reports.
 
+## Floor-clamp thigh-rotation guard `pose_puppet` re-render (T-001338)
+
+After adding the `6°` thigh-rotation guard with minimal vertical root lift to
+`ContactIkOptions.FloorClamp` (`src/VrmSomaRetarget/Retarget/FootContactSolver.cs`, `docs/MATH.md`
+§11.8), `pose_puppet` was regenerated (`--floor-clamp`, 385 frames × 3 characters) and re-rendered
+with the committed Unity 6000.7.0f1 sequence recipe (`-vcDirection 0.80,0.10,0.60 -vcDistance 5.6
+-vcFollow xz -vcStripes off -vcSpringBones on -vcSpringGravity 0.3 -vcSkirtCloth obi
+-job-worker-count 1`, crop `x = 672`, 1920 × 1080, 4× MSAA, `Linear`).
+
+| Character | `meshMinY` before (T-001337) | `meshMinY` after (T-001338) | Min viewport margin | Frame-0 pixels | Mean delta | Magenta pixels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Seed-san` | `−0.630114 m @ 177` | `−0.630114 m @ 177` | `0.1318 @ 95` | 79 557 | 0.5731 | 0 |
+| `humanis-default` | `−0.087048 m @ 41` | `−0.080807 m @ 209` | `0.1217 @ 236` | 59 756 | 0.3111 | 0 |
+| `Sakurada_Fumiriya` | `−0.059196 m @ 207` | `−0.059196 m @ 207` | `0.1016 @ 235` | 67 030 | 0.3370 | 0 |
+
+Exit 1 with the same 3 clip-floor failures (`humanis-default`'s sit-down sink `−0.0870 m @ 41` is
+eliminated; its remaining worst dip is `−0.0808 m @ 209` during lying).
+
+**Obi 7.2 skirt cloth on `humanis-default` (default Obi settings unchanged):**
+
+| Metric | T-001337 (pre-fix) | T-001338 (6° guard) |
+| --- | ---: | ---: |
+| Seated lap contact, frames 60–140 / 270–340 | `4.62 %` / `2.29 %` | **`28.59 %` / `30.08 %`** |
+| Seated floor contact, frames 60–140 / 270–340 | `89.10 %` / `90.28 %` | `40.62 %` / `48.14 %` |
+| Lying drape lap / floor contact (frame 200) | `9.73 %` / `84.56 %` | **`29.08 %` / `57.36 %`** |
+| Hem mean lift at `sit_floor` frames 104 / 304 | `−0.1740 m` / `−0.1738 m` | **`−0.0580 m` / `−0.0543 m`** |
+| Hem max lift (`hemMaxLiftM`) | `+0.2292 m @ 36` | **`+0.0335 m @ 0`** |
+| Capsule proxy surface overlaps (total / `> 1 cm` / free `> 1 cm`) | `100` / `4` / `4` | **`69` / `1` / `1`** |
+| Cloth mesh max edge stretch (edges `> 1.5×` / `> 2×`) | `13.58× @ 35` | **`10.88× @ 323`** (`56` / `10`) |
+| Arm proxy overlaps / longest run | — | `6` / `3` frames |
+| Prop/floor overlaps (free, worst) | — | `624` (`0.0141 m @ 238`) |
+| Body-mesh skin-layer inside (worst) | `24 103` (`0.0510 m`) | `390 994` (`0.0660 m @ 42`, `372 179` in both layers) |
+| Whole-body mesh inside (`bodyMeshSurfaceInsideSamples`) | `235 883` | `1 023 979` |
+| Solve mean / max ms per frame | `47.52 ms` | `47.86 ms` / `65.35 ms @ 3` |
+
+Note on body-mesh inside counts: in T-001337 the front skirt tunneled behind the thighs at frames
+35–44 and spent the seated and lying phases hanging on the floor behind the hips, away from the
+thigh skin mesh; with the fix the front skirt stays draped over the front thighs and lap across
+`sit_floor` (104, 304), `lying` (200), `knees_up` (45, 323) and `one_leg` (384), which brings the
+front apron/skirt mesh against the upper-thigh/pelvis skin+cloth double-layer (`372 179` of
+`390 994` samples = `95.2 %` lie in `bodyMeshSurfaceInsideBothLayersSamples`) while capsule proxy
+overlaps drop `100 → 69` (`> 1 cm`: `4 → 1`). Visual inspection of both 1080p renders and the
+encoded 3-up GIF frames (`knees_up`, `sit_floor` #1, `lying`, `sit_floor` #2, `one_leg`) confirms
+zero backward leg drift and the front skirt remaining cleanly on the front of the thighs throughout.
+
+Committed artifacts refreshed:
+
+- `docs/validation/unity-visual/motionbricks-pose-puppet.gif` — `4,922,407` bytes (`4.92 MB`,
+  `960 × 480`, 20 fps, 48 colours, 256 encoded frames, crop `x = 672`; sha256
+  `cb72be85509f3fda5b891e9b12ffc07476a5a029b4cc8c952b5e1b3e32a480cd`).
+- `docs/validation/unity-visual/motionbricks-pose-puppet.sequence-report.json` — `1,140,639` bytes
+  (sha256 `0dcbfb9285beb1eec0b45a0a2ddafcfc24a6f5fe4638d00c753c23b927bc6270`).
+
 

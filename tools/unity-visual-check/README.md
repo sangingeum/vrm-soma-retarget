@@ -2095,13 +2095,13 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   $OUT/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.95 MB,
-4,948,549 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.92 MB,
+4,922,407 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
 `motionbricks-moving-chair.gif` (4.76 MB, 4,764,776 bytes, 186 frames at 20 fps, 960 x 480, 48 colours) and
 `motionbricks-parkour.gif` (4.82 MB, 4,820,639 bytes, 273 frames at 20 fps, 720 x 360, 40
 colours); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)
-and the 2026-12-30 re-renders in its T-001326, T-001329, T-001334 and T-001337 sections. They were rendered with the spring-bone
+and the 2026-12-30 re-renders in its T-001326, T-001329, T-001334, T-001337 and T-001338 sections. They were rendered with the spring-bone
 simulation on (the default) and the spring gravity override at its default 0.3 (`-vcSpringGravity`,
 see "Spring gravity" above), at the closer cameras above, with `-job-worker-count 1` in T-001272 so
 the Burst solver's contact order (and with it the squeeze outcome) reproduces across runs;
