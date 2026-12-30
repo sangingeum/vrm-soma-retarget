@@ -225,14 +225,23 @@ public sealed class BodyOrientationTests
             BodyOrientationCoordinator.ApplyBuffer(buf, opts);
         }
 
-        var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
-        for (var k = 0; k < 1000; k++)
+        // The tiered JIT can still promote a method from a background thread inside the first
+        // measurement window on a slow/loaded runner (a one-off allocation of a few KB). Retry
+        // the window a bounded number of times so a healthy buffered path is still held to zero:
+        // the steady state allocates nothing.
+        var allocated = long.MaxValue;
+        for (var attempt = 0; attempt < 3 && allocated != 0; attempt++)
         {
-            buf.WriteFrom(twisted, k * 0.033f);
-            BodyOrientationCoordinator.ApplyBuffer(buf, opts);
+            var beforeBytes = GC.GetAllocatedBytesForCurrentThread();
+            for (var k = 0; k < 1000; k++)
+            {
+                buf.WriteFrom(twisted, k * 0.033f);
+                BodyOrientationCoordinator.ApplyBuffer(buf, opts);
+            }
+
+            allocated = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
         }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
         Assert.Equal(0L, allocated);
     }
 

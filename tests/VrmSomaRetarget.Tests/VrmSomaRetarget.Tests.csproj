@@ -4,6 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- The zero-allocation tests assert GC.GetAllocatedBytesForCurrentThread() deltas of 0 on
+         the live paths. Tiered JIT promotion from a background thread can land inside a
+         measurement window on a loaded runner (one-off few-KB allocations), so the test host
+         runs fully optimised from the start (no tiering). -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>
