@@ -1812,6 +1812,37 @@ Hand world orientation uses explicit `HandContactTarget.Rotation`, minimal palm-
 orientation when neither is supplied. All child finger local rotations remain untouched under the
 solved hand.
 
+### 11.10 Two-hand coordination constraint [SPEC]
+
+`TwoHandConstraint` (`src/VrmSomaRetarget/Retarget/TwoHandConstraint.cs`) layers a rigid-span
+grasp constraint on top of `HandContactSolver` (§11.9) so that both hands preserve a required
+inter-hand separation `S = SpanMetres > 0` (for example, the width of a carried box or held bar)
+even when the raw left/right targets or retargeted FK hands conflict with `S`.
+
+**Residual distribution [DERIVED].** Given raw positions `P_L0` (`LeftTarget.Position`, or FK
+`P(LeftHand)` when `LeftTarget` is `null`) and `P_R0` (`RightTarget.Position`, or FK
+`P(RightHand)` when `RightTarget` is `null`), separation `v = P_L0 - P_R0`, current distance
+`d = ||v||`, unit axis `u = v / d` (falling back to the normalized shoulder axis
+`P(LeftUpperArm) - P(RightUpperArm)` when `d <= 10⁻⁶ m`), residual `δ = S - d`, and bias
+`b = LeftDistributionBias ∈ [0, 1]` (default `0.5`):
+
+- `P_L' = P_L0 + b · δ · u`
+- `P_R' = P_R0 - (1 - b) · δ · u`
+
+By construction `||P_L' - P_R'|| = S` identically. When `b = 0.5` (symmetric), the midpoint
+`(P_L0 + P_R0) / 2` is preserved; `b = 0` anchors `LeftHand` and moves only `RightHand`; `b = 1`
+anchors `RightHand` and moves only `LeftHand`.
+
+**Two-bone solve and unreachable-span diagnostic [SPEC].** `(P_L', P_R')` are fed directly into
+the two-bone arm IK solver of §11.9 (preserving hand orientations, surface normals, elbow pole
+hints, bone lengths, and finger curls). At full constraint weight (`w = 1`), if either arm is
+clamped by reach so that `|||P_solved(LeftHand) - P_solved(RightHand)|| - S| > SpanToleranceMetres`
+(default `0.005 m`), the solver keeps the clamped, bone-length-preserving pose and emits
+`DiagnosticCodes.TwoHandSpanUnreachable` (`RETARGET_TWO_HAND_SPAN_UNREACHABLE`, `Warning`).
+Available offline via `HandContactOptions.TwoHandConstraints` / `TwoHandConstraintsPerFrame`
+(with smooth-step `BlendFrames` ramps) and live without allocations via
+`HandContactSolver.SolveTwoHandBuffer`.
+
 </br>
 
 ## 12. Implementation contract

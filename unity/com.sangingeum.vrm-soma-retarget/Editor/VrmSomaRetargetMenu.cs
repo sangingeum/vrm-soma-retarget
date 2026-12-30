@@ -745,6 +745,109 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode verification entry point for <see cref="TwoHandConstraint"/> in Unity
+        /// 6000.7.0f1: resolves two conflicting grasp targets (0.56 m apart) to a 0.34 m object
+        /// span symmetrically via <see cref="HandContactSolver.SolveTwoHandBuffer"/>, verifies
+        /// achieved span and midpoint on the Unity rig, and verifies an unreachable span emits
+        /// <see cref="DiagnosticCodes.TwoHandSpanUnreachable"/>.
+        /// </summary>
+        public static void VerifyTwoHandConstraint()
+        {
+            GameObject rootObj = null;
+            try
+            {
+                var soma = SomaAdapter.Skeleton;
+                var miniVrm = BuildMinimalVrmSkeleton();
+                var clip = BuildAnimatedSomaClip(soma);
+
+                rootObj = new GameObject("SomaTwoHandSmokeRig");
+                var bones = new Dictionary<HumanoidJoint, Transform>(miniVrm.Count);
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    var semantic = miniVrm.SemanticOf(i);
+                    var go = new GameObject(semantic.ToString());
+                    var parentIndex = miniVrm.ParentOf(i);
+                    go.transform.SetParent(parentIndex < 0 ? rootObj.transform : bones[miniVrm.SemanticOf(parentIndex)], false);
+                    go.transform.localPosition = UnityCoordinateBridge.ToUnityPosition(miniVrm.RestLocalPosition(i));
+                    go.transform.localRotation = UnityCoordinateBridge.ToUnityRotation(miniVrm.RestLocalRotation(i));
+                    bones[semantic] = go.transform;
+                }
+
+                var binding = HumanoidBoneBinding.FromResolver(miniVrm, j => bones.TryGetValue(j, out var tr) ? tr : null);
+                var player = RuntimeClipPlayer.FromSomaClip(clip, miniVrm);
+                var buffer = new RuntimePoseBuffer(miniVrm);
+                var collector = new RuntimeDiagnosticsCollector(DiagnosticSeverity.Warning);
+
+                player.Sample(0.50f, buffer);
+
+                // Conflicting targets: 0.56 m apart, constrained symmetrically to a 0.34 m object width.
+                var rawLeftUnity = new Vector3(-0.28f, 1.05f, 0.30f);
+                var rawRightUnity = new Vector3(0.28f, 1.05f, 0.30f);
+                var expectedMidUnity = 0.5f * (rawLeftUnity + rawRightUnity);
+                const float requiredSpan = 0.34f;
+
+                var constraint = UnityCoordinateBridge.ToCanonicalTwoHandConstraint(
+                    spanMetres: requiredSpan,
+                    leftUnityPosition: rawLeftUnity,
+                    rightUnityPosition: rawRightUnity,
+                    leftDistributionBias: 0.5f,
+                    rootReference: rootObj.transform);
+
+                var solved = HandContactSolver.SolveTwoHandBuffer(buffer, constraint, HandContactOptions.Default, collector);
+                binding.Apply(buffer, rootObj.transform, collector);
+
+                var leftPos = bones[HumanoidJoint.LeftHand].position;
+                var rightPos = bones[HumanoidJoint.RightHand].position;
+                var achievedSpan = Vector3.Distance(leftPos, rightPos);
+                var spanErr = Math.Abs(achievedSpan - requiredSpan);
+                var midErr = Vector3.Distance(0.5f * (leftPos + rightPos), expectedMidUnity);
+                var healthyDiags = collector.Count;
+
+                // Impossible span probe (2.40 m > avatar wingspan) -> clamped + RETARGET_TWO_HAND_SPAN_UNREACHABLE.
+                var impossible = UnityCoordinateBridge.ToCanonicalTwoHandConstraint(
+                    spanMetres: 2.40f,
+                    leftUnityPosition: rawLeftUnity,
+                    rightUnityPosition: rawRightUnity,
+                    rootReference: rootObj.transform);
+                HandContactSolver.SolveTwoHandBuffer(buffer, impossible, HandContactOptions.Default, collector);
+                var spanDiag = collector.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.TwoHandSpanUnreachable);
+
+                if (!solved || spanErr > 1e-3f || midErr > 1e-3f || healthyDiags != 0 ||
+                    spanDiag.Code != DiagnosticCodes.TwoHandSpanUnreachable)
+                {
+                    throw new InvalidOperationException(
+                        "Two-hand constraint verification failed: solved=" + solved +
+                        ", spanErr=" + spanErr + ", midErr=" + midErr +
+                        ", healthyDiags=" + healthyDiags + ", spanDiag=" + spanDiag.Code);
+                }
+
+                var summary =
+                    "VRM-SOMA-RETARGET TWO-HAND CONSTRAINT OK: " +
+                    "requiredSpanM=" + requiredSpan.ToString("F2", CultureInfo.InvariantCulture) +
+                    " achievedSpanM=" + achievedSpan.ToString("F6", CultureInfo.InvariantCulture) +
+                    " spanErrM=" + spanErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " midErrM=" + midErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " unreachableDiag=" + spanDiag.Code + "(" + spanDiag.Severity + ")" +
+                    " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+
+                EmitSummaryAndExit(summary);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET TWO-HAND CONSTRAINT FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                if (rootObj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(rootObj);
+                }
+            }
+        }
+
         private static double MaxRotationDiffDegrees(RuntimePoseBuffer expected, RuntimePoseBuffer actual)
         {
             double maxDeg = 0.0;

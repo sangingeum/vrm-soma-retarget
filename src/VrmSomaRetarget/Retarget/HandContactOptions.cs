@@ -3,11 +3,13 @@ namespace VrmSomaRetarget.Retarget;
 /// <summary>
 /// Options for opt-in analytic two-bone arm IK (<see cref="HandContactSolver"/>): places
 /// <c>LeftHand</c> and/or <c>RightHand</c> onto static, frame-span, or per-frame
-/// <see cref="HandContactTarget"/>s while preserving natural elbow direction and bone lengths.
+/// <see cref="HandContactTarget"/>s and optional <see cref="TwoHandConstraint"/>s while preserving
+/// natural elbow direction, inter-hand grasp span, and bone lengths.
 /// </summary>
 /// <remarks>
 /// Disabled by default: passing <c>null</c>, setting <see cref="Enable"/> to <c>false</c>, or
-/// providing no targets leaves retargeted poses bit-identical to pure FK / foot-contact transfer.
+/// providing no targets/constraints leaves retargeted poses bit-identical to pure FK / foot-contact
+/// transfer.
 /// </remarks>
 public sealed class HandContactOptions
 {
@@ -28,9 +30,23 @@ public sealed class HandContactOptions
     public IReadOnlyList<IReadOnlyList<HandContactTarget>?>? TargetsPerFrame { get; init; }
 
     /// <summary>
-    /// Number of frames over which static/span targets ramp smoothly from 0 to their target weight
-    /// before <c>StartFrame</c> and back to 0 after <c>EndFrame</c>. Must lie in <c>[0, 30]</c>;
-    /// defaults to <c>4</c>.
+    /// Static or frame-span two-hand coordination constraints enforcing a fixed inter-hand grasp
+    /// span (<see cref="TwoHandConstraint.SpanMetres"/>) across the clip.
+    /// </summary>
+    public IReadOnlyList<TwoHandConstraint>? TwoHandConstraints { get; init; }
+
+    /// <summary>
+    /// Optional per-frame two-hand coordination constraints aligned with clip frames. When
+    /// non-null, its length must match the clip frame count; a non-null entry on frame <c>f</c>
+    /// takes precedence over static <see cref="TwoHandConstraints"/> and single-hand targets on
+    /// frame <c>f</c>.
+    /// </summary>
+    public IReadOnlyList<TwoHandConstraint?>? TwoHandConstraintsPerFrame { get; init; }
+
+    /// <summary>
+    /// Number of frames over which static/span targets and two-hand constraints ramp smoothly from
+    /// 0 to their weight before <c>StartFrame</c> and back to 0 after <c>EndFrame</c>. Must lie in
+    /// <c>[0, 30]</c>; defaults to <c>4</c>.
     /// </summary>
     public int BlendFrames { get; init; } = 4;
 
@@ -52,12 +68,14 @@ public sealed class HandContactOptions
     /// </summary>
     public float ShoulderAllowanceDegrees { get; init; }
 
-    /// <summary>Default solver parameters with no targets attached.</summary>
+    /// <summary>Default solver parameters with no targets or constraints attached.</summary>
     public static HandContactOptions Default { get; } = new();
 
     internal bool HasAnyTargets =>
         (Targets is not null && Targets.Count > 0)
-        || (TargetsPerFrame is not null && TargetsPerFrame.Count > 0);
+        || (TargetsPerFrame is not null && TargetsPerFrame.Count > 0)
+        || (TwoHandConstraints is not null && TwoHandConstraints.Count > 0)
+        || (TwoHandConstraintsPerFrame is not null && TwoHandConstraintsPerFrame.Count > 0);
 
     internal void Validate(int? clipFrameCount = null)
     {
@@ -112,6 +130,30 @@ public sealed class HandContactOptions
                     var target = frameList[i] ?? throw new ArgumentException("TargetsPerFrame cannot contain null target entries.", nameof(TargetsPerFrame));
                     target.Validate();
                 }
+            }
+        }
+
+        if (TwoHandConstraints is not null)
+        {
+            for (var i = 0; i < TwoHandConstraints.Count; i++)
+            {
+                var constraint = TwoHandConstraints[i] ?? throw new ArgumentException("HandContactOptions.TwoHandConstraints cannot contain null entries.", nameof(TwoHandConstraints));
+                constraint.Validate();
+            }
+        }
+
+        if (TwoHandConstraintsPerFrame is not null)
+        {
+            if (clipFrameCount is { } expected && TwoHandConstraintsPerFrame.Count != expected)
+            {
+                throw new ArgumentException(
+                    $"TwoHandConstraintsPerFrame length ({TwoHandConstraintsPerFrame.Count}) must match clip frame count ({expected}).",
+                    nameof(TwoHandConstraintsPerFrame));
+            }
+
+            for (var f = 0; f < TwoHandConstraintsPerFrame.Count; f++)
+            {
+                TwoHandConstraintsPerFrame[f]?.Validate();
             }
         }
     }

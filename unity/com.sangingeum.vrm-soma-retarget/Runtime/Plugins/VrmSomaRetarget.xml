@@ -1532,11 +1532,13 @@
             <summary>
             Options for opt-in analytic two-bone arm IK (<see cref="T:VrmSomaRetarget.Retarget.HandContactSolver"/>): places
             <c>LeftHand</c> and/or <c>RightHand</c> onto static, frame-span, or per-frame
-            <see cref="T:VrmSomaRetarget.Retarget.HandContactTarget"/>s while preserving natural elbow direction and bone lengths.
+            <see cref="T:VrmSomaRetarget.Retarget.HandContactTarget"/>s and optional <see cref="T:VrmSomaRetarget.Retarget.TwoHandConstraint"/>s while preserving
+            natural elbow direction, inter-hand grasp span, and bone lengths.
             </summary>
             <remarks>
             Disabled by default: passing <c>null</c>, setting <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Enable"/> to <c>false</c>, or
-            providing no targets leaves retargeted poses bit-identical to pure FK / foot-contact transfer.
+            providing no targets/constraints leaves retargeted poses bit-identical to pure FK / foot-contact
+            transfer.
             </remarks>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.Enable">
@@ -1555,11 +1557,25 @@
             <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Targets"/> for that hand on frame <c>f</c>.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.TwoHandConstraints">
+            <summary>
+            Static or frame-span two-hand coordination constraints enforcing a fixed inter-hand grasp
+            span (<see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanMetres"/>) across the clip.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.TwoHandConstraintsPerFrame">
+            <summary>
+            Optional per-frame two-hand coordination constraints aligned with clip frames. When
+            non-null, its length must match the clip frame count; a non-null entry on frame <c>f</c>
+            takes precedence over static <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.TwoHandConstraints"/> and single-hand targets on
+            frame <c>f</c>.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.BlendFrames">
             <summary>
-            Number of frames over which static/span targets ramp smoothly from 0 to their target weight
-            before <c>StartFrame</c> and back to 0 after <c>EndFrame</c>. Must lie in <c>[0, 30]</c>;
-            defaults to <c>4</c>.
+            Number of frames over which static/span targets and two-hand constraints ramp smoothly from
+            0 to their weight before <c>StartFrame</c> and back to 0 after <c>EndFrame</c>. Must lie in
+            <c>[0, 30]</c>; defaults to <c>4</c>.
             </summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.MinElbowBendDegrees">
@@ -1581,14 +1597,23 @@
             </summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.Default">
-            <summary>Default solver parameters with no targets attached.</summary>
+            <summary>Default solver parameters with no targets or constraints attached.</summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.HandContactSolver">
             <summary>
             Deterministic analytic two-bone arm IK solver (<c>UpperArm -&gt; LowerArm -&gt; Hand</c>, with
-            optional subtle clavicle reach allowance) for maintaining hand-to-object and hand-to-surface
-            contacts (table rest, armrest, two-handed object carry) while preserving bone lengths,
-            finger curls, and natural elbow bend direction.
+            optional subtle clavicle reach allowance) for maintaining hand-to-object, hand-to-surface, and
+            two-hand grasp span contacts while preserving bone lengths, finger curls, and natural elbow
+            bend direction.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.ResolveTwoHandTargets(System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single,System.Numerics.Vector3@,System.Numerics.Vector3@)">
+            <summary>
+            Resolves a geometric span conflict between <paramref name="rawLeft"/> and
+            <paramref name="rawRight"/> by distributing the distance residual
+            <c>spanMetres - ||rawLeft - rawRight||</c> along the line connecting the two points
+            according to <paramref name="leftDistributionBias"/> (<c>0.5</c> = symmetric distribution
+            preserving the midpoint; <c>0</c> anchors left; <c>1</c> anchors right).
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolvePose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.HandContactTarget},VrmSomaRetarget.Retarget.HandContactOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.Diagnostic})">
@@ -1600,6 +1625,14 @@
             <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.HandContactOutOfReach"/> to <paramref name="diagnostics"/>.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolveTwoHandPose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Retarget.TwoHandConstraint,VrmSomaRetarget.Retarget.HandContactOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.Diagnostic})">
+            <summary>
+            Solves a <see cref="T:VrmSomaRetarget.Retarget.TwoHandConstraint"/> on a single canonical <paramref name="pose"/>:
+            resolves any geometric span conflict between left and right hand targets, solves both arms
+            with analytic two-bone IK, and emits <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.TwoHandSpanUnreachable"/>
+            if the achieved post-IK span deviates beyond <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanToleranceMetres"/>.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolveBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.HandContactTarget},VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
             <summary>
             Solves hand contact targets directly in place on a live <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>
@@ -1608,12 +1641,20 @@
             at least one arm was modified.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolveTwoHandBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.TwoHandConstraint,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Solves a <see cref="T:VrmSomaRetarget.Retarget.TwoHandConstraint"/> directly in place on a live
+            <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> with zero heap allocations on healthy reachable frames.
+            Returns <c>true</c> if at least one arm was modified.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolveClip(VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Retarget.HandContactOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.ClipDiagnostic})">
             <summary>
-            Applies opt-in hand contact IK across every frame of <paramref name="poses"/> according to
-            <paramref name="options"/> (static/span targets with smooth <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.BlendFrames"/>
-            ramps and/or per-frame targets). When <paramref name="options"/> is <c>null</c>, disabled,
-            or has no targets, returns <paramref name="poses"/> unchanged.
+            Applies opt-in hand contact IK and two-hand coordination constraints across every frame of
+            <paramref name="poses"/> according to <paramref name="options"/> (static/span targets and
+            constraints with smooth <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.BlendFrames"/> ramps and/or per-frame
+            overrides). When <paramref name="options"/> is <c>null</c>, disabled, or has no targets or
+            constraints, returns <paramref name="poses"/> unchanged.
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.HandContactTarget">
@@ -2328,6 +2369,69 @@
             Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
             with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone
             curls attached to the solved hand orientation).
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.TwoHandConstraint">
+            <summary>
+            Two-hand coordination constraint enforcing a required separation <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanMetres"/>
+            between <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.LeftHand"/> and <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.RightHand"/> while
+            grasping or carrying an object.
+            </summary>
+            <remarks>
+            When the raw left and right hand positions do not match <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanMetres"/>,
+            <see cref="T:VrmSomaRetarget.Retarget.HandContactSolver"/> distributes the residual along the line connecting the two
+            hands according to <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.LeftDistributionBias"/> (default <c>0.5</c> = symmetric
+            distribution preserving their midpoint) before running two-bone arm IK on both arms. If either
+            or both hands cannot satisfy the required span within arm reach (beyond
+            <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanToleranceMetres"/>), the arms clamp cleanly and
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.TwoHandSpanUnreachable"/> is emitted.
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.LeftTarget">
+            <summary>
+            Optional desired left-hand target (<see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.Hand"/> must be
+            <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.LeftHand"/>). When <c>null</c>, uses the frame's FK left-hand
+            position and orientation as the raw anchor before enforcing <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanMetres"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.RightTarget">
+            <summary>
+            Optional desired right-hand target (<see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.Hand"/> must be
+            <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.RightHand"/>). When <c>null</c>, uses the frame's FK right-hand
+            position and orientation as the raw anchor before enforcing <see cref="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanMetres"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanMetres">
+            <summary>Required distance between <c>LeftHand</c> and <c>RightHand</c> contact points in metres (must be &gt; 0).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.SpanToleranceMetres">
+            <summary>
+            Maximum allowed deviation between the achieved post-IK inter-hand distance and the required
+            span before <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.TwoHandSpanUnreachable"/> is emitted. Defaults to
+            <c>0.005</c> m (5 mm).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.LeftDistributionBias">
+            <summary>
+            Fraction of the span residual applied to <c>LeftHand</c> in <c>[0, 1]</c>. <c>0.5</c>
+            (default) distributes the correction symmetrically preserving the midpoint; <c>0</c> anchors
+            <c>LeftHand</c> and moves only <c>RightHand</c>; <c>1</c> anchors <c>RightHand</c> and moves
+            only <c>LeftHand</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.Weight">
+            <summary>Overall blend weight of this constraint in <c>[0, 1]</c>. Defaults to <c>1</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.StartFrame">
+            <summary>
+            Optional inclusive start frame index when used inside
+            <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.TwoHandConstraints"/> (<c>null</c> means frame 0).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.TwoHandConstraint.EndFrame">
+            <summary>
+            Optional inclusive end frame index when used inside
+            <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.TwoHandConstraints"/> (<c>null</c> means the last frame).
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Soma.Rotation6D">

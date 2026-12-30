@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 45 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 46 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -116,7 +116,7 @@ and fixes, and states the library's known limits.
     when any foot sole penetrates below `-0.03 m` during sampling. Enable `ContactIkOptions`
     (`FloorClamp = true` or `Enable = true`) on `CharacterRetargetConfig` to resolve floor sinks.
 
-## 2. Complete `DiagnosticCodes` Catalogue (45 Codes)
+## 2. Complete `DiagnosticCodes` Catalogue (46 Codes)
 
 Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsystem:
 
@@ -175,7 +175,7 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `KimodoNonFinite` | `KIMODO_NON_FINITE` | Error | Kimodo rotation matrices or joint positions contain `NaN`/`Infinity`; read aborted with `Clip == null`. |
 | `KimodoRotationNotOrthonormal` | `KIMODO_ROTATION_NOT_ORTHONORMAL` | Warning | One or more `3x3` matrices in `global_rot_mats` deviated from orthonormality beyond tolerance; normalized when converting to quaternions. |
 
-### 2.5 Retarget Core (7 codes)
+### 2.5 Retarget Core (8 codes)
 
 | Constant | Code string | Typical severity | Meaning and remedy |
 | --- | --- | --- | --- |
@@ -186,6 +186,7 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `NonFinitePose` | `RETARGET_NON_FINITE_POSE` | Error | Source `Pose` contains a non-finite rotation or root translation; target rest pose returned with `RootScale = 0`. |
 | `NonPositiveHipHeight` | `RETARGET_NON_POSITIVE_HIP_HEIGHT` | Error | Either the source or target skeleton has a non-positive or non-finite rest `HipHeight`; rotations are computed normally, root sits at target rest, and `RootScale = 0` (never `NaN`/`Infinity`). |
 | `HandContactOutOfReach` | `RETARGET_HAND_CONTACT_OUT_OF_REACH` | Warning | A `HandContactTarget` lay beyond the arm's clamped reach (`maxReach + ReachToleranceMetres`) or closer than `minReach - ReachToleranceMetres`; `HandContactSolver` clamped the hand to reachable distance along the shoulder-to-target axis without altering bone lengths. Move the target closer, enable `HandContactOptions.ShoulderAllowanceDegrees`, or accept the clamped reach. |
+| `TwoHandSpanUnreachable` | `RETARGET_TWO_HAND_SPAN_UNREACHABLE` | Warning | A `TwoHandConstraint` could not satisfy its required `SpanMetres` within `SpanToleranceMetres` after solving both arms (typically because the required span exceeds the avatar's wingspan or one target is beyond arm reach). Reduce `SpanMetres`, bring the grasp center closer to the chest, or enable `ShoulderAllowanceDegrees`. |
 
 ### 2.6 Runtime Playback Diagnostics (3 codes)
 

@@ -69,6 +69,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string SomaNonFinitePose = "SOMA_NON_FINITE_POSE"
   public const string TargetOnlyJointAtRest = "RETARGET_TARGET_ONLY_JOINT_AT_REST"
   public const string TposeConventionSuspected = "SOMA_TPOSE_CONVENTION_SUSPECTED"
+  public const string TwoHandSpanUnreachable = "RETARGET_TWO_HAND_SPAN_UNREACHABLE"
   public const string UnknownBoneName = "VRM_UNKNOWN_BONE_NAME"
   public const string Vrm0LocalRotation = "VRM0_LOCAL_ROTATION"
   public const string Vrm0LocalScale = "VRM0_LOCAL_SCALE"
@@ -610,6 +611,8 @@ public sealed class VrmSomaRetarget.Retarget.HandContactOptions
   public HandContactOptions()
   public IReadOnlyList<HandContactTarget>? Targets { get; init; }
   public IReadOnlyList<IReadOnlyList<HandContactTarget>?>? TargetsPerFrame { get; init; }
+  public IReadOnlyList<TwoHandConstraint>? TwoHandConstraints { get; init; }
+  public IReadOnlyList<TwoHandConstraint?>? TwoHandConstraintsPerFrame { get; init; }
   public bool Enable { get; init; }
   public float MinElbowBendDegrees { get; init; }
   public float ReachToleranceMetres { get; init; }
@@ -620,7 +623,10 @@ public sealed class VrmSomaRetarget.Retarget.HandContactOptions
 public static class VrmSomaRetarget.Retarget.HandContactSolver
   public static IReadOnlyList<Pose> SolveClip(Skeleton target, IReadOnlyList<Pose> poses, HandContactOptions? options, IList<ClipDiagnostic>? diagnostics = null)
   public static Pose SolvePose(Skeleton target, Pose pose, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, IList<Diagnostic>? diagnostics = null)
+  public static Pose SolveTwoHandPose(Skeleton target, Pose pose, TwoHandConstraint constraint, HandContactOptions? options = null, IList<Diagnostic>? diagnostics = null)
   public static bool SolveBuffer(RuntimePoseBuffer buffer, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
+  public static bool SolveTwoHandBuffer(RuntimePoseBuffer buffer, TwoHandConstraint constraint, HandContactOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
+  public static void ResolveTwoHandTargets(Vector3 rawLeft, Vector3 rawRight, float spanMetres, float leftDistributionBias, out Vector3 resolvedLeft, out Vector3 resolvedRight)
 
 public sealed class VrmSomaRetarget.Retarget.HandContactTarget
   public HandContactTarget()
@@ -758,6 +764,17 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public float RootScale { get; }
   public int FrameCount { get; }
   public string? Name { get; }
+
+public sealed class VrmSomaRetarget.Retarget.TwoHandConstraint
+  public TwoHandConstraint()
+  public HandContactTarget? LeftTarget { get; init; }
+  public HandContactTarget? RightTarget { get; init; }
+  public float LeftDistributionBias { get; init; }
+  public float SpanMetres { get; init; }
+  public float SpanToleranceMetres { get; init; }
+  public float Weight { get; init; }
+  public int? EndFrame { get; init; }
+  public int? StartFrame { get; init; }
 
 public static class VrmSomaRetarget.Soma.Rotation6D
   public const float DegenerateThreshold = 1E-08f

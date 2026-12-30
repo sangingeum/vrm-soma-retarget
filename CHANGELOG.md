@@ -116,6 +116,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   (`HandContactIkTests`, 0 bytes allocated in `SolveBuffer`, bit-identical when disabled) and in
   headless Unity `6000.7.0f1` (`VerifyHandContactIk`: `leftErrM=2.98E-008`, `rightErrM=9.42E-008`,
   `carrySpanErrM=1.19E-007`, `clampedReachM=0.4997`).
+- **Two-hand coordination constraints (`TwoHandConstraint`):** Added opt-in `TwoHandConstraint`
+  (`LeftTarget`, `RightTarget`, `SpanMetres`, `SpanToleranceMetres`, `LeftDistributionBias`,
+  `Weight`, optional `[StartFrame, EndFrame]` span), `HandContactOptions.TwoHandConstraints` /
+  `TwoHandConstraintsPerFrame`, `HandContactSolver.ResolveTwoHandTargets` / `SolveTwoHandPose` /
+  zero-allocation `SolveTwoHandBuffer`, and `DiagnosticCodes.TwoHandSpanUnreachable`
+  (`RETARGET_TWO_HAND_SPAN_UNREACHABLE`; 46 codes total, 85 public types across 10 namespaces;
+  updated `PublicApi.snapshot.txt`, `docs/MATH.md` §11.10, `docs/API.md`, `docs/API-REFERENCE.md`,
+  `docs/TROUBLESHOOTING.md`, and synced UPM plugin), plus Unity
+  `UnityCoordinateBridge.ToCanonicalTwoHandConstraint`. Verified across all 7 VRM fixtures
+  (`TwoHandCoordinationTests`, 0 bytes allocated in `SolveTwoHandBuffer`, bit-identical when
+  disabled) and in headless Unity `6000.7.0f1` (`VerifyTwoHandConstraint`:
+  `requiredSpanM=0.34`, `achievedSpanM=0.340000`, `spanErrM=5.96E-008`, `midErrM=4.47E-008`,
+  `RETARGET_TWO_HAND_SPAN_UNREACHABLE`) both without UniVRM and with UniVRM `v0.131.4`.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

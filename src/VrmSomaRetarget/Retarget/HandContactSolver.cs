@@ -5,13 +5,38 @@ namespace VrmSomaRetarget.Retarget;
 
 /// <summary>
 /// Deterministic analytic two-bone arm IK solver (<c>UpperArm -&gt; LowerArm -&gt; Hand</c>, with
-/// optional subtle clavicle reach allowance) for maintaining hand-to-object and hand-to-surface
-/// contacts (table rest, armrest, two-handed object carry) while preserving bone lengths,
-/// finger curls, and natural elbow bend direction.
+/// optional subtle clavicle reach allowance) for maintaining hand-to-object, hand-to-surface, and
+/// two-hand grasp span contacts while preserving bone lengths, finger curls, and natural elbow
+/// bend direction.
 /// </summary>
 public static class HandContactSolver
 {
     private const float MinSegmentLength = 1e-5f;
+
+    /// <summary>
+    /// Resolves a geometric span conflict between <paramref name="rawLeft"/> and
+    /// <paramref name="rawRight"/> by distributing the distance residual
+    /// <c>spanMetres - ||rawLeft - rawRight||</c> along the line connecting the two points
+    /// according to <paramref name="leftDistributionBias"/> (<c>0.5</c> = symmetric distribution
+    /// preserving the midpoint; <c>0</c> anchors left; <c>1</c> anchors right).
+    /// </summary>
+    public static void ResolveTwoHandTargets(
+        Vector3 rawLeft,
+        Vector3 rawRight,
+        float spanMetres,
+        float leftDistributionBias,
+        out Vector3 resolvedLeft,
+        out Vector3 resolvedRight)
+    {
+        ResolveTwoHandTargetsCore(
+            rawLeft,
+            rawRight,
+            spanMetres,
+            leftDistributionBias,
+            fallbackAxis: Vector3.UnitX,
+            out resolvedLeft,
+            out resolvedRight);
+    }
 
     /// <summary>
     /// Solves hand contact targets on a single canonical <paramref name="pose"/> and returns the
@@ -66,7 +91,11 @@ public static class HandContactSolver
                     world,
                     positions,
                     pose.RootTranslation,
-                    contact,
+                    contact.Hand,
+                    contact.Position,
+                    contact.Rotation,
+                    contact.SurfaceNormal,
+                    contact.ElbowPoleHint,
                     contact.Weight,
                     opts,
                     diagnostics,
@@ -75,6 +104,65 @@ public static class HandContactSolver
                 modified = true;
             }
         }
+
+        if (!modified)
+        {
+            return pose;
+        }
+
+        ComputeFk(target, local, pose.RootTranslation, world, positions);
+        return new Pose(local, pose.RootTranslation, positions);
+    }
+
+    /// <summary>
+    /// Solves a <see cref="TwoHandConstraint"/> on a single canonical <paramref name="pose"/>:
+    /// resolves any geometric span conflict between left and right hand targets, solves both arms
+    /// with analytic two-bone IK, and emits <see cref="DiagnosticCodes.TwoHandSpanUnreachable"/>
+    /// if the achieved post-IK span deviates beyond <see cref="TwoHandConstraint.SpanToleranceMetres"/>.
+    /// </summary>
+    public static Pose SolveTwoHandPose(
+        Skeleton target,
+        Pose pose,
+        TwoHandConstraint constraint,
+        HandContactOptions? options = null,
+        IList<Diagnostic>? diagnostics = null)
+    {
+        Guard.NotNull(target);
+        Guard.NotNull(pose);
+        Guard.NotNull(constraint);
+
+        var opts = options ?? HandContactOptions.Default;
+        opts.Validate();
+        constraint.Validate();
+        if (!opts.Enable || constraint.Weight <= 0f)
+        {
+            return pose;
+        }
+
+        if (pose.LocalRotations.Length != target.Count)
+        {
+            throw new ArgumentException(
+                $"Pose has {pose.LocalRotations.Length} joints, expected {target.Count} for skeleton '{target.Definition.Name}'.",
+                nameof(pose));
+        }
+
+        var local = new Quaternion[target.Count];
+        Array.Copy(pose.LocalRotations, local, local.Length);
+        var world = new Quaternion[target.Count];
+        var positions = new Vector3[target.Count];
+        ComputeFk(target, local, pose.RootTranslation, world, positions);
+
+        var modified = SolveTwoHandInPlace(
+            target,
+            local,
+            world,
+            positions,
+            pose.RootTranslation,
+            constraint,
+            constraint.Weight,
+            opts,
+            diagnostics,
+            collector: null);
 
         if (!modified)
         {
@@ -127,7 +215,11 @@ public static class HandContactSolver
                     world,
                     positions,
                     buffer.RootTranslation,
-                    contact,
+                    contact.Hand,
+                    contact.Position,
+                    contact.Rotation,
+                    contact.SurfaceNormal,
+                    contact.ElbowPoleHint,
                     contact.Weight,
                     opts,
                     diagnostics: null,
@@ -146,10 +238,53 @@ public static class HandContactSolver
     }
 
     /// <summary>
-    /// Applies opt-in hand contact IK across every frame of <paramref name="poses"/> according to
-    /// <paramref name="options"/> (static/span targets with smooth <see cref="HandContactOptions.BlendFrames"/>
-    /// ramps and/or per-frame targets). When <paramref name="options"/> is <c>null</c>, disabled,
-    /// or has no targets, returns <paramref name="poses"/> unchanged.
+    /// Solves a <see cref="TwoHandConstraint"/> directly in place on a live
+    /// <see cref="RuntimePoseBuffer"/> with zero heap allocations on healthy reachable frames.
+    /// Returns <c>true</c> if at least one arm was modified.
+    /// </summary>
+    public static bool SolveTwoHandBuffer(
+        RuntimePoseBuffer buffer,
+        TwoHandConstraint constraint,
+        HandContactOptions? options = null,
+        RuntimeDiagnosticsCollector? diagnostics = null)
+    {
+        Guard.NotNull(buffer);
+        Guard.NotNull(constraint);
+
+        var opts = options ?? HandContactOptions.Default;
+        opts.Validate();
+        constraint.Validate();
+        if (!opts.Enable || constraint.Weight <= 0f)
+        {
+            return false;
+        }
+
+        var modified = SolveTwoHandInPlace(
+            buffer.Skeleton,
+            buffer.LocalRotationsArray,
+            buffer.WorldRotationsArray,
+            buffer.WorldPositionsArray,
+            buffer.RootTranslation,
+            constraint,
+            constraint.Weight,
+            opts,
+            diagnostics: null,
+            collector: diagnostics);
+
+        if (modified)
+        {
+            buffer.RefreshKinematicsInternal();
+        }
+
+        return modified;
+    }
+
+    /// <summary>
+    /// Applies opt-in hand contact IK and two-hand coordination constraints across every frame of
+    /// <paramref name="poses"/> according to <paramref name="options"/> (static/span targets and
+    /// constraints with smooth <see cref="HandContactOptions.BlendFrames"/> ramps and/or per-frame
+    /// overrides). When <paramref name="options"/> is <c>null</c>, disabled, or has no targets or
+    /// constraints, returns <paramref name="poses"/> unchanged.
     /// </summary>
     public static IReadOnlyList<Pose> SolveClip(
         Skeleton target,
@@ -172,9 +307,8 @@ public static class HandContactSolver
         var diagIndexByKey = diagnostics is not null
             ? new Dictionary<(string Code, HumanoidJoint? Joint), int>()
             : null;
-        var frameDiags = diagnostics is not null ? new List<Diagnostic>(2) : null;
+        var frameDiags = diagnostics is not null ? new List<Diagnostic>(3) : null;
 
-        // Reusable scratch arrays per clip solve.
         var world = new Quaternion[target.Count];
         var positions = new Vector3[target.Count];
 
@@ -188,6 +322,47 @@ public static class HandContactSolver
                     nameof(poses));
             }
 
+            var twoHand = ResolveTwoHandForFrame(f, frameCount, options, out var twoHandWeight);
+            if (twoHand is not null && twoHandWeight > 0f)
+            {
+                var local = new Quaternion[target.Count];
+                Array.Copy(pose.LocalRotations, local, local.Length);
+                ComputeFk(target, local, pose.RootTranslation, world, positions);
+
+                frameDiags?.Clear();
+                var modified = SolveTwoHandInPlace(
+                    target,
+                    local,
+                    world,
+                    positions,
+                    pose.RootTranslation,
+                    twoHand,
+                    twoHandWeight,
+                    options,
+                    frameDiags,
+                    collector: null);
+
+                if (frameDiags is not null && diagnostics is not null)
+                {
+                    for (var d = 0; d < frameDiags.Count; d++)
+                    {
+                        AggregateDiagnostic(diagnostics, diagIndexByKey!, frameDiags[d], f);
+                    }
+                }
+
+                if (!modified)
+                {
+                    output[f] = pose;
+                    continue;
+                }
+
+                ComputeFk(target, local, pose.RootTranslation, world, positions);
+                var posCopy = new Vector3[target.Count];
+                Array.Copy(positions, posCopy, posCopy.Length);
+                output[f] = new Pose(local, pose.RootTranslation, posCopy);
+                continue;
+            }
+
             var left = ResolveHandForFrame(HumanoidJoint.LeftHand, f, frameCount, options, out var leftWeight);
             var right = ResolveHandForFrame(HumanoidJoint.RightHand, f, frameCount, options, out var rightWeight);
 
@@ -197,26 +372,54 @@ public static class HandContactSolver
                 continue;
             }
 
-            var local = new Quaternion[target.Count];
-            Array.Copy(pose.LocalRotations, local, local.Length);
-            ComputeFk(target, local, pose.RootTranslation, world, positions);
+            var singleLocal = new Quaternion[target.Count];
+            Array.Copy(pose.LocalRotations, singleLocal, singleLocal.Length);
+            ComputeFk(target, singleLocal, pose.RootTranslation, world, positions);
 
             frameDiags?.Clear();
-            var modified = false;
+            var singleModified = false;
 
             if (left is not null && leftWeight > 0f)
             {
-                if (SolveArmInPlace(target, local, world, positions, pose.RootTranslation, left, leftWeight, options, frameDiags, collector: null))
+                if (SolveArmInPlace(
+                        target,
+                        singleLocal,
+                        world,
+                        positions,
+                        pose.RootTranslation,
+                        left.Hand,
+                        left.Position,
+                        left.Rotation,
+                        left.SurfaceNormal,
+                        left.ElbowPoleHint,
+                        leftWeight,
+                        options,
+                        frameDiags,
+                        collector: null))
                 {
-                    modified = true;
+                    singleModified = true;
                 }
             }
 
             if (right is not null && rightWeight > 0f)
             {
-                if (SolveArmInPlace(target, local, world, positions, pose.RootTranslation, right, rightWeight, options, frameDiags, collector: null))
+                if (SolveArmInPlace(
+                        target,
+                        singleLocal,
+                        world,
+                        positions,
+                        pose.RootTranslation,
+                        right.Hand,
+                        right.Position,
+                        right.Rotation,
+                        right.SurfaceNormal,
+                        right.ElbowPoleHint,
+                        rightWeight,
+                        options,
+                        frameDiags,
+                        collector: null))
                 {
-                    modified = true;
+                    singleModified = true;
                 }
             }
 
@@ -228,19 +431,213 @@ public static class HandContactSolver
                 }
             }
 
-            if (!modified)
+            if (!singleModified)
             {
                 output[f] = pose;
                 continue;
             }
 
-            ComputeFk(target, local, pose.RootTranslation, world, positions);
-            var posCopy = new Vector3[target.Count];
-            Array.Copy(positions, posCopy, posCopy.Length);
-            output[f] = new Pose(local, pose.RootTranslation, posCopy);
+            ComputeFk(target, singleLocal, pose.RootTranslation, world, positions);
+            var singlePosCopy = new Vector3[target.Count];
+            Array.Copy(positions, singlePosCopy, singlePosCopy.Length);
+            output[f] = new Pose(singleLocal, pose.RootTranslation, singlePosCopy);
         }
 
         return output;
+    }
+
+    private static bool SolveTwoHandInPlace(
+        Skeleton target,
+        Quaternion[] local,
+        Quaternion[] world,
+        Vector3[] positions,
+        Vector3 rootTranslation,
+        TwoHandConstraint constraint,
+        float constraintWeight,
+        HandContactOptions options,
+        IList<Diagnostic>? diagnostics,
+        RuntimeDiagnosticsCollector? collector)
+    {
+        var leftHandIdx = target.IndexOf(HumanoidJoint.LeftHand);
+        var rightHandIdx = target.IndexOf(HumanoidJoint.RightHand);
+        if (leftHandIdx < 0 || rightHandIdx < 0)
+        {
+            var missing = leftHandIdx < 0 ? HumanoidJoint.LeftHand : HumanoidJoint.RightHand;
+            EmitDiagnostic(
+                diagnostics,
+                collector,
+                DiagnosticCodes.RuntimeMissingBone,
+                DiagnosticSeverity.Warning,
+                $"Two-hand coordination constraint skipped: '{missing}' is missing on skeleton '{target.Definition.Name}'.",
+                missing);
+            return false;
+        }
+
+        var fkLeftPos = positions[leftHandIdx];
+        var fkRightPos = positions[rightHandIdx];
+        var rawLeft = constraint.LeftTarget is not null ? constraint.LeftTarget.Position : fkLeftPos;
+        var rawRight = constraint.RightTarget is not null ? constraint.RightTarget.Position : fkRightPos;
+
+        var leftUpperIdx = target.IndexOf(HumanoidJoint.LeftUpperArm);
+        var rightUpperIdx = target.IndexOf(HumanoidJoint.RightUpperArm);
+        var fallbackAxis = leftUpperIdx >= 0 && rightUpperIdx >= 0
+            ? positions[leftUpperIdx] - positions[rightUpperIdx]
+            : Vector3.UnitX;
+
+        ResolveTwoHandTargetsCore(
+            rawLeft,
+            rawRight,
+            constraint.SpanMetres,
+            constraint.LeftDistributionBias,
+            fallbackAxis,
+            out var resolvedLeft,
+            out var resolvedRight);
+
+        var leftWeight = constraint.LeftTarget is not null
+            ? MathF.Min(constraintWeight, constraint.LeftTarget.Weight)
+            : constraintWeight;
+        var rightWeight = constraint.RightTarget is not null
+            ? MathF.Min(constraintWeight, constraint.RightTarget.Weight)
+            : constraintWeight;
+
+        var modifiedLeft = leftWeight > 0f && SolveArmInPlace(
+            target,
+            local,
+            world,
+            positions,
+            rootTranslation,
+            HumanoidJoint.LeftHand,
+            resolvedLeft,
+            constraint.LeftTarget?.Rotation,
+            constraint.LeftTarget?.SurfaceNormal,
+            constraint.LeftTarget?.ElbowPoleHint,
+            leftWeight,
+            options,
+            diagnostics,
+            collector);
+
+        var modifiedRight = rightWeight > 0f && SolveArmInPlace(
+            target,
+            local,
+            world,
+            positions,
+            rootTranslation,
+            HumanoidJoint.RightHand,
+            resolvedRight,
+            constraint.RightTarget?.Rotation,
+            constraint.RightTarget?.SurfaceNormal,
+            constraint.RightTarget?.ElbowPoleHint,
+            rightWeight,
+            options,
+            diagnostics,
+            collector);
+
+        if (!modifiedLeft && !modifiedRight)
+        {
+            return false;
+        }
+
+        // Verify achieved inter-hand span at full constraint weight.
+        if (leftWeight >= 0.9999f && rightWeight >= 0.9999f)
+        {
+            var achievedSpan = Vector3.Distance(positions[leftHandIdx], positions[rightHandIdx]);
+            if (MathF.Abs(achievedSpan - constraint.SpanMetres) > constraint.SpanToleranceMetres)
+            {
+                EmitDiagnostic(
+                    diagnostics,
+                    collector,
+                    DiagnosticCodes.TwoHandSpanUnreachable,
+                    DiagnosticSeverity.Warning,
+                    $"Two-hand span constraint could not be satisfied within reach (achieved {achievedSpan:F3} m vs required {constraint.SpanMetres:F3} m, tolerance {constraint.SpanToleranceMetres:F3} m).",
+                    joint: null);
+            }
+        }
+
+        return true;
+    }
+
+    private static void ResolveTwoHandTargetsCore(
+        Vector3 rawLeft,
+        Vector3 rawRight,
+        float spanMetres,
+        float leftDistributionBias,
+        Vector3 fallbackAxis,
+        out Vector3 resolvedLeft,
+        out Vector3 resolvedRight)
+    {
+        if (!float.IsFinite(spanMetres) || !(spanMetres > 0f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(spanMetres), spanMetres, "SpanMetres must be a positive finite number.");
+        }
+
+        if (!float.IsFinite(leftDistributionBias) || leftDistributionBias < 0f || leftDistributionBias > 1f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(leftDistributionBias), leftDistributionBias, "LeftDistributionBias must lie in [0, 1].");
+        }
+
+        var delta = rawLeft - rawRight;
+        var currentSpan = delta.Length();
+        Vector3 axis;
+        if (currentSpan > 1e-6f)
+        {
+            axis = delta / currentSpan;
+        }
+        else if (fallbackAxis.LengthSquared() > 1e-12f)
+        {
+            axis = Vector3.Normalize(fallbackAxis);
+        }
+        else
+        {
+            axis = Vector3.UnitX;
+        }
+
+        var residual = spanMetres - currentSpan;
+        resolvedLeft = rawLeft + axis * (leftDistributionBias * residual);
+        resolvedRight = rawRight - axis * ((1f - leftDistributionBias) * residual);
+    }
+
+    private static TwoHandConstraint? ResolveTwoHandForFrame(
+        int frame,
+        int frameCount,
+        HandContactOptions options,
+        out float effectiveWeight)
+    {
+        effectiveWeight = 0f;
+
+        if (options.TwoHandConstraintsPerFrame is not null)
+        {
+            var perFrame = options.TwoHandConstraintsPerFrame[frame];
+            if (perFrame is not null)
+            {
+                effectiveWeight = perFrame.Weight;
+                return perFrame;
+            }
+        }
+
+        if (options.TwoHandConstraints is not null)
+        {
+            TwoHandConstraint? best = null;
+            var bestWeight = 0f;
+            for (var i = 0; i < options.TwoHandConstraints.Count; i++)
+            {
+                var candidate = options.TwoHandConstraints[i];
+                var spanWeight = ComputeSpanWeight(frame, frameCount, candidate.StartFrame, candidate.EndFrame, options.BlendFrames);
+                var w = candidate.Weight * spanWeight;
+                if (w > bestWeight)
+                {
+                    bestWeight = w;
+                    best = candidate;
+                }
+            }
+
+            if (best is not null)
+            {
+                effectiveWeight = bestWeight;
+                return best;
+            }
+        }
+
+        return null;
     }
 
     private static HandContactTarget? ResolveHandForFrame(
@@ -252,7 +649,6 @@ public static class HandContactSolver
     {
         effectiveWeight = 0f;
 
-        // 1. Per-frame targets take precedence when present for this hand on this frame.
         if (options.TargetsPerFrame is not null)
         {
             var frameTargets = options.TargetsPerFrame[frame];
@@ -270,7 +666,6 @@ public static class HandContactSolver
             }
         }
 
-        // 2. Static / span targets with smooth blend-in and blend-out over BlendFrames.
         if (options.Targets is not null)
         {
             HandContactTarget? best = null;
@@ -353,13 +748,16 @@ public static class HandContactSolver
         Quaternion[] world,
         Vector3[] positions,
         Vector3 rootTranslation,
-        HandContactTarget contact,
+        HumanoidJoint hand,
+        Vector3 targetPosition,
+        Quaternion? targetRotation,
+        Vector3? surfaceNormal,
+        Vector3? elbowPoleHint,
         float weight,
         HandContactOptions options,
         IList<Diagnostic>? diagnostics,
         RuntimeDiagnosticsCollector? collector)
     {
-        var hand = contact.Hand;
         var upperJoint = hand == HumanoidJoint.LeftHand ? HumanoidJoint.LeftUpperArm : HumanoidJoint.RightUpperArm;
         var lowerJoint = hand == HumanoidJoint.LeftHand ? HumanoidJoint.LeftLowerArm : HumanoidJoint.RightLowerArm;
         var shoulderJoint = hand == HumanoidJoint.LeftHand ? HumanoidJoint.LeftShoulder : HumanoidJoint.RightShoulder;
@@ -393,11 +791,10 @@ public static class HandContactSolver
             + 2f * upperLength * lowerLength * MathF.Cos(bendRadians));
         var minReach = MathF.Abs(upperLength - lowerLength) + 1e-4f;
 
-        // Optional subtle clavicle/shoulder reach assist when ShoulderAllowanceDegrees > 0.
         var shoulderIndex = target.IndexOf(shoulderJoint);
         if (options.ShoulderAllowanceDegrees > 0f && shoulderIndex >= 0 && target.ParentOf(upperIndex) == shoulderIndex)
         {
-            var currentDist = Vector3.Distance(positions[upperIndex], contact.Position);
+            var currentDist = Vector3.Distance(positions[upperIndex], targetPosition);
             if (currentDist > maxReach * 0.90f)
             {
                 ApplyShoulderAllowance(
@@ -408,7 +805,7 @@ public static class HandContactSolver
                     rootTranslation,
                     shoulderIndex,
                     upperIndex,
-                    contact.Position,
+                    targetPosition,
                     options.ShoulderAllowanceDegrees * weight);
             }
         }
@@ -417,7 +814,7 @@ public static class HandContactSolver
         var fkElbow = positions[lowerIndex];
         var fkHand = positions[handIndex];
 
-        var toTarget = contact.Position - shoulderPos;
+        var toTarget = targetPosition - shoulderPos;
         var distance = toTarget.Length();
         if (!float.IsFinite(distance))
         {
@@ -459,9 +856,8 @@ public static class HandContactSolver
         }
 
         var reach = MathF.Min(MathF.Max(distance, minReach), maxReach);
-        var pole = ResolveElbowPole(hand, axis, shoulderPos, fkElbow, upperLength, contact.ElbowPoleHint);
+        var pole = ResolveElbowPole(hand, axis, shoulderPos, fkElbow, upperLength, elbowPoleHint);
 
-        // Law of cosines in the (axis, pole) plane.
         var along = (upperLength * upperLength - lowerLength * lowerLength + reach * reach) / (2f * reach);
         var heightSquared = MathF.Max(0f, upperLength * upperLength - along * along);
         var height = MathF.Sqrt(heightSquared);
@@ -490,7 +886,7 @@ public static class HandContactSolver
             ? lowerWorldSolved
             : QuaternionMath.Slerp(world[lowerIndex], lowerWorldSolved, weight);
 
-        var desiredHandWorld = ResolveDesiredHandWorldRotation(target, handIndex, world[handIndex], contact);
+        var desiredHandWorld = ResolveDesiredHandWorldRotation(target, handIndex, world[handIndex], targetRotation, surfaceNormal);
         var handWorld = weight >= 1f
             ? desiredHandWorld
             : QuaternionMath.Slerp(world[handIndex], desiredHandWorld, weight);
@@ -502,7 +898,6 @@ public static class HandContactSolver
         local[lowerIndex] = QuaternionMath.Multiply(QuaternionMath.Conjugate(upperWorld), lowerWorld);
         local[handIndex] = QuaternionMath.Multiply(QuaternionMath.Conjugate(lowerWorld), handWorld);
 
-        // Refresh world transforms for this chain (and keep any subsequent hand solve consistent).
         world[upperIndex] = upperWorld;
         positions[lowerIndex] = shoulderPos + QuaternionMath.Rotate(target.RestLocalPosition(lowerIndex), upperWorld);
         world[lowerIndex] = lowerWorld;
@@ -550,7 +945,6 @@ public static class HandContactSolver
         var shoulderParentWorld = shoulderParent >= 0 ? world[shoulderParent] : Quaternion.Identity;
         local[shoulderIndex] = QuaternionMath.Multiply(QuaternionMath.Conjugate(shoulderParentWorld), newShoulderWorld);
 
-        // Recompute full FK so shoulder, upper arm, lower arm, and hand stay exact.
         ComputeFk(target, local, rootTranslation, world, positions);
     }
 
@@ -579,8 +973,6 @@ public static class HandContactSolver
             return Vector3.Normalize(fkPerp);
         }
 
-        // Anatomical natural elbow bend fallback in right-handed glTF space (+X = left, +Y = up, +Z = forward):
-        // slightly outward (+X for LeftHand, -X for RightHand), slightly down (-Y), and backward (-Z).
         var side = hand == HumanoidJoint.LeftHand ? 1f : -1f;
         var natural = new Vector3(0.35f * side, -0.40f, -0.85f);
         var naturalPerp = natural - axis * Vector3.Dot(natural, axis);
@@ -604,19 +996,19 @@ public static class HandContactSolver
         Skeleton target,
         int handIndex,
         Quaternion currentHandWorld,
-        HandContactTarget contact)
+        Quaternion? targetRotation,
+        Vector3? surfaceNormal)
     {
-        if (contact.Rotation is { } explicitRot)
+        if (targetRotation is { } explicitRot)
         {
             return QuaternionMath.Normalize(explicitRot);
         }
 
-        if (contact.SurfaceNormal is { } surfaceNormal)
+        if (surfaceNormal is { } normal)
         {
-            // In canonical T-pose (+Y up, +Z forward, arms along +-X), the palm normal points downward (-Y).
             var palmLocal = QuaternionMath.Rotate(-Vector3.UnitY, QuaternionMath.Conjugate(target.RestWorldRotation(handIndex)));
             var currentPalmWorld = QuaternionMath.Rotate(palmLocal, currentHandWorld);
-            var desiredPalmWorld = -Vector3.Normalize(surfaceNormal);
+            var desiredPalmWorld = -Vector3.Normalize(normal);
             var align = QuaternionFromTo(currentPalmWorld, desiredPalmWorld);
             return QuaternionMath.Multiply(align, currentHandWorld);
         }
@@ -679,7 +1071,7 @@ public static class HandContactSolver
         string code,
         DiagnosticSeverity severity,
         string message,
-        HumanoidJoint joint)
+        HumanoidJoint? joint)
     {
         if (list is not null)
         {

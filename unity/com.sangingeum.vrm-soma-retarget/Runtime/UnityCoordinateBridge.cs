@@ -96,6 +96,38 @@ namespace VrmSomaRetarget.Unity
         }
 
         /// <summary>
+        /// Builds a canonical <see cref="TwoHandConstraint"/> from optional Unity world-space (or
+        /// character-local when <paramref name="rootReference"/> is null) left and right hand
+        /// grasp positions and required object span in metres.
+        /// </summary>
+        public static TwoHandConstraint ToCanonicalTwoHandConstraint(
+            float spanMetres,
+            Vector3? leftUnityPosition = null,
+            Vector3? rightUnityPosition = null,
+            float leftDistributionBias = 0.5f,
+            float spanToleranceMetres = 0.005f,
+            float weight = 1f,
+            Transform rootReference = null)
+        {
+            HandContactTarget left = leftUnityPosition.HasValue
+                ? ToCanonicalHandTarget(HumanoidJoint.LeftHand, leftUnityPosition.Value, weight: weight, rootReference: rootReference)
+                : null;
+            HandContactTarget right = rightUnityPosition.HasValue
+                ? ToCanonicalHandTarget(HumanoidJoint.RightHand, rightUnityPosition.Value, weight: weight, rootReference: rootReference)
+                : null;
+
+            return new TwoHandConstraint
+            {
+                LeftTarget = left,
+                RightTarget = right,
+                SpanMetres = spanMetres,
+                LeftDistributionBias = leftDistributionBias,
+                SpanToleranceMetres = spanToleranceMetres,
+                Weight = weight,
+            };
+        }
+
+        /// <summary>
         /// Captures the world rest rotations of every mapped humanoid bone on an <see cref="Animator"/>
         /// for rest-normalised delta application via <see cref="ApplyRestNormalizedPose"/>.
         /// </summary>

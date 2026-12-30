@@ -78,6 +78,7 @@ public static class DiagnosticCodes
     public const string NonFinitePose = "RETARGET_NON_FINITE_POSE";
     public const string NonPositiveHipHeight = "RETARGET_NON_POSITIVE_HIP_HEIGHT";
     public const string HandContactOutOfReach = "RETARGET_HAND_CONTACT_OUT_OF_REACH";
+    public const string TwoHandSpanUnreachable = "RETARGET_TWO_HAND_SPAN_UNREACHABLE";
 
     // VRMA export.
     public const string VrmaExport = "VRMA_EXPORT";

@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (15 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (16 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -127,6 +127,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string SomaNonFinitePose = "SOMA_NON_FINITE_POSE"` |  |
 | `public const string TargetOnlyJointAtRest = "RETARGET_TARGET_ONLY_JOINT_AT_REST"` |  |
 | `public const string TposeConventionSuspected = "SOMA_TPOSE_CONVENTION_SUSPECTED"` |  |
+| `public const string TwoHandSpanUnreachable = "RETARGET_TWO_HAND_SPAN_UNREACHABLE"` |  |
 | `public const string UnknownBoneName = "VRM_UNKNOWN_BONE_NAME"` |  |
 | `public const string Vrm0LocalRotation = "VRM0_LOCAL_ROTATION"` |  |
 | `public const string Vrm0LocalScale = "VRM0_LOCAL_SCALE"` |  |
@@ -1072,7 +1073,7 @@ public static class VrmSomaRetarget.Retarget.FootContactSolver
 
 ### `HandContactOptions`
 
-Options for opt-in analytic two-bone arm IK (`HandContactSolver`): places `LeftHand` and/or `RightHand` onto static, frame-span, or per-frame `HandContactTarget`s while preserving natural elbow direction and bone lengths.
+Options for opt-in analytic two-bone arm IK (`HandContactSolver`): places `LeftHand` and/or `RightHand` onto static, frame-span, or per-frame `HandContactTarget`s and optional `TwoHandConstraint`s while preserving natural elbow direction, inter-hand grasp span, and bone lengths.
 
 ```csharp
 public sealed class VrmSomaRetarget.Retarget.HandContactOptions
@@ -1083,16 +1084,18 @@ public sealed class VrmSomaRetarget.Retarget.HandContactOptions
 | `public HandContactOptions()` |  |
 | `public IReadOnlyList<HandContactTarget>? Targets { get; init; }` | Static or frame-span hand contact targets applied across the clip (bounded by each target's optional `HandContactTarget.StartFrame` and `HandContactTarget.EndFrame`). |
 | `public IReadOnlyList<IReadOnlyList<HandContactTarget>?>? TargetsPerFrame { get; init; }` | Optional per-frame hand contact targets aligned with clip frames. When non-null, its length must match the clip frame count; any hand present on frame `f` overrides static `HandContactOptions.Targets` for that hand on frame `f`. |
+| `public IReadOnlyList<TwoHandConstraint>? TwoHandConstraints { get; init; }` | Static or frame-span two-hand coordination constraints enforcing a fixed inter-hand grasp span (`TwoHandConstraint.SpanMetres`) across the clip. |
+| `public IReadOnlyList<TwoHandConstraint?>? TwoHandConstraintsPerFrame { get; init; }` | Optional per-frame two-hand coordination constraints aligned with clip frames. When non-null, its length must match the clip frame count; a non-null entry on frame `f` takes precedence over static `HandContactOptions.TwoHandConstraints` and single-hand targets on frame `f`. |
 | `public bool Enable { get; init; }` | Master switch for hand contact IK. When `false`, poses are left untouched. |
 | `public float MinElbowBendDegrees { get; init; }` | Minimum elbow bend angle in degrees kept by the extension clamp so the arm does not lock straight or pop. Must lie in `[0, 45]`; defaults to `4`. |
 | `public float ReachToleranceMetres { get; init; }` | Reach shortfall tolerance in metres before `DiagnosticCodes.HandContactOutOfReach` is emitted when clamping an unreachable target. Defaults to `0.005` (5 mm). |
 | `public float ShoulderAllowanceDegrees { get; init; }` | Optional clavicle/shoulder (`LeftShoulder` / `RightShoulder`) reach-assist rotation allowance in degrees (`[0, 25]`). Defaults to `0` (torso and shoulders kept fixed). |
-| `public int BlendFrames { get; init; }` | Number of frames over which static/span targets ramp smoothly from 0 to their target weight before `StartFrame` and back to 0 after `EndFrame`. Must lie in `[0, 30]`; defaults to `4`. |
-| `public static HandContactOptions Default { get; }` | Default solver parameters with no targets attached. |
+| `public int BlendFrames { get; init; }` | Number of frames over which static/span targets and two-hand constraints ramp smoothly from 0 to their weight before `StartFrame` and back to 0 after `EndFrame`. Must lie in `[0, 30]`; defaults to `4`. |
+| `public static HandContactOptions Default { get; }` | Default solver parameters with no targets or constraints attached. |
 
 ### `HandContactSolver`
 
-Deterministic analytic two-bone arm IK solver (`UpperArm -> LowerArm -> Hand`, with optional subtle clavicle reach allowance) for maintaining hand-to-object and hand-to-surface contacts (table rest, armrest, two-handed object carry) while preserving bone lengths, finger curls, and natural elbow bend direction.
+Deterministic analytic two-bone arm IK solver (`UpperArm -> LowerArm -> Hand`, with optional subtle clavicle reach allowance) for maintaining hand-to-object, hand-to-surface, and two-hand grasp span contacts while preserving bone lengths, finger curls, and natural elbow bend direction.
 
 ```csharp
 public static class VrmSomaRetarget.Retarget.HandContactSolver
@@ -1100,9 +1103,12 @@ public static class VrmSomaRetarget.Retarget.HandContactSolver
 
 | Member | Summary |
 | --- | --- |
-| `public static IReadOnlyList<Pose> SolveClip(Skeleton target, IReadOnlyList<Pose> poses, HandContactOptions? options, IList<ClipDiagnostic>? diagnostics = null)` | Applies opt-in hand contact IK across every frame of `poses` according to `options` (static/span targets with smooth `HandContactOptions.BlendFrames` ramps and/or per-frame targets). When `options` is `null`, disabled, or has no targets, returns `poses` unchanged. |
+| `public static IReadOnlyList<Pose> SolveClip(Skeleton target, IReadOnlyList<Pose> poses, HandContactOptions? options, IList<ClipDiagnostic>? diagnostics = null)` | Applies opt-in hand contact IK and two-hand coordination constraints across every frame of `poses` according to `options` (static/span targets and constraints with smooth `HandContactOptions.BlendFrames` ramps and/or per-frame overrides). When `options` is `null`, disabled, or has no targets or constraints, returns `poses` unchanged. |
 | `public static Pose SolvePose(Skeleton target, Pose pose, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, IList<Diagnostic>? diagnostics = null)` | Solves hand contact targets on a single canonical `pose` and returns the adjusted `Pose`. When `targets` is empty or `HandContactOptions.Enable` is `false`, returns `pose` unchanged. Out-of-reach targets are clamped to reach and emit `DiagnosticCodes.HandContactOutOfReach` to `diagnostics`. |
+| `public static Pose SolveTwoHandPose(Skeleton target, Pose pose, TwoHandConstraint constraint, HandContactOptions? options = null, IList<Diagnostic>? diagnostics = null)` | Solves a `TwoHandConstraint` on a single canonical `pose`: resolves any geometric span conflict between left and right hand targets, solves both arms with analytic two-bone IK, and emits `DiagnosticCodes.TwoHandSpanUnreachable` if the achieved post-IK span deviates beyond `TwoHandConstraint.SpanToleranceMetres`. |
 | `public static bool SolveBuffer(RuntimePoseBuffer buffer, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)` | Solves hand contact targets directly in place on a live `RuntimePoseBuffer` (recomputing cached world rotations, positions, and deltas) for real-time Unity or engine playback without allocating pose arrays on healthy reachable frames. Returns `true` if at least one arm was modified. |
+| `public static bool SolveTwoHandBuffer(RuntimePoseBuffer buffer, TwoHandConstraint constraint, HandContactOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)` | Solves a `TwoHandConstraint` directly in place on a live `RuntimePoseBuffer` with zero heap allocations on healthy reachable frames. Returns `true` if at least one arm was modified. |
+| `public static void ResolveTwoHandTargets(Vector3 rawLeft, Vector3 rawRight, float spanMetres, float leftDistributionBias, out Vector3 resolvedLeft, out Vector3 resolvedRight)` | Resolves a geometric span conflict between `rawLeft` and `rawRight` by distributing the distance residual `spanMetres - \|\|rawLeft - rawRight\|\|` along the line connecting the two points according to `leftDistributionBias` (`0.5` = symmetric distribution preserving the midpoint; `0` anchors left; `1` anchors right). |
 
 ### `HandContactTarget`
 
@@ -1351,6 +1357,26 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
 | `public float RootScale { get; }` | The target-to-source hip height ratio used to scale the root displacement. |
 | `public int FrameCount { get; }` | Number of frames in the clip. |
 | `public string? Name { get; }` | Optional name of the source clip. |
+
+### `TwoHandConstraint`
+
+Two-hand coordination constraint enforcing a required separation `TwoHandConstraint.SpanMetres` between `HumanoidJoint.LeftHand` and `HumanoidJoint.RightHand` while grasping or carrying an object.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.TwoHandConstraint
+```
+
+| Member | Summary |
+| --- | --- |
+| `public TwoHandConstraint()` |  |
+| `public HandContactTarget? LeftTarget { get; init; }` | Optional desired left-hand target (`HandContactTarget.Hand` must be `HumanoidJoint.LeftHand`). When `null`, uses the frame's FK left-hand position and orientation as the raw anchor before enforcing `TwoHandConstraint.SpanMetres`. |
+| `public HandContactTarget? RightTarget { get; init; }` | Optional desired right-hand target (`HandContactTarget.Hand` must be `HumanoidJoint.RightHand`). When `null`, uses the frame's FK right-hand position and orientation as the raw anchor before enforcing `TwoHandConstraint.SpanMetres`. |
+| `public float LeftDistributionBias { get; init; }` | Fraction of the span residual applied to `LeftHand` in `[0, 1]`. `0.5` (default) distributes the correction symmetrically preserving the midpoint; `0` anchors `LeftHand` and moves only `RightHand`; `1` anchors `RightHand` and moves only `LeftHand`. |
+| `public float SpanMetres { get; init; }` | Required distance between `LeftHand` and `RightHand` contact points in metres (must be > 0). |
+| `public float SpanToleranceMetres { get; init; }` | Maximum allowed deviation between the achieved post-IK inter-hand distance and the required span before `DiagnosticCodes.TwoHandSpanUnreachable` is emitted. Defaults to `0.005` m (5 mm). |
+| `public float Weight { get; init; }` | Overall blend weight of this constraint in `[0, 1]`. Defaults to `1`. |
+| `public int? EndFrame { get; init; }` | Optional inclusive end frame index when used inside `HandContactOptions.TwoHandConstraints` (`null` means the last frame). |
+| `public int? StartFrame { get; init; }` | Optional inclusive start frame index when used inside `HandContactOptions.TwoHandConstraints` (`null` means frame 0). |
 
 ## `VrmSomaRetarget.Soma`
 

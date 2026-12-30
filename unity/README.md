@@ -41,9 +41,9 @@ into four distinct assembly boundaries:
 | Assembly / Plugin | Path | Depends on | Purpose |
 | --- | --- | --- | --- |
 | `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, `RuntimeDiagnosticsCollector`, `CharacterRetargetProfile`, `CharacterRetargetConfig`, `FootContactSolver`, `HandContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
-| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge` incl. `ToCanonicalHandTarget`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
+| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge` incl. `ToCanonicalHandTarget` & `ToCanonicalTwoHandConstraint`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
 | `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` (`CreateCharacterProfile`, `CreateBoneBinding`, `ApplyPoseBuffer`, `ApplyRestNormalizedPose`) for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
-| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`, `VerifyHandContactIk`). |
+| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`, `VerifyHandContactIk`, `VerifyTwoHandConstraint`). |
 
 ### Why Precompiled `netstandard2.1` Plugins Are Shipped
 
@@ -225,6 +225,16 @@ var targets = new[]
 
 HandContactSolver.SolveBuffer(buffer, targets, HandContactOptions.Default, diagnostics);
 boneBinding.Apply(buffer, avatarRoot, diagnostics);
+
+// Or enforce a fixed inter-hand grasp span (symmetric or biased residual distribution):
+var carry = UnityCoordinateBridge.ToCanonicalTwoHandConstraint(
+    spanMetres: 0.34f,
+    leftUnityPosition: leftHoldTransform.position,
+    rightUnityPosition: rightHoldTransform.position,
+    leftDistributionBias: 0.5f,
+    rootReference: avatarRoot);
+HandContactSolver.SolveTwoHandBuffer(buffer, carry, HandContactOptions.Default, diagnostics);
+boneBinding.Apply(buffer, avatarRoot, diagnostics);
 ```
 
 ## Headless Verification
@@ -264,6 +274,11 @@ Unity -batchmode -nographics -quit \
   -projectPath /path/to/unity-project \
   -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyHandContactIk \
   -logFile handik.log
+
+Unity -batchmode -nographics -quit \
+  -projectPath /path/to/unity-project \
+  -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyTwoHandConstraint \
+  -logFile twohand.log
 ```
 
 A healthy `VerifyCrossfade` run exits `0` and logs `VRM-SOMA-RETARGET CROSSFADE OK:` confirming
