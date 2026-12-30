@@ -94,10 +94,18 @@ internal sealed class GlbFile
         file = new GlbFile(json, bin ?? Array.Empty<byte>());
         return true;
     }
+    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    /// <summary>Parses the JSON chunk. Throws <see cref="JsonException"/> on malformed JSON.</summary>
-    public JsonDocument ParseJson() => JsonDocument.Parse(JsonBytes);
-
+    /// <summary>
+    /// Validates the JSON chunk as strict UTF-8 and parses it into a <see cref="JsonDocument"/>.
+    /// Throws <see cref="System.Text.DecoderFallbackException"/> on invalid UTF-8 bytes and
+    /// <see cref="JsonException"/> on malformed JSON.
+    /// </summary>
+    public JsonDocument ParseJson()
+    {
+        _ = StrictUtf8.GetCharCount(JsonBytes);
+        return JsonDocument.Parse(JsonBytes);
+    }
     /// <summary>Writes a GLB container from a JSON payload and a binary payload.</summary>
     public static byte[] Write(byte[] json, byte[] bin)
     {

@@ -113,6 +113,56 @@ public class MalformedFileTests
         Assert.Contains(clip.Diagnostics, d => d.Code == DiagnosticCodes.MalformedGltf && d.Severity == DiagnosticSeverity.Error);
     }
 
+    [Fact]
+    public void InvalidUtf8InGlbJsonChunk_ReturnsInvalidGlbDiagnostic_WithoutThrowing()
+    {
+        static byte[] BuildGlbWithInvalidUtf8Json(string jsonTemplate)
+        {
+            var rawJson = System.Text.Encoding.ASCII.GetBytes(jsonTemplate);
+            var markerIndex = Array.IndexOf(rawJson, (byte)'?');
+            Assert.True(markerIndex >= 0, "Template must contain '?' placeholder.");
+            rawJson[markerIndex] = 0xFF; // Invalid UTF-8 byte inside JSON string
+
+            var paddedLen = (rawJson.Length + 3) & ~3;
+            var jsonChunk = new byte[paddedLen];
+            Array.Copy(rawJson, jsonChunk, rawJson.Length);
+            for (var i = rawJson.Length; i < paddedLen; i++)
+            {
+                jsonChunk[i] = (byte)' ';
+            }
+
+            var totalLen = 12 + 8 + paddedLen;
+            var glb = new byte[totalLen];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(0), 0x46546C67u);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(4), 2u);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(8), (uint)totalLen);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(12), (uint)paddedLen);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(16), 0x4E4F534Au);
+            Array.Copy(jsonChunk, 0, glb, 20, paddedLen);
+            return glb;
+        }
+
+        // Invalid UTF-8 inside a property name / value of a VRMA GLB JSON chunk
+        var badVrma = BuildGlbWithInvalidUtf8Json(
+            "{\"asset\":{\"version\":\"2.0\",\"generator\":\"bad?\"},\"nodes\":[{\"name\":\"hips\"}],\"extensions\":{\"VRMC_vrm_animation\":{\"specVersion\":\"1.0\",\"humanoid\":{\"humanBones\":{\"hips\":{\"node\":0}}}}}}");
+        VrmaClip? vrmaClip = null;
+        var vrmaEx = Record.Exception(() => vrmaClip = VrmaReader.Read(badVrma));
+        Assert.Null(vrmaEx);
+        Assert.NotNull(vrmaClip);
+        Assert.False(vrmaClip!.IsValid);
+        Assert.Contains(vrmaClip.Diagnostics, d => d.Code == DiagnosticCodes.InvalidGlb && d.Severity == DiagnosticSeverity.Error);
+
+        // Invalid UTF-8 inside a VRM GLB JSON chunk
+        var badVrm = BuildGlbWithInvalidUtf8Json(
+            "{\"asset\":{\"version\":\"2.0\",\"generator\":\"bad?\"},\"nodes\":[{\"name\":\"hips\"}],\"extensions\":{\"VRMC_vrm\":{\"specVersion\":\"1.0\",\"meta\":{\"name\":\"bad?\"},\"humanoid\":{\"humanBones\":{\"hips\":{\"node\":0}}}}}}");
+        VrmModel? vrmModel = null;
+        var vrmEx = Record.Exception(() => vrmModel = VrmAdapter.Read(badVrm));
+        Assert.Null(vrmEx);
+        Assert.NotNull(vrmModel);
+        Assert.False(vrmModel!.IsValid);
+        Assert.Contains(vrmModel.Diagnostics, d => d.Code == DiagnosticCodes.InvalidGlb && d.Severity == DiagnosticSeverity.Error);
+    }
+
     private static byte[] BuildMalformedVrm(string caseName)
     {
         if (caseName == "non-object root")

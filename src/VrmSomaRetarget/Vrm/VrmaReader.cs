@@ -188,11 +188,16 @@ public static class VrmaReader
                 DiagnosticCodes.InvalidGlb, DiagnosticSeverity.Error, $"Not a readable GLB file: {error}."));
             return new VrmaClip(null, emptySamples, emptyTimes, diagnostics, emptyNodes, 0, 0);
         }
-
         JsonDocument document;
         try
         {
             document = glb!.ParseJson();
+        }
+        catch (System.Text.DecoderFallbackException ex)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.InvalidGlb, DiagnosticSeverity.Error, $"The JSON chunk is not valid UTF-8: {ex.Message}"));
+            return new VrmaClip(null, emptySamples, emptyTimes, diagnostics, emptyNodes, 0, 0);
         }
         catch (JsonException ex)
         {

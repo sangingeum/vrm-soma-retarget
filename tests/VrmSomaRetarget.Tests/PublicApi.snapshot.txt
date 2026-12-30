@@ -64,6 +64,8 @@ public enum VrmSomaRetarget.Bvh.BvhNamingConvention
   Soma = 2
 
 public static class VrmSomaRetarget.Bvh.BvhReader
+  public const int MaxFrameCount = 1000000
+  public const int MaxHierarchyDepth = 256
   public static BvhCanonicalClip ReadCanonicalFile(string path, BvhConvertOptions? options = null)
   public static BvhCanonicalClip ToCanonical(BvhDocument document, BvhConvertOptions? options = null)
   public static BvhDocument Parse(string bvhText, string? name = null)
@@ -109,6 +111,8 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string AutoMapMirroredHandedness = "AUTO_MAP_MIRRORED_HANDEDNESS"
   public const string AutoMapMissingRequiredJoint = "AUTO_MAP_MISSING_REQUIRED_JOINT"
   public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"
+  public const string BvhFrameCountExceeded = "BVH_FRAME_COUNT_EXCEEDED"
+  public const string BvhHierarchyDepthExceeded = "BVH_HIERARCHY_DEPTH_EXCEEDED"
   public const string BvhMalformed = "BVH_MALFORMED"
   public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE"
   public const string BvhMissingRequiredBone = "BVH_MISSING_REQUIRED_BONE"

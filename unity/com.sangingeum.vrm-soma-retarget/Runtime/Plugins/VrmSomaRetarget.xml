@@ -50,6 +50,19 @@
             </para>
             </remarks>
         </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhReader.MaxFrameCount">
+            <summary>
+            Maximum number of motion frames accepted by <see cref="M:VrmSomaRetarget.Bvh.BvhReader.Parse(System.String,System.String)"/> (~9.2 hours at 30 fps).
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.BvhFrameCountExceeded"/> instead of allocating.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhReader.MaxHierarchyDepth">
+            <summary>
+            Maximum joint hierarchy nesting depth accepted by <see cref="M:VrmSomaRetarget.Bvh.BvhReader.Parse(System.String,System.String)"/> (<c>ROOT</c> = depth 1).
+            Deeper hierarchies return an invalid <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/> with
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.BvhHierarchyDepthExceeded"/>.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Bvh.BvhReader.ReadFile(System.String)">
             <summary>Reads and parses a <c>.bvh</c> file from disk.</summary>
         </member>
@@ -6555,7 +6568,11 @@
             <summary>Parses the GLB container. Returns false with a reason when the bytes are not a GLB.</summary>
         </member>
         <member name="M:VrmSomaRetarget.Vrm.GlbFile.ParseJson">
-            <summary>Parses the JSON chunk. Throws <see cref="T:System.Text.Json.JsonException"/> on malformed JSON.</summary>
+            <summary>
+            Validates the JSON chunk as strict UTF-8 and parses it into a <see cref="T:System.Text.Json.JsonDocument"/>.
+            Throws <see cref="T:System.Text.DecoderFallbackException"/> on invalid UTF-8 bytes and
+            <see cref="T:System.Text.Json.JsonException"/> on malformed JSON.
+            </summary>
         </member>
         <member name="M:VrmSomaRetarget.Vrm.GlbFile.Write(System.Byte[],System.Byte[])">
             <summary>Writes a GLB container from a JSON payload and a binary payload.</summary>

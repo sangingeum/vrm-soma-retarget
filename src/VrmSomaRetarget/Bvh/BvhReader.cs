@@ -30,6 +30,19 @@ namespace VrmSomaRetarget.Bvh;
 /// </remarks>
 public static class BvhReader
 {
+    /// <summary>
+    /// Maximum number of motion frames accepted by <see cref="Parse"/> (~9.2 hours at 30 fps).
+    /// <see cref="DiagnosticCodes.BvhFrameCountExceeded"/> instead of allocating.
+    /// </summary>
+    public const int MaxFrameCount = 1_000_000;
+
+    /// <summary>
+    /// Maximum joint hierarchy nesting depth accepted by <see cref="Parse"/> (<c>ROOT</c> = depth 1).
+    /// Deeper hierarchies return an invalid <see cref="BvhDocument"/> with
+    /// <see cref="DiagnosticCodes.BvhHierarchyDepthExceeded"/>.
+    /// </summary>
+    public const int MaxHierarchyDepth = 256;
+
     private const float DegToRad = MathF.PI / 180f;
     private static readonly Quaternion RotateY180 = new(0f, 1f, 0f, 0f);
 
@@ -105,7 +118,6 @@ public static class BvhReader
                 diagnostics.Add(Malformed($"Line {lineIndex + 1}: expected 'ROOT <name>' or 'MOTION', found '{trimmed}'."));
                 return InvalidDocument(docName, diagnostics);
             }
-
             if (string.IsNullOrWhiteSpace(rootName))
             {
                 diagnostics.Add(Malformed($"Line {lineIndex + 1}: ROOT joint is missing a name."));
@@ -114,12 +126,11 @@ public static class BvhReader
 
             rootCount++;
             lineIndex++;
-            if (!ParseJointBlock(lines, ref lineIndex, rootName.Trim(), parentIndex: -1, isEndSite: false, joints, ref totalChannels, diagnostics))
+            if (!ParseJointHierarchyIterative(lines, ref lineIndex, rootName.Trim(), joints, ref totalChannels, diagnostics))
             {
                 return InvalidDocument(docName, diagnostics);
             }
         }
-
         if (rootCount == 0)
         {
             diagnostics.Add(Malformed("BVH HIERARCHY contains no ROOT joint."));
@@ -140,11 +151,22 @@ public static class BvhReader
         }
 
         var framesLine = lines[lineIndex].Trim();
-        if (!TryParseColonInt(framesLine, "Frames", out var frameCount) || frameCount < 0)
+        if (!TryParseColonLong(framesLine, "Frames", out var rawFrameCount) || rawFrameCount < 0)
         {
             diagnostics.Add(Malformed($"Line {lineIndex + 1}: invalid 'Frames:' declaration '{framesLine}'."));
             return InvalidDocument(docName, diagnostics);
         }
+
+        if (rawFrameCount > MaxFrameCount)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.BvhFrameCountExceeded,
+                DiagnosticSeverity.Error,
+                $"Line {lineIndex + 1}: BVH frame count {rawFrameCount} exceeds maximum allowed {MaxFrameCount}."));
+            return InvalidDocument(docName, diagnostics);
+        }
+
+        var frameCount = (int)rawFrameCount;
 
         lineIndex++;
         if (!SkipEmptyLines(lines, ref lineIndex))
@@ -176,7 +198,8 @@ public static class BvhReader
         }
 
         lineIndex++;
-        var frames = new float[frameCount][];
+        var remainingLines = Math.Max(0, lines.Length - lineIndex);
+        var frames = new List<float[]>(Math.Min(frameCount, remainingLines));
         for (var f = 0; f < frameCount; f++)
         {
             if (!SkipEmptyLines(lines, ref lineIndex))
@@ -213,13 +236,11 @@ public static class BvhReader
                 row[c] = val;
             }
 
-            frames[f] = row;
+            frames.Add(row);
             lineIndex++;
         }
-
-        return new BvhDocument(docName, joints, totalChannels, frameTime, frames, diagnostics);
+        return new BvhDocument(docName, joints, totalChannels, frameTime, frames.ToArray(), diagnostics);
     }
-
     /// <summary>
     /// Composes intrinsic BVH Euler rotation channels (in degrees) into a normalized unit
     /// quaternion in the exact channel order listed in <paramref name="channels"/>. Translation
@@ -697,66 +718,90 @@ public static class BvhReader
                 AggregateDiagnostic(diagList, diagIndex, result.Diagnostics[i], f);
             }
         }
-
         diagnostics = diagList;
         return transferred.Count > 1 ? QuaternionSignContinuity.Apply(transferred) : transferred;
     }
 
-    private static bool ParseJointBlock(
+    private sealed class JointBlockState
+    {
+        public JointBlockState(string jointName, int parentIndex, bool isEndSite, int channelOffset, int depth)
+        {
+            JointName = jointName;
+            ParentIndex = parentIndex;
+            IsEndSite = isEndSite;
+            ChannelOffset = channelOffset;
+            Depth = depth;
+        }
+
+        public string JointName { get; }
+        public int ParentIndex { get; }
+        public bool IsEndSite { get; }
+        public int Depth { get; }
+        public bool HasOffset { get; set; }
+        public Vector3 Offset { get; set; }
+        public bool HasChannels { get; set; }
+        public BvhChannelType[] Channels { get; set; } = Array.Empty<BvhChannelType>();
+        public int ChannelOffset { get; set; }
+        public int JointIndex { get; set; } = -1;
+    }
+
+    private static bool ParseJointHierarchyIterative(
         string[] lines,
         ref int lineIndex,
-        string jointName,
-        int parentIndex,
-        bool isEndSite,
+        string rootName,
         List<BvhJoint> joints,
         ref int totalChannels,
         List<Diagnostic> diagnostics)
     {
         if (!SkipEmptyLines(lines, ref lineIndex) || lines[lineIndex].Trim() != "{")
         {
-            diagnostics.Add(Malformed($"Line {Math.Min(lineIndex + 1, lines.Length)}: expected '{{' to open block for '{jointName}'."));
+            diagnostics.Add(Malformed($"Line {Math.Min(lineIndex + 1, lines.Length)}: expected '{{' to open block for '{rootName}'."));
             return false;
         }
 
         lineIndex++;
-        var hasOffset = false;
-        var offset = Vector3.Zero;
-        var hasChannels = false;
-        var channels = Array.Empty<BvhChannelType>();
-        var channelOffset = totalChannels;
-        var jointIndex = -1;
+        var stack = new Stack<JointBlockState>();
+        stack.Push(new JointBlockState(rootName, parentIndex: -1, isEndSite: false, totalChannels, depth: 1));
 
-        while (SkipEmptyLines(lines, ref lineIndex))
+        while (stack.Count > 0)
         {
+            var current = stack.Peek();
+            if (!SkipEmptyLines(lines, ref lineIndex))
+            {
+                diagnostics.Add(Malformed($"Unexpected end of file before closing '}}' for joint '{current.JointName}'."));
+                return false;
+            }
+
             var trimmed = lines[lineIndex].Trim();
             if (trimmed == "}")
             {
-                if (!hasOffset)
+                if (!current.HasOffset)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: joint '{jointName}' closed before OFFSET declaration."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: joint '{current.JointName}' closed before OFFSET declaration."));
                     return false;
                 }
 
-                if (!isEndSite && !hasChannels)
+                if (!current.IsEndSite && !current.HasChannels)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: joint '{jointName}' closed before CHANNELS declaration."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: joint '{current.JointName}' closed before CHANNELS declaration."));
                     return false;
                 }
 
-                if (jointIndex < 0)
+                if (current.JointIndex < 0)
                 {
-                    joints.Add(new BvhJoint(joints.Count, jointName, parentIndex, offset, channels, channelOffset, isEndSite));
+                    joints.Add(new BvhJoint(joints.Count, current.JointName, current.ParentIndex, current.Offset, current.Channels, current.ChannelOffset, current.IsEndSite));
                 }
 
+                stack.Pop();
                 lineIndex++;
-                return true;
+                continue;
             }
 
             if (StartsWithKeyword(trimmed, "OFFSET", out var offsetRest))
             {
-                if (hasOffset)
+                if (current.HasOffset)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: duplicate OFFSET on joint '{jointName}'."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: duplicate OFFSET on joint '{current.JointName}'."));
                     return false;
                 }
 
@@ -766,7 +811,7 @@ public static class BvhReader
                     || !TryParseFloat(parts[1], out var oy)
                     || !TryParseFloat(parts[2], out var oz))
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: invalid OFFSET on joint '{jointName}': '{trimmed}'."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: invalid OFFSET on joint '{current.JointName}': '{trimmed}'."));
                     return false;
                 }
 
@@ -775,67 +820,68 @@ public static class BvhReader
                     diagnostics.Add(new Diagnostic(
                         DiagnosticCodes.BvhNonFiniteValue,
                         DiagnosticSeverity.Error,
-                        $"Line {lineIndex + 1}: non-finite OFFSET on joint '{jointName}'."));
+                        $"Line {lineIndex + 1}: non-finite OFFSET on joint '{current.JointName}'."));
                     return false;
                 }
 
-                offset = new Vector3(ox, oy, oz);
-                hasOffset = true;
+                current.Offset = new Vector3(ox, oy, oz);
+                current.HasOffset = true;
                 lineIndex++;
                 continue;
             }
 
             if (StartsWithKeyword(trimmed, "CHANNELS", out var channelsRest))
             {
-                if (isEndSite)
+                if (current.IsEndSite)
                 {
                     diagnostics.Add(Malformed($"Line {lineIndex + 1}: End Site cannot declare CHANNELS."));
                     return false;
                 }
 
-                if (hasChannels)
+                if (current.HasChannels)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: duplicate CHANNELS on joint '{jointName}'."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: duplicate CHANNELS on joint '{current.JointName}'."));
                     return false;
                 }
 
                 var parts = Tokenize(channelsRest);
                 if (parts.Length < 1 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var declaredCount) || declaredCount < 0)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: invalid CHANNELS count on joint '{jointName}'."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: invalid CHANNELS count on joint '{current.JointName}'."));
                     return false;
                 }
 
                 if (parts.Length != declaredCount + 1)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: CHANNELS on '{jointName}' declared {declaredCount} channels but listed {parts.Length - 1}."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: CHANNELS on '{current.JointName}' declared {declaredCount} channels but listed {parts.Length - 1}."));
                     return false;
                 }
 
-                channels = new BvhChannelType[declaredCount];
+                var channels = new BvhChannelType[declaredCount];
                 for (var c = 0; c < declaredCount; c++)
                 {
                     if (!TryParseChannel(parts[c + 1], out channels[c]))
                     {
-                        diagnostics.Add(Malformed($"Line {lineIndex + 1}: unknown BVH channel '{parts[c + 1]}' on joint '{jointName}'."));
+                        diagnostics.Add(Malformed($"Line {lineIndex + 1}: unknown BVH channel '{parts[c + 1]}' on joint '{current.JointName}'."));
                         return false;
                     }
                 }
 
-                channelOffset = totalChannels;
+                current.Channels = channels;
+                current.ChannelOffset = totalChannels;
                 totalChannels += declaredCount;
-                hasChannels = true;
+                current.HasChannels = true;
 
                 // Register this joint before parsing children so preorder indices hold.
-                jointIndex = joints.Count;
-                joints.Add(new BvhJoint(jointIndex, jointName, parentIndex, offset, channels, channelOffset, isEndSite: false));
+                current.JointIndex = joints.Count;
+                joints.Add(new BvhJoint(current.JointIndex, current.JointName, current.ParentIndex, current.Offset, current.Channels, current.ChannelOffset, isEndSite: false));
                 lineIndex++;
                 continue;
             }
 
             if (StartsWithKeyword(trimmed, "JOINT", out var childName))
             {
-                if (isEndSite)
+                if (current.IsEndSite)
                 {
                     diagnostics.Add(Malformed($"Line {lineIndex + 1}: End Site cannot have child JOINTs."));
                     return false;
@@ -847,50 +893,76 @@ public static class BvhReader
                     return false;
                 }
 
-                if (!hasOffset || !hasChannels)
+                if (!current.HasOffset || !current.HasChannels)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: child JOINT '{childName}' appeared before OFFSET/CHANNELS on '{jointName}'."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: child JOINT '{childName}' appeared before OFFSET/CHANNELS on '{current.JointName}'."));
+                    return false;
+                }
+
+                var childNameTrimmed = childName.Trim();
+                var nextDepth = current.Depth + 1;
+                if (nextDepth > MaxHierarchyDepth)
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.BvhHierarchyDepthExceeded,
+                        DiagnosticSeverity.Error,
+                        $"Line {lineIndex + 1}: BVH hierarchy depth {nextDepth} exceeds maximum allowed depth {MaxHierarchyDepth} at joint '{childNameTrimmed}'."));
                     return false;
                 }
 
                 lineIndex++;
-                if (!ParseJointBlock(lines, ref lineIndex, childName.Trim(), jointIndex, isEndSite: false, joints, ref totalChannels, diagnostics))
+                if (!SkipEmptyLines(lines, ref lineIndex) || lines[lineIndex].Trim() != "{")
                 {
+                    diagnostics.Add(Malformed($"Line {Math.Min(lineIndex + 1, lines.Length)}: expected '{{' to open block for '{childNameTrimmed}'."));
                     return false;
                 }
 
+                lineIndex++;
+                stack.Push(new JointBlockState(childNameTrimmed, current.JointIndex, isEndSite: false, totalChannels, nextDepth));
                 continue;
             }
 
             if (trimmed.Equals("End Site", StringComparison.OrdinalIgnoreCase))
             {
-                if (isEndSite)
+                if (current.IsEndSite)
                 {
                     diagnostics.Add(Malformed($"Line {lineIndex + 1}: nested End Site is not allowed."));
                     return false;
                 }
 
-                if (!hasOffset || !hasChannels)
+                if (!current.HasOffset || !current.HasChannels)
                 {
-                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: End Site appeared before OFFSET/CHANNELS on '{jointName}'."));
+                    diagnostics.Add(Malformed($"Line {lineIndex + 1}: End Site appeared before OFFSET/CHANNELS on '{current.JointName}'."));
+                    return false;
+                }
+
+                var nextDepth = current.Depth + 1;
+                if (nextDepth > MaxHierarchyDepth)
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.BvhHierarchyDepthExceeded,
+                        DiagnosticSeverity.Error,
+                        $"Line {lineIndex + 1}: BVH hierarchy depth {nextDepth} exceeds maximum allowed depth {MaxHierarchyDepth} at End Site."));
                     return false;
                 }
 
                 lineIndex++;
-                if (!ParseJointBlock(lines, ref lineIndex, "End Site", jointIndex, isEndSite: true, joints, ref totalChannels, diagnostics))
+                if (!SkipEmptyLines(lines, ref lineIndex) || lines[lineIndex].Trim() != "{")
                 {
+                    diagnostics.Add(Malformed($"Line {Math.Min(lineIndex + 1, lines.Length)}: expected '{{' to open block for 'End Site'."));
                     return false;
                 }
 
+                lineIndex++;
+                stack.Push(new JointBlockState("End Site", current.JointIndex, isEndSite: true, totalChannels, nextDepth));
                 continue;
             }
 
-            diagnostics.Add(Malformed($"Line {lineIndex + 1}: unexpected token '{trimmed}' inside joint '{jointName}'."));
+            diagnostics.Add(Malformed($"Line {lineIndex + 1}: unexpected token '{trimmed}' inside joint '{current.JointName}'."));
             return false;
         }
 
-        diagnostics.Add(Malformed($"Unexpected end of file before closing '}}' for joint '{jointName}'."));
-        return false;
+        return true;
     }
 
     private static bool TryParseChannel(string token, out BvhChannelType channel)
@@ -905,7 +977,7 @@ public static class BvhReader
         return false;
     }
 
-    private static bool TryParseColonInt(string line, string key, out int value)
+    private static bool TryParseColonLong(string line, string key, out long value)
     {
         value = 0;
         var colon = line.IndexOf(':');
@@ -919,7 +991,7 @@ public static class BvhReader
             return false;
         }
 
-        return int.TryParse(line.Substring(colon + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+        return long.TryParse(line.Substring(colon + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
     private static bool TryParseColonFloat(string line, string key, out float value)

@@ -164,11 +164,16 @@ public static class VrmAdapter
                 DiagnosticCodes.InvalidGlb, DiagnosticSeverity.Error, $"Not a readable GLB file: {error}."));
             return new VrmModel(null, diagnostics, null, VrmMetadata.Empty, 0f);
         }
-
         JsonDocument document;
         try
         {
             document = glb!.ParseJson();
+        }
+        catch (System.Text.DecoderFallbackException ex)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticCodes.InvalidGlb, DiagnosticSeverity.Error, $"The JSON chunk is not valid UTF-8: {ex.Message}"));
+            return new VrmModel(null, diagnostics, null, VrmMetadata.Empty, 0f);
         }
         catch (JsonException ex)
         {

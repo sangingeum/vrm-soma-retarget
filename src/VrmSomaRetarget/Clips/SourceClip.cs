@@ -56,9 +56,9 @@ public sealed class SourceClip
         }
 
         var frameCount = root.GetProperty("frameCount").GetInt32();
-        if (frameCount < 2)
+        if (frameCount < 2 || frameCount > Bvh.BvhReader.MaxFrameCount)
         {
-            throw new InvalidDataException($"clip '{name}' must have at least two frames (got {frameCount})");
+            throw new InvalidDataException($"clip '{name}' frameCount must be in [2, {Bvh.BvhReader.MaxFrameCount}] (got {frameCount})");
         }
 
         var keyframes = new List<ClipKeyframe>();

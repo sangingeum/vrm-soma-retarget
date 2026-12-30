@@ -101,6 +101,8 @@ public static class DiagnosticCodes
     // BVH reader.
     public const string BvhMalformed = "BVH_MALFORMED";
     public const string BvhNonFiniteValue = "BVH_NON_FINITE_VALUE";
+    public const string BvhFrameCountExceeded = "BVH_FRAME_COUNT_EXCEEDED";
+    public const string BvhHierarchyDepthExceeded = "BVH_HIERARCHY_DEPTH_EXCEEDED";
     public const string BvhMissingRequiredBone = "BVH_MISSING_REQUIRED_BONE";
     public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE";
     public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT";
