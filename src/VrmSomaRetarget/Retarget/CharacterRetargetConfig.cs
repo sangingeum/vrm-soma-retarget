@@ -28,13 +28,18 @@ public sealed class CharacterRetargetConfig
     /// retargeting and additive IK passes. <c>null</c> (default) leaves poses unclamped.
     /// </summary>
     public JointLimitOptions? JointLimits { get; init; }
-
     /// <summary>
     /// Optional contact-safe temporal motion smoothing pass (<see cref="MotionSmoother"/>) applied
     /// after IK solves and before joint limits. <c>null</c> (default) leaves poses unsmoothed.
     /// </summary>
     public MotionSmoothingOptions? MotionSmoothing { get; init; }
 
+    /// <summary>
+    /// Optional contact-aware constraint blending pass (<see cref="ContactBlender"/>) that blends
+    /// foot-contact IK, hand-contact IK, and two-hand constraint solves over the raw retargeted
+    /// pose using onset/release ramps and weights. <c>null</c> (default) keeps unblended solves.
+    /// </summary>
+    public ContactBlendOptions? ContactBlend { get; init; }
     /// <summary>
     /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
     /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.

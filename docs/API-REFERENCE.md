@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (22 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (25 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -988,6 +988,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
 | Member | Summary |
 | --- | --- |
 | `public CharacterRetargetConfig()` |  |
+| `public ContactBlendOptions? ContactBlend { get; init; }` | Optional contact-aware constraint blending pass (`ContactBlender`) that blends foot-contact IK, hand-contact IK, and two-hand constraint solves over the raw retargeted pose using onset/release ramps and weights. `null` (default) keeps unblended solves. |
 | `public ContactIkOptions? ContactIk { get; init; }` | Optional foot-contact IK / in-place / sole-plane floor-clamp options. `null` keeps pure forward-kinematics retargeting. |
 | `public HandContactOptions? HandContactIk { get; init; }` | Optional hand-contact IK options (analytic two-bone arm IK for table rests, armrests, props, or two-handed holds). `null` (default) leaves arms on pure FK retargeting. |
 | `public JointLimitOptions? JointLimits { get; init; }` | Optional anatomical joint-limit pass (`JointLimitSolver`) applied after retargeting and additive IK passes. `null` (default) leaves poses unclamped. |
@@ -1033,6 +1034,62 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
 | `public int ValidateSkeleton(RuntimeDiagnosticsCollector diagnostics)` | Checks this profile's canonical `CharacterRetargetProfile.Skeleton` for missing required humanoid bones and reports each missing bone once under `DiagnosticCodes.RuntimeMissingBone` to `diagnostics`. Returns the number of missing-bone diagnostics reported. |
 | `public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)` | Creates a `CharacterRetargetProfile` directly from a valid `VrmModel` loaded by `VrmAdapter`. |
 | `public void ClearClips()` | Clears all clips registered on this profile. |
+
+### `ContactBlendCurve`
+
+Shaping curve used by `ContactBlender` to ease contact-solver corrections in and out over onset and release ramps.
+
+```csharp
+public enum VrmSomaRetarget.Retarget.ContactBlendCurve
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Linear` | `0` | Linear ramp `f(u) = u`. |
+| `SmoothStep` | `1` | Cubic Hermite smooth-step `f(u) = 3u^2 - 2u^3` with zero slope at both ends. |
+| `Cosine` | `2` | Cosine ease `f(u) = (1 - cos(pi * u)) / 2` with zero slope at both ends. |
+
+### `ContactBlendOptions`
+
+Opt-in options for contact-aware constraint blending (`ContactBlender`). Controls how contact-resolved poses (foot-contact IK, hand-contact IK, two-hand constraints, and body/root adjustments) are blended over the raw retargeted pose using time-varying weights and onset/release ramps so contacts do not snap.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.ContactBlendOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ContactBlendOptions()` |  |
+| `public ContactBlendCurve Curve { get; init; }` | Shaping curve evaluated across the onset and release ramps. Defaults to `ContactBlendCurve.SmoothStep`. |
+| `public IReadOnlyDictionary<HumanoidJoint, float>? JointWeights { get; init; }` | Optional per-joint multiplier overrides in `[0, 1]`. When a joint is present in this dictionary, its effective contact blend weight is multiplied by the entry. |
+| `public IReadOnlyList<float>? FrameWeights { get; init; }` | Optional clip-aligned per-frame scalar weight or contact-confidence signal in `[0, 1]`. When provided, its length must equal the clip frame count and it modulates the contact blend weight on each frame. |
+| `public bool Enable { get; init; }` | Master switch for contact-aware blending. When `ContactBlendOptions` is `null` or `Enable` is `false`, no blending runs and output is bit-identical to the unblended solve. Defaults to `true` on constructed instances. |
+| `public float FootWeight { get; init; }` | Weight multiplier in `[0, 1]` applied to left and right leg/foot contact chains. Defaults to `1.0`. |
+| `public float HandWeight { get; init; }` | Weight multiplier in `[0, 1]` applied to left and right arm/hand contact chains (including two-hand coordination constraints). Defaults to `1.0`. |
+| `public float RootWeight { get; init; }` | Weight multiplier in `[0, 1]` applied to root translation and torso/hips body adjustments driven by active contacts. Defaults to `1.0`. |
+| `public float Weight { get; init; }` | Global blend weight multiplier in `[0, 1]`: `0` keeps the raw retargeted pose, `1` applies the full contact-resolved pose on active plateaus. Defaults to `1.0`. |
+| `public int EaseInFrames { get; init; }` | Number of frames used to ramp a contact weight from `0` to plateau at each contact onset (`>= 0`). Defaults to `4` frames (~133 ms at 30 fps). |
+| `public int EaseOutFrames { get; init; }` | Number of frames used to ramp a contact weight from plateau back to `0` at each contact release (`>= 0`). Defaults to `4` frames (~133 ms at 30 fps). |
+| `public static ContactBlendOptions Default { get; }` | Default enabled contact-blend options: full plateau weight (`1.0`), 4-frame smooth-step ease-in and ease-out ramps on every contact onset and release. |
+
+### `ContactBlender`
+
+Deterministic contact-aware constraint blender that blends a contact-resolved pose or clip (from `FootContactSolver`, `HandContactSolver`, two-hand constraints, or any external contact solver) over the raw retargeted pose using time-varying per-chain weights and smooth onset/release ramps.
+
+```csharp
+public static class VrmSomaRetarget.Retarget.ContactBlender
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyList<Pose> BlendClip(Skeleton target, IReadOnlyList<Pose> rawPoses, IReadOnlyList<Pose> solvedPoses, ContactBlendOptions? options = null, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? activeContactsPerFrame = null)` | Blends a contact-resolved clip `solvedPoses` over the raw retargeted clip `rawPoses` per limb contact chain (left leg, right leg, left arm, right arm) and body/root using onset/release ramps and optional per-frame or per-joint weights. When `options` is `null` or `ContactBlendOptions.Enable` is `false`, returns `solvedPoses` unchanged. |
+| `public static Pose BlendPose(Skeleton target, Pose rawPose, Pose solvedPose, IReadOnlyDictionary<HumanoidJoint, float> jointWeights, float rootWeight)` | Blends a contact-resolved pose `solvedPose` over `rawPose` at uniform rotation weight `weight` (`0` = raw, `1` = solved) using shortest-arc quaternion slerp and linear root translation interpolation. |
+| `public static Pose BlendPose(Skeleton target, Pose rawPose, Pose solvedPose, float weight, float? rootWeight = null)` | Blends a contact-resolved pose `solvedPose` over `rawPose` using per-joint weights from `jointWeights` (joints absent from the dictionary use weight `0`, preserving the raw pose) and `rootWeight` for root translation. |
+| `public static float EvaluateCurve(float t, ContactBlendCurve curve = ContactBlendCurve.SmoothStep)` | Evaluates the shaping curve `curve` at normalized progress `t` (clamped to `[0, 1]`). |
+| `public static float StepWeight(float currentWeight, float targetWeight, float deltaTimeSeconds, float easeInSeconds, float easeOutSeconds)` | Advances a live scalar contact blend weight monotonically toward `targetWeight` over `deltaTimeSeconds` using separate rise (`easeInSeconds`) and fall (`easeOutSeconds`) durations. Suitable for zero-allocation real-time playback loops paired with `ContactBlender.EvaluateCurve(System.Single,VrmSomaRetarget.Retarget.ContactBlendCurve)` and `ContactBlender.BlendBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Single,System.Nullable{System.Single})`. |
+| `public static float[] ComputeRampWeights(IReadOnlyList<bool> activeMask, int easeInFrames, int easeOutFrames, ContactBlendCurve curve = ContactBlendCurve.SmoothStep)` | Computes deterministic per-frame ramp weights in `[0, 1]` from a boolean contact activity mask. Inactive frames stay at `0`; each contiguous active interval ramps in over `easeInFrames` on onset (when starting after frame 0), holds at `1` through its interior, and ramps out over `easeOutFrames` on release (when ending before the final frame). |
+| `public static void BlendBuffer(RuntimePoseBuffer rawBuffer, RuntimePoseBuffer solvedBuffer, RuntimePoseBuffer destination, ReadOnlySpan<float> jointWeights, float rootWeight)` | Blends `solvedBuffer` over `rawBuffer` into `destination` in place with zero heap allocations. `destination` may safely alias `rawBuffer` or `solvedBuffer`. |
+| `public static void BlendBuffer(RuntimePoseBuffer rawBuffer, RuntimePoseBuffer solvedBuffer, RuntimePoseBuffer destination, float weight, float? rootWeight = null)` | Blends `solvedBuffer` over `rawBuffer` into `destination` in place with zero heap allocations using per-joint weights indexed in `Skeleton` joint order (`jointWeights.Length == Skeleton.JointCount`). `destination` may safely alias `rawBuffer` or `solvedBuffer`. |
 
 ### `ContactIkOptions`
 
@@ -1315,6 +1372,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }` | Clip-level deduplicated diagnostics reported during retargeting. |
 | `public Skeleton Target { get; }` | The target skeleton this player produces poses for. |
 | `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)`. |
+| `public bool ContactBlendApplied { get; }` | Whether opt-in contact-aware constraint blending was applied during retargeting. |
 | `public bool ContactIkApplied { get; }` | Whether opt-in foot-contact IK or floor clamping was applied during retargeting. |
 | `public bool HandContactIkApplied { get; }` | Whether opt-in hand-contact IK was applied during retargeting. |
 | `public bool JointLimitsApplied { get; }` | Whether opt-in anatomical joint limits were applied during retargeting. |
@@ -1333,10 +1391,12 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and anatomical joint limits. |
+| `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and anatomical joint limits. |
+| `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
 | `public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)` | Wraps an imported `VrmaClip` (from `VrmaReader`) so it can be sampled, blended, and crossfaded through the same `RuntimePoseBuffer` pipeline. |
 | `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
@@ -1441,15 +1501,18 @@ public static class VrmSomaRetarget.Retarget.TransferClip
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of `clip` onto `target` and, when `contactIk` is given with `ContactIkOptions.Enable` or `ContactIkOptions.FloorClamp` set, applies the opt-in foot-contact solve of `FootContactSolver` to the transferred poses before the sign continuity pass. Without options (or with `Enable = false` and `FloorClamp = false`) the poses are unchanged. |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`) and opt-in hand-contact IK (`handContact`). When `handContact` is `null`, disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload. |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`), opt-in hand-contact IK (`handContact`), and opt-in anatomical joint limits (`jointLimits`). Disabled passes leave poses bit-identical. |
-| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with opt-in foot-contact IK, hand-contact IK, contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last so clamped limits hold after all solves and smoothing). Disabled passes leave poses bit-identical. |
+| `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Transfers every frame of `clip` onto `target` with opt-in foot-contact IK, hand-contact IK, contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last so clamped limits hold after all solves and smoothing). Disabled passes leave poses bit-identical. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with opt-in foot-contact IK, hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last so clamped limits hold after all solves, blending, and smoothing). Disabled passes leave poses bit-identical. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` using the canonical 77-tree T-pose rest skeleton (`Soma77Adapter.Skeleton`), driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional foot-contact IK or floor clamping. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone curls attached to the solved hand orientation). |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, and opt-in anatomical joint limits. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, contact-safe motion smoothing, and opt-in anatomical joint limits. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe motion smoothing, and opt-in anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton via `Soma77Adapter.ExpandClip(VrmSomaRetarget.Soma.SomaClip)` (relaxed-hands template + 30-joint overwrite + 77-tree FK) and transfers every frame onto `target`, driving all 30 canonical finger bones directly. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK and opt-in hand-contact IK. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and anatomical joint limits. |
+| `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, contact-aware constraint blending, contact-safe motion smoothing, and anatomical joint limits. |
 
 ### `TransferClipResult`
 
@@ -1466,6 +1529,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
 | `public Skeleton Target { get; }` | The target skeleton. |
 | `public Soma77Clip? ExpandedClip { get; }` | The 77-joint SOMA clip when transferred on the SOMA-77 path, or null on the 30-joint path. |
 | `public SomaClip Clip { get; }` | The source clip that was transferred. |
+| `public bool ContactBlendApplied { get; }` | Whether the optional contact-aware constraint blending pass was applied to `TransferClipResult.Poses`. |
 | `public bool ContactIkApplied { get; }` | Whether the optional foot-contact solve was applied to `TransferClipResult.Poses`. |
 | `public bool HandContactIkApplied { get; }` | Whether the optional hand-contact IK solve was applied to `TransferClipResult.Poses`. |
 | `public bool JointLimitsApplied { get; }` | Whether the optional anatomical joint-limit pass was applied to `TransferClipResult.Poses`. |

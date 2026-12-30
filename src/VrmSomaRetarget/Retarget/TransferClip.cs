@@ -19,7 +19,8 @@ public sealed class TransferClipResult
         Soma77Clip? expandedClip = null,
         bool handContactIkApplied = false,
         bool jointLimitsApplied = false,
-        bool motionSmoothingApplied = false)
+        bool motionSmoothingApplied = false,
+        bool contactBlendApplied = false)
     {
         Clip = clip;
         Poses = poses;
@@ -31,6 +32,7 @@ public sealed class TransferClipResult
         HandContactIkApplied = handContactIkApplied;
         JointLimitsApplied = jointLimitsApplied;
         MotionSmoothingApplied = motionSmoothingApplied;
+        ContactBlendApplied = contactBlendApplied;
     }
 
     /// <summary>The source clip that was transferred.</summary>
@@ -71,6 +73,9 @@ public sealed class TransferClipResult
 
     /// <summary>Whether the optional temporal motion smoothing pass was applied to <see cref="Poses"/>.</summary>
     public bool MotionSmoothingApplied { get; }
+
+    /// <summary>Whether the optional contact-aware constraint blending pass was applied to <see cref="Poses"/>.</summary>
+    public bool ContactBlendApplied { get; }
 
     /// <summary>Optional name of the source clip.</summary>
     public string? Name => Clip.Name;
@@ -148,6 +153,24 @@ public static class TransferClip
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits,
         MotionSmoothingOptions? motionSmoothing)
+        => Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing, null);
+
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+    /// opt-in foot-contact IK, hand-contact IK, contact-aware constraint blending
+    /// (<paramref name="contactBlend"/>), contact-safe temporal motion smoothing
+    /// (<paramref name="motionSmoothing"/>), and anatomical joint limits (run last so clamped
+    /// limits hold after all solves, blending, and smoothing). Disabled passes leave poses
+    /// bit-identical.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -162,6 +185,12 @@ public static class TransferClip
         if (handContact is not null)
         {
             handContact.Validate(clip.FrameCount);
+        }
+
+        var contactBlendEnabled = contactBlend is not null && contactBlend.Enable;
+        if (contactBlend is not null)
+        {
+            contactBlend.Validate(clip.FrameCount);
         }
 
         var smoothingEnabled = motionSmoothing is not null && motionSmoothing.Enable;
@@ -229,6 +258,20 @@ public static class TransferClip
             MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
         }
 
+        var contactBlendApplied = false;
+        if (contactBlendEnabled && (contactIkEnabled || handContactEnabled))
+        {
+            var activeContacts = ContactBlender.BuildClipContactList(
+                clip,
+                target,
+                signContinuous,
+                poses,
+                contactIk,
+                handContact);
+            poses = ContactBlender.BlendClip(target, signContinuous, poses, contactBlend, activeContacts);
+            contactBlendApplied = true;
+        }
+
         if (smoothingEnabled)
         {
             var protectedJoints = motionSmoothing!.ProtectContacts
@@ -263,7 +306,8 @@ public static class TransferClip
             expandedClip: null,
             handContactIkApplied: handContactEnabled,
             jointLimitsApplied: jointLimitsEnabled,
-            motionSmoothingApplied: smoothingEnabled);
+            motionSmoothingApplied: smoothingEnabled,
+            contactBlendApplied: contactBlendApplied);
     }
 
     /// <summary>
@@ -312,10 +356,25 @@ public static class TransferClip
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits,
         MotionSmoothingOptions? motionSmoothing)
+        => TransferExpanded(clip, target, contactIk, handContact, jointLimits, motionSmoothing, null);
+
+    /// <summary>
+    /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+    /// every frame onto <paramref name="target"/> with optional foot-contact IK, hand-contact IK,
+    /// contact-aware constraint blending, contact-safe motion smoothing, and anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult TransferExpanded(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits, motionSmoothing);
+        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend);
     }
 
     /// <summary>
@@ -363,6 +422,22 @@ public static class TransferClip
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits,
         MotionSmoothingOptions? motionSmoothing)
+        => Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing, null);
+
+    /// <summary>
+    /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
+    /// with optional foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending
+    /// (<paramref name="contactBlend"/>), contact-safe motion smoothing, and opt-in anatomical
+    /// joint limits.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -377,6 +452,12 @@ public static class TransferClip
         if (handContact is not null)
         {
             handContact.Validate(clip.FrameCount);
+        }
+
+        var contactBlendEnabled = contactBlend is not null && contactBlend.Enable;
+        if (contactBlend is not null)
+        {
+            contactBlend.Validate(clip.FrameCount);
         }
 
         var smoothingEnabled = motionSmoothing is not null && motionSmoothing.Enable;
@@ -441,6 +522,20 @@ public static class TransferClip
             MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
         }
 
+        var contactBlendApplied = false;
+        if (contactBlendEnabled && (contactIkEnabled || handContactEnabled))
+        {
+            var activeContacts = ContactBlender.BuildClipContactList(
+                soma30Clip,
+                target,
+                signContinuous,
+                poses,
+                contactIk,
+                handContact);
+            poses = ContactBlender.BlendClip(target, signContinuous, poses, contactBlend, activeContacts);
+            contactBlendApplied = true;
+        }
+
         if (smoothingEnabled)
         {
             var protectedJoints = motionSmoothing!.ProtectContacts
@@ -475,7 +570,8 @@ public static class TransferClip
             clip,
             handContactEnabled,
             jointLimitsEnabled,
-            smoothingEnabled);
+            smoothingEnabled,
+            contactBlendApplied);
     }
 
     private static void AddDiagnostic(

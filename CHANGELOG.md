@@ -153,6 +153,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   `0.5 Hz` wave `maxErr = 0.212°` (`rms = 0.156°`), `pose_puppet.json` max frame-to-frame rotation
   step reduced from `8.78°` to `8.06°` (`6 Hz`, `-8.2%`) and `7.33°` (`4 Hz`, `-16.5%`), 0 bytes
   allocated in `StepBuffer`, and bit-identical when disabled.
+- **Contact-aware constraint blending (`ContactBlender`):** Added opt-in, deterministic
+  contact-aware blending (`ContactBlendCurve`, `ContactBlendOptions`, `ContactBlender`:
+  `EvaluateCurve`, `ComputeRampWeights`, `StepWeight`, uniform & per-joint `BlendPose`,
+  zero-allocation uniform & per-joint `BlendBuffer`, and per-chain `BlendClip`; 94 public types
+  across 10 namespaces; updated `PublicApi.snapshot.txt`, `docs/MATH.md` §11.13, `docs/API.md`,
+  `docs/API-REFERENCE.md`, and synced UPM plugin). Wired into `TransferClip` (between contact
+  solvers and smoothing/joint limits), `TransferClipResult.ContactBlendApplied`,
+  `CharacterRetargetConfig.ContactBlend`, `CharacterRetargetProfile`, and `RuntimeClipPlayer`.
+  Verified in xUnit (`ContactBlendingTests`, 602 tests passing): hard-switched two-hand grasp
+  onset/release max step dropped from `119.72°` to `35.44°` (`-70.4%`, `SmoothStep` 4-frame ramps)
+  while holding the `0.30 m` plateau span (`< 1e-4 m`), weight `0 / 0.5 / 1` matches raw / exact
+  slerp / solved (`< 1e-5°`), `0` bytes allocated across 1,000 live `BlendBuffer` iterations, and
+  bit-identical when disabled.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

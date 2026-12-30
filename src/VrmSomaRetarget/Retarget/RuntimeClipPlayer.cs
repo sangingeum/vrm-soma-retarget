@@ -40,6 +40,7 @@ public sealed class RuntimeClipPlayer
         HandContactIkApplied = transferResult.HandContactIkApplied;
         JointLimitsApplied = transferResult.JointLimitsApplied;
         MotionSmoothingApplied = transferResult.MotionSmoothingApplied;
+        ContactBlendApplied = transferResult.ContactBlendApplied;
         Soma77Applied = transferResult.Soma77Applied;
         Diagnostics = transferResult.Diagnostics;
         _poses = transferResult.Poses;
@@ -74,6 +75,7 @@ public sealed class RuntimeClipPlayer
         HandContactIkApplied = false;
         JointLimitsApplied = false;
         MotionSmoothingApplied = false;
+        ContactBlendApplied = false;
         Soma77Applied = false;
         Diagnostics = ConvertDiagnostics(vrmaClip.Diagnostics);
     }
@@ -113,6 +115,9 @@ public sealed class RuntimeClipPlayer
 
     /// <summary>Whether opt-in temporal motion smoothing was applied during retargeting.</summary>
     public bool MotionSmoothingApplied { get; }
+
+    /// <summary>Whether opt-in contact-aware constraint blending was applied during retargeting.</summary>
+    public bool ContactBlendApplied { get; }
 
     /// <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
     public bool Soma77Applied { get; }
@@ -179,12 +184,28 @@ public sealed class RuntimeClipPlayer
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits,
         MotionSmoothingOptions? motionSmoothing)
+        => FromSomaClip(clip, target, contactIk, useSoma77Expansion, handContact, jointLimits, motionSmoothing, contactBlend: null);
+
+    /// <summary>
+    /// Retargets a 30-joint <see cref="SomaClip"/> onto <paramref name="target"/> once with
+    /// optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion
+    /// smoothing, and anatomical joint limits.
+    /// </summary>
+    public static RuntimeClipPlayer FromSomaClip(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        bool useSoma77Expansion,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
         var transfer = useSoma77Expansion
-            ? TransferClip.TransferExpanded(clip, target, contactIk, handContact, jointLimits, motionSmoothing)
-            : TransferClip.Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing);
+            ? TransferClip.TransferExpanded(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend)
+            : TransferClip.Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend);
         return new RuntimeClipPlayer(transfer);
     }
 
@@ -233,10 +254,25 @@ public sealed class RuntimeClipPlayer
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits,
         MotionSmoothingOptions? motionSmoothing)
+        => FromSoma77Clip(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend: null);
+
+    /// <summary>
+    /// Retargets a native 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/> once
+    /// with optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion
+    /// smoothing, and anatomical joint limits.
+    /// </summary>
+    public static RuntimeClipPlayer FromSoma77Clip(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return new RuntimeClipPlayer(TransferClip.Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing));
+        return new RuntimeClipPlayer(TransferClip.Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend));
     }
 
     /// <summary>Wraps an existing <see cref="TransferClipResult"/> for direct runtime sampling.</summary>

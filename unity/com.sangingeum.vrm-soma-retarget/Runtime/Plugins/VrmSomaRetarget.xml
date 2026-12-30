@@ -1149,6 +1149,13 @@
             after IK solves and before joint limits. <c>null</c> (default) leaves poses unsmoothed.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.ContactBlend">
+            <summary>
+            Optional contact-aware constraint blending pass (<see cref="T:VrmSomaRetarget.Retarget.ContactBlender"/>) that blends
+            foot-contact IK, hand-contact IK, and two-hand constraint solves over the raw retargeted
+            pose using onset/release ramps and weights. <c>null</c> (default) keeps unblended solves.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.UseSoma77Expansion">
             <summary>
             When <c>true</c>, 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> inputs are expanded onto the 77-joint
@@ -1273,6 +1280,175 @@
         </member>
         <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.ClearClips">
             <summary>Clears all clips registered on this profile.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.ContactBlender">
+            <summary>
+            Deterministic contact-aware constraint blender that blends a contact-resolved pose or clip
+            (from <see cref="T:VrmSomaRetarget.Retarget.FootContactSolver"/>, <see cref="T:VrmSomaRetarget.Retarget.HandContactSolver"/>, two-hand constraints,
+            or any external contact solver) over the raw retargeted pose using time-varying per-chain
+            weights and smooth onset/release ramps.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.EvaluateCurve(System.Single,VrmSomaRetarget.Retarget.ContactBlendCurve)">
+            <summary>
+            Evaluates the shaping curve <paramref name="curve"/> at normalized progress
+            <paramref name="t"/> (clamped to <c>[0, 1]</c>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.ComputeRampWeights(System.Collections.Generic.IReadOnlyList{System.Boolean},System.Int32,System.Int32,VrmSomaRetarget.Retarget.ContactBlendCurve)">
+            <summary>
+            Computes deterministic per-frame ramp weights in <c>[0, 1]</c> from a boolean contact
+            activity mask. Inactive frames stay at <c>0</c>; each contiguous active interval ramps in
+            over <paramref name="easeInFrames"/> on onset (when starting after frame 0), holds at
+            <c>1</c> through its interior, and ramps out over <paramref name="easeOutFrames"/> on
+            release (when ending before the final frame).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.StepWeight(System.Single,System.Single,System.Single,System.Single,System.Single)">
+            <summary>
+            Advances a live scalar contact blend weight monotonically toward <paramref name="targetWeight"/>
+            over <paramref name="deltaTimeSeconds"/> using separate rise (<paramref name="easeInSeconds"/>)
+            and fall (<paramref name="easeOutSeconds"/>) durations. Suitable for zero-allocation real-time
+            playback loops paired with <see cref="M:VrmSomaRetarget.Retarget.ContactBlender.EvaluateCurve(System.Single,VrmSomaRetarget.Retarget.ContactBlendCurve)"/> and <see cref="M:VrmSomaRetarget.Retarget.ContactBlender.BlendBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Single,System.Nullable{System.Single})"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.BlendPose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Pose,System.Single,System.Nullable{System.Single})">
+            <summary>
+            Blends a contact-resolved pose <paramref name="solvedPose"/> over <paramref name="rawPose"/>
+            at uniform rotation weight <paramref name="weight"/> (<c>0</c> = raw, <c>1</c> = solved)
+            using shortest-arc quaternion slerp and linear root translation interpolation.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.BlendPose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Pose,System.Collections.Generic.IReadOnlyDictionary{VrmSomaRetarget.Canonical.HumanoidJoint,System.Single},System.Single)">
+            <summary>
+            Blends a contact-resolved pose <paramref name="solvedPose"/> over <paramref name="rawPose"/>
+            using per-joint weights from <paramref name="jointWeights"/> (joints absent from the
+            dictionary use weight <c>0</c>, preserving the raw pose) and <paramref name="rootWeight"/>
+            for root translation.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.BlendBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Single,System.Nullable{System.Single})">
+            <summary>
+            Blends <paramref name="solvedBuffer"/> over <paramref name="rawBuffer"/> into
+            <paramref name="destination"/> in place with zero heap allocations. <paramref name="destination"/>
+            may safely alias <paramref name="rawBuffer"/> or <paramref name="solvedBuffer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.BlendBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.ReadOnlySpan{System.Single},System.Single)">
+            <summary>
+            Blends <paramref name="solvedBuffer"/> over <paramref name="rawBuffer"/> into
+            <paramref name="destination"/> in place with zero heap allocations using per-joint weights
+            indexed in <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> joint order (<c>jointWeights.Length == Skeleton.JointCount</c>).
+            <paramref name="destination"/> may safely alias <paramref name="rawBuffer"/> or
+            <paramref name="solvedBuffer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.ContactBlender.BlendClip(VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Retarget.ContactBlendOptions,System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyCollection{VrmSomaRetarget.Canonical.HumanoidJoint}})">
+            <summary>
+            Blends a contact-resolved clip <paramref name="solvedPoses"/> over the raw retargeted clip
+            <paramref name="rawPoses"/> per limb contact chain (left leg, right leg, left arm, right arm)
+            and body/root using onset/release ramps and optional per-frame or per-joint weights.
+            When <paramref name="options"/> is <c>null</c> or <see cref="P:VrmSomaRetarget.Retarget.ContactBlendOptions.Enable"/> is
+            <c>false</c>, returns <paramref name="solvedPoses"/> unchanged.
+            </summary>
+            <remarks>
+            When <paramref name="activeContactsPerFrame"/> is <c>null</c>, active limb contact intervals
+            are detected automatically from the frames where <paramref name="solvedPoses"/> differs from
+            <paramref name="rawPoses"/>, making this method directly usable on outputs of
+            <see cref="T:VrmSomaRetarget.Retarget.FootContactSolver"/>, <see cref="T:VrmSomaRetarget.Retarget.HandContactSolver"/>, two-hand constraints, or
+            custom contact solvers.
+            </remarks>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.ContactBlendCurve">
+            <summary>
+            Shaping curve used by <see cref="T:VrmSomaRetarget.Retarget.ContactBlender"/> to ease contact-solver corrections in and
+            out over onset and release ramps.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.ContactBlendCurve.Linear">
+            <summary>Linear ramp <c>f(u) = u</c>.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.ContactBlendCurve.SmoothStep">
+            <summary>Cubic Hermite smooth-step <c>f(u) = 3u^2 - 2u^3</c> with zero slope at both ends.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.ContactBlendCurve.Cosine">
+            <summary>Cosine ease <c>f(u) = (1 - cos(pi * u)) / 2</c> with zero slope at both ends.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.ContactBlendOptions">
+            <summary>
+            Opt-in options for contact-aware constraint blending (<see cref="T:VrmSomaRetarget.Retarget.ContactBlender"/>).
+            Controls how contact-resolved poses (foot-contact IK, hand-contact IK, two-hand constraints,
+            and body/root adjustments) are blended over the raw retargeted pose using time-varying weights
+            and onset/release ramps so contacts do not snap.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.Default">
+            <summary>
+            Default enabled contact-blend options: full plateau weight (<c>1.0</c>), 4-frame smooth-step
+            ease-in and ease-out ramps on every contact onset and release.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.Enable">
+            <summary>
+            Master switch for contact-aware blending. When <see cref="T:VrmSomaRetarget.Retarget.ContactBlendOptions"/> is
+            <c>null</c> or <c>Enable</c> is <c>false</c>, no blending runs and output is bit-identical
+            to the unblended solve. Defaults to <c>true</c> on constructed instances.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.Weight">
+            <summary>
+            Global blend weight multiplier in <c>[0, 1]</c>: <c>0</c> keeps the raw retargeted pose,
+            <c>1</c> applies the full contact-resolved pose on active plateaus. Defaults to <c>1.0</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.FootWeight">
+            <summary>
+            Weight multiplier in <c>[0, 1]</c> applied to left and right leg/foot contact chains.
+            Defaults to <c>1.0</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.HandWeight">
+            <summary>
+            Weight multiplier in <c>[0, 1]</c> applied to left and right arm/hand contact chains
+            (including two-hand coordination constraints). Defaults to <c>1.0</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.RootWeight">
+            <summary>
+            Weight multiplier in <c>[0, 1]</c> applied to root translation and torso/hips body
+            adjustments driven by active contacts. Defaults to <c>1.0</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.EaseInFrames">
+            <summary>
+            Number of frames used to ramp a contact weight from <c>0</c> to plateau at each contact
+            onset (<c>&gt;= 0</c>). Defaults to <c>4</c> frames (~133 ms at 30 fps).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.EaseOutFrames">
+            <summary>
+            Number of frames used to ramp a contact weight from plateau back to <c>0</c> at each
+            contact release (<c>&gt;= 0</c>). Defaults to <c>4</c> frames (~133 ms at 30 fps).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.Curve">
+            <summary>
+            Shaping curve evaluated across the onset and release ramps. Defaults to
+            <see cref="F:VrmSomaRetarget.Retarget.ContactBlendCurve.SmoothStep"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.JointWeights">
+            <summary>
+            Optional per-joint multiplier overrides in <c>[0, 1]</c>. When a joint is present in this
+            dictionary, its effective contact blend weight is multiplied by the entry.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactBlendOptions.FrameWeights">
+            <summary>
+            Optional clip-aligned per-frame scalar weight or contact-confidence signal in <c>[0, 1]</c>.
+            When provided, its length must equal the clip frame count and it modulates the contact
+            blend weight on each frame.
+            </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.ContactIkOptions">
             <summary>
@@ -2173,6 +2349,9 @@
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.MotionSmoothingApplied">
             <summary>Whether opt-in temporal motion smoothing was applied during retargeting.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.ContactBlendApplied">
+            <summary>Whether opt-in contact-aware constraint blending was applied during retargeting.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Soma77Applied">
             <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
         </member>
@@ -2210,6 +2389,13 @@
             joint limits.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSomaClip(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,System.Boolean,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto <paramref name="target"/> once with
+            optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion
+            smoothing, and anatomical joint limits.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
@@ -2233,6 +2419,13 @@
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
             with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and
             anatomical joint limits.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
+            with optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion
+            smoothing, and anatomical joint limits.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromTransferResult(VrmSomaRetarget.Retarget.TransferClipResult)">
@@ -2572,6 +2765,9 @@
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.MotionSmoothingApplied">
             <summary>Whether the optional temporal motion smoothing pass was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.ContactBlendApplied">
+            <summary>Whether the optional contact-aware constraint blending pass was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.Name">
             <summary>Optional name of the source clip.</summary>
         </member>
@@ -2629,6 +2825,16 @@
             limits hold after all solves and smoothing). Disabled passes leave poses bit-identical.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions)">
+            <summary>
+            Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+            opt-in foot-contact IK, hand-contact IK, contact-aware constraint blending
+            (<paramref name="contactBlend"/>), contact-safe temporal motion smoothing
+            (<paramref name="motionSmoothing"/>), and anatomical joint limits (run last so clamped
+            limits hold after all solves, blending, and smoothing). Disabled passes leave poses
+            bit-identical.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton via
@@ -2658,6 +2864,13 @@
             contact-safe motion smoothing, and anatomical joint limits.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions)">
+            <summary>
+            Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+            every frame onto <paramref name="target"/> with optional foot-contact IK, hand-contact IK,
+            contact-aware constraint blending, contact-safe motion smoothing, and anatomical joint limits.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
@@ -2684,6 +2897,14 @@
             Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
             with optional foot-contact IK, opt-in hand-contact IK, contact-safe motion smoothing, and
             opt-in anatomical joint limits.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions)">
+            <summary>
+            Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
+            with optional foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending
+            (<paramref name="contactBlend"/>), contact-safe motion smoothing, and opt-in anatomical
+            joint limits.
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.TwoHandConstraint">

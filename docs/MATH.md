@@ -1974,15 +1974,77 @@ Raw Transfer -> Foot Contact IK -> Hand Contact IK -> Contact-safe Motion Smooth
   (`44.3%` reduction) and `23.76°` at `4 Hz` (`60.4%` reduction); `0.150 m` one-frame root spike
   reduced to `0.0835 m` at `6 Hz` (`44.3%` reduction).
 - Smooth `0.5 Hz` (`±35°`) sine wave at `6 Hz` zero-phase cutoff: `maxErr = 0.212°`,
-  `rms = 0.156°`.
 - Real clip `pose_puppet.json` retargeted onto `Seed-san` (with contact protection active on
   planted foot frames): maximum frame-to-frame joint rotation step reduced from `8.78°` (raw) to
   `8.06°` at `6 Hz` (`-8.2%`) and `7.33°` at `4 Hz` (`-16.5%`), with zero drift on planted feet
   and solved hand contacts.
 
-</br>
-## 12. Implementation contract
+### 11.13 Contact-aware constraint blending [SPEC]
 
+`src/VrmSomaRetarget/Retarget/ContactBlender.cs` (`ContactBlendCurve`, `ContactBlendOptions`,
+`ContactBlender`) provides a general, opt-in, deterministic **constraint blending** stage that
+blends a contact-resolved pose or clip (produced by `FootContactSolver`, `HandContactSolver`,
+two-hand coordination constraints, or any custom contact solver) over the raw retargeted pose
+using time-varying per-chain weights and smooth onset/release ramps. When `ContactBlendOptions`
+is `null` or `Enable = false`, no blending runs and output is bit-identical.
+
+**Per-joint blend law [DERIVED].** Given a raw retargeted pose `(q_raw, p_raw)` and a
+contact-resolved pose `(q_solved, p_solved)` with joint weight `w_j ∈ [0, 1]` and root weight
+`w_root ∈ [0, 1]`:
+
+```
+q_final(j) = slerp(q_raw(j), q_solved(j), w_j)     (shortest-arc, normalized; w=0 -> raw, w=1 -> solved)
+p_final    = lerp(p_raw, p_solved, w_root)
+```
+
+**Onset/release ramp envelope [SPEC].** For each independent contact channel (`LeftLeg`, `RightLeg`,
+`LeftArm`, `RightArm`, and `Body`/root), let `M[0..N-1]` be the per-frame boolean contact activity
+mask (derived either from explicit `activeContactsPerFrame` or automatically from frames where
+`solved` differs from `raw` by more than `1e-3°` rotation or `1e-5 m` root translation). On every
+maximal contiguous active interval `[s, e]`, the base envelope weight `r[f] ∈ [0, 1]` is:
+
+```
+w_in(f)  = 1   if s = 0 or N_in = 0,     else curve((f - s + 1) / (N_in + 1))
+w_out(f) = 1   if e = N-1 or N_out = 0,  else curve((e - f + 1) / (N_out + 1))
+r[f]     = min(w_in(f), w_out(f))        for f ∈ [s, e];   r[f] = 0 outside [s, e]
+```
+
+where `curve(u)` (`u` clamped to `[0, 1]`) is selectable via `ContactBlendCurve`:
+
+- `Linear`: `f(u) = u`
+- `SmoothStep` *(default)*: `f(u) = 3u² − 2u³` (`C¹` zero-slope onset and plateau; for `N_in = 4`,
+  values are `0.1040, 0.3520, 0.6480, 0.8960`, bounding the single-frame weight jump to `0.2960`
+  vs `1.000` unblended — a `70.4%` step reduction)
+- `Cosine`: `f(u) = (1 − cos(π u)) / 2` (`0.0955, 0.3455, 0.6545, 0.9045` for `N_in = 4`)
+
+On each frame `f`, the effective channel weight multiplies `r[f]` by the global `Weight`, region
+multiplier (`FootWeight` / `HandWeight`), optional clip-aligned confidence signal `FrameWeights[f]`,
+and optional per-joint override `JointWeights[j]`; root translation and torso/hips use
+`Weight · RootWeight · max_c(r_c[f]) · FrameWeights[f]`. For live frame-by-frame streams,
+`ContactBlender.StepWeight` advances a scalar weight linearly over `easeInSeconds` / `easeOutSeconds`
+and feeds `EvaluateCurve` into zero-allocation `ContactBlender.BlendBuffer` (uniform or per-joint
+`ReadOnlySpan<float>`).
+
+**Pipeline order [SPEC].** Inside `TransferClip`, constraint blending runs immediately after the
+contact solvers (`FootContactSolver`, `HandContactSolver`) against the pre-IK `signContinuous`
+retargeted pose, and before contact-safe motion smoothing and anatomical joint limits:
+
+```
+Raw Transfer -> Foot Contact IK -> Hand Contact IK -> Contact-aware Blending -> Motion Smoothing -> Joint Limits -> Sign Continuity
+```
+
+**Measured evidence (`ContactBlendingTests`, 30 fps) [NUM]:**
+
+- Hard-switched two-hand grasp (`BlendFrames = 0`, frames `[10..25]`): maximum frame-to-frame
+  joint rotation step drops from `119.72°` (unblended) to `35.44°` with `SmoothStep` 4-frame
+  ramps (`70.4%` reduction), while interior plateau frames `[14..21]` hold the `0.30 m` two-hand
+  span within `< 1e-4 m` and inactive frames / non-contact limbs stay exact raw (`< 1e-5°`).
+- Single-pose `BlendPose(0 / 0.5 / 1)` matches raw, exact shortest-arc `QuaternionMath.Slerp` +
+  `Vector3.Lerp`, and solved poses to `< 1e-5°` / `< 1e-6 m`.
+- Live `BlendBuffer` (uniform + per-joint span, including destination aliasing) + `StepWeight` +
+  `EvaluateCurve`: `0` bytes allocated across 1,000 iterations.
+
+</br>
 ### 12.1 Canonical types: which space each field is in
 
 | Field / type | Space and units | Notes |
