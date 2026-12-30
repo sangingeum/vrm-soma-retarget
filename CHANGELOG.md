@@ -15,6 +15,22 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Multi-character batch retargeting (`VrmSomaRetarget.Retarget.BatchRetargeter`):** Added
+  multi-character batch retargeting (`BatchRetargeter`, `BatchRetargetOptions`,
+  `BatchRetargetResult`, `BatchCharacterResult`; 139 public types across 13 namespaces; updated
+  `PublicApi.snapshot.txt`, `docs/API.md`, `docs/API-REFERENCE.md`, `docs/ARCHITECTURE.md`,
+  `docs/UNITY-COMPATIBILITY.md`, `unity/README.md`, `README.md`, and synced UPM plugin).
+  Accepts one `SomaClip` or `Soma77Clip` and N `Skeleton` or `CharacterRetargetProfile` targets
+  (`Transfer` and `RegisterClipOnProfiles`), shares source frame decoding and SOMA-77 expansion
+  across characters sharing `(SomaRestReference, UseSoma77Expansion)`, reuses each character's
+  cached rest pose, and supports configurable `Parallel.For` execution with deterministic output
+  order bit-identical to single-character `TransferClip`. Verified in `.NET` xUnit
+  (`BatchRetargeterTests`, 647 tests total), including a measurement-only 1/10/50-character
+  scaling benchmark on the 91-frame `soma_walk_demo` clip (12-vCPU VM: N=1 singleLoop `3.89 ms`
+  vs batchSeq `2.97 ms` vs batchPar `2.97 ms`; N=10 singleLoop `30.90 ms` [`3.09 ms/char`] vs
+  batchSeq `33.25 ms` [`3.32 ms/char`] vs batchPar `6.69 ms` [`0.67 ms/char`, ~4.6x]; N=50
+  singleLoop `121.48 ms` [`2.43 ms/char`] vs batchSeq `99.12 ms` [`1.98 ms/char`] vs batchPar
+  `27.42 ms` [`0.55 ms/char`, ~4.4x], `91` decoded source frames across all N).
 - **Automatic bone mapping (`VrmSomaRetarget.Custom.AutoBoneMapper`):** Added deterministic
   automatic bone-mapping inference (`AutoBoneMapper`, `AutoBoneMappingOptions`,
   `AutoBoneMappingResult`, `InferredBoneMatch`, `AutoBoneMappingSource`; 4 `AUTO_MAP_*` diagnostic

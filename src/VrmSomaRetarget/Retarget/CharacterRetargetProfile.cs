@@ -255,7 +255,13 @@ public sealed class CharacterRetargetProfile
     /// <summary>Clears all clips registered on this profile.</summary>
     public void ClearClips() => _clips.Clear();
 
-    private static SomaClip ApplyRestReferenceOverride(SomaClip clip, CharacterRetargetConfig cfg)
+    internal void SetRegisteredPlayer(string clipId, RuntimeClipPlayer player)
+    {
+        ValidateClipId(clipId);
+        _clips[clipId] = player;
+    }
+
+    internal static SomaClip ApplyRestReferenceOverride(SomaClip clip, CharacterRetargetConfig cfg)
     {
         if (cfg.RestReferenceOverride is null || cfg.RestReferenceOverride.Value == clip.RestReference)
         {
@@ -273,7 +279,7 @@ public sealed class CharacterRetargetProfile
             cfg.RestReferenceOverride.Value);
     }
 
-    private TransferClipResult ApplyRootMotionPolicy(TransferClipResult transfer, CharacterRetargetConfig cfg)
+    internal TransferClipResult ApplyRootMotionPolicy(TransferClipResult transfer, CharacterRetargetConfig cfg)
     {
         if (cfg.ApplyRootMotion)
         {

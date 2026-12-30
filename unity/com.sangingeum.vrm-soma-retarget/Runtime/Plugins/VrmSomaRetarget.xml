@@ -2382,6 +2382,151 @@
             by shortest-arc slerp.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.BatchRetargetOptions">
+            <summary>
+            Configuration options for <see cref="T:VrmSomaRetarget.Retarget.BatchRetargeter"/> multi-character clip transfer.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.Default">
+            <summary>Default batch options: parallel execution enabled (ThreadPool default), per-character rest caches reused.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.EnableParallelism">
+            <summary>
+            When <c>true</c> (default) and more than one character is supplied (with
+            <see cref="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.MaxDegreeOfParallelism"/> not equal to <c>1</c>), transfers characters concurrently
+            via <see cref="M:System.Threading.Tasks.Parallel.For(System.Int32,System.Int32,System.Threading.Tasks.ParallelOptions,System.Action{System.Int32})"/> into pre-allocated
+            output slots. Output order and values are strictly deterministic and bit-identical between
+            sequential and parallel execution.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.MaxDegreeOfParallelism">
+            <summary>
+            Maximum worker concurrency when <see cref="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.EnableParallelism"/> is <c>true</c>.
+            Use <c>-1</c> (default) for the runtime's default parallelism, or any positive integer (<c>1</c>
+            forces sequential execution).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.SharedConfig">
+            <summary>
+            Optional <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig"/> applied to every character when transferring
+            onto raw <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> targets, or overriding individual profile configs when
+            supplied to profile-based overloads. When <c>null</c>, raw skeletons use
+            <see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.Default"/> and profiles use their own
+            <see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Config"/>.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.BatchCharacterResult">
+            <summary>
+            Per-character output entry produced by <see cref="T:VrmSomaRetarget.Retarget.BatchRetargeter"/>, preserving input character
+            ordering and exposing rest-cache reuse observability.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchCharacterResult.CharacterIndex">
+            <summary>Zero-based index matching the character's position in the input collection.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchCharacterResult.CharacterId">
+            <summary>Identifier of the character (<see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CharacterId"/> or <see cref="P:VrmSomaRetarget.Canonical.SkeletonDefinition.Name"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchCharacterResult.Transfer">
+            <summary>The retargeted clip result for this character (bit-identical to single-character transfer).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchCharacterResult.Profile">
+            <summary>The <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetProfile"/> whose cached rest pose was reused, or <c>null</c> for raw <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> calls.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchCharacterResult.RestCacheReused">
+            <summary>Whether the character's precomputed rest pose cache was reused without rebuilding rest kinematics.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchCharacterResult.CreatePlayer">
+            <summary>Wraps <see cref="P:VrmSomaRetarget.Retarget.BatchCharacterResult.Transfer"/> in a zero-allocation <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.BatchRetargetResult">
+            <summary>
+            Aggregate outcome of a multi-character <see cref="T:VrmSomaRetarget.Retarget.BatchRetargeter"/> run: carries all N
+            character results in deterministic input order plus shared-decode, rest-cache reuse, and timing
+            telemetry.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.ClipName">
+            <summary>Name of the source clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.FrameCount">
+            <summary>Number of frames in the source clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.CharacterCount">
+            <summary>Number of characters transferred in this batch.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.Results">
+            <summary>Per-character results in deterministic input order (<c>0..CharacterCount - 1</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.SourceFramesDecoded">
+            <summary>
+            Total source frames decoded across the entire batch. When all characters share the same
+            source rest reference and expansion mode, this equals <see cref="P:VrmSomaRetarget.Retarget.BatchRetargetResult.FrameCount"/> (decoded once
+            for all N characters rather than <c>N * FrameCount</c>).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.Soma77ExpansionsPerformed">
+            <summary>
+            Total SOMA-30 to SOMA-77 relaxed-hands clip expansions performed across the batch (at most 1
+            per distinct <see cref="T:VrmSomaRetarget.Soma.SomaRestReference"/> rather than once per character).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.RestCacheHits">
+            <summary>Number of characters whose existing <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetProfile"/> / <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> rest cache was reused.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.UsedParallelism">
+            <summary>Whether <see cref="M:System.Threading.Tasks.Parallel.For(System.Int32,System.Int32,System.Threading.Tasks.ParallelOptions,System.Action{System.Int32})"/> was used for this batch.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.BatchRetargetResult.ElapsedMilliseconds">
+            <summary>Wall-clock duration of the batch call in milliseconds.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchRetargetResult.CreatePlayers">
+            <summary>Builds a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/> per character in deterministic input order.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.BatchRetargeter">
+            <summary>
+            Retargets a single <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> or <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto N characters in one
+            call: decodes (and optionally SOMA-77-expands) the source clip once across all characters that
+            share a source reference, reuses every character's cached rest pose, and optionally runs
+            per-character transfer passes in parallel with strictly deterministic output ordering.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchRetargeter.Transfer(VrmSomaRetarget.Soma.SomaClip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Skeleton},VrmSomaRetarget.Retarget.BatchRetargetOptions)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto every skeleton in <paramref name="targets"/>,
+            decoding the source clip once and reusing each target <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>'s cached rest
+            pose.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchRetargeter.Transfer(VrmSomaRetarget.Soma.SomaClip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.CharacterRetargetProfile},VrmSomaRetarget.Retarget.BatchRetargetOptions)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto every character in
+            <paramref name="profiles"/>, reusing each character's cached rest pose and per-character
+            <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetConfig"/> (unless overridden by
+            <see cref="P:VrmSomaRetarget.Retarget.BatchRetargetOptions.SharedConfig"/>) while decoding each distinct source
+            rest-reference / expansion combination only once.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchRetargeter.Transfer(VrmSomaRetarget.Soma.Soma77Clip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Skeleton},VrmSomaRetarget.Retarget.BatchRetargetOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto every skeleton in
+            <paramref name="targets"/>, decoding the 77-joint source clip once across all characters.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchRetargeter.Transfer(VrmSomaRetarget.Soma.Soma77Clip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.CharacterRetargetProfile},VrmSomaRetarget.Retarget.BatchRetargetOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto every character in
+            <paramref name="profiles"/>, decoding the 77-joint source clip once and reusing every
+            profile's cached rest pose and configuration.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.BatchRetargeter.RegisterClipOnProfiles(System.String,VrmSomaRetarget.Soma.SomaClip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.CharacterRetargetProfile},VrmSomaRetarget.Retarget.BatchRetargetOptions)">
+            <summary>
+            Batch-transfers <paramref name="clip"/> onto all <paramref name="profiles"/> in one call
+            (decoding the source clip once) and registers the resulting <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/>
+            under <paramref name="clipId"/> on each profile's clip registry.
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.BodyOrientationCoordinator">
             <summary>
             Deterministic, opt-in upper-body and pelvis orientation coordinator operating in canonical

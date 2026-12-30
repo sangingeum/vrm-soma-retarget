@@ -24,7 +24,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (4 types)
 - [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (29 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (33 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -1740,6 +1740,94 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
 | `public float[] ToArray()` | Returns a copy of the tensor values. |
 
 ## `VrmSomaRetarget.Retarget`
+
+### `BatchCharacterResult`
+
+Per-character output entry produced by `BatchRetargeter`, preserving input character ordering and exposing rest-cache reuse observability.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.BatchCharacterResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CharacterRetargetProfile? Profile { get; }` | The `CharacterRetargetProfile` whose cached rest pose was reused, or `null` for raw `Skeleton` calls. |
+| `public TransferClipResult Transfer { get; }` | The retargeted clip result for this character (bit-identical to single-character transfer). |
+| `public bool RestCacheReused { get; }` | Whether the character's precomputed rest pose cache was reused without rebuilding rest kinematics. |
+| `public int CharacterIndex { get; }` | Zero-based index matching the character's position in the input collection. |
+| `public string CharacterId { get; }` | Identifier of the character (`CharacterRetargetProfile.CharacterId` or `SkeletonDefinition.Name`). |
+| `public RuntimeClipPlayer CreatePlayer()` | Wraps `BatchCharacterResult.Transfer` in a zero-allocation `RuntimeClipPlayer`. |
+
+### `BatchRetargetOptions`
+
+Configuration options for `BatchRetargeter` multi-character clip transfer.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.BatchRetargetOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public BatchRetargetOptions()` |  |
+| `public CharacterRetargetConfig? SharedConfig { get; init; }` | Optional `CharacterRetargetConfig` applied to every character when transferring onto raw `Skeleton` targets, or overriding individual profile configs when supplied to profile-based overloads. When `null`, raw skeletons use `CharacterRetargetConfig.Default` and profiles use their own `CharacterRetargetProfile.Config`. |
+| `public bool EnableParallelism { get; init; }` | When `true` (default) and more than one character is supplied (with `BatchRetargetOptions.MaxDegreeOfParallelism` not equal to `1`), transfers characters concurrently via `Threading.Tasks.Parallel.For(System.Int32,System.Int32,System.Threading.Tasks.ParallelOptions,System.Action{System.Int32})` into pre-allocated output slots. Output order and values are strictly deterministic and bit-identical between sequential and parallel execution. |
+| `public int MaxDegreeOfParallelism { get; init; }` | Maximum worker concurrency when `BatchRetargetOptions.EnableParallelism` is `true`. Use `-1` (default) for the runtime's default parallelism, or any positive integer (`1` forces sequential execution). |
+| `public static BatchRetargetOptions Default { get; }` | Default batch options: parallel execution enabled (ThreadPool default), per-character rest caches reused. |
+
+### `BatchRetargetResult`
+
+Aggregate outcome of a multi-character `BatchRetargeter` run: carries all N character results in deterministic input order plus shared-decode, rest-cache reuse, and timing telemetry.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.BatchRetargetResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<BatchCharacterResult> Results { get; }` | Per-character results in deterministic input order (`0..CharacterCount - 1`). |
+| `public bool UsedParallelism { get; }` | Whether `Threading.Tasks.Parallel.For(System.Int32,System.Int32,System.Threading.Tasks.ParallelOptions,System.Action{System.Int32})` was used for this batch. |
+| `public double ElapsedMilliseconds { get; }` | Wall-clock duration of the batch call in milliseconds. |
+| `public int CharacterCount { get; }` | Number of characters transferred in this batch. |
+| `public int FrameCount { get; }` | Number of frames in the source clip. |
+| `public int RestCacheHits { get; }` | Number of characters whose existing `CharacterRetargetProfile` / `Skeleton` rest cache was reused. |
+| `public int Soma77ExpansionsPerformed { get; }` | Total SOMA-30 to SOMA-77 relaxed-hands clip expansions performed across the batch (at most 1 per distinct `SomaRestReference` rather than once per character). |
+| `public int SourceFramesDecoded { get; }` | Total source frames decoded across the entire batch. When all characters share the same source rest reference and expansion mode, this equals `BatchRetargetResult.FrameCount` (decoded once for all N characters rather than `N * FrameCount`). |
+| `public string? ClipName { get; }` | Name of the source clip. |
+| `public IReadOnlyList<RuntimeClipPlayer> CreatePlayers()` | Builds a `RuntimeClipPlayer` per character in deterministic input order. |
+
+### `BatchRetargeter`
+
+Retargets a single `SomaClip` or `Soma77Clip` onto N characters in one call: decodes (and optionally SOMA-77-expands) the source clip once across all characters that share a source reference, reuses every character's cached rest pose, and optionally runs per-character transfer passes in parallel with strictly deterministic output ordering.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Retarget;
+
+var profiles = skeletons
+    .Select((s, i) => new CharacterRetargetProfile($"agent-{i}", s))
+    .ToArray();
+
+BatchRetargetResult batch = BatchRetargeter.Transfer(
+    somaClip,
+    profiles,
+    new BatchRetargetOptions { EnableParallelism = true });
+
+// Deterministic order: batch.Results[i] is bit-identical to TransferClip.Transfer(somaClip, profiles[i].Skeleton).
+RuntimeClipPlayer[] players = batch.CreatePlayers();
+```
+
+```csharp
+public static class VrmSomaRetarget.Retarget.BatchRetargeter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static BatchRetargetResult RegisterClipOnProfiles(string clipId, SomaClip clip, IReadOnlyList<CharacterRetargetProfile> profiles, BatchRetargetOptions? options = null)` | Batch-transfers `clip` onto all `profiles` in one call (decoding the source clip once) and registers the resulting `RuntimeClipPlayer` under `clipId` on each profile's clip registry. |
+| `public static BatchRetargetResult Transfer(Soma77Clip clip, IReadOnlyList<CharacterRetargetProfile> profiles, BatchRetargetOptions? options = null)` | Retargets a 30-joint `SomaClip` onto every skeleton in `targets`, decoding the source clip once and reusing each target `Skeleton`'s cached rest pose. |
+| `public static BatchRetargetResult Transfer(Soma77Clip clip, IReadOnlyList<Skeleton> targets, BatchRetargetOptions? options = null)` | Retargets a 30-joint `SomaClip` onto every character in `profiles`, reusing each character's cached rest pose and per-character `CharacterRetargetConfig` (unless overridden by `BatchRetargetOptions.SharedConfig`) while decoding each distinct source rest-reference / expansion combination only once. |
+| `public static BatchRetargetResult Transfer(SomaClip clip, IReadOnlyList<CharacterRetargetProfile> profiles, BatchRetargetOptions? options = null)` | Retargets a native 77-joint `Soma77Clip` onto every skeleton in `targets`, decoding the 77-joint source clip once across all characters. |
+| `public static BatchRetargetResult Transfer(SomaClip clip, IReadOnlyList<Skeleton> targets, BatchRetargetOptions? options = null)` | Retargets a native 77-joint `Soma77Clip` onto every character in `profiles`, decoding the 77-joint source clip once and reusing every profile's cached rest pose and configuration. |
 
 ### `BodyOrientationCoordinator`
 

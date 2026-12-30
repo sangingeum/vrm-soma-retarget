@@ -21,7 +21,7 @@ remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 - **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
   dependencies.
 
-**Parity rule:** Both target frameworks expose the **exact same** public surface: **135 public types
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **139 public types
 across 13 namespaces** with identical signatures, nullability annotations, default parameter values,
 constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
 (`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
@@ -107,12 +107,12 @@ validation/tool contract.
 | `VrmSomaRetarget.Mapping` | 4 | VRM 1.0 / 0.x ↔ SOMA-30 bone mapping table and versioned manual bone-mapping override layer (`bone-mapping-override/1`) |
 | `VrmSomaRetarget.Mixamo` | 9 | Mixamo humanoid source adapter (52-bone map, unit/coordinate-space conversion, T-pose normalization, intermediate node folding, root-motion modes, clip JSON round-trip) |
 | `VrmSomaRetarget.Producers` | 9 | MotionBricks tensor decoder, Kimodo NPZ reader, `somaskel77` layout, NumPy `.npz`/`.npy` reader |
-| `VrmSomaRetarget.Retarget` | 29 | Pose retargeting core, clip transfer, real-time pose buffer / sampling / blending / crossfading, character profile / config, runtime diagnostics collector, opt-in body orientation coordination, opt-in foot-contact IK / floor clamp / locomotion stabilization, opt-in hand-contact IK / two-hand constraints, opt-in contact-aware constraint blending, opt-in body–environment collision awareness, opt-in contact-safe motion smoothing, and opt-in anatomical joint limits |
+| `VrmSomaRetarget.Retarget` | 33 | Pose retargeting core, clip transfer, multi-character batch retargeting, real-time pose buffer / sampling / blending / crossfading, character profile / config, runtime diagnostics collector, opt-in body orientation coordination, opt-in foot-contact IK / floor clamp / locomotion stabilization, opt-in hand-contact IK / two-hand constraints, opt-in contact-aware constraint blending, opt-in body–environment collision awareness, opt-in contact-safe motion smoothing, and opt-in anatomical joint limits |
 | `VrmSomaRetarget.Soma` | 13 | SOMA-30 and SOMA-77 adapters, poses, clips, 6D rotations, feature frames, alignment |
 | `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
 | `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
 | `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
-| **Total** | **135** | **Identical on `net10.0` and `netstandard2.1`** |
+| **Total** | **139** | **Identical on `net10.0` and `netstandard2.1`** |
 
 The authoritative, complete member-by-member signature list (including every constructor, property,
 method, constant, nullability annotation, default value, and enum numeric value) is pinned in
@@ -142,7 +142,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
 - `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).
 - `readonly struct ClipDiagnostic` — clip-aggregated diagnostic with `FirstFrame` and `OccurrenceCount`.
-- `static class DiagnosticCodes` — all 60 named diagnostic code string constants.
+- `static class DiagnosticCodes` — all 81 named diagnostic code string constants.
 
 ### `VrmSomaRetarget.Clips` (4 types)
 
@@ -202,12 +202,16 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `static class KimodoNpzReader`, `sealed class KimodoNpzResult`, `static class KimodoSkeleton` — Kimodo `somaskel77` and 30-joint NPZ reader producing both `SomaClip` (`Clip`) and native 77-joint `Soma77Clip` (`Clip77`).
 - `sealed class NpzArchive`, `sealed class NpyArray` — zero-dependency NumPy `.npz`/`.npy` archive reader.
 
-### `VrmSomaRetarget.Retarget` (29 types)
+### `VrmSomaRetarget.Retarget` (33 types)
 
 - `static class RetargetCore` — single-pose rest-normalized rotation transfer and proportion-scaled root motion (`Transfer`).
 - `sealed class RetargetResult` — retargeted pose, target skeleton, root scale, and diagnostics.
 - `static class TransferClip` — clip-level transfer (`Transfer` for `SomaClip` and `Soma77Clip`, `TransferExpanded` for SOMA-30 → SOMA-77 finger expansion) with sign continuity, deduplicated clip diagnostics, optional body-orientation coordination, foot-contact IK, hand-contact IK / two-hand constraints, contact-aware constraint blending, body–environment collision awareness, contact-safe motion smoothing, and anatomical joint limits.
 - `sealed class TransferClipResult` — transferred frame poses, clip diagnostics, root scale, body-orientation / foot-IK / hand-IK / contact-blend / collision-awareness / motion-smoothing / joint-limits / SOMA-77 flags.
+- `sealed class BatchRetargetOptions` — multi-character batch execution options (`Default`, `EnableParallelism`, `MaxDegreeOfParallelism`, optional `SharedConfig`).
+- `sealed class BatchCharacterResult` — per-character batch entry (`CharacterIndex`, `CharacterId`, `Transfer`, `Profile`, `RestCacheReused`, `CreatePlayer`; internal constructor).
+- `sealed class BatchRetargetResult` — ordered multi-character batch result (`ClipName`, `FrameCount`, `CharacterCount`, `Results`, `SourceFramesDecoded`, `Soma77ExpansionsPerformed`, `RestCacheHits`, `UsedParallelism`, `ElapsedMilliseconds`, `CreatePlayers`; internal constructor).
+- `static class BatchRetargeter` — multi-character batch retargeting (`Transfer` for `SomaClip` / `Soma77Clip` over `Skeleton` or `CharacterRetargetProfile` collections, plus `RegisterClipOnProfiles`) sharing source decode and SOMA-77 expansion across characters, reusing per-character rest caches, and producing deterministic output identical to single-character transfer in both sequential and `Parallel.For` modes.
 - `sealed class RuntimePoseBuffer` — flat, reusable, zero-allocation per-joint pose store (local rotations, root translation, cached FK world rotations/positions/deltas) with `Blend`, `CopyFrom`, invalid-pose guarding (`IsValidPose`, `TryValidate`, `TryWriteFrom`, `TryWriteInterpolated`), and contact checks (`CheckPlantedContacts`, `CheckSoleFloorPenetration`).
 - `sealed class RuntimeClipPlayer` — direct in-memory `SomaClip` / `Soma77Clip` / `TransferClipResult` / `VrmaClip` sampler (`Sample` with loop/clamp/playback speed and diagnostic-aware overload, `SampleNormalized`, `FromProfile`, `ReportTransferDiagnostics`, zero per-frame allocations on healthy frames).
 - `sealed class RuntimeClipCrossfader` — allocation-free timed crossfade transitions between two `RuntimeClipPlayer` instances (`Play`, `CrossfadeTo`, `PlayClip`, `CrossfadeToClip`, `Sample`, `Advance`, optional `Diagnostics` and `ContactTolerances`).

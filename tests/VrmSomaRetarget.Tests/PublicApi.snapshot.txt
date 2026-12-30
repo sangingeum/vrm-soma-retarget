@@ -923,6 +923,40 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
   public ReadOnlySpan<float> Row(int rawFrame)
   public float[] ToArray()
 
+public sealed class VrmSomaRetarget.Retarget.BatchCharacterResult
+  public CharacterRetargetProfile? Profile { get; }
+  public TransferClipResult Transfer { get; }
+  public bool RestCacheReused { get; }
+  public int CharacterIndex { get; }
+  public string CharacterId { get; }
+  public RuntimeClipPlayer CreatePlayer()
+
+public sealed class VrmSomaRetarget.Retarget.BatchRetargetOptions
+  public BatchRetargetOptions()
+  public CharacterRetargetConfig? SharedConfig { get; init; }
+  public bool EnableParallelism { get; init; }
+  public int MaxDegreeOfParallelism { get; init; }
+  public static BatchRetargetOptions Default { get; }
+
+public sealed class VrmSomaRetarget.Retarget.BatchRetargetResult
+  public IReadOnlyList<BatchCharacterResult> Results { get; }
+  public bool UsedParallelism { get; }
+  public double ElapsedMilliseconds { get; }
+  public int CharacterCount { get; }
+  public int FrameCount { get; }
+  public int RestCacheHits { get; }
+  public int Soma77ExpansionsPerformed { get; }
+  public int SourceFramesDecoded { get; }
+  public string? ClipName { get; }
+  public IReadOnlyList<RuntimeClipPlayer> CreatePlayers()
+
+public static class VrmSomaRetarget.Retarget.BatchRetargeter
+  public static BatchRetargetResult RegisterClipOnProfiles(string clipId, SomaClip clip, IReadOnlyList<CharacterRetargetProfile> profiles, BatchRetargetOptions? options = null)
+  public static BatchRetargetResult Transfer(Soma77Clip clip, IReadOnlyList<CharacterRetargetProfile> profiles, BatchRetargetOptions? options = null)
+  public static BatchRetargetResult Transfer(Soma77Clip clip, IReadOnlyList<Skeleton> targets, BatchRetargetOptions? options = null)
+  public static BatchRetargetResult Transfer(SomaClip clip, IReadOnlyList<CharacterRetargetProfile> profiles, BatchRetargetOptions? options = null)
+  public static BatchRetargetResult Transfer(SomaClip clip, IReadOnlyList<Skeleton> targets, BatchRetargetOptions? options = null)
+
 public static class VrmSomaRetarget.Retarget.BodyOrientationCoordinator
   public static IReadOnlyList<Pose> ApplyClip(Skeleton target, IReadOnlyList<Pose> poses, BodyOrientationOptions? options = null)
   public static Pose ApplyPose(Skeleton target, Pose pose, BodyOrientationOptions? options = null)

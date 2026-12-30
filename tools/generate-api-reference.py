@@ -242,6 +242,24 @@ var mapping = inferred.WithManualOverride(manualFix, out var ovDiags, customSkel
 var rig = CustomSkeletonAdapter.BuildRig(customSkeleton, mapping);
 ```""",
     ),
+    "VrmSomaRetarget.Retarget.BatchRetargeter": (
+        "Retargets one `SomaClip` or `Soma77Clip` onto many characters (`Skeleton` or `CharacterRetargetProfile`) in a single call, sharing source decoding / SOMA-77 expansion and reusing per-character rest caches with optional `Parallel.For` execution and deterministic output order.",
+        """```csharp
+using VrmSomaRetarget.Retarget;
+
+var profiles = skeletons
+    .Select((s, i) => new CharacterRetargetProfile($"agent-{i}", s))
+    .ToArray();
+
+BatchRetargetResult batch = BatchRetargeter.Transfer(
+    somaClip,
+    profiles,
+    new BatchRetargetOptions { EnableParallelism = true });
+
+// Deterministic order: batch.Results[i] is bit-identical to TransferClip.Transfer(somaClip, profiles[i].Skeleton).
+RuntimeClipPlayer[] players = batch.CreatePlayers();
+```""",
+    ),
 }
 
 

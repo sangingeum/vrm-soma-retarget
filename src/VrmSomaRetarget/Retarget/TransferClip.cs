@@ -265,6 +265,89 @@ public static class TransferClip
         }
 
         var source = SomaAdapter.GetSkeleton(clip.RestReference);
+        var decodedPoses = new Pose[clip.FrameCount];
+        var decodeDiagsPerFrame = new IReadOnlyList<Diagnostic>[clip.FrameCount];
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            decodedPoses[frame] = SomaAdapter.Decode(
+                clip.Frames[frame],
+                clip.RotationConvention,
+                clip.RestReference,
+                out var frameDiags);
+            decodeDiagsPerFrame[frame] = frameDiags;
+        }
+
+        return TransferDecoded30(
+            clip,
+            source,
+            decodedPoses,
+            decodeDiagsPerFrame,
+            target,
+            contactIk,
+            handContact,
+            jointLimits,
+            motionSmoothing,
+            contactBlend,
+            bodyOrientation,
+            collisionAwareness);
+    }
+
+    internal static TransferClipResult TransferDecoded30(
+        SomaClip clip,
+        Skeleton source,
+        IReadOnlyList<Pose> decodedSourcePoses,
+        IReadOnlyList<IReadOnlyList<Diagnostic>> decodeDiagnosticsPerFrame,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend,
+        BodyOrientationOptions? bodyOrientation,
+        CollisionAwarenessOptions? collisionAwareness)
+    {
+        var bodyOrientationEnabled = bodyOrientation is not null && bodyOrientation.Enable;
+        if (bodyOrientation is not null)
+        {
+            bodyOrientation.Validate();
+        }
+
+        var collisionAwarenessEnabled = collisionAwareness is not null && collisionAwareness.HasActiveObstacles;
+        if (collisionAwareness is not null)
+        {
+            collisionAwareness.Validate();
+        }
+
+        var contactIkEnabled = contactIk is not null && (contactIk.Enable || contactIk.FloorClamp);
+        if (contactIk is not null)
+        {
+            contactIk.Validate();
+        }
+
+        var handContactEnabled = handContact is not null && handContact.Enable && handContact.HasAnyTargets;
+        if (handContact is not null)
+        {
+            handContact.Validate(clip.FrameCount);
+        }
+
+        var contactBlendEnabled = contactBlend is not null && contactBlend.Enable;
+        if (contactBlend is not null)
+        {
+            contactBlend.Validate(clip.FrameCount);
+        }
+
+        var smoothingEnabled = motionSmoothing is not null && motionSmoothing.Enable;
+        if (motionSmoothing is not null)
+        {
+            motionSmoothing.Validate();
+        }
+
+        var jointLimitsEnabled = jointLimits is not null && jointLimits.Enable;
+        if (jointLimits is not null)
+        {
+            jointLimits.Validate();
+        }
+
         var rawPoses = new List<Pose>(clip.FrameCount);
         var sourcePoses = contactIkEnabled ? new List<Pose>(clip.FrameCount) : null;
         var diagnostics = new List<ClipDiagnostic>();
@@ -273,12 +356,8 @@ public static class TransferClip
 
         for (var frame = 0; frame < clip.FrameCount; frame++)
         {
-            var sourcePose = SomaAdapter.Decode(
-                clip.Frames[frame],
-                clip.RotationConvention,
-                clip.RestReference,
-                out var decodeDiagnostics);
-            foreach (var diagnostic in decodeDiagnostics)
+            var sourcePose = decodedSourcePoses[frame];
+            foreach (var diagnostic in decodeDiagnosticsPerFrame[frame])
             {
                 AddDiagnostic(diagnostics, indexByKey, diagnostic, frame);
             }
@@ -636,6 +715,85 @@ public static class TransferClip
         }
 
         var source = Soma77Adapter.Skeleton;
+        var decodedPoses = new Pose[clip.FrameCount];
+        var decodeDiagsPerFrame = new IReadOnlyList<Diagnostic>[clip.FrameCount];
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            decodedPoses[frame] = Soma77Adapter.Decode(clip.Frames[frame], out var frameDiags);
+            decodeDiagsPerFrame[frame] = frameDiags;
+        }
+
+        return TransferDecoded77(
+            clip,
+            source,
+            decodedPoses,
+            decodeDiagsPerFrame,
+            target,
+            contactIk,
+            handContact,
+            jointLimits,
+            motionSmoothing,
+            contactBlend,
+            bodyOrientation,
+            collisionAwareness);
+    }
+
+    internal static TransferClipResult TransferDecoded77(
+        Soma77Clip clip,
+        Skeleton source,
+        IReadOnlyList<Pose> decodedSourcePoses,
+        IReadOnlyList<IReadOnlyList<Diagnostic>> decodeDiagnosticsPerFrame,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend,
+        BodyOrientationOptions? bodyOrientation,
+        CollisionAwarenessOptions? collisionAwareness)
+    {
+        var bodyOrientationEnabled = bodyOrientation is not null && bodyOrientation.Enable;
+        if (bodyOrientation is not null)
+        {
+            bodyOrientation.Validate();
+        }
+
+        var collisionAwarenessEnabled = collisionAwareness is not null && collisionAwareness.HasActiveObstacles;
+        if (collisionAwareness is not null)
+        {
+            collisionAwareness.Validate();
+        }
+
+        var contactIkEnabled = contactIk is not null && (contactIk.Enable || contactIk.FloorClamp);
+        if (contactIk is not null)
+        {
+            contactIk.Validate();
+        }
+
+        var handContactEnabled = handContact is not null && handContact.Enable && handContact.HasAnyTargets;
+        if (handContact is not null)
+        {
+            handContact.Validate(clip.FrameCount);
+        }
+
+        var contactBlendEnabled = contactBlend is not null && contactBlend.Enable;
+        if (contactBlend is not null)
+        {
+            contactBlend.Validate(clip.FrameCount);
+        }
+
+        var smoothingEnabled = motionSmoothing is not null && motionSmoothing.Enable;
+        if (motionSmoothing is not null)
+        {
+            motionSmoothing.Validate();
+        }
+
+        var jointLimitsEnabled = jointLimits is not null && jointLimits.Enable;
+        if (jointLimits is not null)
+        {
+            jointLimits.Validate();
+        }
+
         var rawPoses = new List<Pose>(clip.FrameCount);
         var sourcePoses = contactIkEnabled ? new List<Pose>(clip.FrameCount) : null;
         var diagnostics = new List<ClipDiagnostic>();
@@ -644,8 +802,8 @@ public static class TransferClip
 
         for (var frame = 0; frame < clip.FrameCount; frame++)
         {
-            var sourcePose = Soma77Adapter.Decode(clip.Frames[frame], out var decodeDiagnostics);
-            foreach (var diagnostic in decodeDiagnostics)
+            var sourcePose = decodedSourcePoses[frame];
+            foreach (var diagnostic in decodeDiagnosticsPerFrame[frame])
             {
                 AddDiagnostic(diagnostics, indexByKey, diagnostic, frame);
             }
