@@ -175,8 +175,8 @@ public sealed class CharacterRetargetProfile
         var cfg = configOverride ?? Config;
         var effectiveClip = ApplyRestReferenceOverride(clip, cfg);
         var transfer = cfg.UseSoma77Expansion
-            ? TransferClip.TransferExpanded(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits)
-            : TransferClip.Transfer(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits);
+            ? TransferClip.TransferExpanded(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing)
+            : TransferClip.Transfer(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing);
         var player = RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
         if (Diagnostics is not null)
         {
@@ -194,7 +194,7 @@ public sealed class CharacterRetargetProfile
     {
         Guard.NotNull(clip);
         var cfg = configOverride ?? Config;
-        var transfer = TransferClip.Transfer(clip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits);
+        var transfer = TransferClip.Transfer(clip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing);
         var player = RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
         if (Diagnostics is not null)
         {
@@ -301,7 +301,8 @@ public sealed class CharacterRetargetProfile
             transfer.ContactIkApplied,
             transfer.ExpandedClip,
             transfer.HandContactIkApplied,
-            transfer.JointLimitsApplied);
+            transfer.JointLimitsApplied,
+            transfer.MotionSmoothingApplied);
     }
 
     private static void ValidateClipId(string clipId)

@@ -30,6 +30,12 @@ public sealed class CharacterRetargetConfig
     public JointLimitOptions? JointLimits { get; init; }
 
     /// <summary>
+    /// Optional contact-safe temporal motion smoothing pass (<see cref="MotionSmoother"/>) applied
+    /// after IK solves and before joint limits. <c>null</c> (default) leaves poses unsmoothed.
+    /// </summary>
+    public MotionSmoothingOptions? MotionSmoothing { get; init; }
+
+    /// <summary>
     /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
     /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
     /// Defaults to <c>false</c>.

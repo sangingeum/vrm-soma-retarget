@@ -1910,8 +1910,77 @@ impossible character poses, not a medical standard; callers may replace or tight
 | `LeftFoot` / `RightFoot` | `ConeTwist` | `+Z` | — | `<= 60°` | — | `[-35°, +35°]` |
 | `LeftToes` / `RightToes` | `HingeTwist` | `+Z` | `-X` | `[-35°, 75°]` | `±15°` | `[-15°, +15°]` |
 
-</br>
+### 11.12 Temporal motion smoothing and contact protection [SPEC]
 
+`src/VrmSomaRetarget/Retarget/MotionSmoother.cs` (`MotionSmoothingOptions`, `MotionSmoother`)
+provides an opt-in, deterministic, contact-safe low-pass filter over retargeted clip trajectories
+and live pose buffers. It is disabled by default (`MotionSmoothingOptions` is `null` or
+`Enable = false`), leaving existing outputs bit-identical.
+
+**Filter law [DERIVED].** Given a positive cutoff frequency `f_c` in Hz and frame period
+`Δt = 1 / fps` in seconds, the discrete first-order exponential smoothing factor is:
+
+```
+α(f_c, Δt) = 1 − exp(−2π f_c Δt),        t_{1/2} = ln(2) / (2π f_c)
+```
+
+- At the default `f_c = 6.0 Hz` and `fps = 30 Hz`: `α = 0.7154` and half-life `t_{1/2} = 18.4 ms`.
+- For each joint's local rotation sequence `q_0, ..., q_{N-1}`, a causal pass advances by
+  shortest-arc quaternion spherical linear interpolation:
+  `y_t = slerp(y_{t-1}, q_t, α)` with `y_0 = q_0`.
+- When `SmoothRootTranslation = true` (default), root translation `p_t` is filtered with linear
+  interpolation `r_t = lerp(r_{t-1}, p_t, α_root)` using `RootCutoffHz` (default `6.0 Hz`).
+- When `ZeroPhase = true` (default for clip transfer), `MotionSmoother.SmoothClip` runs a forward
+  pass `f_0..f_{N-1}` followed by a backward pass `b_{N-1}..b_0` over the forward output
+  (forward-backward filtering, equivalent to `filtfilt`). This removes phase lag and makes the
+  impulse response symmetric around spikes (`t-1` and `t+1` equal). For a one-frame impulse at
+  frame `k`, the zero-phase peak is `α / (2 − α)`: `0.5569` at `6 Hz` (`44.3%` reduction) and
+  `0.3960` at `4 Hz` (`60.4%` reduction) at `30 fps`.
+- For live frame-by-frame streams (`MotionSmoother.StepBuffer`), a single causal step updates the
+  persistent `RuntimePoseBuffer` state in place with zero heap allocations.
+
+**Contact protection [SPEC].** Smoothing must never smear a planted foot or a solved hand contact.
+When `ProtectContacts = true` (default), `TransferClip` builds a per-frame protected-joint list
+from two sources: (1) planted foot/toe labels (`ContactLabelsPerFrame`, covering `SomaClipPhase`
+planted sets, or E31 fallback when foot-contact IK is active) and (2) active hand-contact /
+two-hand constraint frames (`HandContactOptions.Enable && HasAnyTargets`). Each protected contact
+joint expands to its supporting kinematic chain plus root translation on that frame:
+
+- `LeftFoot` / `LeftToes` → `Hips`, `LeftUpperLeg`, `LeftLowerLeg`, `LeftFoot`, `LeftToes`, and
+  root translation.
+- `RightFoot` / `RightToes` → `Hips`, `RightUpperLeg`, `RightLowerLeg`, `RightFoot`, `RightToes`,
+  and root translation.
+- `LeftHand` → `Hips`, `Spine`, `Chest`, `UpperChest`, `LeftShoulder`, `LeftUpperArm`,
+  `LeftLowerArm`, `LeftHand`, and root translation.
+- `RightHand` → `Hips`, `Spine`, `Chest`, `UpperChest`, `RightShoulder`, `RightUpperArm`,
+  `RightLowerArm`, `RightHand`, and root translation.
+
+On any protected frame, the protected joints (and root translation) hold their exact unfiltered
+contact values and reset the filter state to those values on both the forward and backward passes,
+guaranteeing zero contact drift while unprotected joints (such as swing limbs or upper body during
+a foot plant) smooth normally.
+
+**Pipeline order [SPEC].** Inside `TransferClip`, smoothing runs after Foot IK and Hand IK /
+two-hand constraints and immediately **before** `JointLimitSolver` (and final sign-continuity
+enforcement), so anatomical joint limits remain strictly enforced on the smoothed output:
+
+```
+Raw Transfer -> Foot Contact IK -> Hand Contact IK -> Contact-safe Motion Smoothing -> Joint Limits -> Sign Continuity
+```
+
+**Measured evidence (`MotionSmoothingTests`, 30 fps) [NUM]:**
+
+- Injected `60.0°` one-frame rotation spike: reduced symmetrically to `33.41°` at `6 Hz`
+  (`44.3%` reduction) and `23.76°` at `4 Hz` (`60.4%` reduction); `0.150 m` one-frame root spike
+  reduced to `0.0835 m` at `6 Hz` (`44.3%` reduction).
+- Smooth `0.5 Hz` (`±35°`) sine wave at `6 Hz` zero-phase cutoff: `maxErr = 0.212°`,
+  `rms = 0.156°`.
+- Real clip `pose_puppet.json` retargeted onto `Seed-san` (with contact protection active on
+  planted foot frames): maximum frame-to-frame joint rotation step reduced from `8.78°` (raw) to
+  `8.06°` at `6 Hz` (`-8.2%`) and `7.33°` at `4 Hz` (`-16.5%`), with zero drift on planted feet
+  and solved hand contacts.
+
+</br>
 ## 12. Implementation contract
 
 ### 12.1 Canonical types: which space each field is in

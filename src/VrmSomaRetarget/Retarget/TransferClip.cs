@@ -18,7 +18,8 @@ public sealed class TransferClipResult
         bool contactIkApplied = false,
         Soma77Clip? expandedClip = null,
         bool handContactIkApplied = false,
-        bool jointLimitsApplied = false)
+        bool jointLimitsApplied = false,
+        bool motionSmoothingApplied = false)
     {
         Clip = clip;
         Poses = poses;
@@ -29,6 +30,7 @@ public sealed class TransferClipResult
         ExpandedClip = expandedClip;
         HandContactIkApplied = handContactIkApplied;
         JointLimitsApplied = jointLimitsApplied;
+        MotionSmoothingApplied = motionSmoothingApplied;
     }
 
     /// <summary>The source clip that was transferred.</summary>
@@ -67,6 +69,9 @@ public sealed class TransferClipResult
     /// <summary>Whether the optional anatomical joint-limit pass was applied to <see cref="Poses"/>.</summary>
     public bool JointLimitsApplied { get; }
 
+    /// <summary>Whether the optional temporal motion smoothing pass was applied to <see cref="Poses"/>.</summary>
+    public bool MotionSmoothingApplied { get; }
+
     /// <summary>Optional name of the source clip.</summary>
     public string? Name => Clip.Name;
 
@@ -90,7 +95,7 @@ public static class TransferClip
     /// foot-contact solve; the result is identical to the transfer without a contact step.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
-        => Transfer(clip, target, null, null, null);
+        => Transfer(clip, target, null, null, null, null);
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> and, when
@@ -101,7 +106,7 @@ public static class TransferClip
     /// unchanged.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
-        => Transfer(clip, target, contactIk, null, null);
+        => Transfer(clip, target, contactIk, null, null, null);
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
@@ -114,14 +119,13 @@ public static class TransferClip
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
-        => Transfer(clip, target, contactIk, handContact, null);
+        => Transfer(clip, target, contactIk, handContact, null, null);
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
     /// optional foot-contact IK (<paramref name="contactIk"/>), opt-in hand-contact IK
     /// (<paramref name="handContact"/>), and opt-in anatomical joint limits
-    /// (<paramref name="jointLimits"/>, run last after all IK passes so impossible rotations from
-    /// either raw retargeting or IK are clamped). Disabled passes leave poses bit-identical.
+    /// (<paramref name="jointLimits"/>). Disabled passes leave poses bit-identical.
     /// </summary>
     public static TransferClipResult Transfer(
         SomaClip clip,
@@ -129,6 +133,21 @@ public static class TransferClip
         ContactIkOptions? contactIk,
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits)
+        => Transfer(clip, target, contactIk, handContact, jointLimits, null);
+
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+    /// opt-in foot-contact IK, hand-contact IK, contact-safe temporal motion smoothing
+    /// (<paramref name="motionSmoothing"/>), and anatomical joint limits (run last so clamped
+    /// limits hold after all solves and smoothing). Disabled passes leave poses bit-identical.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -143,6 +162,12 @@ public static class TransferClip
         if (handContact is not null)
         {
             handContact.Validate(clip.FrameCount);
+        }
+
+        var smoothingEnabled = motionSmoothing is not null && motionSmoothing.Enable;
+        if (motionSmoothing is not null)
+        {
+            motionSmoothing.Validate();
         }
 
         var jointLimitsEnabled = jointLimits is not null && jointLimits.Enable;
@@ -204,6 +229,18 @@ public static class TransferClip
             MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
         }
 
+        if (smoothingEnabled)
+        {
+            var protectedJoints = motionSmoothing!.ProtectContacts
+                ? MotionSmoother.BuildClipProtectionList(clip, handContact)
+                : null;
+            var smoothed = MotionSmoother.SmoothClip(target, poses, clip.Fps, motionSmoothing, protectedJoints);
+            if (!ReferenceEquals(smoothed, poses))
+            {
+                poses = QuaternionSignContinuity.Apply(smoothed);
+            }
+        }
+
         if (jointLimitsEnabled)
         {
             var limitDiagnostics = new List<ClipDiagnostic>();
@@ -225,7 +262,8 @@ public static class TransferClip
             contactIkEnabled,
             expandedClip: null,
             handContactIkApplied: handContactEnabled,
-            jointLimitsApplied: jointLimitsEnabled);
+            jointLimitsApplied: jointLimitsEnabled,
+            motionSmoothingApplied: smoothingEnabled);
     }
 
     /// <summary>
@@ -235,7 +273,7 @@ public static class TransferClip
     /// canonical finger bones directly.
     /// </summary>
     public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
-        => TransferExpanded(clip, target, contactIk, null, null);
+        => TransferExpanded(clip, target, contactIk, null, null, null);
 
     /// <summary>
     /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
@@ -247,7 +285,7 @@ public static class TransferClip
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
-        => TransferExpanded(clip, target, contactIk, handContact, null);
+        => TransferExpanded(clip, target, contactIk, handContact, null, null);
 
     /// <summary>
     /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
@@ -260,10 +298,24 @@ public static class TransferClip
         ContactIkOptions? contactIk,
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits)
+        => TransferExpanded(clip, target, contactIk, handContact, jointLimits, null);
+
+    /// <summary>
+    /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+    /// every frame onto <paramref name="target"/> with optional foot-contact IK, hand-contact IK,
+    /// contact-safe motion smoothing, and anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult TransferExpanded(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits);
+        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits, motionSmoothing);
     }
 
     /// <summary>
@@ -273,7 +325,7 @@ public static class TransferClip
     /// foot-contact IK or floor clamping.
     /// </summary>
     public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
-        => Transfer(clip, target, contactIk, null, null);
+        => Transfer(clip, target, contactIk, null, null, null);
 
     /// <summary>
     /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
@@ -285,7 +337,7 @@ public static class TransferClip
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
-        => Transfer(clip, target, contactIk, handContact, null);
+        => Transfer(clip, target, contactIk, handContact, null, null);
 
     /// <summary>
     /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
@@ -297,6 +349,20 @@ public static class TransferClip
         ContactIkOptions? contactIk,
         HandContactOptions? handContact,
         JointLimitOptions? jointLimits)
+        => Transfer(clip, target, contactIk, handContact, jointLimits, null);
+
+    /// <summary>
+    /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
+    /// with optional foot-contact IK, opt-in hand-contact IK, contact-safe motion smoothing, and
+    /// opt-in anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -311,6 +377,12 @@ public static class TransferClip
         if (handContact is not null)
         {
             handContact.Validate(clip.FrameCount);
+        }
+
+        var smoothingEnabled = motionSmoothing is not null && motionSmoothing.Enable;
+        if (motionSmoothing is not null)
+        {
+            motionSmoothing.Validate();
         }
 
         var jointLimitsEnabled = jointLimits is not null && jointLimits.Enable;
@@ -369,6 +441,18 @@ public static class TransferClip
             MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
         }
 
+        if (smoothingEnabled)
+        {
+            var protectedJoints = motionSmoothing!.ProtectContacts
+                ? MotionSmoother.BuildClipProtectionList(soma30Clip, handContact)
+                : null;
+            var smoothed = MotionSmoother.SmoothClip(target, poses, clip.Fps, motionSmoothing, protectedJoints);
+            if (!ReferenceEquals(smoothed, poses))
+            {
+                poses = QuaternionSignContinuity.Apply(smoothed);
+            }
+        }
+
         if (jointLimitsEnabled)
         {
             var limitDiagnostics = new List<ClipDiagnostic>();
@@ -390,7 +474,8 @@ public static class TransferClip
             contactIkEnabled,
             clip,
             handContactEnabled,
-            jointLimitsEnabled);
+            jointLimitsEnabled,
+            smoothingEnabled);
     }
 
     private static void AddDiagnostic(

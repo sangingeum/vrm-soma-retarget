@@ -554,6 +554,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
   public ContactIkOptions? ContactIk { get; init; }
   public HandContactOptions? HandContactIk { get; init; }
   public JointLimitOptions? JointLimits { get; init; }
+  public MotionSmoothingOptions? MotionSmoothing { get; init; }
   public SomaRestReference? RestReferenceOverride { get; init; }
   public bool ApplyRootMotion { get; init; }
   public bool UseSoma77Expansion { get; init; }
@@ -673,6 +674,21 @@ public static class VrmSomaRetarget.Retarget.JointLimitSolver
   public static Pose ClampPose(Skeleton target, Pose pose, JointLimitOptions? options = null, IList<Diagnostic>? diagnostics = null)
   public static bool ClampBuffer(RuntimePoseBuffer buffer, JointLimitOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
 
+public static class VrmSomaRetarget.Retarget.MotionSmoother
+  public static IReadOnlyList<Pose> SmoothClip(Skeleton target, IReadOnlyList<Pose> poses, float fps, MotionSmoothingOptions? options = null, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? protectedJointsPerFrame = null)
+  public static float ComputeAlpha(float cutoffHz, float deltaTimeSeconds)
+  public static void StepBuffer(RuntimePoseBuffer state, RuntimePoseBuffer targetSample, float deltaTimeSeconds, MotionSmoothingOptions? options = null)
+
+public sealed class VrmSomaRetarget.Retarget.MotionSmoothingOptions
+  public MotionSmoothingOptions()
+  public bool Enable { get; init; }
+  public bool ProtectContacts { get; init; }
+  public bool SmoothRootTranslation { get; init; }
+  public bool ZeroPhase { get; init; }
+  public float RootCutoffHz { get; init; }
+  public float RotationCutoffHz { get; init; }
+  public static MotionSmoothingOptions Default { get; }
+
 public static class VrmSomaRetarget.Retarget.RetargetCore
   public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
 
@@ -710,6 +726,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public bool ContactIkApplied { get; }
   public bool HandContactIkApplied { get; }
   public bool JointLimitsApplied { get; }
+  public bool MotionSmoothingApplied { get; }
   public bool Soma77Applied { get; }
   public float DurationSeconds { get; }
   public float Fps { get; }
@@ -723,9 +740,11 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
+  public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits)
+  public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)
   public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
@@ -783,13 +802,16 @@ public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
+  public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
+  public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
+  public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
 
 public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
@@ -800,6 +822,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public bool ContactIkApplied { get; }
   public bool HandContactIkApplied { get; }
   public bool JointLimitsApplied { get; }
+  public bool MotionSmoothingApplied { get; }
   public bool Soma77Applied { get; }
   public float Fps { get; }
   public float RootScale { get; }

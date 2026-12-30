@@ -78,6 +78,12 @@ public sealed class RuntimePoseBuffer
     internal Vector3[] WorldPositionsArray => _worldPositions;
     internal void RefreshKinematicsInternal() => RecomputeKinematics();
 
+    internal void SetRootAndSampleTimeInternal(Vector3 rootTranslation, float sampleTime)
+    {
+        RootTranslation = rootTranslation;
+        SampleTime = sampleTime;
+    }
+
     /// <summary>Returns the local rotation of joint <paramref name="jointIndex"/>.</summary>
     public Quaternion GetLocalRotation(int jointIndex) => _localRotations[jointIndex];
 

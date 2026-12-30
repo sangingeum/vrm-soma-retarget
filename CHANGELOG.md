@@ -139,6 +139,20 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   `TransferClip`, `CharacterRetargetConfig.JointLimits`, and `RuntimeClipPlayer`. Verified across
   all 7 VRM fixtures (`JointLimitTests`, 592 xUnit tests passing, 0 bytes allocated on legal
   `ClampBuffer`, bit-identical when disabled).
+- **Motion smoothing (`MotionSmoother`):** Added opt-in, deterministic, contact-safe temporal
+  low-pass smoothing (`MotionSmoothingOptions`, `MotionSmoother`: `ComputeAlpha`, zero-phase or
+  causal `SmoothClip`, and zero-allocation causal `StepBuffer`; 91 public types across 10
+  namespaces; updated `PublicApi.snapshot.txt`, `docs/MATH.md` §11.12, `docs/API.md`,
+  `docs/API-REFERENCE.md`, and synced UPM plugin). Wired into `TransferClip` (running after
+  foot/hand IK and before joint limits), `TransferClipResult.MotionSmoothingApplied`,
+  `CharacterRetargetConfig.MotionSmoothing`, `CharacterRetargetProfile`, and `RuntimeClipPlayer`.
+  Contact protection locks planted foot chains and solved hand chains (plus root translation) on
+  contact frames so contacts never smear. Verified in xUnit (`MotionSmoothingTests`, 597 tests
+  passing): injected `60.0°` one-frame spike reduced symmetrically to `33.41°` at `6 Hz` (`-44.3%`)
+  and `23.76°` at `4 Hz` (`-60.4%`), `0.150 m` root spike reduced to `0.0835 m` (`-44.3%`), smooth
+  `0.5 Hz` wave `maxErr = 0.212°` (`rms = 0.156°`), `pose_puppet.json` max frame-to-frame rotation
+  step reduced from `8.78°` to `8.06°` (`6 Hz`, `-8.2%`) and `7.33°` (`4 Hz`, `-16.5%`), 0 bytes
+  allocated in `StepBuffer`, and bit-identical when disabled.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at
