@@ -21,8 +21,8 @@ remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 - **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
   dependencies.
 
-**Parity rule:** Both target frameworks expose the **exact same** public surface: **109 public types
-across 11 namespaces** with identical signatures, nullability annotations, default parameter values,
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **117 public types
+across 12 namespaces** with identical signatures, nullability annotations, default parameter values,
 constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
 (`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
 `internal` and are never exported.
@@ -52,10 +52,11 @@ surface:
   `SmoothStep = 1`, `Cosine = 2`), `EnvironmentObstacleKind` (`Plane = 0`, `Box = 1`,
   `Capsule = 2`), `MixamoCoordinateSpace` (`RightHandedYUpZForward = 0`,
   `RightHandedYUpNegZForward = 1`, `LeftHandedYUpZForward = 2`), `MixamoRootMotionMode`
-  (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`), and `VrmVersion` (`Vrm0 = 0`,
+  (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`), `BvhChannelType` (`0..5`),
+  `BvhNamingConvention` (`Auto = 0`, `Standard = 1`, `Soma = 2`), and `VrmVersion` (`Vrm0 = 0`,
   `Vrm1 = 1`).
 - **Diagnostic code strings:** Every constant in `DiagnosticCodes` (`VRM_*`, `VRM0_*`, `VRMA_*`,
-  `GLB_*`, `GLTF_*`, `SOMA_*`, `RETARGET_*`, `KIMODO_*`, `NPZ_*`, `RUNTIME_*`, `MIXAMO_*`).
+  `GLB_*`, `GLTF_*`, `SOMA_*`, `RETARGET_*`, `KIMODO_*`, `NPZ_*`, `RUNTIME_*`, `MIXAMO_*`, `BVH_*`).
 - **SOMA tensor and skeleton layouts:** `SomaPose.JointCount = 30`, `Soma77Pose.JointCount = 77`,
   `Soma77Clip.FootContactColumns = 6`, `SomaFeatureFrame` lengths (`267` / `87` / `180` / `5` / `4`),
   `SomaMotionBricksDecoder` frame layout (`FrameLength = 366` and all field offsets/lengths), and
@@ -91,6 +92,7 @@ validation/tool contract.
 
 | Namespace | Types | Role |
 | --- | ---: | --- |
+| `VrmSomaRetarget.Bvh` | 8 | BioVision Hierarchy (`.bvh`) parser, round-trip formatter, intrinsic Euler composer, auto-detecting bone mapping, and canonical clip converter |
 | `VrmSomaRetarget.Canonical` | 12 | Engine-independent humanoid joint vocabulary, skeleton, FK, pose, math, diagnostics |
 | `VrmSomaRetarget.Clips` | 4 | Keyframe JSON source clip format reader |
 | `VrmSomaRetarget.Collision` | 14 | Character collision profile schema (`character-collision-profile/1`), fitter, primitive SDF geometry, and world-space environment obstacles |
@@ -102,11 +104,22 @@ validation/tool contract.
 | `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
 | `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
 | `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
-| **Total** | **109** | **Identical on `net10.0` and `netstandard2.1`** |
+| **Total** | **117** | **Identical on `net10.0` and `netstandard2.1`** |
 
 The authoritative, complete member-by-member signature list (including every constructor, property,
 method, constant, nullability annotation, default value, and enum numeric value) is pinned in
 [`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`](../tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt).
+
+### `VrmSomaRetarget.Bvh` (8 types)
+
+- `enum BvhChannelType` — BVH channel types (`XPosition = 0` .. `ZRotation = 5`).
+- `enum BvhNamingConvention` — joint naming convention (`Auto = 0`, `Standard = 1`, `Soma = 2`).
+- `sealed class BvhJoint` — parsed hierarchy node (`Index`, `Name`, `ParentIndex`, `Offset`, `Channels`, `ChannelOffset`, `IsEndSite`).
+- `sealed class BvhDocument` — parsed BVH hierarchy, motion frames, `Fps`, `FrameTimeSeconds`, `GetFrameValues`, and lossless `ToBvhText` round-trip formatter (internal constructor).
+- `static class BvhMapping` — `DetectConvention`, `TryParseBoneName` (Standard Mixamo/VRM/CMU + SOMA/Kimodo), and `IsIgnoredEndJoint`.
+- `sealed class BvhConvertOptions` — conversion options (`UnitScale`, `NamingConvention`, `CustomBoneMap`, `NormalizeRestPose`, `RestPoseThresholdDegrees`, `ReverseZForward`, `MirrorX`, `LockHorizontalRoot`, `Default`).
+- `sealed class BvhCanonicalClip` — canonical `Skeleton`, sign-continuous `Poses`, mapped/unmapped joint tables, effective unit scale/convention, and diagnostics (internal constructor).
+- `static class BvhReader` — `ReadFile`, `Parse`, `ComposeEulerDegrees`, `ToCanonical`, `ReadCanonicalFile`, and `RetargetTo` (see [`docs/BVH.md`](BVH.md)).
 
 ### `VrmSomaRetarget.Canonical` (12 types)
 
@@ -121,7 +134,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
 - `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).
 - `readonly struct ClipDiagnostic` — clip-aggregated diagnostic with `FirstFrame` and `OccurrenceCount`.
-- `static class DiagnosticCodes` — all 54 named diagnostic code string constants.
+- `static class DiagnosticCodes` — all 60 named diagnostic code string constants.
 
 ### `VrmSomaRetarget.Clips` (4 types)
 

@@ -218,8 +218,8 @@ public sealed class BodyOrientationTests
             Assert.True(QuaternionMath.AngleBetweenDegrees(expected.LocalRotations[i], buf.GetLocalRotation(i)) < 1e-4);
         }
 
-        // Warmup JIT, then verify 0 bytes allocated across 1,000 live buffer updates.
-        for (var k = 0; k < 10; k++)
+        // Warmup JIT past Tier-1 threshold, then verify 0 bytes allocated across 1,000 live buffer updates.
+        for (var k = 0; k < 64; k++)
         {
             buf.WriteFrom(twisted, k * 0.033f);
             BodyOrientationCoordinator.ApplyBuffer(buf, opts);

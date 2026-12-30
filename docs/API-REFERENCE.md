@@ -16,6 +16,7 @@ python3 tools/generate-api-reference.py
 
 ## Namespaces
 
+- [`VrmSomaRetarget.Bvh`](#vrmsomaretargetbvh) (8 types)
 - [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (12 types)
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
@@ -27,6 +28,152 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
 - [`VrmSomaRetarget.Vrma`](#vrmsomaretargetvrma) (1 type)
+
+## `VrmSomaRetarget.Bvh`
+
+### `BvhCanonicalClip`
+
+Canonical humanoid skeleton and sign-continuous pose sequence converted from a `BvhDocument`, ready to transfer onto any VRM or SOMA target via `BvhReader.RetargetTo(VrmSomaRetarget.Bvh.BvhCanonicalClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)` or `RetargetCore`.
+
+```csharp
+public sealed class VrmSomaRetarget.Bvh.BvhCanonicalClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public BvhNamingConvention NamingConvention { get; }` | Effective naming convention resolved during conversion. |
+| `public IReadOnlyDictionary<HumanoidJoint, string> MappedJoints { get; }` | Canonical humanoid joints mapped from the BVH hierarchy, paired with their source BVH joint names. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | All diagnostics from parsing and canonical conversion. |
+| `public IReadOnlyList<Pose> Poses { get; }` | Sign-continuous canonical poses (one per BVH motion frame), with cached joint positions. |
+| `public IReadOnlyList<string> UnmappedJoints { get; }` | Non-end-site BVH joints that had no canonical mapping (retained as structural intermediates). |
+| `public Skeleton? Skeleton { get; }` | Canonical T-pose skeleton derived from the BVH hierarchy, or `null` on fatal error. |
+| `public bool IsValid { get; }` | True when conversion produced a valid `BvhCanonicalClip.Skeleton` with no error diagnostics. |
+| `public float Fps { get; }` | Frame rate in Hz (`1 / FrameTimeSeconds`). |
+| `public float FrameTimeSeconds { get; }` | Seconds per frame from the BVH `Frame Time:` header. |
+| `public float UnitScale { get; }` | Effective length unit scale applied (metres per BVH unit). |
+| `public string Name { get; }` | Clip or source file name. |
+
+### `BvhChannelType`
+
+Channel type declared on a BVH joint's `CHANNELS` line.
+
+```csharp
+public enum VrmSomaRetarget.Bvh.BvhChannelType
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `XPosition` | `0` | Local X translation channel (`Xposition`), in source length units. |
+| `YPosition` | `1` | Local Y translation channel (`Yposition`), in source length units. |
+| `ZPosition` | `2` | Local Z translation channel (`Zposition`), in source length units. |
+| `XRotation` | `3` | Intrinsic rotation about local X (`Xrotation`), in degrees. |
+| `YRotation` | `4` | Intrinsic rotation about local Y (`Yrotation`), in degrees. |
+| `ZRotation` | `5` | Intrinsic rotation about local Z (`Zrotation`), in degrees. |
+
+### `BvhConvertOptions`
+
+Options controlling conversion of a parsed `BvhDocument` into a canonical `BvhCanonicalClip` (`BvhReader.ToCanonical(VrmSomaRetarget.Bvh.BvhDocument,VrmSomaRetarget.Bvh.BvhConvertOptions)`).
+
+```csharp
+public sealed class VrmSomaRetarget.Bvh.BvhConvertOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public BvhConvertOptions()` |  |
+| `public BvhNamingConvention NamingConvention { get; init; }` | Joint-naming convention used for mapping BVH names to `HumanoidJoint`. Defaults to `BvhNamingConvention.Auto`. |
+| `public IReadOnlyDictionary<string, HumanoidJoint>? CustomBoneMap { get; init; }` | Optional caller-supplied bone-name overrides (matched case-insensitively before built-in rules) for custom BVH rigs. |
+| `public bool LockHorizontalRoot { get; init; }` | When `true`, locks horizontal root X/Z translation to rest hips while preserving vertical Y motion. |
+| `public bool MirrorX { get; init; }` | When `true`, mirrors X (`diag(-1, 1, 1)`) to convert a left-handed BVH export into canonical right-handed space. |
+| `public bool NormalizeRestPose { get; init; }` | When `true` (default), limb segments resting more than `BvhConvertOptions.RestPoseThresholdDegrees` from canonical T-pose are re-posed into canonical T-pose with a `DiagnosticCodes.BvhRestPoseNormalized` warning. |
+| `public bool ReverseZForward { get; init; }` | When `true`, rotates root transforms by `Ry(180°)` to convert a `-Z` forward BVH clip to canonical `+Z` forward. |
+| `public float RestPoseThresholdDegrees { get; init; }` | Deviation threshold in degrees for rest-pose limb normalization. Defaults to `10.0°`. |
+| `public float? UnitScale { get; init; }` | Optional explicit scale factor converting BVH units to metres (e.g. `0.01` for centimetres, `1.0` for metres). When `null` (default), auto-detects centimetres (`0.01`) when raw rest hip height exceeds `10` units, otherwise metres (`1.0`). |
+| `public static BvhConvertOptions Default { get; }` | Default options: auto unit scale (cm vs m), auto naming convention, T-pose limb normalization enabled. |
+
+### `BvhDocument`
+
+Parsed BioVision Hierarchy (`.bvh`) document containing the raw hierarchy, channel layout, timing metadata, numeric motion frames, and any parse diagnostics.
+
+```csharp
+public sealed class VrmSomaRetarget.Bvh.BvhDocument
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<BvhJoint> Joints { get; }` | All parsed nodes in preorder (parents before children), including `End Site` leaves. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Diagnostics emitted while parsing the BVH text. |
+| `public bool IsValid { get; }` | True when parsing succeeded with no error diagnostics. |
+| `public float Fps { get; }` | Frame rate in Hz (`1 / FrameTimeSeconds`, or `0` if invalid). |
+| `public float FrameTimeSeconds { get; }` | Seconds per frame (`Frame Time:`). |
+| `public int FrameCount { get; }` | Number of motion frames in the `MOTION` block. |
+| `public int TotalChannels { get; }` | Total number of scalar channel values per motion frame. |
+| `public string Name { get; }` | Optional document or file name. |
+| `public ReadOnlySpan<float> GetFrameValues(int frameIndex)` | Returns the raw scalar channel row for `frameIndex`. |
+| `public string ToBvhText()` | Formats this valid `BvhDocument` back into standard BVH text (`HIERARCHY` + `MOTION`) for deterministic round-trip testing and export. |
+
+### `BvhJoint`
+
+One node in a parsed BVH `HIERARCHY` tree (a `ROOT`, `JOINT`, or `End Site`).
+
+```csharp
+public sealed class VrmSomaRetarget.Bvh.BvhJoint
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<BvhChannelType> Channels { get; }` | Ordered channel declarations for this joint (empty for `End Site` nodes). |
+| `public Vector3 Offset { get; }` | Parent-local rest `OFFSET` in the BVH file's native length units. |
+| `public bool IsEndSite { get; }` | True when this node was parsed from an `End Site` block. |
+| `public int ChannelOffset { get; }` | Starting column index of this joint's channels inside each motion frame row. |
+| `public int Index { get; }` | Zero-based preorder index in `BvhDocument.Joints`. |
+| `public int ParentIndex { get; }` | Parent index in `BvhDocument.Joints`, or `-1` for the root. |
+| `public string Name { get; }` | Joint name (or `"End Site"` for anonymous BVH end-site blocks). |
+
+### `BvhMapping`
+
+Maps BVH joint names from standard humanoid conventions (Mixamo `mixamorig:*`, VRM 1.0, CMU / MotionBuilder aliases, and SOMA / Kimodo `somaskel77`) to canonical `HumanoidJoint` semantics.
+
+```csharp
+public static class VrmSomaRetarget.Bvh.BvhMapping
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static BvhNamingConvention DetectConvention(IReadOnlyList<BvhJoint> joints)` | Detects whether `joints` follows SOMA / Kimodo (`LeftShin`/`Neck1`) or standard humanoid BVH naming (Mixamo / VRM / CMU). |
+| `public static bool IsIgnoredEndJoint(string name, BvhNamingConvention convention = BvhNamingConvention.Standard)` | Returns `true` for conventional BVH leaf end-marker joints (e.g. `HeadEnd`, `LeftToeEnd`, `*ThumbEnd`, or Mixamo `*4` markers under Standard convention). |
+| `public static bool TryParseBoneName(string name, BvhNamingConvention convention, out HumanoidJoint semantic)` | Resolves a BVH joint name to a canonical `HumanoidJoint` under `convention` (`BvhNamingConvention.Auto` falls back to `BvhNamingConvention.Standard`). |
+
+### `BvhNamingConvention`
+
+Joint-naming convention used when mapping BVH joint names to `HumanoidJoint`.
+
+```csharp
+public enum VrmSomaRetarget.Bvh.BvhNamingConvention
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Auto` | `0` | Automatically detects SOMA / Kimodo naming (when `LeftShin`/`RightShin` or `Neck1` is present); otherwise uses `BvhNamingConvention.Standard` (Mixamo, VRM 1.0, and standard CMU / MotionBuilder BVH names). |
+| `Standard` | `1` | Standard humanoid BVH naming (Mixamo `mixamorig:*`, VRM 1.0, and common CMU/MotionBuilder aliases). |
+| `Soma` | `2` | SOMA / Kimodo `somaskel77` BVH naming (`Spine1/Spine2/Chest`, `LeftLeg/LeftShin`, 4-bone fingers). |
+
+### `BvhReader`
+
+Reads BioVision Hierarchy (`.bvh`) motion-capture files and converts them into the canonical humanoid model (`BvhCanonicalClip`) for retargeting onto any VRM or SOMA skeleton via `BvhReader.RetargetTo(VrmSomaRetarget.Bvh.BvhCanonicalClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)` or `RetargetCore`.
+
+```csharp
+public static class VrmSomaRetarget.Bvh.BvhReader
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static BvhCanonicalClip ReadCanonicalFile(string path, BvhConvertOptions? options = null)` | Reads a `.bvh` file from disk and converts it directly into a `BvhCanonicalClip`. |
+| `public static BvhCanonicalClip ToCanonical(BvhDocument document, BvhConvertOptions? options = null)` | Converts a parsed `BvhDocument` into a canonical humanoid `BvhCanonicalClip` (canonical `Skeleton` + sign-continuous `Pose` list). |
+| `public static BvhDocument Parse(string bvhText, string? name = null)` | Parses BVH text (`HIERARCHY` + `MOTION`) into a `BvhDocument`. Malformed headers, unbalanced braces, unknown channels, non-finite values, or mismatched frame counts return an invalid document (`BvhDocument.IsValid` == `false`) with structured diagnostics instead of throwing. |
+| `public static BvhDocument ReadFile(string path)` | Reads and parses a `.bvh` file from disk. |
+| `public static IReadOnlyList<Pose> RetargetTo(BvhCanonicalClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Transfers every frame of a valid `BvhCanonicalClip` onto `target` via `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)` with cross-frame quaternion sign continuity and clip-deduplicated diagnostics. |
+| `public static Quaternion ComposeEulerDegrees(IReadOnlyList<BvhChannelType> channels, ReadOnlySpan<float> values)` | Composes intrinsic BVH Euler rotation channels (in degrees) into a normalized unit quaternion in the exact channel order listed in `channels`. Translation channels in `channels` are skipped. |
 
 ## `VrmSomaRetarget.Canonical`
 
@@ -91,6 +238,12 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | Member | Summary |
 | --- | --- |
 | `public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"` |  |
+| `public const string BvhMalformed = "BVH_MALFORMED"` |  |
+| `public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE"` |  |
+| `public const string BvhMissingRequiredBone = "BVH_MISSING_REQUIRED_BONE"` |  |
+| `public const string BvhNonFiniteValue = "BVH_NON_FINITE_VALUE"` |  |
+| `public const string BvhRestPoseNormalized = "BVH_REST_POSE_NORMALIZED"` |  |
+| `public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT"` |  |
 | `public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL"` |  |
 | `public const string Degenerate6D = "SOMA_DEGENERATE_6D"` |  |
 | `public const string DroppedJoint = "RETARGET_DROPPED_JOINT"` |  |

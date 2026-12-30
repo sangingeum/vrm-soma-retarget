@@ -369,7 +369,7 @@ public sealed class ContactBlendingTests
         // Warmup JIT, then verify 0 heap allocations over 1,000 live iterations.
         ContactBlender.BlendBuffer(rawBuf, solvedBuf, dstBuf, weights, rootWeight: 0.3f);
         var liveW = 0f;
-        for (var k = 0; k < 10; k++)
+        for (var k = 0; k < 64; k++)
         {
             liveW = ContactBlender.StepWeight(liveW, 1f, 1f / 30f, 0.15f, 0.15f);
             var shaped = ContactBlender.EvaluateCurve(liveW, ContactBlendCurve.SmoothStep);

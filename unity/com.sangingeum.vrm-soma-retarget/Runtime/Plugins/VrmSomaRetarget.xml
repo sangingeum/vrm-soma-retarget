@@ -4,6 +4,271 @@
         <name>VrmSomaRetarget</name>
     </assembly>
     <members>
+        <member name="T:VrmSomaRetarget.Bvh.BvhMapping">
+            <summary>
+            Maps BVH joint names from standard humanoid conventions (Mixamo <c>mixamorig:*</c>, VRM 1.0,
+            CMU / MotionBuilder aliases, and SOMA / Kimodo <c>somaskel77</c>) to canonical
+            <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> semantics.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhMapping.DetectConvention(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Bvh.BvhJoint})">
+            <summary>
+            Detects whether <paramref name="joints"/> follows SOMA / Kimodo (<c>LeftShin</c>/<c>Neck1</c>)
+            or standard humanoid BVH naming (Mixamo / VRM / CMU).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhMapping.TryParseBoneName(System.String,VrmSomaRetarget.Bvh.BvhNamingConvention,VrmSomaRetarget.Canonical.HumanoidJoint@)">
+            <summary>
+            Resolves a BVH joint name to a canonical <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> under
+            <paramref name="convention"/> (<see cref="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Auto"/> falls back to
+            <see cref="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Standard"/>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhMapping.IsIgnoredEndJoint(System.String,VrmSomaRetarget.Bvh.BvhNamingConvention)">
+            <summary>Returns <c>true</c> for conventional BVH leaf end-marker joints (e.g. <c>HeadEnd</c>, <c>LeftToeEnd</c>, <c>*ThumbEnd</c>, or Mixamo <c>*4</c> markers under Standard convention).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhReader">
+            <summary>
+            Reads BioVision Hierarchy (<c>.bvh</c>) motion-capture files and converts them into the
+            canonical humanoid model (<see cref="T:VrmSomaRetarget.Bvh.BvhCanonicalClip"/>) for retargeting onto any VRM or SOMA
+            skeleton via <see cref="M:VrmSomaRetarget.Bvh.BvhReader.RetargetTo(VrmSomaRetarget.Bvh.BvhCanonicalClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)"/> or <see cref="T:VrmSomaRetarget.Retarget.RetargetCore"/>.
+            </summary>
+            <remarks>
+            <para>
+            <b>Angle convention:</b> BVH rotation channels (<c>Xrotation</c>, <c>Yrotation</c>,
+            <c>Zrotation</c>) are in <b>degrees</b> and compose as <b>intrinsic</b> rotations in the exact
+            channel order declared on each joint (for example, <c>Zrotation Yrotation Xrotation</c>
+            computes <c>R_z(z) · R_y(y) · R_x(x)</c>).
+            </para>
+            <para>
+            <b>Rest-pose convention:</b> Every BVH joint has identity rest local rotation and parent-local
+            <c>OFFSET</c> in native length units (auto-scaled from centimetres to metres when raw rest hip
+            height exceeds 10 units, or using <see cref="P:VrmSomaRetarget.Bvh.BvhConvertOptions.UnitScale"/>). Non-T-pose limbs
+            exceeding <see cref="P:VrmSomaRetarget.Bvh.BvhConvertOptions.RestPoseThresholdDegrees"/> (default <c>10°</c>) are
+            automatically normalized to canonical T-pose when
+            <see cref="P:VrmSomaRetarget.Bvh.BvhConvertOptions.NormalizeRestPose"/> is enabled.
+            </para>
+            </remarks>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhReader.ReadFile(System.String)">
+            <summary>Reads and parses a <c>.bvh</c> file from disk.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhReader.Parse(System.String,System.String)">
+            <summary>
+            Parses BVH text (<c>HIERARCHY</c> + <c>MOTION</c>) into a <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/>.
+            Malformed headers, unbalanced braces, unknown channels, non-finite values, or mismatched
+            frame counts return an invalid document (<see cref="P:VrmSomaRetarget.Bvh.BvhDocument.IsValid"/> == <c>false</c>)
+            with structured diagnostics instead of throwing.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhReader.ComposeEulerDegrees(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Bvh.BvhChannelType},System.ReadOnlySpan{System.Single})">
+            <summary>
+            Composes intrinsic BVH Euler rotation channels (in degrees) into a normalized unit
+            quaternion in the exact channel order listed in <paramref name="channels"/>. Translation
+            channels in <paramref name="channels"/> are skipped.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhReader.ReadCanonicalFile(System.String,VrmSomaRetarget.Bvh.BvhConvertOptions)">
+            <summary>Reads a <c>.bvh</c> file from disk and converts it directly into a <see cref="T:VrmSomaRetarget.Bvh.BvhCanonicalClip"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhReader.ToCanonical(VrmSomaRetarget.Bvh.BvhDocument,VrmSomaRetarget.Bvh.BvhConvertOptions)">
+            <summary>
+            Converts a parsed <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/> into a canonical humanoid
+            <see cref="T:VrmSomaRetarget.Bvh.BvhCanonicalClip"/> (canonical <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> + sign-continuous
+            <see cref="T:VrmSomaRetarget.Canonical.Pose"/> list).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhReader.RetargetTo(VrmSomaRetarget.Bvh.BvhCanonicalClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)">
+            <summary>
+            Transfers every frame of a valid <see cref="T:VrmSomaRetarget.Bvh.BvhCanonicalClip"/> onto
+            <paramref name="target"/> via <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/> with cross-frame
+            quaternion sign continuity and clip-deduplicated diagnostics.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhChannelType">
+            <summary>Channel type declared on a BVH joint's <c>CHANNELS</c> line.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhChannelType.XPosition">
+            <summary>Local X translation channel (<c>Xposition</c>), in source length units.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhChannelType.YPosition">
+            <summary>Local Y translation channel (<c>Yposition</c>), in source length units.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhChannelType.ZPosition">
+            <summary>Local Z translation channel (<c>Zposition</c>), in source length units.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhChannelType.XRotation">
+            <summary>Intrinsic rotation about local X (<c>Xrotation</c>), in degrees.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhChannelType.YRotation">
+            <summary>Intrinsic rotation about local Y (<c>Yrotation</c>), in degrees.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhChannelType.ZRotation">
+            <summary>Intrinsic rotation about local Z (<c>Zrotation</c>), in degrees.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhNamingConvention">
+            <summary>Joint-naming convention used when mapping BVH joint names to <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/>.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Auto">
+            <summary>
+            Automatically detects SOMA / Kimodo naming (when <c>LeftShin</c>/<c>RightShin</c> or
+            <c>Neck1</c> is present); otherwise uses <see cref="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Standard"/> (Mixamo, VRM 1.0, and
+            standard CMU / MotionBuilder BVH names).
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Standard">
+            <summary>Standard humanoid BVH naming (Mixamo <c>mixamorig:*</c>, VRM 1.0, and common CMU/MotionBuilder aliases).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Soma">
+            <summary>SOMA / Kimodo <c>somaskel77</c> BVH naming (<c>Spine1/Spine2/Chest</c>, <c>LeftLeg/LeftShin</c>, 4-bone fingers).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhJoint">
+            <summary>One node in a parsed BVH <c>HIERARCHY</c> tree (a <c>ROOT</c>, <c>JOINT</c>, or <c>End Site</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.Index">
+            <summary>Zero-based preorder index in <see cref="P:VrmSomaRetarget.Bvh.BvhDocument.Joints"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.Name">
+            <summary>Joint name (or <c>"End Site"</c> for anonymous BVH end-site blocks).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.ParentIndex">
+            <summary>Parent index in <see cref="P:VrmSomaRetarget.Bvh.BvhDocument.Joints"/>, or <c>-1</c> for the root.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.Offset">
+            <summary>Parent-local rest <c>OFFSET</c> in the BVH file's native length units.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.Channels">
+            <summary>Ordered channel declarations for this joint (empty for <c>End Site</c> nodes).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.ChannelOffset">
+            <summary>Starting column index of this joint's channels inside each motion frame row.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhJoint.IsEndSite">
+            <summary>True when this node was parsed from an <c>End Site</c> block.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhDocument">
+            <summary>
+            Parsed BioVision Hierarchy (<c>.bvh</c>) document containing the raw hierarchy, channel layout,
+            timing metadata, numeric motion frames, and any parse diagnostics.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.Name">
+            <summary>Optional document or file name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.IsValid">
+            <summary>True when parsing succeeded with no error diagnostics.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.Joints">
+            <summary>All parsed nodes in preorder (parents before children), including <c>End Site</c> leaves.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.TotalChannels">
+            <summary>Total number of scalar channel values per motion frame.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.FrameCount">
+            <summary>Number of motion frames in the <c>MOTION</c> block.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.FrameTimeSeconds">
+            <summary>Seconds per frame (<c>Frame Time:</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.Fps">
+            <summary>Frame rate in Hz (<c>1 / FrameTimeSeconds</c>, or <c>0</c> if invalid).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhDocument.Diagnostics">
+            <summary>Diagnostics emitted while parsing the BVH text.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhDocument.GetFrameValues(System.Int32)">
+            <summary>Returns the raw scalar channel row for <paramref name="frameIndex"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Bvh.BvhDocument.ToBvhText">
+            <summary>
+            Formats this valid <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/> back into standard BVH text
+            (<c>HIERARCHY</c> + <c>MOTION</c>) for deterministic round-trip testing and export.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhConvertOptions">
+            <summary>
+            Options controlling conversion of a parsed <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/> into a canonical
+            <see cref="T:VrmSomaRetarget.Bvh.BvhCanonicalClip"/> (<see cref="M:VrmSomaRetarget.Bvh.BvhReader.ToCanonical(VrmSomaRetarget.Bvh.BvhDocument,VrmSomaRetarget.Bvh.BvhConvertOptions)"/>).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.Default">
+            <summary>Default options: auto unit scale (cm vs m), auto naming convention, T-pose limb normalization enabled.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.UnitScale">
+            <summary>
+            Optional explicit scale factor converting BVH units to metres (e.g. <c>0.01</c> for
+            centimetres, <c>1.0</c> for metres). When <c>null</c> (default), auto-detects centimetres
+            (<c>0.01</c>) when raw rest hip height exceeds <c>10</c> units, otherwise metres (<c>1.0</c>).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.NamingConvention">
+            <summary>Joint-naming convention used for mapping BVH names to <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/>. Defaults to <see cref="F:VrmSomaRetarget.Bvh.BvhNamingConvention.Auto"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.CustomBoneMap">
+            <summary>
+            Optional caller-supplied bone-name overrides (matched case-insensitively before built-in
+            rules) for custom BVH rigs.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.NormalizeRestPose">
+            <summary>
+            When <c>true</c> (default), limb segments resting more than <see cref="P:VrmSomaRetarget.Bvh.BvhConvertOptions.RestPoseThresholdDegrees"/>
+            from canonical T-pose are re-posed into canonical T-pose with a
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.BvhRestPoseNormalized"/> warning.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.RestPoseThresholdDegrees">
+            <summary>Deviation threshold in degrees for rest-pose limb normalization. Defaults to <c>10.0°</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.ReverseZForward">
+            <summary>When <c>true</c>, rotates root transforms by <c>Ry(180°)</c> to convert a <c>-Z</c> forward BVH clip to canonical <c>+Z</c> forward.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.MirrorX">
+            <summary>When <c>true</c>, mirrors X (<c>diag(-1, 1, 1)</c>) to convert a left-handed BVH export into canonical right-handed space.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.LockHorizontalRoot">
+            <summary>When <c>true</c>, locks horizontal root X/Z translation to rest hips while preserving vertical Y motion.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Bvh.BvhCanonicalClip">
+            <summary>
+            Canonical humanoid skeleton and sign-continuous pose sequence converted from a
+            <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/>, ready to transfer onto any VRM or SOMA target via
+            <see cref="M:VrmSomaRetarget.Bvh.BvhReader.RetargetTo(VrmSomaRetarget.Bvh.BvhCanonicalClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)"/> or <see cref="T:VrmSomaRetarget.Retarget.RetargetCore"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.Name">
+            <summary>Clip or source file name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.IsValid">
+            <summary>True when conversion produced a valid <see cref="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.Skeleton"/> with no error diagnostics.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.FrameTimeSeconds">
+            <summary>Seconds per frame from the BVH <c>Frame Time:</c> header.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.Fps">
+            <summary>Frame rate in Hz (<c>1 / FrameTimeSeconds</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.UnitScale">
+            <summary>Effective length unit scale applied (metres per BVH unit).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.NamingConvention">
+            <summary>Effective naming convention resolved during conversion.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.Skeleton">
+            <summary>Canonical T-pose skeleton derived from the BVH hierarchy, or <c>null</c> on fatal error.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.Poses">
+            <summary>Sign-continuous canonical poses (one per BVH motion frame), with cached joint positions.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.MappedJoints">
+            <summary>Canonical humanoid joints mapped from the BVH hierarchy, paired with their source BVH joint names.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.UnmappedJoints">
+            <summary>Non-end-site BVH joints that had no canonical mapping (retained as structural intermediates).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhCanonicalClip.Diagnostics">
+            <summary>All diagnostics from parsing and canonical conversion.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Canonical.ClipDiagnostic">
             <summary>
             One diagnostic aggregated over a clip: the same finding raised on several frames of a

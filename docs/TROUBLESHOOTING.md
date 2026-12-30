@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 54 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 60 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -116,7 +116,7 @@ and fixes, and states the library's known limits.
     when any foot sole penetrates below `-0.03 m` during sampling. Enable `ContactIkOptions`
     (`FloorClamp = true` or `Enable = true`) on `CharacterRetargetConfig` to resolve floor sinks.
 
-## 2. Complete `DiagnosticCodes` Catalogue (54 Codes)
+## 2. Complete `DiagnosticCodes` Catalogue (60 Codes)
 
 Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsystem:
 
@@ -208,6 +208,17 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `MixamoInvalidHierarchy` | `MIXAMO_INVALID_HIERARCHY` | Error | Invalid unit scale, threshold, duplicate bone name, missing parent, parent cycle, non-finite rest transform, mapped bone outside the `Hips` subtree, or non-positive rest hip height. Fix the input hierarchy or `UnitScale`. |
 | `MixamoNonFinitePose` | `MIXAMO_NON_FINITE_POSE` | Error | A `MixamoPose` contains `NaN`/`Infinity` or a zero-length quaternion; `MixamoAdapter.DecodePose` returns the rig's rest pose. Sanitize upstream animation curves. |
 | `MixamoRestPoseNormalized` | `MIXAMO_REST_POSE_NORMALIZED` | Warning | A Mixamo limb segment rested more than `RestPoseThresholdDegrees` (default `10°`) from canonical T-pose and was automatically normalized into T-pose (expected on A-pose Mixamo exports). |
+
+### 2.8 BVH Reader (6 codes)
+
+| Constant | Code string | Typical severity | Meaning and remedy |
+| --- | --- | --- | --- |
+| `BvhMalformed` | `BVH_MALFORMED` | Error | Invalid BVH structure: missing `HIERARCHY` / `ROOT` / `MOTION`, unbalanced braces, unknown channel name, non-positive `Frame Time`, mismatched column count, or truncated motion rows. Inspect the reported line number. |
+| `BvhNonFiniteValue` | `BVH_NON_FINITE_VALUE` | Error | `NaN` or `±Infinity` encountered in a joint `OFFSET`, `Frame Time`, or `MOTION` channel row. Sanitize the source `.bvh` file. |
+| `BvhMissingRequiredBone` | `BVH_MISSING_REQUIRED_BONE` | Error | One of the 15 required humanoid bones could not be mapped from the BVH joint names. Supply `BvhConvertOptions.CustomBoneMap` or select the matching `BvhNamingConvention`. |
+| `BvhMissingOptionalBone` | `BVH_MISSING_OPTIONAL_BONE` | Info | An optional humanoid body bone (`Chest`, `UpperChest`, `Neck`, shoulders, toes, `Jaw`, eyes) is absent from the BVH hierarchy. |
+| `BvhUnmappedJoint` | `BVH_UNMAPPED_JOINT` | Info | A non-end-site BVH joint had no canonical mapping and is retained as a structural intermediate/auxiliary node. Provide a `CustomBoneMap` entry if it should drive a canonical joint. |
+| `BvhRestPoseNormalized` | `BVH_REST_POSE_NORMALIZED` | Warning | A BVH limb segment rested more than `RestPoseThresholdDegrees` (default `10°`) from canonical T-pose and was automatically normalized into T-pose. |
 
 ## 3. Known Limits (1.0 Scope)
 

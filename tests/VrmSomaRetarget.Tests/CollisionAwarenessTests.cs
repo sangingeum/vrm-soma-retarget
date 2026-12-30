@@ -455,11 +455,14 @@ public sealed class CollisionAwarenessTests
         Assert.True(Vector3.Distance(buffer.RootTranslation, expected.RootTranslation) < 1e-5f);
         Assert.True(CollisionAwarenessSolver.MeasureMaxPenetration(buffer, activeOpts) <= 0.002f);
 
-        // Warm up JIT
-        buffer.WriteFrom(rest, 0f);
-        CollisionAwarenessSolver.ResolveBuffer(buffer, clearOpts);
-        CollisionAwarenessSolver.MeasureMaxPenetration(buffer, clearOpts);
-        CollisionAwarenessSolver.ResolveBuffer(buffer, activeOpts);
+        // Warm up JIT past Tier-1 threshold
+        for (var k = 0; k < 64; k++)
+        {
+            buffer.WriteFrom(rest, 0f);
+            CollisionAwarenessSolver.ResolveBuffer(buffer, clearOpts);
+            CollisionAwarenessSolver.MeasureMaxPenetration(buffer, clearOpts);
+            CollisionAwarenessSolver.ResolveBuffer(buffer, activeOpts);
+        }
 
         // Zero allocation on collision-free frames (1,000 iterations)
         buffer.WriteFrom(rest, 0f);

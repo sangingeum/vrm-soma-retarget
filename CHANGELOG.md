@@ -235,6 +235,20 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   A-pose limbs to canonical T-pose, and handles `HipsAbsolute` / `HipsDeltaFromRest` / `InPlace`
   root motion. Added 100% synthetic Apache-2.0 fixture `fixtures/mixamo/synthetic-mixamo-clip.json`
   and `MixamoAdapterTests` (624 tests passing).
+- **BVH reader (`VrmSomaRetarget.Bvh`):** Added BioVision Hierarchy (`.bvh`) parser, round-trip
+  formatter, and canonical humanoid converter (`BvhReader`, `BvhDocument`, `BvhJoint`,
+  `BvhChannelType`, `BvhNamingConvention`, `BvhMapping`, `BvhConvertOptions`, `BvhCanonicalClip`;
+  6 new diagnostic codes `BVH_*`, 60 codes total, 117 public types across 12 namespaces; updated
+  `PublicApi.snapshot.txt`, `docs/BVH.md`, `docs/API.md`, `docs/API-REFERENCE.md`,
+  `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `docs/LICENSES.md`, and synced UPM plugin).
+  Parses `HIERARCHY` (`ROOT`/`JOINT`/`End Site`, `OFFSET`, arbitrary `CHANNELS`) and `MOTION`
+  (`Frames:`, `Frame Time:`, numeric rows), composes intrinsic Euler rotation channels in degrees
+  (`ComposeEulerDegrees`), auto-detects Standard (Mixamo/VRM/CMU) vs SOMA/Kimodo naming and
+  cm/m unit scales, normalizes A-pose limbs to T-pose, and reports unmapped joints honestly.
+  Verified in `BvhReaderTests` (629 tests passing) on both synthetic
+  `fixtures/bvh/synthetic-humanoid-walk.bvh` (72 channels, 3 frames, 30 Hz) and the committed
+  78-joint `fixtures/producers/kimodo-somaskel77-standard-tpose.bvh` (240 channels, 56 mapped
+  canonical joints).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

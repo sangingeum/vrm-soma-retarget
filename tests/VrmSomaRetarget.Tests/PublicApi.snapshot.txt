@@ -1,3 +1,75 @@
+public sealed class VrmSomaRetarget.Bvh.BvhCanonicalClip
+  public BvhNamingConvention NamingConvention { get; }
+  public IReadOnlyDictionary<HumanoidJoint, string> MappedJoints { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<Pose> Poses { get; }
+  public IReadOnlyList<string> UnmappedJoints { get; }
+  public Skeleton? Skeleton { get; }
+  public bool IsValid { get; }
+  public float Fps { get; }
+  public float FrameTimeSeconds { get; }
+  public float UnitScale { get; }
+  public string Name { get; }
+
+public enum VrmSomaRetarget.Bvh.BvhChannelType
+  XPosition = 0
+  YPosition = 1
+  ZPosition = 2
+  XRotation = 3
+  YRotation = 4
+  ZRotation = 5
+
+public sealed class VrmSomaRetarget.Bvh.BvhConvertOptions
+  public BvhConvertOptions()
+  public BvhNamingConvention NamingConvention { get; init; }
+  public IReadOnlyDictionary<string, HumanoidJoint>? CustomBoneMap { get; init; }
+  public bool LockHorizontalRoot { get; init; }
+  public bool MirrorX { get; init; }
+  public bool NormalizeRestPose { get; init; }
+  public bool ReverseZForward { get; init; }
+  public float RestPoseThresholdDegrees { get; init; }
+  public float? UnitScale { get; init; }
+  public static BvhConvertOptions Default { get; }
+
+public sealed class VrmSomaRetarget.Bvh.BvhDocument
+  public IReadOnlyList<BvhJoint> Joints { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public bool IsValid { get; }
+  public float Fps { get; }
+  public float FrameTimeSeconds { get; }
+  public int FrameCount { get; }
+  public int TotalChannels { get; }
+  public string Name { get; }
+  public ReadOnlySpan<float> GetFrameValues(int frameIndex)
+  public string ToBvhText()
+
+public sealed class VrmSomaRetarget.Bvh.BvhJoint
+  public IReadOnlyList<BvhChannelType> Channels { get; }
+  public Vector3 Offset { get; }
+  public bool IsEndSite { get; }
+  public int ChannelOffset { get; }
+  public int Index { get; }
+  public int ParentIndex { get; }
+  public string Name { get; }
+
+public static class VrmSomaRetarget.Bvh.BvhMapping
+  public static BvhNamingConvention DetectConvention(IReadOnlyList<BvhJoint> joints)
+  public static bool IsIgnoredEndJoint(string name, BvhNamingConvention convention = BvhNamingConvention.Standard)
+  public static bool TryParseBoneName(string name, BvhNamingConvention convention, out HumanoidJoint semantic)
+
+public enum VrmSomaRetarget.Bvh.BvhNamingConvention
+  Auto = 0
+  Standard = 1
+  Soma = 2
+
+public static class VrmSomaRetarget.Bvh.BvhReader
+  public static BvhCanonicalClip ReadCanonicalFile(string path, BvhConvertOptions? options = null)
+  public static BvhCanonicalClip ToCanonical(BvhDocument document, BvhConvertOptions? options = null)
+  public static BvhDocument Parse(string bvhText, string? name = null)
+  public static BvhDocument ReadFile(string path)
+  public static IReadOnlyList<Pose> RetargetTo(BvhCanonicalClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)
+  public static Quaternion ComposeEulerDegrees(IReadOnlyList<BvhChannelType> channels, ReadOnlySpan<float> values)
+
 public readonly struct VrmSomaRetarget.Canonical.ClipDiagnostic : IEquatable<ClipDiagnostic>
   public ClipDiagnostic(string Code, DiagnosticSeverity Severity, string Message, HumanoidJoint? Joint, int FirstFrame, int OccurrenceCount)
   public Diagnostic Diagnostic { get; }
@@ -32,6 +104,12 @@ public readonly struct VrmSomaRetarget.Canonical.Diagnostic : IEquatable<Diagnos
 
 public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"
+  public const string BvhMalformed = "BVH_MALFORMED"
+  public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE"
+  public const string BvhMissingRequiredBone = "BVH_MISSING_REQUIRED_BONE"
+  public const string BvhNonFiniteValue = "BVH_NON_FINITE_VALUE"
+  public const string BvhRestPoseNormalized = "BVH_REST_POSE_NORMALIZED"
+  public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT"
   public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL"
   public const string Degenerate6D = "SOMA_DEGENERATE_6D"
   public const string DroppedJoint = "RETARGET_DROPPED_JOINT"

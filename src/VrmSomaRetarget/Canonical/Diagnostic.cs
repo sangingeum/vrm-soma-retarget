@@ -97,4 +97,12 @@ public static class DiagnosticCodes
     public const string MixamoInvalidHierarchy = "MIXAMO_INVALID_HIERARCHY";
     public const string MixamoNonFinitePose = "MIXAMO_NON_FINITE_POSE";
     public const string MixamoRestPoseNormalized = "MIXAMO_REST_POSE_NORMALIZED";
+
+    // BVH reader.
+    public const string BvhMalformed = "BVH_MALFORMED";
+    public const string BvhNonFiniteValue = "BVH_NON_FINITE_VALUE";
+    public const string BvhMissingRequiredBone = "BVH_MISSING_REQUIRED_BONE";
+    public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE";
+    public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT";
+    public const string BvhRestPoseNormalized = "BVH_REST_POSE_NORMALIZED";
 }
