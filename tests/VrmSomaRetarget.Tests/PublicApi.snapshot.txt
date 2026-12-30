@@ -37,6 +37,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"
   public const string FoldedJoint = "RETARGET_FOLDED_JOINT"
   public const string ForwardAxis = "VRM_FORWARD_AXIS"
+  public const string HandContactOutOfReach = "RETARGET_HAND_CONTACT_OUT_OF_REACH"
   public const string Handedness = "VRM_HANDEDNESS"
   public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT"
   public const string InvalidGlb = "GLB_INVALID_CONTAINER"
@@ -549,6 +550,7 @@ public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
 public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
   public CharacterRetargetConfig()
   public ContactIkOptions? ContactIk { get; init; }
+  public HandContactOptions? HandContactIk { get; init; }
   public SomaRestReference? RestReferenceOverride { get; init; }
   public bool ApplyRootMotion { get; init; }
   public bool UseSoma77Expansion { get; init; }
@@ -604,6 +606,33 @@ public static class VrmSomaRetarget.Retarget.FootContactSolver
   public static IReadOnlyList<Pose> Solve(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, Skeleton target, IReadOnlyList<Pose> targetPoses, ContactIkOptions? options = null)
   public static Vector3 ResolveGroundVelocity(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)
 
+public sealed class VrmSomaRetarget.Retarget.HandContactOptions
+  public HandContactOptions()
+  public IReadOnlyList<HandContactTarget>? Targets { get; init; }
+  public IReadOnlyList<IReadOnlyList<HandContactTarget>?>? TargetsPerFrame { get; init; }
+  public bool Enable { get; init; }
+  public float MinElbowBendDegrees { get; init; }
+  public float ReachToleranceMetres { get; init; }
+  public float ShoulderAllowanceDegrees { get; init; }
+  public int BlendFrames { get; init; }
+  public static HandContactOptions Default { get; }
+
+public static class VrmSomaRetarget.Retarget.HandContactSolver
+  public static IReadOnlyList<Pose> SolveClip(Skeleton target, IReadOnlyList<Pose> poses, HandContactOptions? options, IList<ClipDiagnostic>? diagnostics = null)
+  public static Pose SolvePose(Skeleton target, Pose pose, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, IList<Diagnostic>? diagnostics = null)
+  public static bool SolveBuffer(RuntimePoseBuffer buffer, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
+
+public sealed class VrmSomaRetarget.Retarget.HandContactTarget
+  public HandContactTarget()
+  public HumanoidJoint Hand { get; init; }
+  public Quaternion? Rotation { get; init; }
+  public Vector3 Position { get; init; }
+  public Vector3? ElbowPoleHint { get; init; }
+  public Vector3? SurfaceNormal { get; init; }
+  public float Weight { get; init; }
+  public int? EndFrame { get; init; }
+  public int? StartFrame { get; init; }
+
 public static class VrmSomaRetarget.Retarget.RetargetCore
   public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
 
@@ -639,6 +668,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public Skeleton Target { get; }
   public TransferClipResult? TransferResult { get; }
   public bool ContactIkApplied { get; }
+  public bool HandContactIkApplied { get; }
   public bool Soma77Applied { get; }
   public float DurationSeconds { get; }
   public float Fps { get; }
@@ -650,7 +680,9 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
+  public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
+  public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)
   public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)
   public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
@@ -706,9 +738,12 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
 
 public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
+  public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
+  public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
+  public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
 
 public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
@@ -717,6 +752,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public Soma77Clip? ExpandedClip { get; }
   public SomaClip Clip { get; }
   public bool ContactIkApplied { get; }
+  public bool HandContactIkApplied { get; }
   public bool Soma77Applied { get; }
   public float Fps { get; }
   public float RootScale { get; }

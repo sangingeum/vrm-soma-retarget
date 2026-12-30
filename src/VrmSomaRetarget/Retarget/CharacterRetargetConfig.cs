@@ -18,6 +18,12 @@ public sealed class CharacterRetargetConfig
     public ContactIkOptions? ContactIk { get; init; }
 
     /// <summary>
+    /// Optional hand-contact IK options (analytic two-bone arm IK for table rests, armrests,
+    /// props, or two-handed holds). <c>null</c> (default) leaves arms on pure FK retargeting.
+    /// </summary>
+    public HandContactOptions? HandContactIk { get; init; }
+
+    /// <summary>
     /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
     /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
     /// Defaults to <c>false</c>.

@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (12 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (15 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -95,6 +95,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"` |  |
 | `public const string FoldedJoint = "RETARGET_FOLDED_JOINT"` |  |
 | `public const string ForwardAxis = "VRM_FORWARD_AXIS"` |  |
+| `public const string HandContactOutOfReach = "RETARGET_HAND_CONTACT_OUT_OF_REACH"` |  |
 | `public const string Handedness = "VRM_HANDEDNESS"` |  |
 | `public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT"` |  |
 | `public const string InvalidGlb = "GLB_INVALID_CONTAINER"` |  |
@@ -986,6 +987,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
 | --- | --- |
 | `public CharacterRetargetConfig()` |  |
 | `public ContactIkOptions? ContactIk { get; init; }` | Optional foot-contact IK / in-place / sole-plane floor-clamp options. `null` keeps pure forward-kinematics retargeting. |
+| `public HandContactOptions? HandContactIk { get; init; }` | Optional hand-contact IK options (analytic two-bone arm IK for table rests, armrests, props, or two-handed holds). `null` (default) leaves arms on pure FK retargeting. |
 | `public SomaRestReference? RestReferenceOverride { get; init; }` | Optional override for the SOMA rest reference used when interpreting 30-joint `SomaClip` frames. `null` honours each clip's own `SomaClip.RestReference`. |
 | `public bool ApplyRootMotion { get; init; }` | When `true` (default), root horizontal translation from the clip is preserved (scaled by hip-height ratio). When `false`, horizontal root X/Z is locked to the character's rest hips X/Z while preserving vertical root height (Y) and all joint rotations. |
 | `public bool UseSoma77Expansion { get; init; }` | When `true`, 30-joint `SomaClip` inputs are expanded onto the 77-joint SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate. Defaults to `false`. |
@@ -1067,6 +1069,60 @@ public static class VrmSomaRetarget.Retarget.FootContactSolver
 | `public static IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> ResolvePlantedContacts(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)` | Resolves the planted contact set of every frame of `clip`: the producer's label when the frame carries one (its `SomaClip.ContactLabelsPerFrame` entry, or the planted set of the phase that covers it), otherwise the E31 classification of the source pose with hysteresis. A joint that is already planted stays planted while its gap lies within the E31 height band widened by `ContactIkOptions.HysteresisHeight` and its speed is at most the E31 velocity tolerance plus `ContactIkOptions.HysteresisVelocity`. |
 | `public static IReadOnlyList<Pose> Solve(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, Skeleton target, IReadOnlyList<Pose> targetPoses, ContactIkOptions? options = null)` | Solves the foot contacts on `targetPoses`: every planted leg is driven by a two-bone IK to its anchored foot target, the root height carries the filtered E32 shift and the IK is blended in and out over the blend frames. Returns new poses; the inputs are not changed. |
 | `public static Vector3 ResolveGroundVelocity(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)` | Returns the horizontal ground velocity the solve uses, in metres per second: zero when `ContactIkOptions.InPlace` is `false`; the explicit `ContactIkOptions.GroundVelocity` when one is given; otherwise derived from the clip. |
+
+### `HandContactOptions`
+
+Options for opt-in analytic two-bone arm IK (`HandContactSolver`): places `LeftHand` and/or `RightHand` onto static, frame-span, or per-frame `HandContactTarget`s while preserving natural elbow direction and bone lengths.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.HandContactOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public HandContactOptions()` |  |
+| `public IReadOnlyList<HandContactTarget>? Targets { get; init; }` | Static or frame-span hand contact targets applied across the clip (bounded by each target's optional `HandContactTarget.StartFrame` and `HandContactTarget.EndFrame`). |
+| `public IReadOnlyList<IReadOnlyList<HandContactTarget>?>? TargetsPerFrame { get; init; }` | Optional per-frame hand contact targets aligned with clip frames. When non-null, its length must match the clip frame count; any hand present on frame `f` overrides static `HandContactOptions.Targets` for that hand on frame `f`. |
+| `public bool Enable { get; init; }` | Master switch for hand contact IK. When `false`, poses are left untouched. |
+| `public float MinElbowBendDegrees { get; init; }` | Minimum elbow bend angle in degrees kept by the extension clamp so the arm does not lock straight or pop. Must lie in `[0, 45]`; defaults to `4`. |
+| `public float ReachToleranceMetres { get; init; }` | Reach shortfall tolerance in metres before `DiagnosticCodes.HandContactOutOfReach` is emitted when clamping an unreachable target. Defaults to `0.005` (5 mm). |
+| `public float ShoulderAllowanceDegrees { get; init; }` | Optional clavicle/shoulder (`LeftShoulder` / `RightShoulder`) reach-assist rotation allowance in degrees (`[0, 25]`). Defaults to `0` (torso and shoulders kept fixed). |
+| `public int BlendFrames { get; init; }` | Number of frames over which static/span targets ramp smoothly from 0 to their target weight before `StartFrame` and back to 0 after `EndFrame`. Must lie in `[0, 30]`; defaults to `4`. |
+| `public static HandContactOptions Default { get; }` | Default solver parameters with no targets attached. |
+
+### `HandContactSolver`
+
+Deterministic analytic two-bone arm IK solver (`UpperArm -> LowerArm -> Hand`, with optional subtle clavicle reach allowance) for maintaining hand-to-object and hand-to-surface contacts (table rest, armrest, two-handed object carry) while preserving bone lengths, finger curls, and natural elbow bend direction.
+
+```csharp
+public static class VrmSomaRetarget.Retarget.HandContactSolver
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyList<Pose> SolveClip(Skeleton target, IReadOnlyList<Pose> poses, HandContactOptions? options, IList<ClipDiagnostic>? diagnostics = null)` | Applies opt-in hand contact IK across every frame of `poses` according to `options` (static/span targets with smooth `HandContactOptions.BlendFrames` ramps and/or per-frame targets). When `options` is `null`, disabled, or has no targets, returns `poses` unchanged. |
+| `public static Pose SolvePose(Skeleton target, Pose pose, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, IList<Diagnostic>? diagnostics = null)` | Solves hand contact targets on a single canonical `pose` and returns the adjusted `Pose`. When `targets` is empty or `HandContactOptions.Enable` is `false`, returns `pose` unchanged. Out-of-reach targets are clamped to reach and emit `DiagnosticCodes.HandContactOutOfReach` to `diagnostics`. |
+| `public static bool SolveBuffer(RuntimePoseBuffer buffer, IReadOnlyList<HandContactTarget>? targets, HandContactOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)` | Solves hand contact targets directly in place on a live `RuntimePoseBuffer` (recomputing cached world rotations, positions, and deltas) for real-time Unity or engine playback without allocating pose arrays on healthy reachable frames. Returns `true` if at least one arm was modified. |
+
+### `HandContactTarget`
+
+A hand contact target in the canonical retarget frame (right-handed, `+Y` up, `+Z` forward, metres) used by `HandContactSolver` to place `HumanoidJoint.LeftHand` or `HumanoidJoint.RightHand` on a surface, prop, armrest, or two-handed hold while maintaining a natural elbow direction.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.HandContactTarget
+```
+
+| Member | Summary |
+| --- | --- |
+| `public HandContactTarget()` |  |
+| `public HumanoidJoint Hand { get; init; }` | Which hand to solve: `HumanoidJoint.LeftHand` or `HumanoidJoint.RightHand`. |
+| `public Quaternion? Rotation { get; init; }` | Optional desired model-space world orientation of the hand. When `null`, the solver aligns the palm against `HandContactTarget.SurfaceNormal` (if provided) or preserves the FK hand world orientation. |
+| `public Vector3 Position { get; init; }` | Desired model-space position of the hand/wrist joint, in metres. |
+| `public Vector3? ElbowPoleHint { get; init; }` | Optional model-space elbow pole direction hint (points in the direction the elbow should bend away from the shoulder-to-hand line). When `null`, preserves the FK elbow bend plane and falls back to an anatomically natural outward-down-back pole if the FK arm is near-straight. |
+| `public Vector3? SurfaceNormal { get; init; }` | Optional outward contact surface normal in model space (for example `(0, 1, 0)` for a horizontal table top). Ignored when `HandContactTarget.Rotation` is explicitly specified; when `HandContactTarget.Rotation` is `null`, rotates the FK hand minimally so its palm faces opposite to `HandContactTarget.SurfaceNormal`. |
+| `public float Weight { get; init; }` | Blend weight in `[0, 1]` (`1` = full contact, `0` = pure FK). Defaults to `1`. |
+| `public int? EndFrame { get; init; }` | Optional inclusive end frame index when used inside `HandContactOptions.Targets` over a clip (`null` means the last frame of the clip). |
+| `public int? StartFrame { get; init; }` | Optional inclusive start frame index when used inside `HandContactOptions.Targets` over a clip (`null` means frame 0). |
 
 ### `RetargetCore`
 
@@ -1150,6 +1206,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public Skeleton Target { get; }` | The target skeleton this player produces poses for. |
 | `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)`. |
 | `public bool ContactIkApplied { get; }` | Whether opt-in foot-contact IK or floor clamping was applied during retargeting. |
+| `public bool HandContactIkApplied { get; }` | Whether opt-in hand-contact IK was applied during retargeting. |
 | `public bool Soma77Applied { get; }` | Whether the 77-joint SOMA finger path was used during retargeting. |
 | `public float DurationSeconds { get; }` | Clip duration in seconds (`(FrameCount - 1) / Fps`, or 0 for a single-frame clip). |
 | `public float Fps { get; }` | Source frame rate in frames per second (average sample rate for non-uniform VRMA clips). |
@@ -1161,7 +1218,9 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a 30-joint `SomaClip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a native 77-joint `Soma77Clip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
+| `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
+| `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
 | `public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)` | Wraps an imported `VrmaClip` (from `VrmaReader`) so it can be sampled, blended, and crossfaded through the same `RuntimePoseBuffer` pipeline. |
 | `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
@@ -1263,9 +1322,12 @@ public static class VrmSomaRetarget.Retarget.TransferClip
 | Member | Summary |
 | --- | --- |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Transfers every frame of `clip` onto `target` without the foot-contact solve; the result is identical to the transfer without a contact step. |
-| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` and, when `contactIk` is given with `ContactIkOptions.Enable` or `ContactIkOptions.FloorClamp` set, applies the opt-in foot-contact solve of `FootContactSolver` to the transferred poses before the sign continuity pass. Without options (or with `Enable = false` and `FloorClamp = false`) the poses are unchanged. |
+| `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of `clip` onto `target` and, when `contactIk` is given with `ContactIkOptions.Enable` or `ContactIkOptions.FloorClamp` set, applies the opt-in foot-contact solve of `FootContactSolver` to the transferred poses before the sign continuity pass. Without options (or with `Enable = false` and `FloorClamp = false`) the poses are unchanged. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`) and opt-in hand-contact IK (`handContact`). When `handContact` is `null`, disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` using the canonical 77-tree T-pose rest skeleton (`Soma77Adapter.Skeleton`), driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional foot-contact IK or floor clamping. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone curls attached to the solved hand orientation). |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton via `Soma77Adapter.ExpandClip(VrmSomaRetarget.Soma.SomaClip)` (relaxed-hands template + 30-joint overwrite + 77-tree FK) and transfers every frame onto `target`, driving all 30 canonical finger bones directly. |
+| `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK and opt-in hand-contact IK. |
 
 ### `TransferClipResult`
 
@@ -1283,6 +1345,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
 | `public Soma77Clip? ExpandedClip { get; }` | The 77-joint SOMA clip when transferred on the SOMA-77 path, or null on the 30-joint path. |
 | `public SomaClip Clip { get; }` | The source clip that was transferred. |
 | `public bool ContactIkApplied { get; }` | Whether the optional foot-contact solve was applied to `TransferClipResult.Poses`. |
+| `public bool HandContactIkApplied { get; }` | Whether the optional hand-contact IK solve was applied to `TransferClipResult.Poses`. |
 | `public bool Soma77Applied { get; }` | Whether the transfer ran through the 77-joint SOMA skeleton (driving the articulated finger chains). |
 | `public float Fps { get; }` | Frame rate of the source clip, Hz. |
 | `public float RootScale { get; }` | The target-to-source hip height ratio used to scale the root displacement. |

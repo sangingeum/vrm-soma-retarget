@@ -1760,6 +1760,58 @@ The measured report (28 root-motion rows, IK off as the baseline) is in
 (the committed 46-frame in-place walk fixture and a 60-sample in-place walk, IK off vs on) are
 in the same note, section "In-place (ground-frame) clips".
 
+### 11.9 Hand contact solve and two-bone arm IK [SPEC]
+
+`src/VrmSomaRetarget/Retarget/HandContactSolver.cs` provides deterministic, opt-in analytic
+two-bone arm IK (`UpperArm -> LowerArm -> Hand`, with optional subtle clavicle reach assistance
+on `LeftShoulder` / `RightShoulder`) for preserving hand-to-surface and hand-to-object contacts
+(table rests, seated armrests, and two-handed carries) in both offline clip transfer
+(`TransferClip.Transfer(..., handContact)` / `TransferExpanded(..., handContact)`) and live
+real-time playback (`HandContactSolver.SolvePose` and allocation-free
+`HandContactSolver.SolveBuffer`).
+
+**Opt-in guarantee [SPEC].** Disabled by default: passing `handContact: null`, setting
+`HandContactOptions.Enable = false`, or passing empty targets leaves transferred poses
+bit-identical to the non-hand-IK path (`TransferClipResult.HandContactIkApplied == false`).
+
+**Reach clamp and diagnostics [DERIVED].** Given rest segment lengths
+`L_1 = ||P_rest(lower) - P_rest(upper)||` and `L_2 = ||P_rest(hand) - P_rest(lower)||`, upper-arm
+origin `S = P(upper)`, target position `T`, distance `d = ||T - S||`, and minimum elbow bend
+`β = MinElbowBendDegrees · π / 180` (default `4°`):
+
+- Maximum reach: `r_max = sqrt(L_1² + L_2² + 2 L_1 L_2 cos β)`.
+- Minimum reach: `r_min = |L_1 - L_2| + 10⁻⁴ m`.
+- When `d > r_max + ReachToleranceMetres` or `d < r_min - ReachToleranceMetres` (default tolerance
+  `0.005 m`), the solver clamps `r = clamp(d, r_min, r_max)` along `a = (T - S) / d` and emits
+  `DiagnosticCodes.HandContactOutOfReach` (`RETARGET_HAND_CONTACT_OUT_OF_REACH`, `Warning`,
+  keyed to `LeftHand` or `RightHand`) rather than distorting bone lengths or flipping the arm.
+- When `ShoulderAllowanceDegrees > 0` (`[0, 25]`, default `0`) and the rig provides the matching
+  clavicle (`LeftShoulder` / `RightShoulder`), targets exceeding `0.90 · r_max` rotate the
+  clavicle minimally toward `T` by at most `weight · ShoulderAllowanceDegrees` before solving the
+  two-bone arm chain.
+
+**Elbow pole and law of cosines [DERIVED].** Let `E_fk = P(lower)` and `H_fk = P(hand)`. The unit
+elbow pole `p ⊥ a` is chosen in priority order:
+
+1. explicit `HandContactTarget.ElbowPoleHint` projected off `a` (when non-collinear);
+2. the FK elbow perpendicular `(E_fk - S) - a ((E_fk - S) · a)` when its norm exceeds `0.02 L_1`;
+3. the anatomically natural outward-down-back arm fallback `(+0.35 s, -0.40, -0.85)` (with
+   `s = +1` for `LeftHand` and `s = -1` for `RightHand` in right-handed `+X` left, `+Y` up, `+Z`
+   forward coordinates) projected off `a`.
+
+The solved elbow and wrist positions follow from the law of cosines:
+
+- `along = (L_1² - L_2² + r²) / (2 r)`, `height = sqrt(max(0, L_1² - along²))`
+- `E_solved = S + a · along + p · height`, `H_solved = S + a · r`
+
+World segment rotations are updated by minimal swing `QuaternionFromTo` from the FK segment
+directions to the solved directions, slerped by the effective contact weight `w ∈ [0, 1]` (using
+smooth-step ramps over `HandContactOptions.BlendFrames` around span targets `[StartFrame, EndFrame]`).
+Hand world orientation uses explicit `HandContactTarget.Rotation`, minimal palm-to-surface alignment
+(`-normalize(SurfaceNormal)` from canonical `-Y` palm rest direction), or the FK hand world
+orientation when neither is supplied. All child finger local rotations remain untouched under the
+solved hand.
+
 </br>
 
 ## 12. Implementation contract

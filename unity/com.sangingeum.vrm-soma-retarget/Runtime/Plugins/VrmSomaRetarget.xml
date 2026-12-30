@@ -1131,6 +1131,12 @@
             pure forward-kinematics retargeting.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.HandContactIk">
+            <summary>
+            Optional hand-contact IK options (analytic two-bone arm IK for table rests, armrests,
+            props, or two-handed holds). <c>null</c> (default) leaves arms on pure FK retargeting.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.UseSoma77Expansion">
             <summary>
             When <c>true</c>, 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> inputs are expanded onto the 77-joint
@@ -1522,6 +1528,146 @@
             line, or a lateral direction when the line is along the forward axis.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.HandContactOptions">
+            <summary>
+            Options for opt-in analytic two-bone arm IK (<see cref="T:VrmSomaRetarget.Retarget.HandContactSolver"/>): places
+            <c>LeftHand</c> and/or <c>RightHand</c> onto static, frame-span, or per-frame
+            <see cref="T:VrmSomaRetarget.Retarget.HandContactTarget"/>s while preserving natural elbow direction and bone lengths.
+            </summary>
+            <remarks>
+            Disabled by default: passing <c>null</c>, setting <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Enable"/> to <c>false</c>, or
+            providing no targets leaves retargeted poses bit-identical to pure FK / foot-contact transfer.
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.Enable">
+            <summary>Master switch for hand contact IK. When <c>false</c>, poses are left untouched.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.Targets">
+            <summary>
+            Static or frame-span hand contact targets applied across the clip (bounded by each target's
+            optional <see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.StartFrame"/> and <see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.EndFrame"/>).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.TargetsPerFrame">
+            <summary>
+            Optional per-frame hand contact targets aligned with clip frames. When non-null, its length
+            must match the clip frame count; any hand present on frame <c>f</c> overrides static
+            <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Targets"/> for that hand on frame <c>f</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.BlendFrames">
+            <summary>
+            Number of frames over which static/span targets ramp smoothly from 0 to their target weight
+            before <c>StartFrame</c> and back to 0 after <c>EndFrame</c>. Must lie in <c>[0, 30]</c>;
+            defaults to <c>4</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.MinElbowBendDegrees">
+            <summary>
+            Minimum elbow bend angle in degrees kept by the extension clamp so the arm does not lock
+            straight or pop. Must lie in <c>[0, 45]</c>; defaults to <c>4</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.ReachToleranceMetres">
+            <summary>
+            Reach shortfall tolerance in metres before <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.HandContactOutOfReach"/>
+            is emitted when clamping an unreachable target. Defaults to <c>0.005</c> (5 mm).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.ShoulderAllowanceDegrees">
+            <summary>
+            Optional clavicle/shoulder (<c>LeftShoulder</c> / <c>RightShoulder</c>) reach-assist rotation
+            allowance in degrees (<c>[0, 25]</c>). Defaults to <c>0</c> (torso and shoulders kept fixed).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactOptions.Default">
+            <summary>Default solver parameters with no targets attached.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.HandContactSolver">
+            <summary>
+            Deterministic analytic two-bone arm IK solver (<c>UpperArm -&gt; LowerArm -&gt; Hand</c>, with
+            optional subtle clavicle reach allowance) for maintaining hand-to-object and hand-to-surface
+            contacts (table rest, armrest, two-handed object carry) while preserving bone lengths,
+            finger curls, and natural elbow bend direction.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolvePose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.HandContactTarget},VrmSomaRetarget.Retarget.HandContactOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.Diagnostic})">
+            <summary>
+            Solves hand contact targets on a single canonical <paramref name="pose"/> and returns the
+            adjusted <see cref="T:VrmSomaRetarget.Canonical.Pose"/>. When <paramref name="targets"/> is empty or
+            <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Enable"/> is <c>false</c>, returns <paramref name="pose"/>
+            unchanged. Out-of-reach targets are clamped to reach and emit
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.HandContactOutOfReach"/> to <paramref name="diagnostics"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolveBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.HandContactTarget},VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Solves hand contact targets directly in place on a live <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>
+            (recomputing cached world rotations, positions, and deltas) for real-time Unity or engine
+            playback without allocating pose arrays on healthy reachable frames. Returns <c>true</c> if
+            at least one arm was modified.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.HandContactSolver.SolveClip(VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Retarget.HandContactOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.ClipDiagnostic})">
+            <summary>
+            Applies opt-in hand contact IK across every frame of <paramref name="poses"/> according to
+            <paramref name="options"/> (static/span targets with smooth <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.BlendFrames"/>
+            ramps and/or per-frame targets). When <paramref name="options"/> is <c>null</c>, disabled,
+            or has no targets, returns <paramref name="poses"/> unchanged.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.HandContactTarget">
+            <summary>
+            A hand contact target in the canonical retarget frame (right-handed, <c>+Y</c> up, <c>+Z</c>
+            forward, metres) used by <see cref="T:VrmSomaRetarget.Retarget.HandContactSolver"/> to place <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.LeftHand"/>
+            or <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.RightHand"/> on a surface, prop, armrest, or two-handed hold while
+            maintaining a natural elbow direction.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.Hand">
+            <summary>Which hand to solve: <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.LeftHand"/> or <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.RightHand"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.Position">
+            <summary>Desired model-space position of the hand/wrist joint, in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.Rotation">
+            <summary>
+            Optional desired model-space world orientation of the hand. When <c>null</c>, the solver
+            aligns the palm against <see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.SurfaceNormal"/> (if provided) or preserves the FK hand
+            world orientation.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.SurfaceNormal">
+            <summary>
+            Optional outward contact surface normal in model space (for example <c>(0, 1, 0)</c> for a
+            horizontal table top). Ignored when <see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.Rotation"/> is explicitly specified; when
+            <see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.Rotation"/> is <c>null</c>, rotates the FK hand minimally so its palm faces
+            opposite to <see cref="P:VrmSomaRetarget.Retarget.HandContactTarget.SurfaceNormal"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.ElbowPoleHint">
+            <summary>
+            Optional model-space elbow pole direction hint (points in the direction the elbow should
+            bend away from the shoulder-to-hand line). When <c>null</c>, preserves the FK elbow bend
+            plane and falls back to an anatomically natural outward-down-back pole if the FK arm is
+            near-straight.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.Weight">
+            <summary>Blend weight in <c>[0, 1]</c> (<c>1</c> = full contact, <c>0</c> = pure FK). Defaults to <c>1</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.StartFrame">
+            <summary>
+            Optional inclusive start frame index when used inside <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Targets"/>
+            over a clip (<c>null</c> means frame 0).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.HandContactTarget.EndFrame">
+            <summary>
+            Optional inclusive end frame index when used inside <see cref="P:VrmSomaRetarget.Retarget.HandContactOptions.Targets"/>
+            over a clip (<c>null</c> means the last frame of the clip).
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.RetargetCore">
             <summary>
             Transfers a pose between two canonical skeletons: VRM 1.0 to SOMA, SOMA to VRM, or any two
@@ -1743,6 +1889,9 @@
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.ContactIkApplied">
             <summary>Whether opt-in foot-contact IK or floor clamping was applied during retargeting.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.HandContactIkApplied">
+            <summary>Whether opt-in hand-contact IK was applied during retargeting.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Soma77Applied">
             <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
         </member>
@@ -1761,10 +1910,22 @@
             a player that samples directly into a <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSomaClip(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,System.Boolean,VrmSomaRetarget.Retarget.HandContactOptions)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto <paramref name="target"/> once with
+            optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
             and returns a player that samples directly into a <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
+            with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromTransferResult(VrmSomaRetarget.Retarget.TransferClipResult)">
@@ -2095,6 +2256,9 @@
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.ContactIkApplied">
             <summary>Whether the optional foot-contact solve was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.HandContactIkApplied">
+            <summary>Whether the optional hand-contact IK solve was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.Name">
             <summary>Optional name of the source clip.</summary>
         </member>
@@ -2128,6 +2292,14 @@
             unchanged.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions)">
+            <summary>
+            Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+            optional foot-contact IK (<paramref name="contactIk"/>) and opt-in hand-contact IK
+            (<paramref name="handContact"/>). When <paramref name="handContact"/> is <c>null</c>,
+            disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton via
@@ -2136,12 +2308,26 @@
             canonical finger bones directly.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions)">
+            <summary>
+            Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+            every frame onto <paramref name="target"/> with optional foot-contact IK and opt-in
+            hand-contact IK.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
             using the canonical 77-tree T-pose rest skeleton (<see cref="P:VrmSomaRetarget.Soma.Soma77Adapter.Skeleton"/>),
             driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional
             foot-contact IK or floor clamping.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions)">
+            <summary>
+            Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
+            with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone
+            curls attached to the solved hand orientation).
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Soma.Rotation6D">

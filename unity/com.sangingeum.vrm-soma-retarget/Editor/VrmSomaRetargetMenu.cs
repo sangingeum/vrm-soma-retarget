@@ -629,6 +629,122 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode verification entry point for opt-in <see cref="HandContactSolver"/> in Unity
+        /// 6000.7.0f1: applies a two-handed table/carry target to a live <see cref="RuntimePoseBuffer"/>
+        /// and Unity rig, verifies achieved hand distance error and preserved inter-hand spacing, and
+        /// verifies out-of-reach clamping + <see cref="DiagnosticCodes.HandContactOutOfReach"/>.
+        /// </summary>
+        public static void VerifyHandContactIk()
+        {
+            GameObject rootObj = null;
+            try
+            {
+                var soma = SomaAdapter.Skeleton;
+                var miniVrm = BuildMinimalVrmSkeleton();
+                var clip = BuildAnimatedSomaClip(soma);
+
+                rootObj = new GameObject("SomaHandIkSmokeRig");
+                var bones = new Dictionary<HumanoidJoint, Transform>(miniVrm.Count);
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    var semantic = miniVrm.SemanticOf(i);
+                    var go = new GameObject(semantic.ToString());
+                    var parentIndex = miniVrm.ParentOf(i);
+                    go.transform.SetParent(parentIndex < 0 ? rootObj.transform : bones[miniVrm.SemanticOf(parentIndex)], false);
+                    go.transform.localPosition = UnityCoordinateBridge.ToUnityPosition(miniVrm.RestLocalPosition(i));
+                    go.transform.localRotation = UnityCoordinateBridge.ToUnityRotation(miniVrm.RestLocalRotation(i));
+                    bones[semantic] = go.transform;
+                }
+
+                var binding = HumanoidBoneBinding.FromResolver(miniVrm, j => bones.TryGetValue(j, out var tr) ? tr : null);
+                var player = RuntimeClipPlayer.FromSomaClip(clip, miniVrm);
+                var buffer = new RuntimePoseBuffer(miniVrm);
+                var collector = new RuntimeDiagnosticsCollector(DiagnosticSeverity.Warning);
+
+                player.Sample(0.50f, buffer);
+
+                // Reachable two-handed hold in front of torso (table/box carry in Unity coordinates).
+                var leftUnityTarget = new Vector3(-0.22f, 1.05f, 0.32f);
+                var rightUnityTarget = new Vector3(0.22f, 1.05f, 0.32f);
+                var desiredSpan = Vector3.Distance(leftUnityTarget, rightUnityTarget);
+
+                var targets = new[]
+                {
+                    UnityCoordinateBridge.ToCanonicalHandTarget(
+                        HumanoidJoint.LeftHand,
+                        leftUnityTarget,
+                        unitySurfaceNormal: Vector3.up,
+                        unityElbowPoleHint: new Vector3(-0.35f, -0.5f, -0.8f),
+                        rootReference: rootObj.transform),
+                    UnityCoordinateBridge.ToCanonicalHandTarget(
+                        HumanoidJoint.RightHand,
+                        rightUnityTarget,
+                        unitySurfaceNormal: Vector3.up,
+                        unityElbowPoleHint: new Vector3(0.35f, -0.5f, -0.8f),
+                        rootReference: rootObj.transform),
+                };
+
+                var solved = HandContactSolver.SolveBuffer(buffer, targets, HandContactOptions.Default, collector);
+                binding.Apply(buffer, rootObj.transform, collector);
+
+                var leftIdx = miniVrm.IndexOf(HumanoidJoint.LeftHand);
+                var rightIdx = miniVrm.IndexOf(HumanoidJoint.RightHand);
+                var leftErr = Vector3.Distance(bones[HumanoidJoint.LeftHand].position, leftUnityTarget);
+                var rightErr = Vector3.Distance(bones[HumanoidJoint.RightHand].position, rightUnityTarget);
+                var actualSpan = Vector3.Distance(bones[HumanoidJoint.LeftHand].position, bones[HumanoidJoint.RightHand].position);
+                var spanErr = Math.Abs(actualSpan - desiredSpan);
+
+                // Out-of-reach probe: target 2.5 m ahead must clamp cleanly and emit RETARGET_HAND_CONTACT_OUT_OF_REACH.
+                var unreachable = new[]
+                {
+                    UnityCoordinateBridge.ToCanonicalHandTarget(
+                        HumanoidJoint.LeftHand,
+                        new Vector3(-0.20f, 1.10f, 2.50f),
+                        rootReference: rootObj.transform),
+                };
+                HandContactSolver.SolveBuffer(buffer, unreachable, HandContactOptions.Default, collector);
+                var outOfReachDiag = collector.Diagnostics.FirstOrDefault(
+                    d => d.Code == DiagnosticCodes.HandContactOutOfReach && d.Joint == HumanoidJoint.LeftHand);
+                var clampedDist = NumVector3.Distance(
+                    buffer.GetWorldPosition(miniVrm.IndexOf(HumanoidJoint.LeftUpperArm)),
+                    buffer.GetWorldPosition(leftIdx));
+
+                if (!solved || leftErr > 1e-3f || rightErr > 1e-3f || spanErr > 1e-3f ||
+                    outOfReachDiag.Code != DiagnosticCodes.HandContactOutOfReach || clampedDist > 0.51f)
+                {
+                    throw new InvalidOperationException(
+                        "Hand contact IK verification failed: solved=" + solved +
+                        ", leftErr=" + leftErr + ", rightErr=" + rightErr + ", spanErr=" + spanErr +
+                        ", diag=" + outOfReachDiag.Code + ", clampedDist=" + clampedDist);
+                }
+
+                var summary =
+                    "VRM-SOMA-RETARGET HAND CONTACT IK OK: " +
+                    "leftErrM=" + leftErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " rightErrM=" + rightErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " carrySpanErrM=" + spanErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " outOfReachDiag=" + outOfReachDiag.Code + "(" + outOfReachDiag.Severity + ")" +
+                    " clampedReachM=" + clampedDist.ToString("F4", CultureInfo.InvariantCulture) +
+                    " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+
+                EmitSummaryAndExit(summary);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET HAND CONTACT IK FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                if (rootObj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(rootObj);
+                }
+            }
+        }
+
         private static double MaxRotationDiffDegrees(RuntimePoseBuffer expected, RuntimePoseBuffer actual)
         {
             double maxDeg = 0.0;

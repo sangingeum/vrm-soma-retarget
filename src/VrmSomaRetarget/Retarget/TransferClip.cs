@@ -16,7 +16,8 @@ public sealed class TransferClipResult
         IReadOnlyList<ClipDiagnostic> diagnostics,
         float rootScale,
         bool contactIkApplied = false,
-        Soma77Clip? expandedClip = null)
+        Soma77Clip? expandedClip = null,
+        bool handContactIkApplied = false)
     {
         Clip = clip;
         Poses = poses;
@@ -25,6 +26,7 @@ public sealed class TransferClipResult
         RootScale = rootScale;
         ContactIkApplied = contactIkApplied;
         ExpandedClip = expandedClip;
+        HandContactIkApplied = handContactIkApplied;
     }
 
     /// <summary>The source clip that was transferred.</summary>
@@ -57,6 +59,9 @@ public sealed class TransferClipResult
     /// <summary>Whether the optional foot-contact solve was applied to <see cref="Poses"/>.</summary>
     public bool ContactIkApplied { get; }
 
+    /// <summary>Whether the optional hand-contact IK solve was applied to <see cref="Poses"/>.</summary>
+    public bool HandContactIkApplied { get; }
+
     /// <summary>Optional name of the source clip.</summary>
     public string? Name => Clip.Name;
 
@@ -80,7 +85,7 @@ public static class TransferClip
     /// foot-contact solve; the result is identical to the transfer without a contact step.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
-        => Transfer(clip, target, null);
+        => Transfer(clip, target, null, null);
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> and, when
@@ -91,6 +96,19 @@ public static class TransferClip
     /// unchanged.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
+        => Transfer(clip, target, contactIk, null);
+
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+    /// optional foot-contact IK (<paramref name="contactIk"/>) and opt-in hand-contact IK
+    /// (<paramref name="handContact"/>). When <paramref name="handContact"/> is <c>null</c>,
+    /// disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -99,6 +117,12 @@ public static class TransferClip
         if (contactIk is not null)
         {
             contactIk.Validate();
+        }
+
+        var handContactEnabled = handContact is not null && handContact.Enable && handContact.HasAnyTargets;
+        if (handContact is not null)
+        {
+            handContact.Validate(clip.FrameCount);
         }
 
         var source = SomaAdapter.GetSkeleton(clip.RestReference);
@@ -146,7 +170,15 @@ public static class TransferClip
             poses = QuaternionSignContinuity.Apply(solved);
         }
 
-        return new TransferClipResult(clip, poses, target, diagnostics, rootScale, contactIkEnabled);
+        if (handContactEnabled)
+        {
+            var handDiagnostics = new List<ClipDiagnostic>();
+            var solvedHands = HandContactSolver.SolveClip(target, poses, handContact, handDiagnostics);
+            poses = QuaternionSignContinuity.Apply(solvedHands);
+            MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
+        }
+
+        return new TransferClipResult(clip, poses, target, diagnostics, rootScale, contactIkEnabled, expandedClip: null, handContactIkApplied: handContactEnabled);
     }
 
     /// <summary>
@@ -156,10 +188,22 @@ public static class TransferClip
     /// canonical finger bones directly.
     /// </summary>
     public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
+        => TransferExpanded(clip, target, contactIk, null);
+
+    /// <summary>
+    /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+    /// every frame onto <paramref name="target"/> with optional foot-contact IK and opt-in
+    /// hand-contact IK.
+    /// </summary>
+    public static TransferClipResult TransferExpanded(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk);
+        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact);
     }
 
     /// <summary>
@@ -169,6 +213,18 @@ public static class TransferClip
     /// foot-contact IK or floor clamping.
     /// </summary>
     public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
+        => Transfer(clip, target, contactIk, null);
+
+    /// <summary>
+    /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
+    /// with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone
+    /// curls attached to the solved hand orientation).
+    /// </summary>
+    public static TransferClipResult Transfer(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -177,6 +233,12 @@ public static class TransferClip
         if (contactIk is not null)
         {
             contactIk.Validate();
+        }
+
+        var handContactEnabled = handContact is not null && handContact.Enable && handContact.HasAnyTargets;
+        if (handContact is not null)
+        {
+            handContact.Validate(clip.FrameCount);
         }
 
         var source = Soma77Adapter.Skeleton;
@@ -221,7 +283,15 @@ public static class TransferClip
             poses = QuaternionSignContinuity.Apply(solved);
         }
 
-        return new TransferClipResult(soma30Clip, poses, target, diagnostics, rootScale, contactIkEnabled, clip);
+        if (handContactEnabled)
+        {
+            var handDiagnostics = new List<ClipDiagnostic>();
+            var solvedHands = HandContactSolver.SolveClip(target, poses, handContact, handDiagnostics);
+            poses = QuaternionSignContinuity.Apply(solvedHands);
+            MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
+        }
+
+        return new TransferClipResult(soma30Clip, poses, target, diagnostics, rootScale, contactIkEnabled, clip, handContactEnabled);
     }
 
     private static void AddDiagnostic(
@@ -240,6 +310,32 @@ public static class TransferClip
         {
             indexByKey[key] = diagnostics.Count;
             diagnostics.Add(ClipDiagnostic.FromDiagnostic(diagnostic, frame));
+        }
+    }
+
+    private static void MergeClipDiagnostics(
+        List<ClipDiagnostic> target,
+        Dictionary<(string Code, HumanoidJoint? Joint), int> indexByKey,
+        List<ClipDiagnostic> incoming)
+    {
+        for (var i = 0; i < incoming.Count; i++)
+        {
+            var item = incoming[i];
+            var key = (item.Code, item.Joint);
+            if (indexByKey.TryGetValue(key, out var index))
+            {
+                var existing = target[index];
+                target[index] = existing with
+                {
+                    FirstFrame = Math.Min(existing.FirstFrame, item.FirstFrame),
+                    OccurrenceCount = existing.OccurrenceCount + item.OccurrenceCount,
+                };
+            }
+            else
+            {
+                indexByKey[key] = target.Count;
+                target.Add(item);
+            }
         }
     }
 }

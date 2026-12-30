@@ -21,7 +21,7 @@ remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 - **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
   dependencies.
 
-**Parity rule:** Both target frameworks expose the **exact same** public surface: **81 public types
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **84 public types
 across 10 namespaces** with identical signatures, nullability annotations, default parameter values,
 constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
 (`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
@@ -91,12 +91,12 @@ validation/tool contract.
 | `VrmSomaRetarget.Collision` | 12 | Character collision profile schema (`character-collision-profile/1`), fitter, primitive SDF geometry |
 | `VrmSomaRetarget.Mapping` | 1 | VRM 1.0 / 0.x ↔ SOMA-30 bone mapping table |
 | `VrmSomaRetarget.Producers` | 9 | MotionBricks tensor decoder, Kimodo NPZ reader, `somaskel77` layout, NumPy `.npz`/`.npy` reader |
-| `VrmSomaRetarget.Retarget` | 12 | Pose retargeting core, clip transfer, real-time pose buffer / sampling / blending / crossfading, character profile / config, runtime diagnostics collector, opt-in foot-contact IK and floor clamp |
+| `VrmSomaRetarget.Retarget` | 15 | Pose retargeting core, clip transfer, real-time pose buffer / sampling / blending / crossfading, character profile / config, runtime diagnostics collector, opt-in foot-contact IK / floor clamp, and opt-in hand-contact IK |
 | `VrmSomaRetarget.Soma` | 13 | SOMA-30 and SOMA-77 adapters, poses, clips, 6D rotations, feature frames, alignment |
 | `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
 | `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
 | `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
-| **Total** | **81** | **Identical on `net10.0` and `netstandard2.1`** |
+| **Total** | **84** | **Identical on `net10.0` and `netstandard2.1`** |
 
 The authoritative, complete member-by-member signature list (including every constructor, property,
 method, constant, nullability annotation, default value, and enum numeric value) is pinned in
@@ -115,7 +115,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
 - `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).
 - `readonly struct ClipDiagnostic` — clip-aggregated diagnostic with `FirstFrame` and `OccurrenceCount`.
-- `static class DiagnosticCodes` — all 44 named diagnostic code string constants.
+- `static class DiagnosticCodes` — all 45 named diagnostic code string constants.
 
 ### `VrmSomaRetarget.Clips` (4 types)
 
@@ -144,20 +144,23 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `static class KimodoNpzReader`, `sealed class KimodoNpzResult`, `static class KimodoSkeleton` — Kimodo `somaskel77` and 30-joint NPZ reader producing both `SomaClip` (`Clip`) and native 77-joint `Soma77Clip` (`Clip77`).
 - `sealed class NpzArchive`, `sealed class NpyArray` — zero-dependency NumPy `.npz`/`.npy` archive reader.
 
-### `VrmSomaRetarget.Retarget` (12 types)
+### `VrmSomaRetarget.Retarget` (15 types)
 
 - `static class RetargetCore` — single-pose rest-normalized rotation transfer and proportion-scaled root motion (`Transfer`).
 - `sealed class RetargetResult` — retargeted pose, target skeleton, root scale, and diagnostics.
-- `static class TransferClip` — clip-level transfer (`Transfer` for `SomaClip` and `Soma77Clip`, `TransferExpanded` for SOMA-30 → SOMA-77 finger expansion) with sign continuity and deduplicated clip diagnostics.
-- `sealed class TransferClipResult` — transferred frame poses, clip diagnostics, root scale, IK/SOMA-77 flags.
+- `static class TransferClip` — clip-level transfer (`Transfer` for `SomaClip` and `Soma77Clip`, `TransferExpanded` for SOMA-30 → SOMA-77 finger expansion) with sign continuity, deduplicated clip diagnostics, optional foot-contact IK, and opt-in hand-contact IK.
+- `sealed class TransferClipResult` — transferred frame poses, clip diagnostics, root scale, foot-IK / hand-IK / SOMA-77 flags.
 - `sealed class RuntimePoseBuffer` — flat, reusable, zero-allocation per-joint pose store (local rotations, root translation, cached FK world rotations/positions/deltas) with `Blend`, `CopyFrom`, invalid-pose guarding (`IsValidPose`, `TryValidate`, `TryWriteFrom`, `TryWriteInterpolated`), and contact checks (`CheckPlantedContacts`, `CheckSoleFloorPenetration`).
 - `sealed class RuntimeClipPlayer` — direct in-memory `SomaClip` / `Soma77Clip` / `TransferClipResult` / `VrmaClip` sampler (`Sample` with loop/clamp/playback speed and diagnostic-aware overload, `SampleNormalized`, `FromProfile`, `ReportTransferDiagnostics`, zero per-frame allocations on healthy frames).
 - `sealed class RuntimeClipCrossfader` — allocation-free timed crossfade transitions between two `RuntimeClipPlayer` instances (`Play`, `CrossfadeTo`, `PlayClip`, `CrossfadeToClip`, `Sample`, `Advance`, optional `Diagnostics` and `ContactTolerances`).
 - `sealed class RuntimeDiagnosticsCollector` — severity-filtered runtime diagnostics collector (`MinimumSeverity`, `Sink`, `Report`, `ReportOnce`, `ReportRange`, `ReportClipDiagnostics`, `ReportMissingBone`, `IsRequiredHumanoidBone`) reusing `Diagnostic` / `DiagnosticCodes` with zero allocations on healthy frames.
-- `sealed class CharacterRetargetConfig` — reusable per-character retarget settings (`ContactIk`, `UseSoma77Expansion`, `ApplyRootMotion`, `RestReferenceOverride`).
+- `sealed class CharacterRetargetConfig` — reusable per-character retarget settings (`ContactIk`, `HandContactIk`, `UseSoma77Expansion`, `ApplyRootMotion`, `RestReferenceOverride`).
 - `sealed class CharacterRetargetProfile` — per-character skeleton binding, cached rest pose (`CachedRestPose`, proportion metrics), config, `ValidateSkeleton`, optional `Diagnostics`, and named clip registry seam.
 - `sealed class ContactIkOptions` — opt-in foot-contact IK, in-place ground-frame mode, and sole-plane floor clamp configuration.
 - `static class FootContactSolver` — contact resolution (`ResolvePlantedContacts`, `ResolveGroundVelocity`) and analytic two-bone leg IK / floor-clamp solver (`Solve`).
+- `sealed class HandContactTarget` — hand contact specification (`LeftHand`/`RightHand`, target position, optional world rotation or `SurfaceNormal`, optional `ElbowPoleHint`, weight, optional `[StartFrame, EndFrame]` span).
+- `sealed class HandContactOptions` — opt-in hand-contact IK options (`Enable`, static/span `Targets`, `TargetsPerFrame`, `BlendFrames`, `MinElbowBendDegrees`, `ReachToleranceMetres`, `ShoulderAllowanceDegrees`).
+- `static class HandContactSolver` — deterministic analytic two-bone arm IK solver (`SolvePose`, allocation-free `SolveBuffer`, and `SolveClip`) with reach clamping and `RETARGET_HAND_CONTACT_OUT_OF_REACH` diagnostics.
 
 ### `VrmSomaRetarget.Soma` (13 types)
 

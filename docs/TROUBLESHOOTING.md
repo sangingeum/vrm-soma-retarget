@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 44 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 45 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -116,7 +116,7 @@ and fixes, and states the library's known limits.
     when any foot sole penetrates below `-0.03 m` during sampling. Enable `ContactIkOptions`
     (`FloorClamp = true` or `Enable = true`) on `CharacterRetargetConfig` to resolve floor sinks.
 
-## 2. Complete `DiagnosticCodes` Catalogue (44 Codes)
+## 2. Complete `DiagnosticCodes` Catalogue (45 Codes)
 
 Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsystem:
 
@@ -175,7 +175,7 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `KimodoNonFinite` | `KIMODO_NON_FINITE` | Error | Kimodo rotation matrices or joint positions contain `NaN`/`Infinity`; read aborted with `Clip == null`. |
 | `KimodoRotationNotOrthonormal` | `KIMODO_ROTATION_NOT_ORTHONORMAL` | Warning | One or more `3x3` matrices in `global_rot_mats` deviated from orthonormality beyond tolerance; normalized when converting to quaternions. |
 
-### 2.5 Retarget Core (6 codes)
+### 2.5 Retarget Core (7 codes)
 
 | Constant | Code string | Typical severity | Meaning and remedy |
 | --- | --- | --- | --- |
@@ -185,6 +185,7 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `TargetOnlyJointAtRest` | `RETARGET_TARGET_ONLY_JOINT_AT_REST` | Info | A joint present on the target but absent from the source (e.g., VRM eyes or unmapped bones) kept its rest rotation. |
 | `NonFinitePose` | `RETARGET_NON_FINITE_POSE` | Error | Source `Pose` contains a non-finite rotation or root translation; target rest pose returned with `RootScale = 0`. |
 | `NonPositiveHipHeight` | `RETARGET_NON_POSITIVE_HIP_HEIGHT` | Error | Either the source or target skeleton has a non-positive or non-finite rest `HipHeight`; rotations are computed normally, root sits at target rest, and `RootScale = 0` (never `NaN`/`Infinity`). |
+| `HandContactOutOfReach` | `RETARGET_HAND_CONTACT_OUT_OF_REACH` | Warning | A `HandContactTarget` lay beyond the arm's clamped reach (`maxReach + ReachToleranceMetres`) or closer than `minReach - ReachToleranceMetres`; `HandContactSolver` clamped the hand to reachable distance along the shoulder-to-target axis without altering bone lengths. Move the target closer, enable `HandContactOptions.ShoulderAllowanceDegrees`, or accept the clamped reach. |
 
 ### 2.6 Runtime Playback Diagnostics (3 codes)
 
@@ -201,8 +202,10 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
   pose template, or feed native 77-joint Kimodo clips (`KimodoNpzResult.Clip77`) for full finger
   motion. The relaxed-hand template gives natural curled hands, not dynamic grasping or finger
   gestures.
-- **No hand-contact IK or prop interaction:** `FootContactSolver` handles lower-body foot/toe
-  contacts and sole-plane floor clamping only; hand-to-prop contact constraints are outside 1.0.
+- **Hand contact IK is kinematic only (host owns object physics):** `HandContactSolver` places
+  `LeftHand` / `RightHand` onto caller-supplied `HandContactTarget` positions/orientations with
+  analytic two-bone arm IK (and optional clavicle allowance); rigid-body prop dynamics, grasp
+  finger collision, and object physics remain the host engine's responsibility.
 - **No facial expressions or eye gaze in `.vrma`:** Per VRM Animation 1.0, `VrmaExporter` omits
   eye bones (`leftEye`/`rightEye`) from the exported hierarchy and does not author blendshape /
   expression tracks.

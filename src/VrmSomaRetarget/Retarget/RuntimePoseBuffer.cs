@@ -73,6 +73,11 @@ public sealed class RuntimePoseBuffer
     /// <summary>Per-joint model-space world positions in metres.</summary>
     public ReadOnlySpan<Vector3> WorldPositions => _worldPositions;
 
+    internal Quaternion[] LocalRotationsArray => _localRotations;
+    internal Quaternion[] WorldRotationsArray => _worldRotations;
+    internal Vector3[] WorldPositionsArray => _worldPositions;
+    internal void RefreshKinematicsInternal() => RecomputeKinematics();
+
     /// <summary>Returns the local rotation of joint <paramref name="jointIndex"/>.</summary>
     public Quaternion GetLocalRotation(int jointIndex) => _localRotations[jointIndex];
 

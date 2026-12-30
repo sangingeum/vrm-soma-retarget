@@ -41,6 +41,61 @@ namespace VrmSomaRetarget.Unity
         }
 
         /// <summary>
+        /// Builds a canonical <see cref="HandContactTarget"/> from Unity world-space (or character-local
+        /// when <paramref name="rootReference"/> is null) coordinates for <see cref="HandContactSolver"/>.
+        /// </summary>
+        public static HandContactTarget ToCanonicalHandTarget(
+            HumanoidJoint hand,
+            Vector3 unityPosition,
+            Quaternion? unityRotation = null,
+            Vector3? unitySurfaceNormal = null,
+            Vector3? unityElbowPoleHint = null,
+            float weight = 1f,
+            Transform rootReference = null)
+        {
+            var localPos = rootReference != null
+                ? rootReference.InverseTransformPoint(unityPosition)
+                : unityPosition;
+
+            NumQuaternion? canonicalRot = null;
+            if (unityRotation.HasValue)
+            {
+                var localRot = rootReference != null
+                    ? Quaternion.Inverse(rootReference.rotation) * unityRotation.Value
+                    : unityRotation.Value;
+                canonicalRot = ToGltfRotation(localRot);
+            }
+
+            NumVector3? canonicalNormal = null;
+            if (unitySurfaceNormal.HasValue)
+            {
+                var localNormal = rootReference != null
+                    ? rootReference.InverseTransformDirection(unitySurfaceNormal.Value)
+                    : unitySurfaceNormal.Value;
+                canonicalNormal = ToGltfPosition(localNormal);
+            }
+
+            NumVector3? canonicalPole = null;
+            if (unityElbowPoleHint.HasValue)
+            {
+                var localPole = rootReference != null
+                    ? rootReference.InverseTransformDirection(unityElbowPoleHint.Value)
+                    : unityElbowPoleHint.Value;
+                canonicalPole = ToGltfPosition(localPole);
+            }
+
+            return new HandContactTarget
+            {
+                Hand = hand,
+                Position = ToGltfPosition(localPos),
+                Rotation = canonicalRot,
+                SurfaceNormal = canonicalNormal,
+                ElbowPoleHint = canonicalPole,
+                Weight = weight,
+            };
+        }
+
+        /// <summary>
         /// Captures the world rest rotations of every mapped humanoid bone on an <see cref="Animator"/>
         /// for rest-normalised delta application via <see cref="ApplyRestNormalizedPose"/>.
         /// </summary>
