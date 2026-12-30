@@ -653,14 +653,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.729465,
+          "maxSegmentDirectionErrorDegrees": 4.729474,
           "worstSegment": "RightLowerArm->RightHand",
-          "worstSegmentFrame": 79,
+          "worstSegmentFrame": 83,
           "plantedFootHeightErrorMetres": 0.003988,
           "plantedFootDriftMetres": 0.010823,
           "lowestSoleGapMinMetres": -0.005869,
           "lowestSoleGapMaxMetres": 0.015874,
-          "handPositionErrorArmLengths": 0.158185
+          "handPositionErrorArmLengths": 0.158495
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -675,19 +675,19 @@
             1.129636
           ],
           "Head": [
-            -0.011518,
-            1.411874,
-            1.14742
+            -0.012091,
+            1.411946,
+            1.150569
           ],
           "LeftHand": [
-            0.174686,
-            0.88294,
-            1.020019
+            0.146526,
+            0.895274,
+            0.963716
           ],
           "RightHand": [
-            -0.174284,
-            0.914707,
-            1.331206
+            -0.165403,
+            0.911308,
+            1.331807
           ],
           "LeftFoot": [
             0.027106,
@@ -735,14 +735,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.729465,
+          "maxSegmentDirectionErrorDegrees": 4.729476,
           "worstSegment": "RightLowerArm->RightHand",
-          "worstSegmentFrame": 79,
+          "worstSegmentFrame": 83,
           "plantedFootHeightErrorMetres": 0.003988,
           "plantedFootDriftMetres": 0.010823,
           "lowestSoleGapMinMetres": -0.005869,
           "lowestSoleGapMaxMetres": 0.015874,
-          "handPositionErrorArmLengths": 0.158185
+          "handPositionErrorArmLengths": 0.158494
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -752,34 +752,34 @@
         ],
         "sampleJointPositions": {
           "LeftThumbDistal": [
-            0.164894,
-            0.810368,
-            1.071508
+            0.120827,
+            0.816656,
+            0.99796
           ],
           "LeftIndexDistal": [
-            0.184611,
-            0.770185,
-            1.024684
+            0.138451,
+            0.783842,
+            0.944964
           ],
           "LeftMiddleDistal": [
-            0.175964,
-            0.768023,
-            1.006431
+            0.13134,
+            0.786865,
+            0.926178
           ],
           "RightThumbDistal": [
-            -0.152655,
-            0.9066,
-            1.418
+            -0.145218,
+            0.905378,
+            1.419122
           ],
           "RightIndexDistal": [
-            -0.178775,
-            0.83946,
-            1.419027
+            -0.162889,
+            0.835529,
+            1.419249
           ],
           "RightMiddleDistal": [
-            -0.171277,
-            0.824252,
-            1.406791
+            -0.153259,
+            0.821436,
+            1.407171
           ]
         },
         "vrmaReadback": {
@@ -787,7 +787,7 @@
           "vrmaJointCount": 52,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 1E-06,
-          "readbackMaxRotationDiffDegrees": 1.2E-05
+          "readbackMaxRotationDiffDegrees": 1.4E-05
         }
       },
       "walkDemoContactIk": {
@@ -820,14 +820,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.729465,
+          "maxSegmentDirectionErrorDegrees": 4.729474,
           "worstSegment": "RightLowerArm->RightHand",
-          "worstSegmentFrame": 79,
+          "worstSegmentFrame": 83,
           "plantedFootHeightErrorMetres": 0.000531,
           "plantedFootDriftMetres": 0,
           "lowestSoleGapMinMetres": -0.004339,
           "lowestSoleGapMaxMetres": 0.015894,
-          "handPositionErrorArmLengths": 0.158185
+          "handPositionErrorArmLengths": 0.158495
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -842,19 +842,19 @@
             1.129636
           ],
           "Head": [
-            -0.011518,
-            1.411897,
-            1.14742
+            -0.012091,
+            1.41197,
+            1.150569
           ],
           "LeftHand": [
-            0.174686,
-            0.882963,
-            1.020019
+            0.146526,
+            0.895297,
+            0.963716
           ],
           "RightHand": [
-            -0.174284,
-            0.91473,
-            1.331206
+            -0.165403,
+            0.911331,
+            1.331807
           ],
           "LeftFoot": [
             0.027106,
@@ -1216,7 +1216,7 @@
           "plantedFootDriftMetres": 0.008375,
           "lowestSoleGapMinMetres": 0.001172,
           "lowestSoleGapMaxMetres": 0.004095,
-          "handPositionErrorArmLengths": 0.099128
+          "handPositionErrorArmLengths": 0.105056
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -1231,19 +1231,19 @@
             0.696
           ],
           "Head": [
-            -0.00512,
-            1.104056,
-            0.721768
+            -0.005207,
+            1.103843,
+            0.724343
           ],
           "LeftHand": [
-            0.227478,
-            0.63563,
-            0.585306
+            0.20501,
+            0.646827,
+            0.540675
           ],
           "RightHand": [
-            -0.221627,
-            0.647114,
-            0.867472
+            -0.213105,
+            0.642185,
+            0.866062
           ],
           "LeftFoot": [
             0.084421,
@@ -1354,7 +1354,7 @@
           "plantedFootDriftMetres": 0.008375,
           "lowestSoleGapMinMetres": 0.001172,
           "lowestSoleGapMaxMetres": 0.004095,
-          "handPositionErrorArmLengths": 0.099128
+          "handPositionErrorArmLengths": 0.105056
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -1368,7 +1368,7 @@
           "vrmaJointCount": 21,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 0,
-          "readbackMaxRotationDiffDegrees": 0
+          "readbackMaxRotationDiffDegrees": 1E-05
         }
       },
       "walkDemoContactIk": {
@@ -1450,7 +1450,7 @@
           "plantedFootDriftMetres": 0,
           "lowestSoleGapMinMetres": 0.001332,
           "lowestSoleGapMaxMetres": 0.007057,
-          "handPositionErrorArmLengths": 0.099128
+          "handPositionErrorArmLengths": 0.105056
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -1465,19 +1465,19 @@
             0.696
           ],
           "Head": [
-            -0.00512,
-            1.10406,
-            0.721768
+            -0.005207,
+            1.103847,
+            0.724343
           ],
           "LeftHand": [
-            0.227478,
-            0.635634,
-            0.585306
+            0.20501,
+            0.646831,
+            0.540675
           ],
           "RightHand": [
-            -0.221627,
-            0.647117,
-            0.867472
+            -0.213105,
+            0.642189,
+            0.866062
           ],
           "LeftFoot": [
             0.084421,
@@ -2160,7 +2160,7 @@
           "plantedFootDriftMetres": 0.008381,
           "lowestSoleGapMinMetres": -0.005498,
           "lowestSoleGapMaxMetres": 0.015654,
-          "handPositionErrorArmLengths": 0.126984
+          "handPositionErrorArmLengths": 0.128547
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -2175,19 +2175,19 @@
             1.093268
           ],
           "Head": [
-            -0.011387,
-            1.366367,
-            1.09698
+            -0.012037,
+            1.366524,
+            1.100105
           ],
           "LeftHand": [
-            0.180579,
-            0.853681,
-            0.9499
+            0.153823,
+            0.86882,
+            0.895593
           ],
           "RightHand": [
-            -0.184229,
-            0.871286,
-            1.262149
+            -0.174746,
+            0.867554,
+            1.262466
           ],
           "LeftFoot": [
             0.056293,
@@ -2242,7 +2242,7 @@
           "plantedFootDriftMetres": 0.008381,
           "lowestSoleGapMinMetres": -0.005498,
           "lowestSoleGapMaxMetres": 0.015654,
-          "handPositionErrorArmLengths": 0.126984
+          "handPositionErrorArmLengths": 0.128548
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -2252,34 +2252,34 @@
         ],
         "sampleJointPositions": {
           "LeftThumbDistal": [
-            0.167839,
-            0.775509,
-            0.990774
+            0.125366,
+            0.787414,
+            0.918117
           ],
           "LeftIndexDistal": [
-            0.192233,
-            0.739012,
-            0.942568
+            0.148288,
+            0.757634,
+            0.864838
           ],
           "LeftMiddleDistal": [
-            0.184026,
-            0.734817,
-            0.929555
+            0.1408,
+            0.757578,
+            0.850759
           ],
           "RightThumbDistal": [
-            -0.160726,
-            0.851581,
-            1.345802
+            -0.15119,
+            0.850365,
+            1.346658
           ],
           "RightIndexDistal": [
-            -0.192529,
-            0.78642,
-            1.343952
+            -0.174668,
+            0.7818,
+            1.343762
           ],
           "RightMiddleDistal": [
-            -0.184361,
-            0.773768,
-            1.336386
+            -0.16481,
+            0.770296,
+            1.336379
           ]
         },
         "vrmaReadback": {
@@ -2287,7 +2287,7 @@
           "vrmaJointCount": 52,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 0,
-          "readbackMaxRotationDiffDegrees": 8E-06
+          "readbackMaxRotationDiffDegrees": 7E-06
         }
       },
       "walkDemoContactIk": {
@@ -2327,7 +2327,7 @@
           "plantedFootDriftMetres": 0,
           "lowestSoleGapMinMetres": -0.004118,
           "lowestSoleGapMaxMetres": 0.015664,
-          "handPositionErrorArmLengths": 0.126984
+          "handPositionErrorArmLengths": 0.128547
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -2342,19 +2342,19 @@
             1.093268
           ],
           "Head": [
-            -0.011387,
-            1.36638,
-            1.09698
+            -0.012037,
+            1.366536,
+            1.100105
           ],
           "LeftHand": [
-            0.180579,
-            0.853694,
-            0.9499
+            0.153823,
+            0.868832,
+            0.895593
           ],
           "RightHand": [
-            -0.184229,
-            0.871298,
-            1.262149
+            -0.174746,
+            0.867566,
+            1.262466
           ],
           "LeftFoot": [
             0.056293,
@@ -3026,7 +3026,7 @@
           "plantedFootDriftMetres": 0.012646,
           "lowestSoleGapMinMetres": 0.000669,
           "lowestSoleGapMaxMetres": 0.0136,
-          "handPositionErrorArmLengths": 0.107194
+          "handPositionErrorArmLengths": 0.107646
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -3041,19 +3041,19 @@
             0.920849
           ],
           "Head": [
-            -0.00839,
-            1.31092,
-            0.974927
+            -0.008537,
+            1.310674,
+            0.978099
           ],
           "LeftHand": [
-            0.227084,
-            0.77669,
-            0.80469
+            0.200109,
+            0.79323,
+            0.746804
           ],
           "RightHand": [
-            -0.225779,
-            0.788153,
-            1.147364
+            -0.21276,
+            0.783388,
+            1.147519
           ],
           "LeftFoot": [
             0.065761,
@@ -3129,7 +3129,7 @@
           "plantedFootDriftMetres": 0.012646,
           "lowestSoleGapMinMetres": 0.000669,
           "lowestSoleGapMaxMetres": 0.0136,
-          "handPositionErrorArmLengths": 0.107194
+          "handPositionErrorArmLengths": 0.107646
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -3139,34 +3139,34 @@
         ],
         "sampleJointPositions": {
           "LeftThumbDistal": [
-            0.222826,
-            0.70352,
-            0.850262
+            0.180322,
+            0.714271,
+            0.775485
           ],
           "LeftIndexDistal": [
-            0.234433,
-            0.650095,
-            0.808633
+            0.187433,
+            0.669025,
+            0.724257
           ],
           "LeftMiddleDistal": [
-            0.227439,
-            0.641725,
-            0.792956
+            0.180747,
+            0.665262,
+            0.706768
           ],
           "RightThumbDistal": [
-            -0.209105,
-            0.774059,
-            1.231623
+            -0.196686,
+            0.770923,
+            1.23215
           ],
           "RightIndexDistal": [
-            -0.226178,
-            0.702319,
-            1.244032
+            -0.205114,
+            0.697551,
+            1.243883
           ],
           "RightMiddleDistal": [
-            -0.219721,
-            0.685046,
-            1.237857
+            -0.19642,
+            0.681243,
+            1.23783
           ]
         },
         "vrmaReadback": {
@@ -3174,7 +3174,7 @@
           "vrmaJointCount": 51,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 0,
-          "readbackMaxRotationDiffDegrees": 0
+          "readbackMaxRotationDiffDegrees": 8E-06
         }
       },
       "walkDemoContactIk": {
@@ -3235,7 +3235,7 @@
           "plantedFootDriftMetres": 0,
           "lowestSoleGapMinMetres": 0.00072,
           "lowestSoleGapMaxMetres": 0.013593,
-          "handPositionErrorArmLengths": 0.107194
+          "handPositionErrorArmLengths": 0.107646
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -3250,19 +3250,19 @@
             0.920849
           ],
           "Head": [
-            -0.00839,
-            1.310916,
-            0.974927
+            -0.008537,
+            1.31067,
+            0.978099
           ],
           "LeftHand": [
-            0.227084,
-            0.776685,
-            0.80469
+            0.200109,
+            0.793226,
+            0.746804
           ],
           "RightHand": [
-            -0.225779,
-            0.788148,
-            1.147364
+            -0.21276,
+            0.783384,
+            1.147519
           ],
           "LeftFoot": [
             0.065761,
@@ -3938,14 +3938,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.715342,
+          "maxSegmentDirectionErrorDegrees": 4.715349,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 82,
+          "worstSegmentFrame": 74,
           "plantedFootHeightErrorMetres": 0.003604,
           "plantedFootDriftMetres": 0.008504,
           "lowestSoleGapMinMetres": -0.005593,
           "lowestSoleGapMaxMetres": 0.017016,
-          "handPositionErrorArmLengths": 0.160449
+          "handPositionErrorArmLengths": 0.160727
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -3960,19 +3960,19 @@
             1.097449
           ],
           "Head": [
-            -0.011178,
-            1.366462,
-            1.115255
+            -0.011732,
+            1.366531,
+            1.118294
           ],
           "LeftHand": [
-            0.171036,
-            0.847095,
-            0.990525
+            0.143325,
+            0.859222,
+            0.93492
           ],
           "RightHand": [
-            -0.170179,
-            0.878802,
-            1.296856
+            -0.161471,
+            0.875478,
+            1.297411
           ],
           "LeftFoot": [
             0.025144,
@@ -4020,14 +4020,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.715347,
+          "maxSegmentDirectionErrorDegrees": 4.715362,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 77,
+          "worstSegmentFrame": 84,
           "plantedFootHeightErrorMetres": 0.003604,
           "plantedFootDriftMetres": 0.008504,
           "lowestSoleGapMinMetres": -0.005593,
           "lowestSoleGapMaxMetres": 0.017016,
-          "handPositionErrorArmLengths": 0.160449
+          "handPositionErrorArmLengths": 0.160727
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -4037,34 +4037,34 @@
         ],
         "sampleJointPositions": {
           "LeftThumbDistal": [
-            0.161267,
-            0.773483,
-            1.039677
+            0.117711,
+            0.780063,
+            0.966666
           ],
           "LeftIndexDistal": [
-            0.180912,
-            0.731536,
-            0.99418
+            0.134865,
+            0.745294,
+            0.914585
           ],
           "LeftMiddleDistal": [
-            0.172129,
-            0.729136,
-            0.976691
+            0.127511,
+            0.747959,
+            0.896486
           ],
           "RightThumbDistal": [
-            -0.148857,
-            0.868244,
-            1.38297
+            -0.141271,
+            0.867083,
+            1.384032
           ],
           "RightIndexDistal": [
-            -0.174739,
-            0.800844,
-            1.386021
+            -0.158727,
+            0.796994,
+            1.386187
           ],
           "RightMiddleDistal": [
-            -0.166898,
-            0.786008,
-            1.374432
+            -0.148818,
+            0.783308,
+            1.374767
           ]
         },
         "vrmaReadback": {
@@ -4072,7 +4072,7 @@
           "vrmaJointCount": 52,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 0,
-          "readbackMaxRotationDiffDegrees": 1E-06
+          "readbackMaxRotationDiffDegrees": 1E-05
         }
       },
       "walkDemoContactIk": {
@@ -4105,14 +4105,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.715342,
+          "maxSegmentDirectionErrorDegrees": 4.715349,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 82,
+          "worstSegmentFrame": 74,
           "plantedFootHeightErrorMetres": 0.000516,
           "plantedFootDriftMetres": 0,
           "lowestSoleGapMinMetres": -0.004124,
           "lowestSoleGapMaxMetres": 0.017035,
-          "handPositionErrorArmLengths": 0.160449
+          "handPositionErrorArmLengths": 0.160727
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -4127,19 +4127,19 @@
             1.097449
           ],
           "Head": [
-            -0.011178,
-            1.366485,
-            1.115255
+            -0.011732,
+            1.366554,
+            1.118294
           ],
           "LeftHand": [
-            0.171036,
-            0.847117,
-            0.990525
+            0.143325,
+            0.859245,
+            0.93492
           ],
           "RightHand": [
-            -0.170179,
-            0.878824,
-            1.296856
+            -0.161471,
+            0.875501,
+            1.297411
           ],
           "LeftFoot": [
             0.025144,
@@ -4815,14 +4815,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.739798,
+          "maxSegmentDirectionErrorDegrees": 4.739789,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 90,
+          "worstSegmentFrame": 80,
           "plantedFootHeightErrorMetres": 0.003493,
           "plantedFootDriftMetres": 0.011787,
           "lowestSoleGapMinMetres": -0.006574,
           "lowestSoleGapMaxMetres": 0.021653,
-          "handPositionErrorArmLengths": 0.145141
+          "handPositionErrorArmLengths": 0.144297
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -4837,19 +4837,19 @@
             1.389273
           ],
           "Head": [
-            -0.00939,
-            1.65462,
-            1.41519
+            -0.00967,
+            1.654408,
+            1.418226
           ],
           "LeftHand": [
-            0.218652,
-            1.075268,
-            1.27821
+            0.188657,
+            1.086853,
+            1.217499
           ],
           "RightHand": [
-            -0.210949,
-            1.114376,
-            1.617824
+            -0.201556,
+            1.109834,
+            1.617079
           ],
           "LeftFoot": [
             0.015983,
@@ -4897,14 +4897,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.739798,
+          "maxSegmentDirectionErrorDegrees": 4.73979,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 90,
+          "worstSegmentFrame": 80,
           "plantedFootHeightErrorMetres": 0.003493,
           "plantedFootDriftMetres": 0.011787,
           "lowestSoleGapMinMetres": -0.006574,
           "lowestSoleGapMaxMetres": 0.021653,
-          "handPositionErrorArmLengths": 0.145141
+          "handPositionErrorArmLengths": 0.144297
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -4914,34 +4914,34 @@
         ],
         "sampleJointPositions": {
           "LeftThumbDistal": [
-            0.20721,
-            0.994323,
-            1.332286
+            0.159801,
+            0.999922,
+            1.252391
           ],
           "LeftIndexDistal": [
-            0.228641,
-            0.948024,
-            1.282516
+            0.178444,
+            0.961499,
+            1.195329
           ],
           "LeftMiddleDistal": [
-            0.219861,
-            0.945485,
-            1.263305
+            0.171234,
+            0.964372,
+            1.175521
           ],
           "RightThumbDistal": [
-            -0.186827,
-            1.102758,
-            1.712369
+            -0.178667,
+            1.100677,
+            1.712199
           ],
           "RightIndexDistal": [
-            -0.215038,
-            1.028666,
-            1.716027
+            -0.197626,
+            1.023657,
+            1.714879
           ],
           "RightMiddleDistal": [
-            -0.207282,
-            1.012508,
-            1.703388
+            -0.187612,
+            1.008655,
+            1.702402
           ]
         },
         "vrmaReadback": {
@@ -4949,7 +4949,7 @@
           "vrmaJointCount": 52,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 0,
-          "readbackMaxRotationDiffDegrees": 1E-06
+          "readbackMaxRotationDiffDegrees": 1E-05
         }
       },
       "walkDemoContactIk": {
@@ -4982,14 +4982,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.739798,
+          "maxSegmentDirectionErrorDegrees": 4.739789,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 90,
+          "worstSegmentFrame": 80,
           "plantedFootHeightErrorMetres": 0.000514,
           "plantedFootDriftMetres": 0,
           "lowestSoleGapMinMetres": -0.004909,
           "lowestSoleGapMaxMetres": 0.021675,
-          "handPositionErrorArmLengths": 0.145141
+          "handPositionErrorArmLengths": 0.144297
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -5004,19 +5004,19 @@
             1.389273
           ],
           "Head": [
-            -0.00939,
-            1.654647,
-            1.41519
+            -0.00967,
+            1.654436,
+            1.418226
           ],
           "LeftHand": [
-            0.218652,
-            1.075296,
-            1.27821
+            0.188657,
+            1.08688,
+            1.217499
           ],
           "RightHand": [
-            -0.210949,
-            1.114404,
-            1.617824
+            -0.201556,
+            1.109861,
+            1.617079
           ],
           "LeftFoot": [
             0.015983,
@@ -5692,14 +5692,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.715358,
+          "maxSegmentDirectionErrorDegrees": 4.715361,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 79,
+          "worstSegmentFrame": 84,
           "plantedFootHeightErrorMetres": 0.003418,
           "plantedFootDriftMetres": 0.008699,
           "lowestSoleGapMinMetres": -0.005792,
           "lowestSoleGapMaxMetres": 0.017538,
-          "handPositionErrorArmLengths": 0.160449
+          "handPositionErrorArmLengths": 0.160728
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -5714,19 +5714,19 @@
             1.128849
           ],
           "Head": [
-            -0.011404,
-            1.394799,
-            1.14669
+            -0.011962,
+            1.394867,
+            1.149755
           ],
           "LeftHand": [
-            0.170824,
-            0.873871,
-            1.021877
+            0.14311,
+            0.885999,
+            0.966287
           ],
           "RightHand": [
-            -0.170391,
-            0.905578,
-            1.328208
+            -0.161686,
+            0.902255,
+            1.328778
           ],
           "LeftFoot": [
             0.02363,
@@ -5774,14 +5774,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.715357,
+          "maxSegmentDirectionErrorDegrees": 4.715392,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 79,
+          "worstSegmentFrame": 83,
           "plantedFootHeightErrorMetres": 0.003418,
           "plantedFootDriftMetres": 0.008699,
           "lowestSoleGapMinMetres": -0.005792,
           "lowestSoleGapMaxMetres": 0.017538,
-          "handPositionErrorArmLengths": 0.160449
+          "handPositionErrorArmLengths": 0.160728
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -5791,34 +5791,34 @@
         ],
         "sampleJointPositions": {
           "LeftThumbDistal": [
-            0.161055,
-            0.80026,
-            1.07103
+            0.117496,
+            0.80684,
+            0.998033
           ],
           "LeftIndexDistal": [
-            0.1807,
-            0.758312,
-            1.025532
+            0.13465,
+            0.77207,
+            0.945953
           ],
           "LeftMiddleDistal": [
-            0.171916,
-            0.755913,
-            1.008043
+            0.127296,
+            0.774735,
+            0.927853
           ],
           "RightThumbDistal": [
-            -0.149069,
-            0.895021,
-            1.414323
+            -0.141485,
+            0.89386,
+            1.415399
           ],
           "RightIndexDistal": [
-            -0.17495,
-            0.827621,
-            1.417374
+            -0.158941,
+            0.823771,
+            1.417554
           ],
           "RightMiddleDistal": [
-            -0.167109,
-            0.812785,
-            1.405785
+            -0.149033,
+            0.810085,
+            1.406134
           ]
         },
         "vrmaReadback": {
@@ -5826,7 +5826,7 @@
           "vrmaJointCount": 52,
           "readbackFrameCount": 91,
           "readbackMaxPositionDiffMetres": 0,
-          "readbackMaxRotationDiffDegrees": 1E-06
+          "readbackMaxRotationDiffDegrees": 1E-05
         }
       },
       "walkDemoContactIk": {
@@ -5859,14 +5859,14 @@
           }
         ],
         "sourceRelative": {
-          "maxSegmentDirectionErrorDegrees": 4.715358,
+          "maxSegmentDirectionErrorDegrees": 4.715361,
           "worstSegment": "LeftLowerArm->LeftHand",
-          "worstSegmentFrame": 79,
+          "worstSegmentFrame": 84,
           "plantedFootHeightErrorMetres": 0.000516,
           "plantedFootDriftMetres": 3.9E-05,
           "lowestSoleGapMinMetres": -0.004285,
           "lowestSoleGapMaxMetres": 0.017557,
-          "handPositionErrorArmLengths": 0.160449
+          "handPositionErrorArmLengths": 0.160728
         },
         "sampleFrame": 45,
         "sampleRootTranslation": [
@@ -5881,19 +5881,19 @@
             1.128849
           ],
           "Head": [
-            -0.011404,
-            1.394822,
-            1.14669
+            -0.011962,
+            1.39489,
+            1.149755
           ],
           "LeftHand": [
-            0.170824,
-            0.873894,
-            1.021877
+            0.14311,
+            0.886022,
+            0.966287
           ],
           "RightHand": [
-            -0.170391,
-            0.905601,
-            1.328208
+            -0.161686,
+            0.902278,
+            1.328778
           ],
           "LeftFoot": [
             0.02363,

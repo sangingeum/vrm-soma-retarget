@@ -109,9 +109,9 @@ TOKEN_COUNTS_HIGH = 16  # most tokens the model generates
 DEFAULT_TOKEN_COUNTS = tuple(range(TOKEN_COUNTS_LOW, TOKEN_COUNTS_HIGH + 1))
 SIT_DOWN_FRAMES = 12  # a sit-down key-pose sequence: stand -> lean -> sit, 12 frames per key
 SIDE_STEP_FRAME = 48  # source-clip-demo.json frame where the left foot lands, weight between the feet
-SIDE_STEP_HEADING = 12.0  # degrees (MATH E3)
-PARKOUR_WALKS = (("walk_in_a", 0.70), ("walk_in_b", 1.40), ("run_a", 3.35), ("run_b", 4.15), ("run_c", 4.80))
-SIDE_STEP_ROOT = (0.45, 0.15)  # root offset (x, z) in metres
+SIDE_STEP_HEADING = 14.0  # degrees (MATH E3)
+PARKOUR_WALKS = (("walk_in_a", 0.70), ("walk_in_b", 1.35), ("run_a", 3.30), ("run_b", 4.10), ("run_c", 4.75))
+SIDE_STEP_ROOT = (0.48, 0.24)  # root offset (x, z) in metres (clears chair A front legs)
 PARKOUR_BAR_Z = 2.0  # duck bar under which the character ducks
 PARKOUR_BOX_Z = 5.5  # centre of the vault box the character vaults over
 PARKOUR_LAND_Z = 6.5  # landing after the vault
@@ -632,22 +632,69 @@ def arms_on_thighs(swing=-10.0, down=88.0, bend=62.0):
 
 def leg(side, hip=0.0, knee=0.0, ankle=0.0):
     """hip: forward flexion; knee: flexion; ankle: dorsiflexion (all degrees)."""
-    s = "Left" if side == "L" else "Right"
+def arm_l(down=0.0, forward=0.0):
+    """Left arm from the T-pose: lower by `down` degrees (about Z), swing forward by `forward`."""
+    return rot_axis((0, 1, 0), -forward) @ rot_axis((0, 0, 1), -down)
+
+
+def arm_r(down=0.0, forward=0.0):
+    return rot_axis((0, 1, 0), forward) @ rot_axis((0, 0, 1), down)
+
+
+def arm_swing_l(down=78.0, swing=0.0, yaw=0.0):
+    """Left hanging/bracing arm: lower about Z, pitch forward (<0) or back (>0) about X, yaw."""
+    return rot_axis((0, 1, 0), yaw) @ rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), -down)
+
+
+def arm_swing_r(down=78.0, swing=0.0, yaw=0.0):
+    """Right hanging/bracing arm: lower about Z, pitch forward (<0) or back (>0) about X, yaw."""
+    return rot_axis((0, 1, 0), yaw) @ rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), down)
+
+
+def forearm_l(bend=0.0):
+    return rot_axis((0, 1, 0), -bend)
+
+
+def forearm_r(bend=0.0):
+    return rot_axis((0, 1, 0), bend)
+
+
+def arms_on_thighs(swing_l=-10.0, down_l=86.0, bend_l=62.0, swing_r=None, down_r=None, bend_r=None):
+    """Both arms lowered onto the thighs, for seated poses (supports subtle asymmetry)."""
+    if swing_r is None:
+        swing_r = swing_l
+    if down_r is None:
+        down_r = down_l
+    if bend_r is None:
+        bend_r = bend_l
     return {
-        s + "Leg": rot_axis((1, 0, 0), -hip),
+        "LeftArm": rot_axis((1, 0, 0), swing_l) @ rot_axis((0, 0, 1), -down_l),
+        "RightArm": rot_axis((1, 0, 0), swing_r) @ rot_axis((0, 0, 1), down_r),
+        "LeftForeArm": forearm_l(bend_l),
+        "RightForeArm": forearm_r(bend_r),
+    }
+
+
+def leg(side, hip=0.0, knee=0.0, ankle=0.0, splay=0.0):
+    """hip: forward flexion; knee: flexion; ankle: dorsiflexion; splay: outward yaw/abduction (deg)."""
+    s = "Left" if side == "L" else "Right"
+    sign = 1.0 if side == "L" else -1.0
+    hip_rot = rot_axis((0, 1, 0), sign * splay) @ rot_axis((1, 0, 0), -hip)
+    return {
+        s + "Leg": hip_rot,
         s + "Shin": rot_axis((1, 0, 0), knee),
         s + "Foot": rot_axis((1, 0, 0), -ankle),
     }
 
 
-def spine(lean=0.0, neck=0.0, head=0.0):
-    """Forward lean spread over the three spine joints; neck/head counter-rotate."""
+def spine(lean=0.0, neck=0.0, head=0.0, yaw=0.0, head_yaw=0.0):
+    """Forward lean and optional yaw distributed over the three spine joints; neck/head counter-rotate."""
     return {
-        "Spine1": rot_axis((1, 0, 0), lean * 0.5),
-        "Spine2": rot_axis((1, 0, 0), lean * 0.35),
-        "Chest": rot_axis((1, 0, 0), lean * 0.15),
-        "Neck1": rot_axis((1, 0, 0), neck),
-        "Head": rot_axis((1, 0, 0), head),
+        "Spine1": rot_axis((0, 1, 0), yaw * 0.35) @ rot_axis((1, 0, 0), lean * 0.5),
+        "Spine2": rot_axis((0, 1, 0), yaw * 0.35) @ rot_axis((1, 0, 0), lean * 0.35),
+        "Chest": rot_axis((0, 1, 0), yaw * 0.30) @ rot_axis((1, 0, 0), lean * 0.15),
+        "Neck1": rot_axis((0, 1, 0), head_yaw * 0.4) @ rot_axis((1, 0, 0), neck),
+        "Head": rot_axis((0, 1, 0), head_yaw * 0.6) @ rot_axis((1, 0, 0), head),
     }
 
 
@@ -661,129 +708,202 @@ def pose_table():
     table = {}
     table["stand"] = {
         "xz": (0.0, 0.0), "ground": True,
-        "labels": "arms at the sides, slight knee bend",
+        "labels": "natural relaxed stand: slight soft knee ease, relaxed asymmetric arms",
         "spec": {
-            "LeftArm": arm_l(down=78), "RightArm": arm_r(down=78),
-            "LeftForeArm": forearm_l(12), "RightForeArm": forearm_r(12),
-            **leg("L", hip=2, knee=4, ankle=2), **leg("R", hip=2, knee=4, ankle=2),
+            **spine(lean=2, neck=-1, head=-1, yaw=2, head_yaw=-2),
+            "LeftShoulder": rot_axis((0, 0, 1), -2),
+            "RightShoulder": rot_axis((0, 0, 1), 2),
+            "LeftArm": arm_swing_l(down=79, swing=-3),
+            "RightArm": arm_swing_r(down=81, swing=2),
+            "LeftForeArm": forearm_l(14), "RightForeArm": forearm_r(18),
+            **leg("L", hip=2, knee=4, ankle=2, splay=3),
+            **leg("R", hip=2, knee=4, ankle=2, splay=4),
+        },
+    }
+    table["stand_finish"] = {
+        "xz": (0.0, 0.0), "ground": True,
+        "labels": "poised parkour finish stand: balanced wide-ish stance, alert upright chest, relaxed ready arms",
+        "spec": {
+            **spine(lean=4, neck=-2, head=-2, yaw=-4, head_yaw=4),
+            "LeftArm": arm_swing_l(down=74, swing=-6),
+            "RightArm": arm_swing_r(down=76, swing=8),
+            "LeftForeArm": forearm_l(24), "RightForeArm": forearm_r(20),
+            **leg("L", hip=6, knee=10, ankle=4, splay=6),
+            **leg("R", hip=2, knee=6, ankle=4, splay=8),
         },
     }
     table["sit"] = {
-        "xz": (0.0, -0.28), "ground": True, "lift": 0.03,
-        "labels": "chair sit: hips lowered and back, thighs sloping 15 deg down, shins vertical, feet flat, hands on thighs",
+        "xz": (0.0, -0.28), "ground": True, "lift": 0.030,
+        "labels": "chair A sit: relaxed attentive posture, thighs sloping 15 deg, natural asymmetric hands on thighs",
         "spec": {
-            **spine(lean=7, neck=-3, head=-2),
-            **leg("L", hip=75, knee=75, ankle=2), **leg("R", hip=75, knee=75, ankle=2),
-            **arms_on_thighs(),
+            **spine(lean=6, neck=-3, head=-2, yaw=3, head_yaw=5),
+            **leg("L", hip=75, knee=75, ankle=2, splay=4),
+            **leg("R", hip=75, knee=75, ankle=2, splay=4),
+            **arms_on_thighs(swing_l=-11, down_l=85, bend_l=64, swing_r=-8, down_r=87, bend_r=56),
+        },
+    }
+    table["sit_b"] = {
+        "xz": (0.0, -0.28), "ground": True, "lift": 0.030,
+        "labels": "chair B sit: distinct comfortable poised posture, slightly upright torso, open relaxed hands on thighs",
+        "spec": {
+            **spine(lean=3, neck=-2, head=-1, yaw=-6, head_yaw=-4),
+            **leg("L", hip=75, knee=75, ankle=2, splay=6),
+            **leg("R", hip=75, knee=75, ankle=2, splay=3),
+            **arms_on_thighs(swing_l=-7, down_l=86, bend_l=54, swing_r=-12, down_r=84, bend_r=66),
         },
     }
     table["lean"] = {
-        "xz": (0.0, 0.0), "ground": True, "lift": 0.01,
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.015,
+        "labels": "sit-stand weight shift: forward torso hinge over planted feet",
         "spec": {
             "Hips": rot_axis((1, 0, 0), 24),
-            **spine(lean=36),
+            **spine(lean=34, neck=-12, head=-8),
             **leg("L", hip=100, knee=100, ankle=24), **leg("R", hip=100, knee=100, ankle=24),
-            **arms_on_thighs(),
+            **arms_on_thighs(swing_l=-14, down_l=84, bend_l=58, swing_r=-14, down_r=84, bend_r=58),
         },
     }
     table["duck"] = {
         "xz": (0.0, 0.0), "ground": True, "lift": 0.02,
-        "labels": "deep crouch: knees ~125 deg, torso leaned forward, arms forward",
+        "labels": "deep athletic parkour duck-stride: staggered crouch, torso low, arms guarding",
         "spec": {
-            **spine(lean=42, neck=-18, head=-14),
-            **leg("L", hip=77, knee=110, ankle=36), **leg("R", hip=77, knee=110, ankle=36),
-            "LeftArm": arm_l(down=62, forward=42), "RightArm": arm_r(down=62, forward=42),
-            "LeftForeArm": forearm_l(40), "RightForeArm": forearm_r(40),
+            **spine(lean=56, neck=-24, head=-16, yaw=6, head_yaw=-6),
+            **leg("L", hip=86, knee=114, ankle=32, splay=6),
+            **leg("R", hip=66, knee=116, ankle=34, splay=6),
+            "LeftArm": arm_swing_l(down=62, swing=-42),
+            "RightArm": arm_swing_r(down=66, swing=16),
+            "LeftForeArm": forearm_l(68), "RightForeArm": forearm_r(56),
+        },
+    }
+    table["run_lean"] = {
+        "xz": (0.0, 0.0), "ground": True,
+        "labels": "athletic sprint-lean overlay target for parkour run-up",
+        "spec": {
+            **spine(lean=16, neck=-8, head=-6),
+            "LeftArm": arm_swing_l(down=76, swing=-32),
+            "RightArm": arm_swing_r(down=76, swing=24),
+            "LeftForeArm": forearm_l(78), "RightForeArm": forearm_r(72),
+            **leg("L", hip=28, knee=26, ankle=6), **leg("R", hip=-16, knee=34, ankle=-8),
         },
     }
     table["vault"] = {
-        "xz": (0.0, 0.75), "ground": False, "y": 0.16,
-        "labels": "vault: torso pitched ~50 deg, hands forward at ~1 m, knees tucked",
+        "xz": (0.0, 0.75), "ground": False, "y": 0.14,
+        "labels": "vault reach: torso pitched, arms reaching down-forward onto box top",
         "spec": {
-            **spine(lean=50, neck=-26, head=-20),
-            **leg("L", hip=78, knee=108, ankle=8), **leg("R", hip=78, knee=108, ankle=8),
-            "LeftArm": arm_l(down=22, forward=96), "RightArm": arm_r(down=22, forward=96),
-            "LeftForeArm": forearm_l(8), "RightForeArm": forearm_r(8),
-        },
-    }
-    table["vault_apex"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": 0.307,
-        "labels": "vault apex: hips over the box at 1.32 m, knees tucked, arms trailing",
-        "spec": {
-            **spine(lean=38, neck=-18, head=-14),
-            **leg("L", hip=100, knee=130, ankle=10), **leg("R", hip=100, knee=130, ankle=10),
-            "LeftArm": arm_l(down=60, forward=20), "RightArm": arm_r(down=60, forward=20),
+            "Hips": rot_axis((1, 0, 0), 16),
+            **spine(lean=44, neck=-26, head=-20),
+            **leg("L", hip=-6, knee=62, ankle=-10), **leg("R", hip=8, knee=70, ankle=-8),
+            "LeftArm": arm_swing_l(down=76, swing=-52),
+            "RightArm": arm_swing_r(down=76, swing=-52),
             "LeftForeArm": forearm_l(10), "RightForeArm": forearm_r(10),
         },
     }
     table["vault_plant"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": 0.01,
-        "labels": "vault plant: hands on the box top 0.80 m, hips behind, knees tucked",
+        "xz": (0.0, 0.0), "ground": False, "y": 0.060,
+        "labels": "kong-vault hand plant: hands pressed onto 0.80 m box top, hips high behind box, legs driving up-back clear of box",
         "spec": {
-            **spine(lean=50, neck=-26, head=-20),
-            **leg("L", hip=100, knee=150, ankle=0), **leg("R", hip=100, knee=150, ankle=0),
-            "LeftArm": arm_l(down=22, forward=96), "RightArm": arm_r(down=22, forward=96),
+            "Hips": rot_axis((1, 0, 0), 18),
+            **spine(lean=44, neck=-26, head=-22),
+            **leg("L", hip=-10, knee=58, ankle=-14), **leg("R", hip=4, knee=66, ankle=-12),
+            "LeftArm": arm_swing_l(down=76, swing=-52),
+            "RightArm": arm_swing_r(down=76, swing=-52),
             "LeftForeArm": forearm_l(8), "RightForeArm": forearm_r(8),
+        },
+    }
+    table["vault_apex"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": 0.42,
+        "labels": "vault clearance: hips high at 1.43 m over box, knees tucked cleanly above 0.80 m top, arms pushing off",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), 8),
+            **spine(lean=30, neck=-16, head=-12),
+            **leg("L", hip=112, knee=142, ankle=8, splay=8),
+            **leg("R", hip=104, knee=138, ankle=8, splay=8),
+            "LeftArm": arm_swing_l(down=68, swing=24),
+            "RightArm": arm_swing_r(down=68, swing=28),
+            "LeftForeArm": forearm_l(24), "RightForeArm": forearm_r(28),
+        },
+    }
+    table["land_crouch"] = {
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.015,
+        "labels": "athletic parkour landing absorption: knees bent, torso forward, arms out for balance",
+        "spec": {
+            **spine(lean=24, neck=-10, head=-8),
+            **leg("L", hip=52, knee=66, ankle=18, splay=6),
+            **leg("R", hip=44, knee=62, ankle=18, splay=6),
+            "LeftArm": arm_swing_l(down=52, swing=-32),
+            "RightArm": arm_swing_r(down=54, swing=-26),
+            "LeftForeArm": forearm_l(36), "RightForeArm": forearm_r(32),
         },
     }
     table["lying"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
-        "labels": "supine on the floor: hips rotated -90 deg about X, arms slightly out, legs straight",
+        "xz": (0.0, 0.0), "ground": False, "y": -0.870,
+        "labels": "relaxed grounded supine pose: heels resting near floor, arms resting comfortably near sides",
         "spec": {
-            "Hips": rot_axis((1, 0, 0), -90),
-            "LeftArm": arm_l(down=12), "RightArm": arm_r(down=12),
-            "LeftForeArm": forearm_l(8), "RightForeArm": forearm_r(8),
+            "Hips": rot_axis((1, 0, 0), -89),
+            **spine(lean=4, neck=6, head=4),
+            "LeftArm": arm_swing_l(down=56, swing=6),
+            "RightArm": arm_swing_r(down=52, swing=8),
+            "LeftForeArm": forearm_l(22), "RightForeArm": forearm_r(28),
+            **leg("L", hip=4, knee=8, ankle=-10, splay=8),
+            **leg("R", hip=2, knee=5, ankle=-12, splay=6),
         },
     }
     table["one_leg"] = {
-        "xz": (0.10, 0.0), "ground": True,
-        "labels": "one-leg stand: left leg straight, right hip flexed 70 deg and knee flexed 95 deg, arms out",
+        "xz": (0.09, 0.0), "ground": True,
+        "labels": "expressive crane balance: grounded left stance, high turned-out right knee, graceful asymmetric balance arms",
         "spec": {
-            "LeftArm": arm_l(down=48), "RightArm": arm_r(down=48),
-            "LeftForeArm": forearm_l(14), "RightForeArm": forearm_r(14),
-            **leg("L"), **leg("R", hip=70, knee=95, ankle=8),
+            "Hips": rot_axis((0, 0, 1), -3),
+            **spine(lean=3, neck=-2, head=-1, yaw=-6, head_yaw=7),
+            "LeftArm": arm_l(down=28, forward=16),
+            "RightArm": arm_r(down=44, forward=26),
+            "LeftForeArm": forearm_l(22), "RightForeArm": forearm_r(30),
+            **leg("L", hip=3, knee=5, ankle=2, splay=4),
+            **leg("R", hip=78, knee=104, ankle=-16, splay=14),
         },
     }
     table["sit_floor"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
-        "labels": "sit on the floor: hips on the ground, legs extended forward, hands on the floor beside the hips",
+        "xz": (0.0, 0.0), "ground": False, "y": -0.840,
+        "labels": "grounded relaxed floor sit: pelvis and heels resting near floor, slightly splayed legs, left hand bracing, right arm resting near knee",
         "spec": {
             "Hips": rot_axis((1, 0, 0), -10),
-            **spine(lean=8, neck=4),
-            **leg("L", hip=86, knee=10, ankle=0), **leg("R", hip=86, knee=10, ankle=0),
-            "LeftArm": arm_l(down=72), "RightArm": arm_r(down=72),
-            "LeftForeArm": forearm_l(18), "RightForeArm": forearm_r(18),
+            **spine(lean=10, neck=-2, head=2, yaw=5, head_yaw=-4),
+            **leg("L", hip=88, knee=14, ankle=-4, splay=12),
+            **leg("R", hip=90, knee=18, ankle=-6, splay=10),
+            "LeftArm": arm_swing_l(down=64, swing=16),
+            "RightArm": arm_swing_r(down=74, swing=-28),
+            "LeftForeArm": forearm_l(14), "RightForeArm": forearm_r(44),
         },
     }
     table["knees_up"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
-        "labels": "sit on the floor with the knees up: feet flat on the floor near the hips, torso upright, hands beside the hips",
+        "xz": (0.0, 0.0), "ground": False, "y": -0.840,
+        "labels": "grounded floor gather: hips clear of floor, knees up with feet flat near rest height, hands bracing beside hips",
         "spec": {
             "Hips": rot_axis((1, 0, 0), -10),
-            **spine(lean=22, neck=4),
-            **leg("L", hip=145, knee=140, ankle=0), **leg("R", hip=145, knee=140, ankle=0),
-            "LeftArm": arm_l(down=74), "RightArm": arm_r(down=74),
-            "LeftForeArm": forearm_l(18), "RightForeArm": forearm_r(18),
+            **spine(lean=26, neck=-8, head=-4),
+            **leg("L", hip=140, knee=128, ankle=6, splay=10),
+            **leg("R", hip=138, knee=126, ankle=6, splay=10),
+            "LeftArm": arm_swing_l(down=68, swing=-10),
+            "RightArm": arm_swing_r(down=68, swing=-8),
+            "LeftForeArm": forearm_l(22), "RightForeArm": forearm_r(22),
         },
     }
     table["recline"] = {
-        "xz": (0.0, 0.0), "ground": False, "y": -0.872,
-        "labels": "recline on the floor between sitting and lying: hips rotated -50 deg about X, knees bent, hands propping beside the hips",
+        "xz": (0.0, 0.0), "ground": False, "y": -0.840,
+        "labels": "propped half-recline: hips -48 deg, head engaged forward, arms braced wide behind hips, heels near floor",
         "spec": {
-            "Hips": rot_axis((1, 0, 0), -50),
-            **spine(lean=12, neck=2),
-            **leg("L", hip=62, knee=45, ankle=0), **leg("R", hip=62, knee=45, ankle=0),
-            "LeftArm": arm_l(down=80), "RightArm": arm_r(down=80),
-            "LeftForeArm": forearm_l(20), "RightForeArm": forearm_r(20),
+            "Hips": rot_axis((1, 0, 0), -48),
+            **spine(lean=18, neck=12, head=8),
+            **leg("L", hip=60, knee=44, ankle=-4, splay=10),
+            **leg("R", hip=54, knee=34, ankle=-6, splay=8),
+            "LeftArm": arm_swing_l(down=58, swing=18),
+            "RightArm": arm_swing_r(down=60, swing=16),
+            "LeftForeArm": forearm_l(32), "RightForeArm": forearm_r(30),
         },
     }
     return table
 
-
 def ground_shift(rest, pose):
     """Vertical shift that puts the lowest foot joint back at its rest height."""
     return -min(float(pose.positions[j, 1] - rest.P[j, 1]) for j in FOOT_JOINTS)
-
 
 def ankle_forward(pose):
     """Mean ankle position along the forward axis (metres)."""
@@ -839,27 +959,32 @@ def build_poses(rest):
         poses[name] = pose
     # The lean pose is the half-way pose of sitting down and standing up: its feet stay where
     # the seated feet are (the sit pose's ankles), which puts the hips above the front edge of
-    # chair A at z -0.07 (the seat box is 0.42 m deep and centred at z -0.28).
+    # chair A (seat centred at z -0.28).
     lean = poses["lean"]
     poses["lean"] = translate(lean, (0.0, 0.0, ankle_forward(poses["sit"]) - ankle_forward(lean)))
-    # The chair moved 0.85 m to the character's left and yawed 25 degrees.
-    poses["sit_moved"] = transform_pose(poses["sit"], 25.0, (0.85, 0.0, 0.0))
+    # Chair B stands 0.85 m to the character's left and yaws 25 degrees; sit_b is an authored
+    # distinct relaxed seated pose placed directly at Chair B's root (0.732, -0.254) / yaw 25 deg.
+    poses["sit_moved"] = transform_pose(poses["sit_b"], 25.0, (0.85, 0.0, 0.0))
     poses["lean_b"] = transform_pose(poses["lean"], 25.0, (0.85, 0.0, 0.0))
-    # Standing up from chair A: the feet stay where the seated pose left them (ankle z 0.179,
-    # standing ankle z 0.027, so the stand pose moves +0.152 m forward).
-    poses["stand_at_a"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.152))
-    # The same standing pose moved with chair B.
-    poses["stand_at_b"] = transform_pose(poses["stand_at_a"], 25.0, (0.85, 0.0, 0.0))
-    # Parkour: the duck at the bar, the vault plant on the box, the landing and the end stand.
+    # Standing up from chair A: step forward cleanly ahead of chair A's front legs before turning
+    # into the side step (clears chair_a_leg_1 at z -0.11).
+    poses["stand_at_a"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.21))
+    # Standing in front of chair B: align ankles directly at chair B's seated ankle distance so
+    # the character settles smoothly without stepping backward while lowering the hips.
+    stand_b_base = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.152))
+    poses["stand_at_b"] = transform_pose(stand_b_base, 25.0, (0.85, 0.0, 0.0))
+    # Parkour: duck at the bar, kong-vault plant on the box top, high-tuck clearance over the
+    # box, crouched landing absorption, and poised finish stand.
     duck = poses["duck"]
     poses["duck_bar"] = translate(duck, (0.0, 0.0, PARKOUR_BAR_Z - float(duck.positions[0][2])))
     vp = poses["vault_plant"]
     hand_z = 0.5 * (float(vp.positions[JOINT["LeftHand"]][2]) + float(vp.positions[JOINT["RightHand"]][2]))
     poses["vault_box"] = translate(vp, (0.0, 0.0, PARKOUR_BOX_Z - hand_z))
     va = poses["vault_apex"]
-    poses["vault_apex"] = translate(va, (0.0, 0.0, PARKOUR_BOX_Z + 0.05 - float(va.positions[0][2])))
-    poses["stand_land"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, PARKOUR_LAND_Z))
-    poses["stand_end"] = transform_pose(poses["stand"], 0.0, (0.0, 0.0, PARKOUR_END_Z))
+    poses["vault_over"] = translate(va, (0.0, 0.0, PARKOUR_BOX_Z - 0.04 - float(va.positions[0][2])))
+    poses["land_crouch_at"] = transform_pose(poses["land_crouch"], 0.0, (0.0, 0.0, PARKOUR_LAND_Z))
+    poses["stand_land"] = poses["land_crouch_at"]
+    poses["stand_end"] = transform_pose(poses["stand_finish"], 0.0, (0.0, 0.0, PARKOUR_END_Z))
     poses.update(build_targets(rest, poses))
     return poses
 
@@ -942,30 +1067,31 @@ def build_targets(rest, poses):
     stand_up_a = [(0, poses["stand_at_a"]), (SIT_DOWN_FRAMES, side_step[0])]
     for i, pose in enumerate(sample_key_poses(rest, stand_up_a, 0)):
         out[f"to_stand_a_{i}"] = pose
-    # At chair B: stand_at_b -> lean_b -> sit_moved, SIT_DOWN_FRAMES per key.  The stand window
-    # is the sequence at frame 0, the sit window the same sequence at frame SIT_DOWN_FRAMES.
+    # At chair B: stand_at_b -> lean_b -> sit_moved.
     sit_down_b = [(0, poses["stand_at_b"]), (SIT_DOWN_FRAMES, poses["lean_b"]),
                   (2 * SIT_DOWN_FRAMES, poses["sit_moved"])]
-    stand_b_keys = [(0, poses["stand_at_b"]), (6, poses["lean_b"]), (12, poses["sit_moved"])]
+    stand_b_keys = [(0, poses["stand_at_b"]), (7, poses["lean_b"]), (14, poses["sit_moved"])]
     for i, pose in enumerate(sample_key_poses(rest, stand_b_keys, 0)):
         out[f"stand_at_b_{i}"] = pose
     for i, pose in enumerate(sample_key_poses(rest, sit_down_b, SIT_DOWN_FRAMES)):
         out[f"to_sit_b_{i}"] = pose
-    # Parkour: four-frame walk windows along +Z, and the duck entry / duck under windows
-    # (the duck pose advanced 0.03 m per pose, 0.9 m/s).
+    # Parkour: walk-in windows, athletic duck-stride windows under the bar, brisk run-up windows,
+    # and a high-tuck pass-through window carrying forward momentum over the vault box.
     walk = source_clip_poses(rest)[SIDE_STEP_FRAME:SIDE_STEP_FRAME + WINDOW]
+    run_stride = [
+        blend_pose(rest, p, translate(poses["run_lean"], (0.0, 0.0, float(p.positions[0][2] - rest.P[0][2]))), 0.30)
+        for p in walk
+    ]
     for name, z in PARKOUR_WALKS:
-        for i, pose in enumerate(place_window(rest, walk, 0.0, (0.0, z))):
+        src_win = run_stride if name.startswith("run_") else walk
+        for i, pose in enumerate(place_window(rest, src_win, 0.0, (0.0, z))):
             out[f"{name}_{i}"] = pose
     for name, z in (("duck_entry", 1.45), ("duck_under", 2.55)):
         for i in range(WINDOW):
             out[f"{name}_{i}"] = translate(poses["duck_bar"], (0.0, 0.0, z - PARKOUR_BAR_Z + i * 0.03))
-    # Pose puppet: the recline transition (sit_floor <-> lying) is split by the recline
-    # pose, which anchors a four-pose window carrying the velocity toward the end pose (the
-    # moving_chair to_sit_a pattern): sit_floor -> recline -> lying -> recline -> sit_floor.
-    # The knees-up pose is a stop target with an early hand-over instead (stand -> knees_up ->
-    # sit_floor -> ... -> sit_floor -> knees_up -> one_leg): a pass-through window there left
-    # a step-boundary speed dip on SOMA, a stop target did not.
+    for i in range(WINDOW):
+        out[f"vault_over_{i}"] = translate(poses["vault_over"], (0.0, 0.0, i * 0.04))
+    # Pose puppet: recline anchors the smooth floor transitions between sit_floor and lying.
     for name, anchor, end in (
         ("to_recline", "recline", "lying"),
         ("to_recover", "recline", "sit_floor"),
@@ -988,15 +1114,15 @@ def build_clips(poses):
     stand = ["stand", "stand", "stand", "stand"]
     return {
         "pose_puppet": {
-            "description": "Pose puppet: the standing context is held for four frames, then the character sits down on the floor through the knees-up pose, reclines onto its back through the recline, rises through the recline and sits on the floor again, gathers through the knees-up pose and rises to a one-leg stand; the knees-up intermediate geometry is a stop target with an early hand-over and the recline intermediate geometry anchors a four-pose pass-through window.",
+            "description": "Pose puppet: standing relaxed, gathering smoothly through knees-up into an asymmetric grounded floor sit, propping back through a half-recline into a relaxed supine lie, rising back through recline and floor sit, and lifting into an expressive crane one-leg balance pose.",
             "steps": [
-                {"name": "to_knees", "context": stand, "targets": ["knees_up"], "early": 10},
+                {"name": "to_knees", "context": stand, "targets": ["knees_up"], "early": 16},
                 {"name": "sit_floor", "context": None, "targets": ["sit_floor"]},
                 {"name": "to_recline", "context": None, "targets": window("to_recline"), "early": 10},
                 {"name": "lying", "context": None, "targets": ["lying"]},
                 {"name": "to_recover", "context": None, "targets": window("to_recover"), "early": 10},
                 {"name": "sit_floor_up", "context": None, "targets": ["sit_floor"]},
-                {"name": "to_knees_up", "context": None, "targets": ["knees_up"], "early": 10},
+                {"name": "to_knees_up", "context": None, "targets": ["knees_up"], "early": 14},
                 {"name": "one_leg", "context": None, "targets": ["one_leg"]},
             ],
             "phases": [
@@ -1004,7 +1130,7 @@ def build_clips(poses):
             ],
         },
         "moving_chair": {
-            "description": "Moving chair: the character stands in front of chair A and leans over the seat (to_sit_a), sits (sit), leans over its feet (to_stand_a), side-steps to chair B (side_step), stands in front of it (stand_at_b), leans over its seat (to_sit_b) and sits on chair B (sit_moved). Between the two sits the chair target moves 0.85 m to the character's left and yaws 25 degrees.",
+            "description": "Moving chair: standing in front of chair A, leaning and settling into a relaxed sit on chair A, standing cleanly ahead of the chair legs, side-stepping to chair B (0.85 m left, yawed 25 deg), arriving upright before chair B, and settling into a distinct poised sit on chair B.",
             "steps": [
                 {"name": "to_sit_a", "context": stand, "targets": window("to_sit_a"), "early": 10},
                 {"name": "sit", "context": None, "targets": ["sit"], "early": 0},
@@ -1017,17 +1143,18 @@ def build_clips(poses):
             "phases": [],
         },
         "parkour": {
-            "description": "Parkour: walk in, duck under the bar at z 2.0, run up past the vault box at z 5.5 with a hand on its top, land and stop near z 7 (no seat).",
+            "description": "Parkour: brisk walk-in, deep athletic duck-stride under the bar at z 2.0, leaning sprint run-up, kong-vault hand plant on the box at z 5.5, high-tuck clearance over the box, crouched landing absorption at z 6.5 and poised finish stand at z 7.0.",
             "steps": [
                 {"name": "walk_in_a", "context": stand, "targets": window("walk_in_a")},
-                {"name": "walk_in_b", "context": None, "targets": window("walk_in_b")},
-                {"name": "to_duck", "context": None, "targets": window("duck_entry")},
-                {"name": "duck_under", "context": None, "targets": window("duck_under")},
+                {"name": "walk_in_b", "context": None, "targets": window("walk_in_b"), "early": 4},
+                {"name": "to_duck", "context": None, "targets": window("duck_entry"), "early": 4},
+                {"name": "duck_under", "context": None, "targets": window("duck_under"), "early": 4},
                 {"name": "run_a", "context": None, "targets": window("run_a")},
                 {"name": "run_b", "context": None, "targets": window("run_b")},
                 {"name": "run_c", "context": None, "targets": window("run_c")},
-                {"name": "vault", "context": None, "targets": ["vault_box"]},
-                {"name": "land", "context": None, "targets": ["stand_land"]},
+                {"name": "vault", "context": None, "targets": ["vault_box"], "early": 4},
+                {"name": "vault_clear", "context": None, "targets": window("vault_over"), "early": 8, "tokens": (8, 9)},
+                {"name": "land", "context": None, "targets": ["stand_land"], "early": 6},
                 {"name": "stand", "context": None, "targets": ["stand_end"]},
             ],
             "phases": [],
@@ -1153,13 +1280,28 @@ def print_pose_table(rest, poses):
         pose = poses[name]
         off = pose.positions[0] - rest.P[0]
         head = pose.positions[JOINT["Head"]]
-        hand = 0.5 * (pose.positions[JOINT["LeftHand"]] + pose.positions[JOINT["RightHand"]])
+        lhand = pose.positions[JOINT["LeftHand"]]
+        rhand = pose.positions[JOINT["RightHand"]]
+        lfoot = pose.positions[JOINT["LeftFoot"]]
+        rfoot = pose.positions[JOINT["RightFoot"]]
         toe = min(pose.positions[JOINT["LeftToeBase"]][1], pose.positions[JOINT["RightToeBase"]][1])
-        print(f"  {name:10s} rootOffset ({off[0]:6.3f}, {off[1]:6.3f}, {off[2]:6.3f})  head y {head[1]:5.3f}  hands ({hand[0]:6.2f}, {hand[1]:5.2f}, {hand[2]:5.2f})  lowest toe y {toe:5.3f}  [{entry['labels']}]")
-    for name in ("sit_moved", "stand_at_a", "stand_at_b", "lean_b", "sit_ahead"):
-        pose = poses[name]
-        off = pose.positions[0] - rest.P[0]
-        print(f"  {name:10s} rootOffset ({off[0]:6.3f}, {off[1]:6.3f}, {off[2]:6.3f})")
+        label = entry.get("labels", "")
+        print(
+            f"  {name:12s} rootOff({off[0]:6.3f},{off[1]:6.3f},{off[2]:6.3f}) hipsY={pose.positions[0][1]:.3f} "
+            f"headY={head[1]:.3f} Lhand({lhand[0]:5.2f},{lhand[1]:5.2f},{lhand[2]:5.2f}) "
+            f"Rhand({rhand[0]:5.2f},{rhand[1]:5.2f},{rhand[2]:5.2f}) "
+            f"footY=({lfoot[1]:.3f},{rfoot[1]:.3f}) minToeY={toe:.3f}  [{label}]"
+        )
+    for name in ("sit_moved", "stand_at_a", "stand_at_b", "lean_b", "duck_bar", "vault_box", "vault_over", "land_crouch_at", "stand_end"):
+        if name in poses:
+            pose = poses[name]
+            off = pose.positions[0] - rest.P[0]
+            lhand = pose.positions[JOINT["LeftHand"]]
+            rhand = pose.positions[JOINT["RightHand"]]
+            print(
+                f"  {name:14s} rootOff({off[0]:6.3f},{off[1]:6.3f},{off[2]:6.3f}) hipsY={pose.positions[0][1]:.3f} "
+                f"Lhand({lhand[0]:5.2f},{lhand[1]:5.2f},{lhand[2]:5.2f}) Rhand({rhand[0]:5.2f},{rhand[1]:5.2f},{rhand[2]:5.2f})"
+            )
 
 
 if __name__ == "__main__":

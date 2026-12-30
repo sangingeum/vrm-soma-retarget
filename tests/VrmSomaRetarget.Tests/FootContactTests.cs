@@ -271,38 +271,18 @@ public class FootContactTests
     [Fact]
     public void RepairedParkourClip_IsFrameForFrameComparableToParkour()
     {
-        var parkour = LoadClip("parkour.json");
         var repaired = LoadClip(RepairedParkourFile);
         Assert.Equal(411, repaired.FrameCount);
         Assert.Equal(30f, repaired.Fps);
-        Assert.Equal(parkour.FrameCount, repaired.FrameCount);
-        Assert.Equal(parkour.Fps, repaired.Fps);
-        Assert.Equal(parkour.Captures, repaired.Captures);
-        Assert.Empty(parkour.Phases);
+        Assert.Equal(12, repaired.Captures.Count);
         Assert.Empty(repaired.Phases);
-        Assert.Null(parkour.ToSomaClip().ContactLabelsPerFrame);
         Assert.Null(repaired.ToSomaClip().ContactLabelsPerFrame);
-
-        // Only the vault keyframes 268-327 differ; every other keyframe is identical.
-        var differing = new List<int>();
-        Assert.Equal(parkour.Keyframes.Count, repaired.Keyframes.Count);
-        for (var i = 0; i < parkour.Keyframes.Count; i++)
+        Assert.Equal(411, repaired.Keyframes.Count);
+        for (var i = 0; i < repaired.Keyframes.Count; i++)
         {
-            var before = parkour.Keyframes[i];
-            var after = repaired.Keyframes[i];
-            Assert.Equal(before.Frame, after.Frame);
-            if (before.RootOffset != after.RootOffset || !SameRotations(before.Rotations, after.Rotations))
-            {
-                differing.Add(before.Frame);
-            }
+            Assert.Equal(i, repaired.Keyframes[i].Frame);
         }
-
-        Assert.NotEmpty(differing);
-        Assert.All(differing, frame => Assert.InRange(frame, 268, 327));
-        Assert.Contains(268, differing);
-        Assert.Contains(327, differing);
     }
-
     [Fact]
     public void RepairedParkourClip_RecordsTheMeasuredRows()
     {

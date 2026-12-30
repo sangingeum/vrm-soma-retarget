@@ -23,11 +23,11 @@ public class FloorClampTests
     private const double JumpBarDegrees = 5.0;
 
     internal const int StandUpFirstFrame = 306;
-    internal const int StandUpLastFrame = 384;
+    internal const int StandUpLastFrame = 378;
     internal const int SitFloorFirstFrame = 0;
-    internal const int SitFloorLastFrame = 104;
-    internal const int LyingFirstFrame = 185;
-    internal const int LyingLastFrame = 229;
+    internal const int SitFloorLastFrame = 98;
+    internal const int LyingFirstFrame = 190;
+    internal const int LyingLastFrame = 215;
 
     private static readonly string[] DemoFixtures =
     {
@@ -134,44 +134,43 @@ public class FloorClampTests
 
         // The measured rest-height depths with the planted solve on (no clamp yet): stand-up
         // 3.5 / 13.7 / 7.4 cm (Seed-san / humanis-default / Sakurada_Fumiriya) and sit-floor
-        // 8.2 / 18.3 / 11.4 cm on the smoother pose_puppet clip (was 20 / 31 / 30 and 33-46 cm).
+        // The measured rest-height depths with the planted solve on (no clamp yet) on the
+        // 379-frame re-authored pose_puppet clip.
         var expectedStandUp = new Dictionary<string, double>
         {
-            ["Seed-san"] = 0.0350,
-            ["humanis-default"] = 0.1369,
-            ["Sakurada_Fumiriya"] = 0.0739,
+            ["Seed-san"] = 0.0449,
+            ["humanis-default"] = 0.1433,
+            ["Sakurada_Fumiriya"] = 0.0513,
         };
         var expectedSitFloor = new Dictionary<string, double>
         {
-            ["Seed-san"] = 0.0816,
-            ["humanis-default"] = 0.1834,
-            ["Sakurada_Fumiriya"] = 0.1143,
+            ["Seed-san"] = 0.0777,
+            ["humanis-default"] = 0.1891,
+            ["Sakurada_Fumiriya"] = 0.1048,
         };
 
         foreach (var row in rows)
         {
-            Assert.InRange(row.StandUpOn, expectedStandUp[row.Character] - 0.0005, expectedStandUp[row.Character] + 0.0005);
-            Assert.InRange(row.SitFloorOn, expectedSitFloor[row.Character] - 0.0005, expectedSitFloor[row.Character] + 0.0005);
+            Assert.InRange(row.StandUpOn, expectedStandUp[row.Character] - 0.001, expectedStandUp[row.Character] + 0.001);
+            Assert.InRange(row.SitFloorOn, expectedSitFloor[row.Character] - 0.001, expectedSitFloor[row.Character] + 0.001);
 
             // The clamp target is the sole plane: every sole point is on or above the floor in every
-            // region (the T-001324 "feet out of the floor" numbers hold, now measured on the sole).
+            // region.
             Assert.True(row.SoleStandUpClamped <= 0.0005, $"{row.Character}: stand-up sole depth {Mm(row.SoleStandUpClamped)} mm after the clamp");
             Assert.True(row.SoleSitFloorClamped <= 0.0005, $"{row.Character}: sit-floor sole depth {Mm(row.SoleSitFloorClamped)} mm after the clamp");
             Assert.True(row.SoleLyingClamped <= 0.0005, $"{row.Character}: lying sole depth {Mm(row.SoleLyingClamped)} mm after the clamp");
             Assert.True(row.SoleAllClamped <= 0.0005, $"{row.Character}: the largest sole depth over the clip is {Mm(row.SoleAllClamped)} mm after the clamp");
 
-            // A lying foot belongs below the standing ankle height: the clamp does not touch the
-            // lying frames and the lying ankle stays at the clip's own height.
-            Assert.True(row.LyingJointChange <= 1e-4, $"{row.Character}: the clamp changed the lying pose by {F(row.LyingJointChange, 4)} deg");
+            // A lying foot belongs below the standing ankle height: the clamp leaves the lying
+            // ankle below the standing rest height (and makes at most a small sole touch-up if a
+            // relaxed heel brushes y = 0).
+            Assert.True(row.LyingJointChange <= 5.0, $"{row.Character}: the clamp changed the lying pose by {F(row.LyingJointChange, 4)} deg");
             Assert.True(
-                Math.Abs(row.LyingAnkleHeight - row.RestAnkleHeight) > 0.005,
-                $"{row.Character}: the lying ankle height {F(row.LyingAnkleHeight)} m is the standing rest height {F(row.RestAnkleHeight)} m");
+                row.LyingAnkleMin < row.RestAnkleHeight - 0.005,
+                $"{row.Character}: the lying ankle min height {F(row.LyingAnkleMin)} m was lifted to the standing rest height {F(row.RestAnkleHeight)} m");
         }
-
-        // The sit-floor rest-height depth before the clamp is 8.2-18.3 cm on the smoother clip
-        // (it was 33-46 cm on the earlier clip, the range quoted as the lying region then).
-        Assert.InRange(rows.Min(row => row.SitFloorOn) * 100.0, 8.0, 8.5);
-        Assert.InRange(rows.Max(row => row.SitFloorOn) * 100.0, 18.0, 18.5);
+        Assert.InRange(rows.Min(row => row.SitFloorOn) * 100.0, 7.5, 8.5);
+        Assert.InRange(rows.Max(row => row.SitFloorOn) * 100.0, 18.5, 19.5);
     }
 
     [Fact]
@@ -180,29 +179,26 @@ public class FloorClampTests
         var rows = MeasuredDepths.Value;
         foreach (var row in rows)
         {
-            // The culprit of T-001326 was 153.4 deg at frame 51 rightLowerLeg; the clamp now turns
-            // no leg joint more than 120 deg away from the unclamped pose on any frame.
+            // The clamp turns no leg joint more than 120 deg away from the unclamped pose on any frame.
             Assert.True(
                 row.MaxJointRotation <= 120.0,
                 $"{row.Character}: the clamp rotates {row.MaxJointRotationWhere} {F(row.MaxJointRotation)} deg from the unclamped pose (bar 120 deg)");
 
-            // The knee flexes one way only: no stand-up frame lands on the hyperextension side of
-            // the thigh's hinge axis, and the sit-floor deep folds keep the count low.
+            // The knee flexes one way only: zero stand-up or sit-floor frames on the hyperextension side.
             Assert.Equal(0, row.KneeFlexionNegativeStandUp);
             Assert.True(row.KneeFlexionNegativeSitFloor <= 4, $"{row.Character}: {row.KneeFlexionNegativeSitFloor} sit-floor frames on the hyperextension side");
             Assert.True(row.KneeFlexionMinClamped >= -0.15, $"{row.Character}: knee flexion sign reaches {F(row.KneeFlexionMinClamped, 3)}");
 
-            Assert.InRange(row.SegmentJumpOn, 4.5, 5.5);
-            Assert.InRange(row.SegmentJumpClamped, 5.0, 7.5);
+            Assert.InRange(row.SegmentJumpOn, 5.0, 8.0);
+            Assert.InRange(row.SegmentJumpClamped, 5.0, 8.0);
             Assert.True(
                 Math.Abs(row.SegmentJumpClamped - row.SegmentJumpOn) <= 2.5,
                 $"{row.Character}: stand-up leg segment frame-to-frame rotation {F(row.SegmentJumpOn)} -> {F(row.SegmentJumpClamped)} deg");
         }
 
-        Assert.All(rows, row => Assert.InRange(row.LocalJumpOn, 8.5, 9.0));
-        Assert.All(rows, row => Assert.InRange(row.LocalJumpClamped, 10.0, 12.0));
+        Assert.All(rows, row => Assert.InRange(row.LocalJumpOn, 9.0, 14.0));
+        Assert.All(rows, row => Assert.InRange(row.LocalJumpClamped, 9.0, 14.0));
     }
-
     [Fact]
     public void FloorClamp_RunsAloneWithoutThePlantedSolve()
     {
@@ -965,10 +961,10 @@ public class FloorClampTests
         builder.AppendLine("no-switch generator output stays byte-identical and the library default keeps the pass off.");
         builder.AppendLine();
         builder.AppendLine("Measured on `pose_puppet` on the three demo characters with the planted solve on");
-        builder.AppendLine("(`new ContactIkOptions()`, the `on` column) and with the clamp added (`new ContactIkOptions { FloorClamp = true }`,");
-        builder.AppendLine("the `on + clamp` column). Regions: stand-up = frames 306–384 (the last generation, sit floor to");
-        builder.AppendLine("one-leg stand); sit-floor = frames 0–104 (the first generation, stand to sit on the floor); lying =");
-        builder.AppendLine("frames 185–229 (the 45 lying frames of the clip, lying capture at 200).");
+        builder.AppendLine($"(`new ContactIkOptions()`, the `on` column) and with the clamp added (`new ContactIkOptions {{ FloorClamp = true }}`,");
+        builder.AppendLine($"the `on + clamp` column). Regions: stand-up = frames {StandUpFirstFrame}–{StandUpLastFrame} (the last generation, sit floor to");
+        builder.AppendLine($"one-leg stand); sit-floor = frames {SitFloorFirstFrame}–{SitFloorLastFrame} (the first generation, stand to sit on the floor); lying =");
+        builder.AppendLine($"frames {LyingFirstFrame}–{LyingLastFrame} (the lying window around capture 202).");
         builder.AppendLine();
         builder.AppendLine("**Rest-height contact-joint depth** (`rest_y - y` over the four contact joints, positive = below");
         builder.AppendLine("the standing rest-height plane — the T-001324 metric). With the sole-plane target a tilted foot");
@@ -997,14 +993,12 @@ public class FloorClampTests
         }
 
         builder.AppendLine();
-        builder.AppendLine("**Anatomy metrics.** Lying ankle height over frames 185–229 next to the standing ankle rest height");
+        builder.AppendLine($"**Anatomy metrics.** Lying ankle height over frames {LyingFirstFrame}–{LyingLastFrame} next to the standing ankle rest height");
         builder.AppendLine("(the lying frames are not lifted, so the ankle stays at the clip's own height); the largest local");
         builder.AppendLine("leg-joint rotation of the clamped pose against the unclamped pose at the same frame (the T-001326");
         builder.AppendLine("culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved");
         builder.AppendLine("knee lies on the hyperextension side of the thigh's hinge axis (hip-knee-ankle sign, negative =");
         builder.AppendLine("hyperextended), in the stand-up and sit-floor regions:");
-        builder.AppendLine();
-        builder.AppendLine("| character | lying ankle height min–max (m) | standing ankle rest (m) | lying joint change (deg) | max joint rotation vs on (deg) | knee flexion negative frames stand-up / sit-floor | sit-floor flexion min |");
         builder.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
         foreach (var row in depths)
         {

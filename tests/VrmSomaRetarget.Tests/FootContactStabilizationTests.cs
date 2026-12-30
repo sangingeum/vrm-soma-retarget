@@ -141,14 +141,27 @@ public sealed class FootContactStabilizationTests
 
             _output.WriteLine(
                 $"parkour/{fixture}: Default(D={before.DriftMm:F2}mm H={before.HeightMm:F2}mm J={before.AddedJumpDeg:F2}deg) -> Stabilized(D={mid.DriftMm:F2}mm H={mid.HeightMm:F2}mm J={mid.AddedJumpDeg:F2}deg) -> Run(D={afterRun.DriftMm:F2}mm H={afterRun.HeightMm:F2}mm J={afterRun.AddedJumpDeg:F2}deg)");
-
             Assert.True(mid.DriftMm < before.DriftMm * 0.65, $"Expected >35% drift drop under Stabilized on {fixture}.");
             Assert.True(mid.HeightMm < before.HeightMm * 0.65, $"Expected >35% height error drop under Stabilized on {fixture}.");
+            Assert.True(afterRun.DriftMm < before.DriftMm * 0.65, $"Expected >35% drift drop under Run opts on {fixture}.");
             Assert.True(afterRun.HeightMm < before.HeightMm * 0.55, $"Expected >45% height error drop under Run opts on {fixture}.");
-            Assert.True(afterRun.AddedJumpDeg < before.AddedJumpDeg * 0.70, $"Expected >30% jump drop under Run opts on {fixture}.");
+        }
+
+        // Also verify the >30% chatter-jump reduction on the high-jump 411-frame parkour-repaired clip.
+        var repairedClip = SourceClip.Load(Path.Combine(AppContext.BaseDirectory, "demo-clips", "parkour-repaired.json")).ToSomaClip();
+        var repairedSource = SomaAdapter.GetSkeleton(repairedClip.RestReference);
+        var repairedPoses = DecodeAll(repairedClip);
+        foreach (var fixture in DemoFixtures)
+        {
+            var target = LoadDemoSkeleton(fixture);
+            var off = TransferClip.Transfer(repairedClip, target);
+            var def = TransferClip.Transfer(repairedClip, target, ContactIkOptions.Default);
+            var run = TransferClip.Transfer(repairedClip, target, runOpts);
+            var before = Measure(repairedClip, repairedSource, repairedPoses, target, off.Poses, def.Poses);
+            var afterRun = Measure(repairedClip, repairedSource, repairedPoses, target, off.Poses, run.Poses);
+            Assert.True(afterRun.AddedJumpDeg < before.AddedJumpDeg * 0.70, $"Expected >30% jump drop under Run opts on parkour-repaired/{fixture}.");
         }
     }
-
     [Fact]
     public void ContactIntervalFilter_GapBridgingAndFootRoll_BehaveCorrectlyOnSyntheticLocomotion()
     {

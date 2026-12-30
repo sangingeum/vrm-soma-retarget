@@ -34,25 +34,34 @@ public static class DemoClip
     public const float StrideMetres = 1.20f;
 
     private const double HipSwingDeg = 24.0;
-    private const double ArmSwingDeg = 19.0;
-    private const double ArmDownDeg = 78.0;
-    private const double ElbowBaseDeg = 16.0;
-    private const double ElbowSwingDeg = 16.0;
+    private const double ArmSwingDeg = 25.0;
+    private const double ArmDownDeg = 80.5;
+    private const double ArmOutClearanceDeg = 3.0;
+    private const double ArmPhaseLag = 0.04;
+    private const double ElbowBaseDeg = 11.0;
+    private const double ElbowSwingDeg = 23.0;
+    private const double ShoulderYawDeg = 3.5;
+    private const double ShoulderDropDeg = 1.5;
+    private const double WristRelaxRollDeg = 4.0;
+    private const double WristSwingPitchDeg = 5.0;
     private const double PelvisYawDeg = 4.0;
     private const double PelvisRollDeg = 2.0;
-    private const double TorsoYawPerJointDeg = 3.0;
-    private const double TorsoLeanSpineDeg = 3.0;
-    private const double TorsoLeanChestDeg = 2.0;
-    private const double TorsoLeanUpperChestDeg = 1.0;
-    private const double NeckPitchDeg = -4.0;
-    private const double HeadPitchDeg = -2.0;
+    private const double PelvisPitchDeg = 0.0;
+    private const double TorsoYawSpineDeg = 3.2;
+    private const double TorsoYawChestDeg = 3.4;
+    private const double TorsoYawUpperChestDeg = 3.0;
+    private const double TorsoLeanSpineDeg = 3.2;
+    private const double TorsoLeanChestDeg = 2.2;
+    private const double TorsoLeanUpperChestDeg = 1.2;
+    private const double NeckPitchDeg = -4.2;
+    private const double HeadPitchDeg = -2.4;
     private const double RootSwayX = 0.018;
     private const double HeelBehindAnkle = 0.055;
     private const double ToeTipAheadOfAnkle = 0.197;
 
     // Periodic control points: (phase, degrees). Every curve is C1 Hermite / Catmull-Rom.
     private static readonly double[] ThighPhase = { 0.00, 0.04, 0.08, 0.16, 0.24, 0.30, 0.38, 0.45, 0.50, 0.58, 0.66, 0.76, 0.86, 0.93, 0.97 };
-    private static readonly double[] ThighDeg = { 24.0, 22.03, 20.69, 14.45, 6.1, 0.03, -7.41, -13.22, -16.89, -19.37, -8.0, 5.0, 17.0, 23.0, 24.2 };
+    private static readonly double[] ThighDeg = { 24.0, 22.03, 20.69, 14.45, 6.10, 0.03, -7.41, -13.22, -16.89, -19.37, -8.0, 5.0, 17.0, 23.0, 24.2 };
     private static readonly double[] KneePhase = { 0.00, 0.12, 0.30, 0.45, 0.58, 0.74, 0.83, 0.92 };
     private static readonly double[] KneeDeg = { 8.0, 14.0, 7.0, 5.0, 12.0, 42.0, 30.0, 14.0 };
     private static readonly double[] FootPhase = { 0.00, 0.08, 0.35, 0.50, 0.60, 0.68, 0.80, 0.92 };
@@ -61,7 +70,7 @@ public static class DemoClip
     /// <summary>Writes the demo clip description (<c>source-clip-demo.json</c>) to <paramref name="path"/>.</summary>
     public static void Write(string path)
     {
-        var skeleton = SomaAdapter.Skeleton;
+        var skeleton = SomaAdapter.GetSkeleton(SomaRestReference.SomaXv020);
         var builder = new StringBuilder();
         builder.Append("{\n");
         builder.Append($"  \"name\": \"{ClipName}\",\n");
@@ -214,7 +223,6 @@ public static class DemoClip
         var foot = rotations.TryGetValue(ankle, out var f) ? f : Quaternion.Identity;
         return QuaternionMath.Multiply(QuaternionMath.Multiply(QuaternionMath.Multiply(hips, leg), knee), foot);
     }
-
     private static Dictionary<HumanoidJoint, Quaternion> RotationsAt(double p)
     {
         var rotations = new Dictionary<HumanoidJoint, Quaternion>();
@@ -235,29 +243,42 @@ public static class DemoClip
         Add(rotations, HumanoidJoint.RightLowerLeg, X(kneeRight));
         Add(rotations, HumanoidJoint.RightFoot, X(footRight + hipRight - kneeRight));
 
-        var swing = ArmSwingDeg / HipSwingDeg;
-        var swingLeft = swing * hipLeft;
-        var swingRight = swing * hipRight;
-        var elbowLeft = ElbowBaseDeg + ElbowSwingDeg * (0.5 - 0.5 * hipLeft / HipSwingDeg);
-        var elbowRight = ElbowBaseDeg + ElbowSwingDeg * (0.5 - 0.5 * hipRight / HipSwingDeg);
+        // Arms swing in opposite phase to the hips with a subtle biomechanical phase lag so the
+        // hands trail the stride rhythm naturally; elbows flex more on forward swing and relax on
+        // backswing, with gentle clavicle follow-through and soft wrists.
+        var armPhaseLeft = Curve(ThighPhase, ThighDeg, Wrap(p - ArmPhaseLag)) / HipSwingDeg;
+        var armPhaseRight = Curve(ThighPhase, ThighDeg, Wrap(p + 0.5 - ArmPhaseLag)) / HipSwingDeg;
+        var swingLeft = ArmSwingDeg * armPhaseLeft;
+        var swingRight = ArmSwingDeg * armPhaseRight;
+        var elbowLeft = ElbowBaseDeg + ElbowSwingDeg * Math.Clamp(0.5 - 0.5 * armPhaseLeft, 0.0, 1.0);
+        var elbowRight = ElbowBaseDeg + ElbowSwingDeg * Math.Clamp(0.5 - 0.5 * armPhaseRight, 0.0, 1.0);
+        var abductLeft = ArmOutClearanceDeg * Math.Max(0.0, -armPhaseLeft);
+        var abductRight = ArmOutClearanceDeg * Math.Max(0.0, -armPhaseRight);
 
-        // Arms: lower from the T-pose about Z, swing about X, bend the elbow about Y.
-        Add(rotations, HumanoidJoint.LeftUpperArm, QuaternionMath.Multiply(X(swingLeft), Z(-ArmDownDeg)));
+        // Clavicles: subtle forward/back follow-through and relaxed slope.
+        Add(rotations, HumanoidJoint.LeftShoulder, QuaternionMath.Multiply(Y(-ShoulderYawDeg * armPhaseLeft), Z(-ShoulderDropDeg)));
+        Add(rotations, HumanoidJoint.RightShoulder, QuaternionMath.Multiply(Y(ShoulderYawDeg * armPhaseRight), Z(ShoulderDropDeg)));
+
+        // Arms: lower from the T-pose about Z, swing about X, bend the elbow about Y, relax wrist.
+        Add(rotations, HumanoidJoint.LeftUpperArm, QuaternionMath.Multiply(X(swingLeft), Z(-(ArmDownDeg - abductLeft))));
         Add(rotations, HumanoidJoint.LeftLowerArm, Y(-elbowLeft));
-        Add(rotations, HumanoidJoint.RightUpperArm, QuaternionMath.Multiply(X(swingRight), Z(ArmDownDeg)));
+        Add(rotations, HumanoidJoint.LeftHand, QuaternionMath.Multiply(Z(-WristRelaxRollDeg), X(WristSwingPitchDeg * armPhaseLeft)));
+        Add(rotations, HumanoidJoint.RightUpperArm, QuaternionMath.Multiply(X(swingRight), Z(ArmDownDeg - abductRight)));
         Add(rotations, HumanoidJoint.RightLowerArm, Y(elbowRight));
+        Add(rotations, HumanoidJoint.RightHand, QuaternionMath.Multiply(Z(WristRelaxRollDeg), X(WristSwingPitchDeg * armPhaseRight)));
 
         var yaw = hipLeft / HipSwingDeg;
         var roll = -PelvisRollDeg * Math.Cos(2.0 * Math.PI * (p - 0.75));
-        Add(rotations, HumanoidJoint.Hips, QuaternionMath.Multiply(Z(roll), Y(-PelvisYawDeg * yaw)));
+        var pelvisPitch = PelvisPitchDeg * Math.Cos(4.0 * Math.PI * p);
+        Add(rotations, HumanoidJoint.Hips, QuaternionMath.Multiply(QuaternionMath.Multiply(Z(roll), Y(-PelvisYawDeg * yaw)), X(pelvisPitch)));
 
-        // Torso counter-rotation and slight forward lean; the neck and head bring the head level
-        // and keep it facing forward.
-        Add(rotations, HumanoidJoint.Spine, QuaternionMath.Multiply(X(TorsoLeanSpineDeg), Y(TorsoYawPerJointDeg * yaw)));
-        Add(rotations, HumanoidJoint.Chest, QuaternionMath.Multiply(X(TorsoLeanChestDeg), Y(TorsoYawPerJointDeg * yaw)));
-        Add(rotations, HumanoidJoint.UpperChest, QuaternionMath.Multiply(X(TorsoLeanUpperChestDeg), Y(TorsoYawPerJointDeg * yaw)));
-        Add(rotations, HumanoidJoint.Neck1, QuaternionMath.Multiply(X(NeckPitchDeg), Y(-1.5 * yaw)));
-        Add(rotations, HumanoidJoint.Head, QuaternionMath.Multiply(X(HeadPitchDeg), Y(-1.0 * yaw)));
+        // Torso counter-rotation (yaw + subtle roll counter-balance) and natural athletic forward
+        // lean; neck and head stabilise gaze forward and level.
+        Add(rotations, HumanoidJoint.Spine, QuaternionMath.Multiply(QuaternionMath.Multiply(X(TorsoLeanSpineDeg), Y(TorsoYawSpineDeg * yaw)), Z(-0.40 * roll)));
+        Add(rotations, HumanoidJoint.Chest, QuaternionMath.Multiply(QuaternionMath.Multiply(X(TorsoLeanChestDeg), Y(TorsoYawChestDeg * yaw)), Z(-0.35 * roll)));
+        Add(rotations, HumanoidJoint.UpperChest, QuaternionMath.Multiply(QuaternionMath.Multiply(X(TorsoLeanUpperChestDeg), Y(TorsoYawUpperChestDeg * yaw)), Z(-0.25 * roll)));
+        Add(rotations, HumanoidJoint.Neck1, QuaternionMath.Multiply(X(NeckPitchDeg - 0.5 * pelvisPitch), Y(-2.2 * yaw)));
+        Add(rotations, HumanoidJoint.Head, QuaternionMath.Multiply(X(HeadPitchDeg - 0.5 * pelvisPitch), Y(-1.4 * yaw)));
 
         return rotations;
     }

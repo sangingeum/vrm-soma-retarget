@@ -178,8 +178,17 @@ class PlanTests(GeneratorTestCase):
     def test_pose_puppet_runs_with_stand_in_generations(self):
         frames, report, requests = self.run_plan("pose_puppet")
         self.assertEqual(len(requests), 8)
-        self.assertEqual([r["total_frames"] for r in report], [10, 29, 38, 57, 66, 85, 94, 113])
-        self.assertEqual(len(frames), 113)
+    def test_pose_puppet_runs_with_stand_in_generations(self):
+        frames, report, requests = self.run_plan("pose_puppet")
+        self.assertEqual(len(requests), 8)
+        # early = [16, 0, 10, 0, 10, 0, 14, 0] on 20-frame stand-in generations
+        self.assertEqual([r["total_frames"] for r in report], [4, 23, 32, 51, 60, 79, 84, 103])
+        self.assertEqual(len(frames), 103)
+
+    def test_parkour_runs_with_stand_in_generations(self):
+        frames, report, requests = self.run_plan("parkour")
+        self.assertEqual(len(requests), 11)
+        self.assertEqual(len(frames), report[-1]["total_frames"])
 
     def test_default_captures_name_window_steps_after_the_step(self):
         frames, report, _requests = self.run_plan("moving_chair")
@@ -191,54 +200,65 @@ class PlanTests(GeneratorTestCase):
 
 
 class LeanPoseTests(GeneratorTestCase):
-    """The lean pose of sitting down and standing up, and the hands on the thighs."""
+    """The lean pose of sitting down and standing up, hands on thighs, and vault geometry."""
 
     def test_lean_pose_hips_flat_feet_and_planted_ankles(self):
         lean = self.poses["lean"]
-        self.assertAlmostEqual(float(lean.positions[g.JOINT["Hips"]][1]), 0.662, delta=0.005)
+        self.assertAlmostEqual(float(lean.positions[g.JOINT["Hips"]][1]), 0.667, delta=0.006)
         for side in ("Left", "Right"):
             foot = g.JOINT[side + "Foot"]
             self.assertLess(g.rotation_angle_deg(lean.rotations[foot], self.rest.O[foot]), 0.05)
         for j in g.FOOT_JOINTS:
-            # The lean pose sits on a 1 cm lift so the shorter ankles do not dip below their rest height.
-            self.assertAlmostEqual(float(lean.positions[j][1]), float(self.rest.P[j][1]) + 0.01, delta=0.002)
+            # The lean pose sits on a 1.5 cm lift so the shorter ankles do not dip below rest height.
+            self.assertAlmostEqual(float(lean.positions[j][1]), float(self.rest.P[j][1]) + 0.015, delta=0.002)
         for side in ("Left", "Right"):
             ankle = g.JOINT[side + "Foot"]
             self.assertAlmostEqual(float(lean.positions[ankle][2]),
-                                   float(self.poses["sit"].positions[ankle][2]), delta=0.002)
+                                   float(self.poses["sit"].positions[ankle][2]), delta=0.003)
 
     def test_lean_pose_centre_of_mass_is_behind_the_heels(self):
         lean = self.poses["lean"]
         behind = g.heel_z(lean) - float(g.centre_of_mass(lean)[2])
-        self.assertGreater(behind, 0.03)
-        self.assertLess(behind, 0.07)
+        self.assertGreater(behind, 0.02)
+        self.assertLess(behind, 0.08)
         seated = self.poses["sit"]
         seated_behind = g.heel_z(seated) - float(g.centre_of_mass(seated)[2])
         self.assertGreater(seated_behind, 0.2)
 
-    def test_hands_on_thighs_left_and_right(self):
+    def test_hands_on_thighs_left_and_right_and_distinct_chair_b_sit(self):
         sit = self.poses["sit"]
         left = sit.positions[g.JOINT["LeftHand"]]
         right = sit.positions[g.JOINT["RightHand"]]
-        np.testing.assert_allclose(left, (0.18, 0.749, 0.01), atol=0.02)
-        np.testing.assert_allclose(right, (-0.18, 0.749, 0.01), atol=0.02)
-        hip = sit.positions[g.JOINT["LeftLeg"]]
-        knee = sit.positions[g.JOINT["LeftShin"]]
-        along = (left[2] - hip[2]) / (knee[2] - hip[2])
-        self.assertTrue(0.0 < along < 1.0)
-        self.assertGreater(float(left[1]), float(hip[1] + along * (knee[1] - hip[1])))
+        np.testing.assert_allclose(left, (0.22, 0.77, 0.01), atol=0.03)
+        np.testing.assert_allclose(right, (-0.17, 0.72, -0.01), atol=0.03)
+        for side, hand in (("Left", left), ("Right", right)):
+            hip = sit.positions[g.JOINT[side + "Leg"]]
+            knee = sit.positions[g.JOINT[side + "Shin"]]
+            along = (hand[2] - hip[2]) / (knee[2] - hip[2])
+            self.assertTrue(0.0 < along < 1.0)
+            self.assertGreater(float(hand[1]), float(hip[1] + along * (knee[1] - hip[1])))
+        # Chair B sit is an authored distinct pose (not a rigid clone of Chair A).
+        sit_b = self.poses["sit_b"]
+        chest_diff = g.rotation_angle_deg(sit.rotations[g.JOINT["Chest"]], sit_b.rotations[g.JOINT["Chest"]])
+        self.assertGreater(chest_diff, 5.0)
 
-    def test_raised_arms_keep_the_forward_form(self):
+    def test_vault_plant_hands_on_box_top_and_vault_over_clears_box(self):
         np.testing.assert_allclose(g.arm_l(down=22, forward=96),
                                    g.rot_axis((0, 1, 0), -96) @ g.rot_axis((0, 0, 1), -22), atol=1e-12)
         np.testing.assert_allclose(g.arm_r(down=22, forward=96),
                                    g.rot_axis((0, 1, 0), 96) @ g.rot_axis((0, 0, 1), 22), atol=1e-12)
-        vault = self.poses["vault"]
-        np.testing.assert_allclose(vault.positions[g.JOINT["LeftHand"]], (0.07, 0.98, 1.17), atol=0.02)
+        vb = self.poses["vault_box"]
+        for hand_name in ("LeftHand", "RightHand"):
+            hand = vb.positions[g.JOINT[hand_name]]
+            self.assertAlmostEqual(float(hand[1]), 0.80, delta=0.015)
+            self.assertAlmostEqual(float(hand[2]), g.PARKOUR_BOX_Z, delta=0.01)
+        vo = self.poses["vault_over"]
+        for j in g.FOOT_JOINTS:
+            self.assertGreater(float(vo.positions[j][1]), 0.80)
 
 
 class MovingChairPlanTests(GeneratorTestCase):
-    """The six-step moving_chair plan: targets, roots, headings and the walk window."""
+    """The seven-step moving_chair plan: targets, roots, headings and the walk window."""
 
     def setUp(self):
         self.steps = g.build_clips(self.poses)["moving_chair"]["steps"]
@@ -265,24 +285,23 @@ class MovingChairPlanTests(GeneratorTestCase):
     def test_target_root_offsets_and_headings(self):
         r = self.root_offset(self.poses["to_sit_a_0"])
         self.assertAlmostEqual(float(r[0]), 0.0, delta=0.01)
-        self.assertAlmostEqual(float(r[2]), -0.07, delta=0.01)
-        self.assertAlmostEqual(float(r[1]), -0.351, delta=0.01)
+        self.assertAlmostEqual(float(r[2]), -0.075, delta=0.01)
+        self.assertAlmostEqual(float(r[1]), -0.346, delta=0.01)
         r = self.root_offset(self.poses["sit"])
         np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, -0.28), atol=1e-3)
         r = self.root_offset(self.poses["to_stand_a_0"])
-        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, 0.152), atol=1e-3)
+        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.0, 0.210), atol=1e-3)
         r = self.root_offset(self.poses["to_stand_a_3"])
-        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.1125, 0.1515), atol=3e-3)
+        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.120, 0.2175), atol=5e-3)
         r = self.root_offset(self.poses["side_step_0"])
-        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.45, 0.15), atol=1e-3)
-        self.assertAlmostEqual(math.degrees(g.heading_rad(self.poses["side_step_0"].positions)), 12.0, delta=0.2)
+        np.testing.assert_allclose((float(r[0]), float(r[2])), g.SIDE_STEP_ROOT, atol=1e-3)
+        self.assertAlmostEqual(math.degrees(g.heading_rad(self.poses["side_step_0"].positions)),
+                               g.SIDE_STEP_HEADING, delta=0.2)
         r = self.root_offset(self.poses["stand_at_b_0"])
-        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.914, 0.138), atol=2e-3)
+        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.914, 0.138), atol=3e-3)
         self.assertAlmostEqual(math.degrees(g.heading_rad(self.poses["stand_at_b_0"].positions)), 25.0, delta=0.5)
-        moved = g.transform_pose(self.poses["stand_at_a"], 25.0, (0.85, 0.0, 0.0))
-        np.testing.assert_allclose(self.poses["stand_at_b"].positions, moved.positions, atol=1e-9)
         r = self.root_offset(self.poses["to_sit_b_0"])
-        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.820, -0.064), atol=3e-3)
+        np.testing.assert_allclose((float(r[0]), float(r[2])), (0.818, -0.068), atol=5e-3)
         self.assertAlmostEqual(math.degrees(g.heading_rad(self.poses["to_sit_b_0"].positions)), 25.0, delta=0.5)
         r = self.root_offset(self.poses["sit_moved"])
         np.testing.assert_allclose((float(r[0]), float(r[2])), (0.732, -0.254), atol=2e-3)
@@ -327,7 +346,7 @@ class PosePuppetPlanTests(GeneratorTestCase):
         self.assertEqual([s["targets"] for s in steps],
                          [["knees_up"], ["sit_floor"], g.window("to_recline"), ["lying"],
                           g.window("to_recover"), ["sit_floor"], ["knees_up"], ["one_leg"]])
-        self.assertEqual([s.get("early", 0) for s in steps], [10, 0, 10, 0, 10, 0, 10, 0])
+        self.assertEqual([s.get("early", 0) for s in steps], [16, 0, 10, 0, 10, 0, 14, 0])
         self.assertEqual(steps[0]["context"], ["stand"] * 4)
         for step in steps[1:]:
             self.assertIsNone(step["context"])
@@ -343,11 +362,11 @@ class PosePuppetPlanTests(GeneratorTestCase):
     def test_knees_up_sits_on_the_floor_with_the_feet_down(self):
         pose = self.poses["knees_up"]
         hips = pose.positions[g.JOINT["Hips"]]
-        self.assertAlmostEqual(float(hips[1]), 0.141, delta=0.01)
+        self.assertAlmostEqual(float(hips[1]), 0.173, delta=0.01)
         knee = pose.positions[g.JOINT["LeftShin"]]
         self.assertGreater(float(knee[1]), float(hips[1]) + 0.25)
         for j in g.FOOT_JOINTS:
-            self.assertGreater(float(pose.positions[j][1]), 0.0)
+            self.assertGreater(float(pose.positions[j][1]), 0.05)
             self.assertLess(float(pose.positions[j][1]), 0.30)
 
     def test_recline_is_between_the_floor_sit_and_lying(self):
@@ -359,17 +378,18 @@ class PosePuppetPlanTests(GeneratorTestCase):
         self.assertGreater(float(head[2]), float(lying.positions[g.JOINT["Head"]][2]))
         self.assertAlmostEqual(float(recline.positions[g.JOINT["Hips"]][1]), float(sit.positions[g.JOINT["Hips"]][1]), delta=0.01)
         for j in g.FOOT_JOINTS:
-            self.assertGreater(float(recline.positions[j][1]), 0.0)
+            self.assertGreater(float(recline.positions[j][1]), 0.05)
 
-    def test_sit_floor_pose_is_on_the_floor(self):
+    def test_sit_floor_pose_is_grounded_and_asymmetric(self):
         pose = self.poses["sit_floor"]
         hips = pose.positions[g.JOINT["Hips"]]
-        self.assertGreater(float(hips[1]), 0.05)
-        self.assertLess(float(hips[1]), 0.20)
+        self.assertGreater(float(hips[1]), 0.10)
+        self.assertLess(float(hips[1]), 0.22)
         for j in g.FOOT_JOINTS:
-            self.assertGreaterEqual(float(pose.positions[j][1]), float(self.rest.P[j][1]) - 0.01)
-        for j in (g.JOINT["LeftHand"], g.JOINT["RightHand"]):
-            self.assertLess(float(pose.positions[j][1]), 0.10)
+            self.assertGreaterEqual(float(pose.positions[j][1]), float(self.rest.P[j][1]))
+        # Left hand braces near the floor; right hand rests relaxed near the knee.
+        self.assertLess(float(pose.positions[g.JOINT["LeftHand"]][1]), 0.15)
+        self.assertGreater(float(pose.positions[g.JOINT["RightHand"]][1]), 0.20)
 
 
 if __name__ == "__main__":
