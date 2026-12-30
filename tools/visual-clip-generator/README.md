@@ -195,10 +195,10 @@ instead of holding the planted height (the root-motion path still holds it). Use
 in-place fixture below; on a root-motion clip use `--contact-ik`.
 
 `--floor-clamp` turns on the floor-clamp pass (`ContactIkOptions.FloorClamp`, `docs/MATH.md`
-section 11.8): after the planted-foot IK and before the pose is stored, every foot whose ankle or
-toe joint is below its rest height is lifted onto the rest-height plane
-(`lift = max(0, rest_y - foot_y, rest_y - toe_y)`, the leg solved at full weight with the FK foot
-world orientation kept). The pass is independent of the planted-contact classification:
+section 11.8): after the planted-foot IK and before the pose is stored, every foot whose rest
+heel or ball sole point lies below `y = 0` under the foot's current world orientation is lifted
+onto the floor plane (`lift = max(0, -min(heel_y, ball_y))`, the leg solved at full weight with
+the FK foot world orientation kept and an anatomy-safe knee pole). The pass is independent of the planted-contact classification:
 `--floor-clamp` alone passes `new ContactIkOptions { Enable = false, FloorClamp = true }` (no
 planted solve), and with `--contact-ik` or `--contact-ik-inplace` it runs after the planted solve.
 The library default (`FloorClamp = false`) and the no-switch output are unchanged. Measured on
@@ -224,11 +224,12 @@ for each committed clip:
 | `scenario-clips/stand_up.json` | IK off |
 
 Any clip not listed keeps the library default (IK off). `--floor-clamp` is opt-in for every clip and
-is not part of these recorded defaults (on `pose_puppet` it removes the below-floor feet measured
-in `docs/validation/foot-contact.md`). Since the 2026-12-29 media refresh the
+is not part of the planted-solve defaults above: the committed `pose_puppet` and `parkour` demo
+renders use `--floor-clamp` (clamp alone, removing below-floor sole penetration without planted
+anchors), whereas `moving_chair` stays unclamped because lifting its seated feet raises the thighs
+into the Obi skirt cloth (`docs/validation/unity-visual.md`). Since the 2026-12-29 media refresh the
 committed walk demo data (`tools/unity-visual-check/Assets/VisualCheckDataDemo/`) and the README
-walk media are the `--contact-ik` output; the three MotionBricks demo clips stay IK off (their clip
-data and media are rendered without the solve). The measured IK-off vs IK-on numbers for the four demo
+walk media are the `--contact-ik` output; the three MotionBricks demo clips stay IK off. The measured IK-off vs IK-on numbers for the four demo
 clips, the two scenario clips and the repaired parkour clip on the three demo characters, the
 in-place fixture on the three demo characters, the four bars and the per-clip basis are in
 [`docs/validation/foot-contact.md`](../../docs/validation/foot-contact.md).

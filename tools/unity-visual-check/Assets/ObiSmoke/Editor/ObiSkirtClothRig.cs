@@ -185,6 +185,19 @@ namespace UnityVisualCheck.Editor
         /// <summary>Dynamic friction of the cloth material (-vcClothDynamicFriction when set, else -vcClothFriction): NaN when the sweep leaves the cloth without a collision material.</summary>
         private static float ClothDynamicFrictionValue => float.IsNaN(SkirtCloth.ClothDynamicFrictionOverride) ? SkirtCloth.ClothFrictionOverride : SkirtCloth.ClothDynamicFrictionOverride;
 
+        private static float BendComplianceValue => float.IsNaN(SkirtCloth.BendComplianceOverride) ? BendCompliance : SkirtCloth.BendComplianceOverride;
+        private static float MaxBendingValue => float.IsNaN(SkirtCloth.MaxBendingOverride) ? MaxBending : SkirtCloth.MaxBendingOverride;
+        private static float BehaviourLeashRadiusValue => float.IsNaN(SkirtCloth.BehaviourLeashRadiusOverride) ? BehaviourLeashRadiusM : SkirtCloth.BehaviourLeashRadiusOverride;
+        private static float BehaviourLeashComplianceValue => float.IsNaN(SkirtCloth.BehaviourLeashComplianceOverride) ? BehaviourLeashCompliance : SkirtCloth.BehaviourLeashComplianceOverride;
+        private static float BehaviourLeashBottomValue => float.IsNaN(SkirtCloth.BehaviourLeashBottomOverride) ? BehaviourLeashBottom : SkirtCloth.BehaviourLeashBottomOverride;
+        private static float BehaviourLeashTopValue => float.IsNaN(SkirtCloth.BehaviourLeashTopOverride) ? BehaviourLeashTop : SkirtCloth.BehaviourLeashTopOverride;
+        private static float BehaviourLeashMidValue => 0.5f * (BehaviourLeashBottomValue + BehaviourLeashTopValue);
+        private static float BehaviourPinBottomValue => float.IsNaN(SkirtCloth.BehaviourPinBottomOverride) ? BehaviourPinBottom : SkirtCloth.BehaviourPinBottomOverride;
+        private static float BehaviourPinMidValue => 0.5f * (Mathf.Min(1f, BehaviourPinBottomValue) + 1f);
+        private static float BehaviourDistanceMinSlackValue => float.IsNaN(SkirtCloth.BehaviourDistanceMinSlackOverride) ? 0f : SkirtCloth.BehaviourDistanceMinSlackOverride;
+        private static float BehaviourLeashMaxBendingValue => float.IsNaN(SkirtCloth.BehaviourMaxBendingOverride) ? BehaviourLeashMaxBending : SkirtCloth.BehaviourMaxBendingOverride;
+        private static float BehaviourLeashBendComplianceValue => float.IsNaN(SkirtCloth.BehaviourBendComplianceOverride) ? BehaviourLeashBendCompliance : SkirtCloth.BehaviourBendComplianceOverride;
+
         /// <summary>Solver steps run at the clip's first frame before frame 0 is measured or drawn (1/30 s each: 2 s of settling on the frame-0 pose).</summary>
         public const int WarmupSteps = 60;
 
@@ -1474,8 +1487,8 @@ namespace UnityVisualCheck.Editor
             _tethersValue = SkirtCloth.TetherScale > 0f || TethersEnabled;
             _cloth.maxCompression = _maxCompressionValue;
             _cloth.bendConstraintsEnabled = true;
-            _cloth.bendCompliance = BendCompliance;
-            _cloth.maxBending = MaxBending;
+            _cloth.bendCompliance = BendComplianceValue;
+            _cloth.maxBending = MaxBendingValue;
             _cloth.aerodynamicsEnabled = true;
             _cloth.drag = Drag;
             _cloth.lift = Lift;
@@ -2508,8 +2521,8 @@ namespace UnityVisualCheck.Editor
             {
                 var h = Mathf.Clamp01((_restPosition[i].y - minY) / (maxY - minY));
                 var w = step
-                    ? (h >= BehaviourLeashMid ? 1f : 0f)
-                    : SmoothStep01((h - BehaviourLeashBottom) / (BehaviourLeashTop - BehaviourLeashBottom));
+                    ? (h >= BehaviourLeashMidValue ? 1f : 0f)
+                    : SmoothStep01((h - BehaviourLeashBottomValue) / (BehaviourLeashTopValue - BehaviourLeashBottomValue));
                 _behaviourWeight[i] = w;
                 _behaviourWeightSum += w;
                 if (w >= 0.999f)
@@ -2530,13 +2543,17 @@ namespace UnityVisualCheck.Editor
                 {
                     pinWeight = 1f;
                 }
+                else if (BehaviourPinBottomValue >= 1f)
+                {
+                    pinWeight = 0f;
+                }
                 else if (step)
                 {
-                    pinWeight = h >= BehaviourPinMid ? 1f : 0f;
+                    pinWeight = h >= BehaviourPinMidValue ? 1f : 0f;
                 }
                 else
                 {
-                    pinWeight = SmoothStep01((h - BehaviourPinBottom) / (1f - BehaviourPinBottom));
+                    pinWeight = SmoothStep01((h - BehaviourPinBottomValue) / (1f - BehaviourPinBottomValue));
                 }
 
                 _behaviourPinWeight[i] = pinWeight;
@@ -2545,7 +2562,9 @@ namespace UnityVisualCheck.Editor
             _behaviourMeanWeight = (float)(_behaviourWeightSum / Math.Max(1, _particleCount));
 
             var freeRadius = SkinRadiusValue;
-            var freeCompliance = float.IsNaN(SkirtCloth.SkinComplianceOverride) ? SkinCompliance : Mathf.Max(SkirtCloth.SkinComplianceOverride, BehaviourLeashCompliance);
+            var leashCompliance = BehaviourLeashComplianceValue;
+            var leashRadius = BehaviourLeashRadiusValue;
+            var freeCompliance = float.IsNaN(SkirtCloth.SkinComplianceOverride) ? SkinCompliance : Mathf.Max(SkirtCloth.SkinComplianceOverride, leashCompliance);
             _behaviourSkinRadiusMin = float.PositiveInfinity;
             _behaviourSkinRadiusMax = 0f;
             _behaviourSkinComplianceMin = float.PositiveInfinity;
@@ -2561,8 +2580,10 @@ namespace UnityVisualCheck.Editor
                     }
 
                     var wSkin = _isPinned[particle] ? 0f : _behaviourWeight[particle];
-                    var radius = Mathf.Lerp(freeRadius, BehaviourLeashRadiusM, wSkin);
-                    var compliance = freeCompliance * Mathf.Pow(BehaviourLeashCompliance / freeCompliance, wSkin);
+                    var radius = Mathf.Lerp(freeRadius, leashRadius, wSkin);
+                    var compliance = leashCompliance > 0f && freeCompliance > 0f
+                        ? freeCompliance * Mathf.Pow(leashCompliance / freeCompliance, wSkin)
+                        : Mathf.Lerp(freeCompliance, leashCompliance, wSkin);
                     _skinBatch.skinRadiiBackstop[i * 3] = radius;
                     _skinBatch.skinRadiiBackstop[i * 3 + 1] = SkinBackstopRadiusM;
                     _skinBatch.skinRadiiBackstop[i * 3 + 2] = 0f;
@@ -2622,10 +2643,10 @@ namespace UnityVisualCheck.Editor
                 mode,
                 minY,
                 maxY,
-                BehaviourLeashBottom,
-                BehaviourLeashTop,
-                BehaviourLeashMid,
-                BehaviourPinBottom,
+                BehaviourLeashBottomValue,
+                BehaviourLeashTopValue,
+                BehaviourLeashMidValue,
+                BehaviourPinBottomValue,
                 _behaviourLeashedCount,
                 _behaviourRampCount,
                 _behaviourFreeCount,
@@ -2674,7 +2695,7 @@ namespace UnityVisualCheck.Editor
                         }
 
                         var wd = 0.5f * (_behaviourWeight[p1] + _behaviourWeight[p2]);
-                        var slack = (1f - wd) * batch.restLengths[i] * _maxCompressionValue;
+                        var slack = (1f - wd * (1f - BehaviourDistanceMinSlackValue)) * batch.restLengths[i] * _maxCompressionValue;
                         batch.stiffnesses[i] = new Vector2(StretchCompliance, slack);
                         _behaviourDistanceSlackMin = Mathf.Min(_behaviourDistanceSlackMin, slack);
                         _behaviourDistanceSlackMax = Mathf.Max(_behaviourDistanceSlackMax, slack);
@@ -2709,8 +2730,8 @@ namespace UnityVisualCheck.Editor
                         var p2 = _solverToLocal[batch.particleIndices[i * 3 + 1]];
                         var p3 = _solverToLocal[batch.particleIndices[i * 3 + 2]];
                         var wb = (_behaviourWeight[p1] + _behaviourWeight[p2] + _behaviourWeight[p3]) / 3f;
-                        var compliance = Mathf.Lerp(BendCompliance, BehaviourLeashBendCompliance, wb);
-                        var maxBending = Mathf.Lerp(MaxBending, BehaviourLeashMaxBending, wb);
+                        var compliance = Mathf.Lerp(BendComplianceValue, BehaviourLeashBendComplianceValue, wb);
+                        var maxBending = Mathf.Lerp(MaxBendingValue, BehaviourLeashMaxBendingValue, wb);
                         batch.bendingStiffnesses[i] = new Vector2(maxBending, compliance);
                         _behaviourBendComplianceMin = Mathf.Min(_behaviourBendComplianceMin, compliance);
                         _behaviourBendComplianceMax = Mathf.Max(_behaviourBendComplianceMax, compliance);
@@ -9816,8 +9837,8 @@ namespace UnityVisualCheck.Editor
                 colliderThicknessM = ColliderThicknessM,
                 stretchCompliance = StretchCompliance,
                 maxCompression = _maxCompressionValue,
-                bendingCompliance = BendCompliance,
-                maxBending = MaxBending,
+                bendingCompliance = BendComplianceValue,
+                maxBending = MaxBendingValue,
                 drag = Drag,
                 lift = Lift,
                 tethers = _tethersValue,

@@ -63,11 +63,12 @@ and the committed media follow the recorded per-clip default: the walk demo is r
 retarget with the library's opt-in foot-contact solve on (`--contact-ik`), which holds the planted
 feet and passes all four foot-contact bars on all three characters; the three MotionBricks clips
 stay IK off (their stance foot holds its ground only roughly and slides slightly), with the
-`pose_puppet` media re-rendered from clip data regenerated with the opt-in floor-clamp pass
-(`--floor-clamp`, clamp alone: every foot lifted until its sole points reach the floor, the knee
-kept on the FK side of the hip-to-target line), with the transitions split by the knees-up and
-recline intermediate keyframes (the largest frame-to-frame joint rotation fell from 154.5° to
-10.1°). The solve
+`pose_puppet` and `parkour` media re-rendered from clip data regenerated with the opt-in
+floor-clamp pass (`--floor-clamp`, clamp alone: every foot lifted until its sole points reach the
+floor, the knee kept on the FK side of the hip-to-target line; `moving_chair` stays unclamped
+because lifting its seated feet raises the thighs into the Obi skirt cloth), and `pose_puppet`'s
+transitions split by the knees-up and recline intermediate keyframes (the largest frame-to-frame
+joint rotation fell from 154.5° to 10.1°). The solve
 itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
 ContactIkOptions())`) is measured in
 [docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these
@@ -179,7 +180,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  479-test suite.
+  480-test suite.
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 
@@ -211,8 +212,8 @@ recorded per-clip default is `--contact-ik` for the walk demo (`source-clip-demo
 measured basis are in [docs/validation/foot-contact.md](docs/validation/foot-contact.md).
 Since the 2026-12-29 media refresh the committed walk demo data and media
 (`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and `docs/media/demo-walk.*`) are the
-`--contact-ik` render; the three MotionBricks demo clips stay IK off and their media are
-unchanged.
+`--contact-ik` render; the three MotionBricks demo clips stay IK off (`pose_puppet` and `parkour`
+are rendered from `--floor-clamp` clip data; `moving_chair` stays unclamped).
 
 The Unity sequence report (`sequence-report.json`) records per-character working-set and
 allocation fields from T-001297 on — `workingSetStartBytes`, `workingSetEndBytes`,

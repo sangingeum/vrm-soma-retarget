@@ -599,18 +599,21 @@ pose_puppet, 960 × 480 at 20 fps and 48 colours for moving_chair, 720 × 360 at
 colours for parkour, each under 5 MB). The VRM spring-bone simulation is on for every clip
 (`-vcSpringBones on`, the sequence renderer's default) with the spring-gravity override described
 below (`-vcSpringGravity`, default 0.3). The committed GIFs were re-rendered on 2026-12-30
-(T-001326, see [the section at the end](#floor-clamp-pose_puppet-and-spring-bone-parkour-re-render-t-001326)):
-`pose_puppet` from the clip data regenerated with the floor-clamp pass (`--floor-clamp`, clamp
-alone) with the local Obi skirt cloth on humanis-default (`-vcSkirtCloth obi`: the skirt's 18
+(T-001326, T-001329 and T-001334; see the dated sections at the end):
+`pose_puppet` from the 385-frame clip data regenerated with the floor-clamp pass (`--floor-clamp`,
+clamp alone) with the local Obi skirt cloth on humanis-default (`-vcSkirtCloth obi`: the skirt's 18
 spring joints are held, the sleeve, bust and hair springs stay on — see "Obi skirt cloth" below);
-`parkour` with the VRM spring-bone skirt (`-vcSkirtCloth off`, no cloth solver); `moving_chair` is
-unchanged from the T-001272 render. The table is that render:
+`parkour` from clip data regenerated with `--floor-clamp` (clamp alone, T-001334) and the VRM
+spring-bone skirt (`-vcSkirtCloth off`, no cloth solver); `moving_chair` is unchanged from the
+T-001272 render (`--floor-clamp` was measured and rejected on Obi cloth penetration guards in
+T-001334). The table summarizes those renders (`pose_puppet` row keeps its T-001326 229-frame
+numbers here; its 385-frame T-001329 update is in the T-001329 section below):
 
 | Clip | GIF | Frames | Size | Frames per character | Character margin min | Prop margin min | Mesh min y (Seed / humanis / Sakurada) | Magenta |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
 | pose_puppet | [`motionbricks-pose-puppet.gif`](unity-visual/motionbricks-pose-puppet.gif) | 229 | 4.38 MB | 229 | 0.112 (Sakurada @ 172) | — (no props) | −0.6279 @ 98 / −0.0878 @ 141 / −0.0883 @ 41 | 0 |
 | moving_chair | [`motionbricks-moving-chair.gif`](unity-visual/motionbricks-moving-chair.gif) | 280 | 4.76 MB | 280 | 0.077 (Sakurada @ 146) | 0.093 (Sakurada @ 0) | −0.0198 @ 55 / −0.0364 @ 118 / −0.0211 @ 163 | 0 |
-| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 4.84 MB | 411 | 0.130 (Seed-san @ 96) | −1.039 (Sakurada @ 1) | −0.0249 @ 392 / −0.0290 @ 135 / −0.0281 @ 327 | 0 |
+| parkour | [`motionbricks-parkour.gif`](unity-visual/motionbricks-parkour.gif) | 411 | 4.82 MB | 411 | 0.131 (Seed-san @ 325) | −1.039 (Sakurada @ 1) | −0.0190 @ 41 / −0.0124 @ 172 / −0.0206 @ 321 | 0 |
 
 The parkour prop margin is negative because the vault box is out of the frame at frame 1 (the far
 prop leaves the frame at the ends of the closer follow-Z clip; the duck bar is out at frame 409).
@@ -628,7 +631,7 @@ Sakurada_Fumiriya — Seed-san and Sakurada_Fumiriya are unchanged (±3 px); hum
 1 454–3 031 px smaller than in the T-001271 render on moving_chair and pose_puppet (the finer,
 closer-fitting cloth; T-001271 had been 83–1 892 px larger than T-001270), and 4 692 px larger on
 parkour than the Obi cloth render (59 270) because the spring-bone skirt hangs wider at frame 0. **`failures` is not empty** — every run fails the mesh floor limit below (two
-characters on moving_chair, three on parkour, three on pose_puppet), and the parkour run also
+characters on moving_chair, one on parkour after the T-001334 `--floor-clamp` pass, three on pose_puppet), and the parkour run also
 records the four prop-margin failures per character (the far prop leaves the frame at the ends of
 the clip: the vault box at frame 1 and the duck bar at frame 409; the prop in use stays inside the
 2 % margin — duck bar 0.092–0.348 at frames 143/184, vault box 0.068–0.096 at frame 296); all three
@@ -3083,5 +3086,113 @@ not standalone solutions, and the region-limited sticking constraint is validate
 but needs release-tolerance tuning. The next measurements are single-variable: the map's leash
 radius / compliance and ramp band, its bend/distance coupling, and the sticking release
 tolerance between 0.02 and 0.05 m; each alone before any combination.
+
+## Floor-clamp parkour re-render, `moving_chair` clamp check and behaviour-map single-variable sweeps (T-001334)
+
+Three physics tracks were measured on 2026-12-30 under Unity 6000.7.0f1 (`OpenGLCore` on
+`llvmpipe` via `xvfb-run`, `-job-worker-count 1`) and the `.NET` 10 suite: (1) sole-plane
+`--floor-clamp` (`new ContactIkOptions { Enable = false, FloorClamp = true }`) evaluated on
+`moving_chair` and `parkour`, (2) the single-variable behaviour-map, fine-mesh bend-scaling and
+region-sticking sweeps named at the end of T-001333, and (3) a full 411-frame × 3-character
+re-render of `parkour` for the adopted `--floor-clamp` pass.
+
+### 1. Ground contact: `--floor-clamp` on `moving_chair` (rejected) and `parkour` (adopted)
+
+In `.NET` (`FloorClampTests.FloorClampOnly_OnMotionBricksDemoClips_EliminatesSolePenetration`),
+clamp-only reduces sole floor penetration to `<= 0.18 mm` across all three MotionBricks clips with
+`0` hyperextended knee frames on `moving_chair` and `parkour`:
+
+- `moving_chair` (280 frames): sole penetration `34.56 / 17.09 / 16.29 mm` (`humanis-default /
+  Seed-san / Sakurada_Fumiriya`) → `0.08 / 0.00 / 0.18 mm` (`160 / 120 / 72` clamped frames), max
+  joint rotation vs unclamped `10.23° / 9.65° / 9.77°`, leg segment direction change
+  `5.38° / 5.13° / 5.27°` (≤ `10°`), added frame-to-frame jump `3.528° / 2.738° / 3.516°` (≤ `5°`).
+- `parkour` (411 frames): sole penetration `28.36 / 17.69 / 17.67 mm` (`humanis-default @ 134 /
+  Seed-san @ 117 / Sakurada_Fumiriya @ 119`) → `0.15 / 0.13 / 0.10 mm` (`216 / 171 / 164` clamped
+  frames), max joint rotation vs unclamped `6.62° / 11.46° / 6.10°`, leg segment direction change
+  `3.98° / 5.95° / 3.29°` (≤ `10°`), added jump `3.123° / 3.758° / 3.097°` (≤ `5°`).
+
+**`moving_chair` Unity + Obi 7.2 guard check (`-vcEvery 1000`, `-vcSkirtCloth obi`, rejected).**
+Lifting the feet onto `y = 0` while seated on the chair raises the thighs into the resting hands
+and skirt on `humanis-default`, failing the ratified tiered cloth guards
+([acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md)): free capsule-surface samples
+`> 1 cm` rise `43 → 181` (`+320.9 %`, Tier-2 FAIL; all proxy `> 1 cm` `52 → 347`, `+567.3 %`),
+skin-layer inside samples rise `3 229 → 5 530` (`+71.3 %`, worst depth `0.0096 → 0.0456 m`, Tier-2
+FAIL), whole-body inside rises `8 663 → 17 411` (`+101.0 %`), arm-overlap longest run rises
+`19 → 25` frames (`+31.6 %`, Tier-2 FAIL), and max edge stretch rises `5.92× → 13.64×` (Tier-3
+WARN). **Decision:** `--floor-clamp` is not adopted for `moving_chair`; its media and sequence
+report remain unchanged.
+
+**`parkour` full 411-frame re-render (`--floor-clamp`, `-vcSkirtCloth off`, adopted).** Clip data
+regenerated with:
+
+```sh
+dotnet run --project tools/visual-clip-generator -c Release -- \
+  --clip tools/visual-clip-generator/demo-clips/parkour.json \
+  --characters Seed-san,humanis-default,Sakurada_Fumiriya --out <dir> --floor-clamp
+```
+
+and rendered at the committed camera (`-vcFollow z -vcDirection 1,0.10,0 -vcDistance 5.1
+-vcStripes off -vcProps tools/visual-clip-generator/demo-clips/parkour.props.json -vcSpringBones on
+-vcSpringGravity 0.3 -vcSkirtCloth off -job-worker-count 1`, 1920 × 1080, 4× MSAA, `Linear`):
+
+| Character | `meshMinY` before (IK off) | `meshMinY` after (`--floor-clamp`) | Lift | Floor limit (`−0.020 m`) | Frame-0 pixels | Mean delta | Min viewport margin |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| `Seed-san` | `−0.02491 m @ 392` | `−0.01899 m @ 41` | `+5.92 mm` | **PASS** (`+1.01 mm` margin) | 76 997 | 0.977 | 0.131 @ 325 |
+| `humanis-default` | `−0.02898 m @ 135` | `−0.01244 m @ 172` | `+16.54 mm` | **PASS** (`+7.56 mm` margin) | 63 962 | 0.768 | 0.138 @ 105 |
+| `Sakurada_Fumiriya` | `−0.02807 m @ 327` | `−0.02059 m @ 321` | `+7.47 mm` | FAIL (`−0.59 mm` shoe-tip graze) | 64 211 | 1.068 | 0.140 @ 328 |
+
+`SEQUENCE FAILURES` drops from `15` to `13` (a strict subset improvement: both `Seed-san` and
+`humanis-default` clear the `−0.020 m` skinned-mesh floor bar, and `Sakurada_Fumiriya`'s `−28.07 mm`
+landing sink at frame 327 is eliminated, leaving `−20.59 mm` at frame 321 plus the `12` far-prop
+margin entries at frames 1 and 409); `0` magenta pixels on every character; spring-bone maxima
+unchanged on `Seed-san` (`65.64° @ 299`) and `Sakurada_Fumiriya` (`64.09° @ 121`) and
+`79.74° @ 309` / `0.250 m @ 180` on `humanis-default`. Committed artifacts refreshed:
+
+- `docs/validation/unity-visual/motionbricks-parkour.gif` — `4 820 639` bytes (`4.82 MB`,
+  `720 × 360`, 20 fps, 40 colours, 273 frames, crop `x = 616`; sha256
+  `a6c340f07f3ad2c77b85570cc020fda3038d4ff41df65bfed812b3a12c721291`).
+- `docs/media/motionbricks-parkour.mp4` — `2 423 924` bytes (`2.42 MB`, `1920 × 1080`, H.264
+  `yuv420p`, 30 fps, 411 frames, `humanis-default`; sha256
+  `7c946e9627b0b4bd6d4d44f74a5c02c249caa8e1220147d66aff4f9cf890f07f`).
+- `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` — sha256
+  `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316`.
+
+### 2. Seated-skirt behaviour-map, fine-mesh bend and sticking-release sweeps (`pose_puppet`, local Obi 7.2)
+
+Ten default-off (`NaN`) single-variable override flags (`-vcMaxBending`, `-vcBendCompliance`,
+`-vcBehaviourLeashRadius`, `-vcBehaviourLeashCompliance`, `-vcBehaviourLeashBottom`,
+`-vcBehaviourLeashTop`, `-vcBehaviourPinBottom`, `-vcBehaviourDistanceMinSlack`,
+`-vcBehaviourMaxBending`, `-vcBehaviourBendCompliance`) were swept on the 385-frame `pose_puppet`
+clip (`humanis-default`, `-vcEvery 50`, same flags as T-001333); full tables and constraint
+diagnostics are in [docs/research/garment-behavior.md](../research/garment-behavior.md) section 7.7:
+
+- **Fine-mesh bend sagitta scaling.** Obi 7.2's `BurstBendConstraintsBatch` measures centroid
+  sagitta `(2/3) |p3 − (p1 + p2) / 2| <= (2/3) L <= 0.0173 m` on unstretched `0.0106..0.026 m`
+  edges (`0.0120 m` typical), explaining why `maxBending = 0.08 m` (`0.00 %` active) and `0.02 m`
+  (`0.04 %` active) were inert. `-vcMaxBending 0.004` alone wakes bend on `7.39 %` of
+  particle-frames, extends lap retention `6 / 4 → 32 / 23` frames and reduces skin inside
+  `24 103 → 22 591` (`1` free sample `> 1 cm`); `-vcBehaviourMap ramp -vcBehaviourMaxBending 0.002`
+  wakes bend on `22.00 %` of particle-frames and reduces the map's stretch `22.19× → 17.90×`
+  (`279 → 129` edges `> 2×`).
+- **Behaviour-map single-variable tuning.** Four independent edits clear the `20×` stretch bar:
+  `-vcBehaviourLeashCompliance 0.002` (`18.72×`, `78` edges `> 2×`), `-vcBehaviourLeashRadius 0.22`
+  (`18.60×`, skin worst improved `0.0510 → 0.0446 m`), `-vcBehaviourPinBottom 1.0` (`18.26×`), and
+  `-vcBehaviourMaxBending 0.002` (`17.90×`). Restoring full compression slack
+  (`-vcBehaviourDistanceMinSlack 1.0`) worsens stretch to `24.35×`. Lowering the ramp band to
+  `[0.22, 0.48]` or `[0.28, 0.52]` clears the `35 %` drape-lap bar (`41.64 %` / `40.84 %`) and
+  stretch (`18.10×`) but drops lying `drapeFloor` to `46.43 %` / `46.92 %` (`sum = 87.76 % < 92 %`
+  due to the `12.24 %` thigh-to-floor vertical bridge) and raises free `> 1 cm` to `1 106–1 120`.
+- **Best overall candidate and decision.** `-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002`
+  holds seated lap (`12.34 / 13.70 %`, retention `>37 / >25` frames), clears stretch (`18.72× <=
+  20×`), eliminates all `38` free capsule overlaps `> 1 cm` (`0` free `> 1 cm`, `0.00 %` conflict
+  across all five constraint groups), cuts skin-layer inside by `25.7 %` (`24 103 → 17 898`), keeps
+  lying `drapeFloor` at `77.01 %`, and solves in `48.6 ms` on a quiet host (`56.3 ms` under 3-way
+  parallel load; simulation fields bit-identical). Under the ratified tiered guards it still misses
+  lying `drapeLap` (`19.07 % < 35 %`), total proxy `> 1 cm` (`4 → 11`, pinned waistband) and
+  `skinWorst` (`0.0510 → 0.0526 m`, `+1.6 mm`). Region sticking at `-vcStickRelease 0.030 / 0.035 /
+  0.040` similarly clears `20×` stretch at `0.030` (`19.37×`) and `0.035` (`19.63×`, skin `21 481`
+  below baseline) while adding `462–2 097` free overlaps `> 1 cm` and missing `57 %` lying floor.
+  All Obi cloth switches therefore remain default-off and `tools/unity-visual-check` was verified
+  to compile and pass `SkirtLookup.Run` (`exit 0`) in a clean checkout without Obi.
 
 

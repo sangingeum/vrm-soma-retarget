@@ -834,6 +834,144 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.TetherScale = tetherScale;
             }
 
+            SkirtCloth.MaxBendingOverride = float.NaN;
+            if (options.TryGetValue("-vcMaxBending", out var maxBendingOption))
+            {
+                if (!float.TryParse(maxBendingOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var maxBending)
+                    || !float.IsFinite(maxBending) || maxBending < 0f || maxBending > 0.5f)
+                {
+                    Console.WriteLine("invalid -vcMaxBending '" + maxBendingOption + "'; expected 0..0.5 m");
+                    return 2;
+                }
+
+                SkirtCloth.MaxBendingOverride = maxBending;
+            }
+
+            SkirtCloth.BendComplianceOverride = float.NaN;
+            if (options.TryGetValue("-vcBendCompliance", out var bendComplianceOption))
+            {
+                if (!float.TryParse(bendComplianceOption, NumberStyles.Float, CultureInfo.InvariantCulture, out var bendCompliance)
+                    || !float.IsFinite(bendCompliance) || bendCompliance < 0f || bendCompliance > 1f)
+                {
+                    Console.WriteLine("invalid -vcBendCompliance '" + bendComplianceOption + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.BendComplianceOverride = bendCompliance;
+            }
+
+            SkirtCloth.BehaviourLeashRadiusOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourLeashRadius", out var bRadiusOpt))
+            {
+                if (!float.TryParse(bRadiusOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bRadius)
+                    || !float.IsFinite(bRadius) || bRadius < 0.01f || bRadius > 1f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourLeashRadius '" + bRadiusOpt + "'; expected 0.01..1 m");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourLeashRadiusOverride = bRadius;
+            }
+
+            SkirtCloth.BehaviourLeashComplianceOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourLeashCompliance", out var bCompOpt))
+            {
+                if (!float.TryParse(bCompOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bComp)
+                    || !float.IsFinite(bComp) || bComp < 0f || bComp > 1f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourLeashCompliance '" + bCompOpt + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourLeashComplianceOverride = bComp;
+            }
+
+            SkirtCloth.BehaviourLeashBottomOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourLeashBottom", out var bBotOpt))
+            {
+                if (!float.TryParse(bBotOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bBot)
+                    || !float.IsFinite(bBot) || bBot < 0f || bBot > 0.99f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourLeashBottom '" + bBotOpt + "'; expected 0..0.99");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourLeashBottomOverride = bBot;
+            }
+
+            SkirtCloth.BehaviourLeashTopOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourLeashTop", out var bTopOpt))
+            {
+                if (!float.TryParse(bTopOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bTop)
+                    || !float.IsFinite(bTop) || bTop <= 0f || bTop > 1f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourLeashTop '" + bTopOpt + "'; expected (0..1]");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourLeashTopOverride = bTop;
+            }
+
+            var checkBottom = float.IsNaN(SkirtCloth.BehaviourLeashBottomOverride) ? 0.42f : SkirtCloth.BehaviourLeashBottomOverride;
+            var checkTop = float.IsNaN(SkirtCloth.BehaviourLeashTopOverride) ? 0.62f : SkirtCloth.BehaviourLeashTopOverride;
+            if (!(checkBottom < checkTop))
+            {
+                Console.WriteLine("invalid behaviour ramp band: bottom (" + checkBottom + ") must be less than top (" + checkTop + ")");
+                return 2;
+            }
+
+            SkirtCloth.BehaviourPinBottomOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourPinBottom", out var bPinOpt))
+            {
+                if (!float.TryParse(bPinOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bPin)
+                    || !float.IsFinite(bPin) || bPin < 0f || bPin > 1.1f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourPinBottom '" + bPinOpt + "'; expected 0..1.1 (>= 1 disables soft pins)");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourPinBottomOverride = bPin;
+            }
+
+            SkirtCloth.BehaviourDistanceMinSlackOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourDistanceMinSlack", out var bSlackOpt))
+            {
+                if (!float.TryParse(bSlackOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bSlack)
+                    || !float.IsFinite(bSlack) || bSlack < 0f || bSlack > 1f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourDistanceMinSlack '" + bSlackOpt + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourDistanceMinSlackOverride = bSlack;
+            }
+
+            SkirtCloth.BehaviourMaxBendingOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourMaxBending", out var bMaxBendOpt))
+            {
+                if (!float.TryParse(bMaxBendOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bMaxBend)
+                    || !float.IsFinite(bMaxBend) || bMaxBend < 0f || bMaxBend > 0.5f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourMaxBending '" + bMaxBendOpt + "'; expected 0..0.5 m");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourMaxBendingOverride = bMaxBend;
+            }
+
+            SkirtCloth.BehaviourBendComplianceOverride = float.NaN;
+            if (options.TryGetValue("-vcBehaviourBendCompliance", out var bBendCompOpt))
+            {
+                if (!float.TryParse(bBendCompOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var bBendComp)
+                    || !float.IsFinite(bBendComp) || bBendComp < 0f || bBendComp > 1f)
+                {
+                    Console.WriteLine("invalid -vcBehaviourBendCompliance '" + bBendCompOpt + "'; expected 0..1");
+                    return 2;
+                }
+
+                SkirtCloth.BehaviourBendComplianceOverride = bBendComp;
+            }
+
 
             // Character collision profile prototype options (T-001287): a character-specific
             // bone-local primitive profile loaded into the local Obi rig on top of its eleven

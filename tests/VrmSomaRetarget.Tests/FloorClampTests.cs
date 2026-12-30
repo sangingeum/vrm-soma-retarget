@@ -813,6 +813,77 @@ public class FloorClampTests
 
     // ---- Report -------------------------------------------------------------------------
 
+    [Fact]
+    public void FloorClampOnly_OnMotionBricksDemoClips_EliminatesSolePenetration()
+    {
+        var clampOnly = new ContactIkOptions { Enable = false, FloorClamp = true };
+        var summary = new StringBuilder();
+        foreach (var clipFile in new[] { "pose_puppet.json", "moving_chair.json", "parkour.json" })
+        {
+            var clipPath = Path.Combine(AppContext.BaseDirectory, "demo-clips", clipFile);
+            var clip = SourceClip.Load(clipPath).ToSomaClip();
+            foreach (var fixture in DemoFixtures)
+            {
+                var target = TestRigs.SkeletonFor(fixture);
+                var sole = FootSoleGeometry(target);
+                var off = TransferClip.Transfer(clip, target);
+                var clamped = TransferClip.Transfer(clip, target, clampOnly);
+
+                var soleOff = 0.0;
+                var soleOffWhere = "-";
+                var clampedFrames = 0;
+                for (var f = 0; f < clip.FrameCount; f++)
+                {
+                    var (d, w) = SoleDepth(target, off.Poses[f], f, sole);
+                    if (d > soleOff)
+                    {
+                        soleOff = d;
+                        soleOffWhere = w;
+                    }
+
+                    if (d > 1e-5)
+                    {
+                        clampedFrames++;
+                    }
+                }
+
+                var soleOn = MaxSoleDepth(target, clamped.Poses, 0, clip.FrameCount - 1, sole);
+                Assert.True(soleOn <= 0.0005, $"{clipFile} / {fixture}: clamped sole depth {soleOn * 1000.0:F3} mm exceeds 0.5 mm");
+
+                var (maxRot, maxWhere) = MaxJointRotation(target, off.Poses, clamped.Poses, clip.FrameCount);
+                var (flexNegOff, _, _) = KneeFlexion(target, off.Poses, 0, clip.FrameCount - 1);
+                var (flexNegClamp, flexMinClamp, _) = KneeFlexion(target, clamped.Poses, 0, clip.FrameCount - 1);
+                var addedJump = AddedJump(target, off.Poses, clamped.Poses, clip.FrameCount);
+                var (segChange, segWhere) = SegmentChange(target, off.Poses, clamped.Poses, clip.FrameCount);
+
+                summary.AppendLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} | {1} | frames={2} clampedFrames={3} | soleOffMm={4:F2} ({5}) -> soleClampMm={6:F2} | maxRotDeg={7:F2} ({8}) | segChangeDeg={9:F2} ({10}) | addedJumpDeg={11:F3} | kneeNegOff={12} kneeNegClamp={13} flexMin={14:F3}",
+                    clip.Name,
+                    Path.GetFileNameWithoutExtension(fixture),
+                    clip.FrameCount,
+                    clampedFrames,
+                    soleOff * 1000.0,
+                    soleOffWhere,
+                    soleOn * 1000.0,
+                    maxRot,
+                    maxWhere,
+                    segChange,
+                    segWhere,
+                    addedJump,
+                    flexNegOff,
+                    flexNegClamp,
+                    flexMinClamp));
+            }
+        }
+
+        var outPath = Environment.GetEnvironmentVariable("VRM_WRITE_DEMO_FLOOR_CLAMP");
+        if (!string.IsNullOrWhiteSpace(outPath))
+        {
+            File.WriteAllText(outPath, summary.ToString());
+        }
+    }
+
     internal static void AppendReportSection(StringBuilder builder)
     {
         var depths = MeasuredDepths.Value;

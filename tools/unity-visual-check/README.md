@@ -1778,7 +1778,16 @@ The report fields: `behaviourMap`, `behaviourMapMethod`, `behaviourPinnedParticl
 `behaviourSkinRadiusMinM` / `MaxM`, `behaviourSkinComplianceMin` / `Max`,
 `behaviourPinComplianceMin` / `Max`, `behaviourDistanceSlackMinM` / `MaxM`,
 `behaviourBendComplianceMin` / `Max`, `behaviourBendMaxBendingMin` / `Max` (NaN when the map is
-off).
+off). Single-variable tuning overrides (all default unset / `NaN`, leaving the compiled-in rig and
+map constants unchanged): `-vcMaxBending` (`0..0.5` m) and `-vcBendCompliance` (`0..1`) override
+the free / baseline cloth bending parameters; `-vcBehaviourLeashRadius` (`0.01..1` m),
+`-vcBehaviourLeashCompliance` (`0..1`), `-vcBehaviourLeashBottom` (`0..0.99`) and
+`-vcBehaviourLeashTop` (`(0..1]`, with `bottom < top`) override the leashed skin target and ramp
+band; `-vcBehaviourPinBottom` (`0..1.1`, `>= 1` disables the non-ring soft pins),
+`-vcBehaviourDistanceMinSlack` (`0..1`), `-vcBehaviourMaxBending` (`0..0.5` m) and
+`-vcBehaviourBendCompliance` (`0..1`) override the leashed pin, compression-slack and bending
+targets (measurements in [docs/research/garment-behavior.md](../../docs/research/garment-behavior.md)
+section 7.7).
 
 Experiment B — separated friction and contact response: the T-001332 switches separate static
 and dynamic friction (`-vcClothStaticFriction`, `-vcClothDynamicFriction`), the adhesion
@@ -2092,20 +2101,21 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
 The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.95 MB,
 4,948,554 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
 `motionbricks-moving-chair.gif` (4.76 MB, 186 frames at 20 fps, 960 x 480, 48 colours) and
-`motionbricks-parkour.gif` (4.84 MB, 4,836,926 bytes, 273 frames at 20 fps, 720 x 360, 40
+`motionbricks-parkour.gif` (4.82 MB, 4,820,639 bytes, 273 frames at 20 fps, 720 x 360, 40
 colours); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)
-and the 2026-12-30 re-render in its T-001326 section. They were rendered with the spring-bone
+and the 2026-12-30 re-renders in its T-001326, T-001329 and T-001334 sections. They were rendered with the spring-bone
 simulation on (the default) and the spring gravity override at its default 0.3 (`-vcSpringGravity`,
 see "Spring gravity" above), at the closer cameras above, with `-job-worker-count 1` in T-001272 so
 the Burst solver's contact order (and with it the squeeze outcome) reproduces across runs;
 `-vcSpringBones off` renders the spring-bone joints rigid and `-vcSpringGravity 0` reproduces the
 gravity-free spring numbers of the T-001264 render. `pose_puppet` and `moving_chair` use the local
 Obi skirt cloth (`-vcSkirtCloth obi`) on humanis-default (see "Obi cloth (local, not distributed)"
-above); `pose_puppet` was re-rendered on 2026-12-30 from clip data regenerated with
-`--floor-clamp` (clamp alone), and `parkour` was re-rendered with the VRM spring-bone skirt
+above); `pose_puppet` and `parkour` were re-rendered on 2026-12-30 from clip data regenerated with
+`--floor-clamp` (clamp alone; `moving_chair` stays unclamped because lifting its seated feet raises
+the thighs into the Obi skirt cloth), and `parkour` uses the VRM spring-bone skirt
 (`-vcSkirtCloth off`) as the skirt-fold fallback. The 1080p H.264 MP4s of humanis-default in
-`docs/media/` are 1.09 MB (`pose-puppet`), 1.69 MB (`moving-chair`) and 2.42 MB (`parkour`).
+`docs/media/` are 1.67 MB (`pose-puppet`, 385 frames), 1.69 MB (`moving-chair`) and 2.42 MB (`parkour`).
 
 ## Layout
 

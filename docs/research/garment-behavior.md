@@ -734,3 +734,96 @@ and `behaviour*` report ranges; ContactProfiles ← `-vcClothFriction`, `-vcClot
 `solveMeanMsPerFrame` and `constraintDiagnostics`. The region-limited sticking constraint of
 section 7.4 is a separate per-constraint option (`-vcRegionSticking`) that reads the same
 Regions/ConstraintProfiles split; it is not part of the base profile yet.
+
+### 7.7 Single-variable tuning of the behaviour map, bend scaling and sticking release (2026-12-30)
+
+Following section 7.6, ten single-variable override switches (all defaulting to `NaN`, leaving the
+rig's compiled-in values and `7ff82d8` behaviour untouched when unset) were added to
+`tools/unity-visual-check` (`-vcMaxBending`, `-vcBendCompliance`, `-vcBehaviourLeashRadius`,
+`-vcBehaviourLeashCompliance`, `-vcBehaviourLeashBottom`, `-vcBehaviourLeashTop`,
+`-vcBehaviourPinBottom`, `-vcBehaviourDistanceMinSlack`, `-vcBehaviourMaxBending`,
+`-vcBehaviourBendCompliance`) and swept one parameter at a time on `pose_puppet` (385 frames,
+`humanis-default`, `-vcEvery 50`, `-vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3
+-job-worker-count 1 -vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`).
+
+**Why bend was inert — geometric sagitta bound of Obi 7.2 on the 4× subdivided skirt.** In Obi 7.2
+(`BurstBendConstraintsBatch`), the bending constraint measures the centroid displacement
+`bend = |p3 − (p1 + p2 + p3) / 3| = (2/3) |p3 − (p1 + p2) / 2|` against `restBend + maxBending`. On
+the order-4 subdivided skirt (rest edges `L` in `0.0106..0.026 m`, ~`0.018 m` typical), even a 180°
+fold of an unstretched triangle pair is geometrically bounded by `(2/3) L <= 0.0173 m` (`0.0120 m`
+typical, `0.0071 m` at the shortest edge). Both the baseline `MaxBending = 0.08 m` (`0.00 %` active)
+and the section 7.2 leashed `BehaviourLeashMaxBending = 0.02 m` (`0.04 %` active) therefore exceed
+the 180°-fold bound of unstretched fine triangles. Scaling `maxBending` down into the millimetre
+range wakes the constraint immediately: `-vcMaxBending 0.004` alone (behaviour map off) activates
+bend on `7.39 %` of particle-frames (`1.02 %` of constraint evaluations), extends seated lap
+retention from `6 / 4` to `32 / 23` frames and reduces skin-layer inside samples from `24 103` to
+`22 591` (at `1` free mesh sample > 1 cm); `-vcBehaviourMap ramp -vcBehaviourMaxBending 0.002`
+activates bend on `22.00 %` of particle-frames (`4.83 %` of evaluations) and cuts the ramp map's max
+edge stretch from `22.19×` (`279` edges > 2×) to `17.90×` (`129` edges > 2×).
+
+**Behaviour-map and bend single-variable sweep:**
+
+| row (one variable changed from `ramp` control, or map off) | seated lap / floor 60–140 | seated lap / floor 270–340 | retention hold1 / hold2 | hem @104 / @304 | stretch / >2× | skin inside / worst | free > 1 cm (all > 1 cm) | drape lap / floor | solve ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline (map off) | 4.62 / 89.10 % | 2.29 / 90.28 % | 6 / 4 frames | −0.174 / −0.174 m | 13.58× / 95 | 24 103 / 0.0510 m | 0 (4) | 9.73 / 84.56 % | 48.6 |
+| map off, `-vcMaxBending 0.004` | 5.47 / 89.03 % | 2.65 / 90.28 % | 32 / 23 frames | −0.175 / −0.174 m | 13.78× / 99 | 22 591 / 0.0524 m | 1 (7) | 11.97 / 84.59 % | 51.5 |
+| `ramp` control (`[0.42,0.62]`, `r=0.15`, `c=0.0005`, `pin=0.82`, `slack=0`, `bend=0.02`) | 15.59 / 78.00 % | 15.97 / 77.98 % | >37 / >37 frames | −0.174 / −0.174 m | 22.19× / 279 | 18 204 / 0.0555 m | 38 (193) | 17.55 / 77.88 % | 51.8 |
+| `ramp`, `-vcBehaviourLeashCompliance 0.002` (quiet repeat) | 12.34 / 79.90 % | 13.70 / 80.29 % | >37 / >25 frames | −0.239 / −0.239 m | 18.72× / 78 | 17 898 / 0.0526 m | 0 (11) | 19.07 / 77.01 % | 48.6 |
+| `ramp`, `-vcBehaviourLeashRadius 0.08` | 22.53 / 37.79 % | 34.93 / 47.46 % | >34 / >37 frames | +0.045 / −0.058 m | 26.44× / 108 | 160 966 / 0.0658 m | 371 | 29.71 / 54.25 % | 52.3 |
+| `ramp`, `-vcBehaviourLeashRadius 0.22` | 10.03 / 81.58 % | 10.09 / 82.23 % | >37 / >26 frames | −0.205 / −0.205 m | 18.60× / 140 | 23 249 / 0.0446 m | 2 (16) | 14.10 / 80.02 % | 52.7 |
+| `ramp`, band `[0.22, 0.48]` (`1 103` leashed / `516` ramp / `229` free) | 30.95 / 42.56 % | 40.64 / 49.07 % | >37 / >37 frames | −0.039 / −0.049 m | 18.10× / 116 | 90 152 / 0.0556 m | 1 106 | 41.64 / 46.43 % | 53.0 |
+| `ramp`, band `[0.28, 0.52]` (`1 021` leashed / `473` ramp / `354` free, quiet) | 30.87 / 43.54 % | 41.54 / 49.85 % | >37 / >40 frames | −0.039 / −0.050 m | 18.10× / 116 | 90 832 / 0.0552 m | 1 120 | 40.84 / 46.92 % | 49.0 |
+| `ramp`, `-vcBehaviourPinBottom 1.0` (`0` soft pins) | 15.36 / 77.41 % | 16.76 / 77.71 % | >37 / >37 frames | −0.196 / −0.196 m | 18.26× / 198 | 19 748 / 0.0545 m | 38 | 17.09 / 76.83 % | 52.9 |
+| `ramp`, `-vcBehaviourDistanceMinSlack 1.0` (baseline slack everywhere) | 20.64 / 77.87 % | 16.69 / 77.96 % | >37 / >37 frames | −0.194 / −0.194 m | 24.35× / 338 | 24 871 / 0.0557 m | 46 | 18.83 / 77.85 % | 57.7 |
+| `ramp`, `-vcBehaviourMaxBending 0.002` | 15.20 / 77.63 % | 16.17 / 77.93 % | >38 / >37 frames | −0.174 / −0.174 m | 17.90× / 129 | 18 937 / 0.0559 m | 40 (192) | 16.31 / 77.87 % | 55.3 |
+
+**Region-sticking release-tolerance sweep (`-vcRegionSticking on`, map off):**
+
+| `-vcStickRelease` | activations (`error` + `region` releases) | max active / mean hold | seated lap / floor 60–140 | seated lap / floor 270–340 | retention hold1 / hold2 | stretch / >2× | skin inside / worst | free > 1 cm (all > 1 cm) | drape lap / floor | solve ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0.020 m` (§7.4) | 2 160 (1 857 + 303) | — / 5.9 f | 3.53 / 88.91 % | 1.72 / 90.32 % | 7 / 3 frames | 23.19× / 88 | 25 121 / 0.0694 m | 9 | 12.54 / 84.64 % | 49.0 |
+| `0.030 m` | 6 081 (2 622 + 3 459) | 647 / 22.1 f | 33.28 / 14.80 % | 38.38 / 20.96 % | >37 / >37 frames | 19.37× / 353 | 41 365 / 0.0749 m | 1 066 (2 031) | 48.85 / 32.04 % | 54.4 |
+| `0.035 m` | 2 889 (692 + 2 197) | 650 / 18.8 f | 10.09 / 35.30 % | 13.68 / 34.81 % | >37 / >31 frames | 19.63× / 430 | 21 481 / 0.0758 m | 462 (960) | 17.50 / 43.26 % | 50.8 |
+| `0.040 m` | 6 117 (1 699 + 4 418) | 652 / 24.2 f | 38.15 / 10.79 % | 44.24 / 11.63 % | >37 / >37 frames | 22.18× / 508 | 41 841 / 0.0758 m | 2 097 (4 659) | 53.73 / 22.61 % | 54.2 |
+| `0.050 m` (§7.4) | 5 307 (1 217 + 4 090) | 652 / 27.7 f | 32.22 / 14.50 % | 40.31 / 18.35 % | >37 / >37 frames | 20.35× / 225 | 58 239 / 0.0739 m | 3 060 | 45.57 / 31.02 % | 52.3 |
+
+*(Parallel sweep cells ran 3-at-a-time on the host; `-vcBehaviourLeashCompliance 0.002` read `56.3 ms`
+under 3-way load and `48.6 ms` on the quiet-host repeat with bit-identical simulation fields, matching
+the `48.6 ms` quiet baseline.)*
+
+Reading:
+
+1. **Four independent single-variable edits bring the ramp map's stretch under the `20×` critical
+   bar**, identifying the sources of the `22.19×` spike in section 7.2: softening the leash
+   compliance `0.0005 → 0.002` (`18.72×`, `78` edges > 2× — fewer than baseline's `95`), widening
+   the leash radius `0.15 → 0.22 m` (`18.60×`, skin worst depth improved `0.0510 → 0.0446 m`),
+   dropping the 146 upper-hip soft pins via `-vcBehaviourPinBottom 1.0` (`18.26×`), and activating
+   fine-mesh bending via `-vcBehaviourMaxBending 0.002` (`17.90×`, `129` edges > 2×). Conversely,
+   restoring full compression slack in the leashed band (`-vcBehaviourDistanceMinSlack 1.0`)
+   **raises** stretch to `24.35×` (`338` edges > 2×): holding zero compression slack on the upper
+   band prevents buckling rather than causing the stretch.
+2. **`-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002` is the cleanest overall candidate.**
+   It retains whole-hold seated lap contact (`12.34 / 13.70 %`, peaks `38.88 % @ 104` and
+   `44.62 % @ 304`, never falling below `1 %`, minima after peak `6.78 % / 2.14 %`), clears the
+   `20×` stretch bar (`18.72×`), eliminates all `38` free capsule-surface overlaps deeper than 1 cm
+   (`0` free > 1 cm, `0.00 %` constraint conflict across all five groups), reduces skin-layer inside
+   samples by `25.7 %` (`24 103 → 17 898`), keeps lying drape floor at `77.01 %` (≥ `57 %`), and
+   solves in `48.6 ms` on a quiet host (≤ `50 ms`). It is **not adopted into production defaults**
+   because three ratified guards in [acceptance-guard-tiers.md](acceptance-guard-tiers.md) remain
+   unmet: lying `drapeLap` `19.07 % < 35 %` (Tier-3 absolute bar, though above the `9.73 %`
+   385-frame baseline), total proxy samples > 1 cm `4 → 11` (+7 pinned waistband samples, Tier-2),
+   and `skinWorst` `0.0510 → 0.0526 m` (+1.6 mm > 1 mm, Tier-2).
+3. **Why no single ramp band simultaneously satisfies `drapeLap >= 35 %` and `drapeFloor >= 57 %` on
+   the 385-frame `pose_puppet` clip.** Lowering the ramp band to `[0.22, 0.48]` or `[0.28, 0.52]`
+   clears the `35 %` lap bar (`41.64 %` and `40.84 %`) and the `20×` stretch bar (`18.10×`), but
+   lying `drapeFloor` drops to `46.43 %` and `46.92 %`: on the 385-frame lying pose, `drapeLap +
+   drapeFloor = 87.76 %`, because `12.24 %` of free particles form the vertical bridge suspended
+   between the elevated thigh tops and the floor plane (outside the 1 cm contact band of both). Any
+   partition of `87.76 %` between lap and floor cannot simultaneously reach `35 % + 57 % = 92.00 %`.
+4. **Region-limited sticking (`0.030–0.040 m`) confirms a working stretch window below `20×`
+   (`19.37×` at `0.030 m`, `19.63×` at `0.035 m` with `21 481` skin samples, below baseline),**
+   with a sharp bifurcation around `0.035 m` where error releases drop (`2 622 → 692`) while
+   top-face region releases still shed the hold before lying (`drapeFloor` `32.04 % → 43.26 %`),
+   yet every setting adds `462–2 097` free capsule samples > 1 cm (and `3` arm sweep crossings at
+   `0.035 m`) and misses the `57 %` lying floor bar. All ten new switches therefore remain
+   default-off in the harness.

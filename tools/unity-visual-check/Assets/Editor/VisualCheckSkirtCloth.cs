@@ -406,6 +406,47 @@ namespace UnityVisualCheck.Editor
         /// the tether constraints at that scale (Obi's default is 1; the recorded 1.02 froze the hem,
         /// 1.2 is the test value). 0 keeps the compiled-in TethersEnabled (off).</summary>
         public static float TetherScale = 0f;
+
+        /// <summary>Actor-wide bending constraint slack override (-vcMaxBending, metres, 0..0.5):
+        /// NaN keeps the compiled-in MaxBending (0.08 m).</summary>
+        public static float MaxBendingOverride = float.NaN;
+
+        /// <summary>Actor-wide bending compliance override (-vcBendCompliance, 0..1):
+        /// NaN keeps the compiled-in BendCompliance (0.05).</summary>
+        public static float BendComplianceOverride = float.NaN;
+
+        /// <summary>Behaviour-map leashed skin radius override (-vcBehaviourLeashRadius, metres):
+        /// NaN keeps BehaviourLeashRadiusM (0.15 m).</summary>
+        public static float BehaviourLeashRadiusOverride = float.NaN;
+
+        /// <summary>Behaviour-map leashed skin compliance override (-vcBehaviourLeashCompliance):
+        /// NaN keeps BehaviourLeashCompliance (0.0005).</summary>
+        public static float BehaviourLeashComplianceOverride = float.NaN;
+
+        /// <summary>Behaviour-map lower ramp boundary override (-vcBehaviourLeashBottom, 0..1):
+        /// NaN keeps BehaviourLeashBottom (0.42).</summary>
+        public static float BehaviourLeashBottomOverride = float.NaN;
+
+        /// <summary>Behaviour-map upper ramp boundary override (-vcBehaviourLeashTop, 0..1):
+        /// NaN keeps BehaviourLeashTop (0.62).</summary>
+        public static float BehaviourLeashTopOverride = float.NaN;
+
+        /// <summary>Behaviour-map soft-pin lower boundary override (-vcBehaviourPinBottom, 0..1.1):
+        /// NaN keeps BehaviourPinBottom (0.82); values >= 1 disable extra soft pins below the waistband.</summary>
+        public static float BehaviourPinBottomOverride = float.NaN;
+
+        /// <summary>Behaviour-map minimum distance compression slack fraction at full leash weight
+        /// (-vcBehaviourDistanceMinSlack, 0..1): NaN keeps 0 (incompressible at full leash weight);
+        /// 1 keeps full baseline MaxCompression buckling slack.</summary>
+        public static float BehaviourDistanceMinSlackOverride = float.NaN;
+
+        /// <summary>Behaviour-map leashed max-bending override (-vcBehaviourMaxBending, metres):
+        /// NaN keeps BehaviourLeashMaxBending (0.02 m).</summary>
+        public static float BehaviourMaxBendingOverride = float.NaN;
+
+        /// <summary>Behaviour-map leashed bend-compliance override (-vcBehaviourBendCompliance):
+        /// NaN keeps BehaviourLeashBendCompliance (0.005).</summary>
+        public static float BehaviourBendComplianceOverride = float.NaN;
     }
 
     /// <summary>

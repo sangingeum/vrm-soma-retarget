@@ -960,6 +960,52 @@ with the MotionBricks model (`--floor-clamp` clip data for the three characters,
 unchanged. Full record:
 [unity-visual.md](unity-visual.md#pose_puppet-seated-skirt-skin-constraint-compliance-and-the-grounded-sit_floor-clip-t-001331).
 
+## Floor-clamp evaluation on `moving_chair` and `parkour` (T-001334)
+
+Following the sole-plane floor clamp on `pose_puppet` (T-001328 / T-001329), `--floor-clamp`
+(`new ContactIkOptions { Enable = false, FloorClamp = true }`, clamp alone with the planted solve
+off) was evaluated across all three MotionBricks demo clips in `.NET`
+(`FloorClampTests.FloorClampOnly_OnMotionBricksDemoClips_EliminatesSolePenetration`) and in the
+Unity 6000.7.0f1 sequence harness:
+
+| Clip | Character | Frames (clamped) | Sole depth off → clamp (mm) | Max joint rot vs off (deg) | Leg segment change (deg) | Added jump (deg) | Knee hyperext frames off → clamp |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pose_puppet` | `humanis-default` | 385 (289) | 165.87 (RightFoot @ 65) → 0.00 | 49.27 (RightUpperLeg @ 42) | 49.27 | 8.349 | 6 → 6 (min −0.021) |
+| `pose_puppet` | `Seed-san` | 385 (146) | 65.40 (RightFoot @ 67) → 0.09 | 12.68 (LeftLowerLeg @ 380) | 12.19 | 8.480 | 0 → 0 (min +0.004) |
+| `pose_puppet` | `Sakurada_Fumiriya` | 385 (190) | 72.73 (RightFoot @ 70) → 0.00 | 14.37 (LeftLowerLeg @ 380) | 8.40 | 9.431 | 6 → 6 (min −0.020) |
+| `moving_chair` | `humanis-default` | 280 (160) | 34.56 (LeftFoot @ 117) → 0.08 | 10.23 (LeftLowerLeg @ 157) | 5.38 | 3.528 | 0 → 0 (min +0.105) |
+| `moving_chair` | `Seed-san` | 280 (120) | 17.09 (RightFoot @ 55) → 0.00 | 9.65 (LeftLowerLeg @ 157) | 5.13 | 2.738 | 0 → 0 (min +0.130) |
+| `moving_chair` | `Sakurada_Fumiriya` | 280 (72) | 16.29 (LeftFoot @ 157) → 0.18 | 9.77 (LeftLowerLeg @ 157) | 5.27 | 3.516 | 0 → 0 (min +0.106) |
+| `parkour` | `humanis-default` | 411 (216) | 28.36 (RightFoot @ 134) → 0.15 | 6.62 (RightLowerLeg @ 16) | 3.98 | 3.123 | 0 → 0 (min +0.089) |
+| `parkour` | `Seed-san` | 411 (171) | 17.69 (RightFoot @ 117) → 0.13 | 11.46 (RightLowerLeg @ 396) | 5.95 | 3.758 | 0 → 0 (min +0.114) |
+| `parkour` | `Sakurada_Fumiriya` | 411 (164) | 17.67 (RightFoot @ 119) → 0.10 | 6.10 (RightLowerLeg @ 16) | 3.29 | 3.097 | 0 → 0 (min +0.090) |
+
+- **`moving_chair` — rejected on Obi skirt-cloth guards.** Although `--floor-clamp` removes the
+  `16.29–34.56 mm` sole penetration within `5.38°` leg segment change and `3.528°` added jump,
+  lifting the feet while seated on the chair raises the thighs into the resting hands and skirt on
+  `humanis-default` (`-vcSkirtCloth obi`): free capsule-surface samples `> 1 cm` jump from `43` to
+  `181` (`+320.9 %`, Tier-2 FAIL; all proxy samples `> 1 cm` `52 → 347`, `+567.3 %`), skin-layer
+  inside samples rise from `3 229` to `5 530` (`+71.3 %`, worst depth `0.0096 → 0.0456 m`),
+  whole-body inside rises `8 663 → 17 411`, arm-overlap longest run rises `19 → 25` frames, and max
+  edge stretch rises `5.92× → 13.64×`. `moving_chair` therefore stays unclamped and its committed
+  media and sequence report are unchanged.
+- **`parkour` — adopted and re-rendered.** On `parkour` (`-vcSkirtCloth off`, VRM spring-bone
+  skirt, 411 frames × 3 characters at 1920 × 1080, committed 5.1 m side-follow camera), `--floor-clamp`
+  improves `meshMinY` on every character: `Seed-san` `−0.0249 @ 392 → −0.0190 @ 41` (`+5.9 mm`,
+  clearing the `−0.020 m` limit), `humanis-default` `−0.0290 @ 135 → −0.0124 @ 172` (`+16.5 mm`,
+  clearing the `−0.020 m` limit), and `Sakurada_Fumiriya` `−0.0281 @ 327 → −0.0206 @ 321`
+  (`+7.5 mm`, removing the `−28.1 mm` foot sink at frame 327 and leaving a `0.59 mm` shoe-tip
+  excess at frame 321). Sequence failures drop from `15` to `13` (`12` far-prop camera-margin
+  notifications plus `Sakurada_Fumiriya`'s `−0.0206 m @ 321`), with `0` magenta pixels. Committed
+  media refreshed: `docs/validation/unity-visual/motionbricks-parkour.gif` (`4 820 639` bytes,
+  `720 × 360`, 20 fps, 40 colours, 273 frames, sha256
+  `a6c340f07f3ad2c77b85570cc020fda3038d4ff41df65bfed812b3a12c721291`),
+  `docs/media/motionbricks-parkour.mp4` (`2 423 924` bytes, 1080p, 411 frames, sha256
+  `7c946e9627b0b4bd6d4d44f74a5c02c249caa8e1220147d66aff4f9cf890f07f`), and
+  `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` (sha256
+  `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316`). Full record:
+  [unity-visual.md](unity-visual.md#floor-clamp-parkour-re-render-moving_chair-clamp-check-and-behaviour-map-single-variable-sweeps-t-001334).
+
 ## Camera pass (T-001266)
 
 The camera pass moved all four cameras closer and turned the chair camera to a three-quarter view
