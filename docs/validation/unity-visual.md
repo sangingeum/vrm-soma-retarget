@@ -376,7 +376,7 @@ no magenta pixels, minimum viewport margin 0.031 / 0.045 / 0.039, frame 0 charac
 humanis-default's cloth: 1848 particles (212 held by dynamic pin constraints), 1812 solver steps,
 max particle displacement 0.234 m @ frame 48, p99 0.194 m, mean 0.101 m, 100 body overlap samples
 (worst simulated −0.015 m @ 14), mesh-surface overlap samples 250 (36 pinned / 214 simulated) in 7
-frames (13..84), 9 deeper than 1 cm (worst 0.0110 m @ 14 leftUpperLeg), 0 deeper than 2 cm, 0 hand
+frames (13..84), 9 deeper than 1 cm (worst 0.0112 m @ 14 leftUpperLeg), 0 deeper than 2 cm, 0 hand
 or forearm samples, `syncStaleReads` 0 (`syncChecks` 1001, `syncMaxColliderToBoneM` 1.5e-8 m). The
 re-encoded media: `docs/media/demo-walk.gif` 4,787,177 bytes (960 × 480, 90 frames, 30 fps, sha256
 `7f7696d89e13ef584eb57bf2ead5dbabb002f76bb81b0d4084e7760993d7da5f`), `demo-walk-single.gif`
@@ -635,9 +635,9 @@ characters on moving_chair, one on parkour after the T-001334 `--floor-clamp` pa
 records the four prop-margin failures per character (the far prop leaves the frame at the ends of
 the clip: the vault box at frame 1 and the duck bar at frame 409; the prop in use stays inside the
 2 % margin — duck bar 0.092–0.348 at frames 143/184, vault box 0.068–0.096 at frame 296); all three
-exit 1. Every other check passes, including the spring-bone checks (0 failures). The 1080p MP4s of
-the same renders (humanis-default) are in [`docs/media/`](../media): `motionbricks-pose-puppet.mp4`
-(1.09 MB), `motionbricks-moving-chair.mp4` (1.69 MB), `motionbricks-parkour.mp4` (2.42 MB).
+exit 1. Every other check passes, including the spring-bone checks (0 failures). The companion
+1080p humanis-default MP4s of those renders (1.09 / 1.69 / 2.42 MB) were removed in T-001337,
+leaving the three README GIFs as the committed MotionBricks media.
 
 **Spring-bone simulation (T-001264).** These renders step the VRM 1.0 spring-bone runtime
 (`-vcSpringBones on`, the sequence renderer's default; the tool README's "Spring-bone simulation"
@@ -1261,14 +1261,13 @@ counts on walk and parkour is not kept on.
 
 `-vcDebugCloth on` (default off, `SkirtCloth.DebugCloth`; requires `-vcSkirtCloth obi`, and exits
 2 with a message when off or Obi is absent) renders the clip normally and writes one annotated
-frame per clip: `<out>/debug-<clip>.png` (`clipName` from the clip data; `debug-soma_walk_demo.png`
-for the walk demo, `debug-pose_puppet.png`, ...). The frame is the clip's worst mesh-surface
-penetration frame: among the rendered frames, the one whose skirt surface has the deepest
-sample inside a body capsule; ties — including clips with no penetration — go to the frame with
-the smallest surface clearance. Every better frame redraws the file and replaces the report's
-`debugCloth` entry, so the final image is the worst frame of the clip. The overlay is projected
-with the frame's own camera and drawn on top of the rendered character (x-ray, no occlusion):
-
+frame per clip (`<out>/debug-<clip>.png`, using `clipName` from the clip data). The frame is the
+clip's worst mesh-surface penetration frame: among the rendered frames, the one whose skirt surface
+has the deepest sample inside a body capsule; ties — including clips with no penetration — go to
+the frame with the smallest surface clearance. Every better frame redraws the file and replaces the
+report's `debugCloth` entry, so the final image is the worst frame of the clip. The overlay is
+projected with the frame's own camera and drawn on top of the rendered character (x-ray, no
+occlusion):
 - **cyan wireframes**: the eleven body capsule colliders (head and tail rings plus longitudinal
   lines) at the capsule radius the metric measures against;
 - **light green dots**: the 1 848 free cloth particles;
@@ -1282,10 +1281,10 @@ The character report's `debugCloth` object records `enabled`, `note`, `file`, `f
 and `bytes`; the top-level report records `clothSelfCollisions` and `debugCloth`. The committed
 scenario and MotionBricks reports were rendered with `-vcDebugCloth on` (the overlay only reads
 the solved cloth state; the rendered frames are byte-identical to a run without it, checked on
-walk, pose_puppet, moving_chair and parkour against the T-001275 frames). The committed images are
-under `docs/validation/unity-visual/`. The marker table (proxy markers, body-mesh markers, red and
-orange pixels) is under **Debug overlay: orange body-mesh markers** at the end of this document:
-T-001277 re-ran all eight images with the body-mesh markers drawn after the capsule markers. The
+walk, pose_puppet, moving_chair and parkour against the T-001275 frames). The eight debug stills
+originally committed under `docs/validation/unity-visual/` were removed in T-001337; the marker
+table (proxy markers, body-mesh markers, red and
+orange pixels) is under **Debug overlay: orange body-mesh markers** below. The
 debug option is opt-in: the default runs, the README demo media and the committed GIFs are
 unchanged, and a clean checkout without Obi prints the exit-2 message for `-vcSkirtCloth obi` /
 `-vcDebugCloth on`.
@@ -1467,19 +1466,20 @@ calibration.
 With `-vcDebugCloth on` the frame also draws **orange** (255, 140, 0) markers for the skirt-surface
 samples the body-mesh vote places inside the body mesh — the red capsule markers are drawn first
 and the orange ones after them, so a capsule overlap that is not a body penetration stays red. The
-report's `debugCloth` gains `bodyMarkers` and `bodyMarkersInView`. The committed images were
-re-run with the new overlay (all eight clips, the same commands as before):
+report's `debugCloth` gains `bodyMarkers` and `bodyMarkersInView`. All eight clips were re-run
+with the new overlay (the eight PNG stills were later removed in T-001337; the measured marker and
+pixel counts remain below):
 
-| Clip | Frame | Proxy markers (in view) | Body-mesh markers (in view) | Red pixels | Orange pixels | File |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| walk | 14 | 192 (192) | 39 (39) | 986 | 340 | `debug-walk.png` |
-| pose_puppet | 80 | 0 (0) | 1 520 (1 520) | 0 | 2 616 | `debug-pose_puppet.png` |
-| moving_chair | 112 | 46 (46) | 216 (216) | 163 | 887 | `debug-moving_chair.png` |
-| parkour | 284 | 17 (17) | 15 (15) | 193 | 305 | `debug-parkour.png` |
-| arms_crossing | 21 | 0 (0) | 0 (0) | 0 | 0 | `debug-arms_crossing.png` |
-| hand_on_thigh | 18 | 0 (0) | 12 (12) | 0 | 129 | `debug-hand_on_thigh.png` |
-| sit_on_floor | 0 | 0 (0) | 15 (15) | 0 | 190 | `debug-sit_on_floor.png` |
-| stand_up | 40 | 0 (0) | 0 (0) | 0 | 0 | `debug-stand_up.png` |
+| Clip | Frame | Proxy markers (in view) | Body-mesh markers (in view) | Red pixels | Orange pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| walk | 14 | 192 (192) | 39 (39) | 986 | 340 |
+| pose_puppet | 80 | 0 (0) | 1 520 (1 520) | 0 | 2 616 |
+| moving_chair | 112 | 46 (46) | 216 (216) | 163 | 887 |
+| parkour | 284 | 17 (17) | 15 (15) | 193 | 305 |
+| arms_crossing | 21 | 0 (0) | 0 (0) | 0 | 0 |
+| hand_on_thigh | 18 | 0 (0) | 12 (12) | 0 | 129 |
+| sit_on_floor | 0 | 0 (0) | 15 (15) | 0 | 190 |
+| stand_up | 40 | 0 (0) | 0 (0) | 0 | 0 |
 
 The pixel columns count exact colours (255, 32, 32) and (255, 140, 0) in the saved PNG; the frame
 is the one the report's `debugCloth.frame` names (the frame of the proxy's worst depth, or the
@@ -1577,8 +1577,8 @@ new report fields (`-vcSkirtCloth obi -vcSpringGravity 0.3 -job-worker-count 1`,
 the seated scenarios with `-vcDistance 5.8 -vcClothContactPasses 2`, `-vcDebugCloth on`,
 `-vcClothSelfCollisions off`), and the seven committed reports
 (`motionbricks-{moving-chair,parkour,pose-puppet}.sequence-report.json` and
-`scenario-*.sequence-report.json`) plus the eight debug images were refreshed (`debug-walk.png`
-is the walk run's `debug-soma_walk_demo.png`). Every physics field reproduces the T-001277
+`scenario-*.sequence-report.json`) plus the eight debug stills were refreshed in that run (the
+eight debug PNGs were later removed in T-001337). Every physics field reproduces the T-001277
 numbers exactly: `walk` 734 body-mesh / 0.0056 m @ 7 / proxy 245 / 0 deeper than 1 cm, failures 0;
 `moving_chair` 8,663 / 0.035 m @ 265 / > 1 cm 2,552 / proxy 1,045 / 52, failures 2, arm-end
 longest run 19 frames; `parkour` 56,595 / 0.063 m @ 312 (winding 1.89) / > 1 cm 24,693 /
@@ -1706,8 +1706,8 @@ unchanged rig and the new report fields (`-vcSkirtCloth obi -vcSpringGravity 0.3
 -job-worker-count 1`, the D-4 cameras, the seated scenarios with `-vcDistance 5.8
 -vcClothContactPasses 2`, `-vcDebugCloth on`, `-vcClothSelfCollisions off`), and the seven
 committed reports (`motionbricks-{moving-chair,parkour,pose-puppet}.sequence-report.json` and
-`scenario-*.sequence-report.json`) were refreshed (`debug-walk.png` is the walk run's
-`debug-soma_walk_demo.png`). Every field the T-001283 report already had reproduces it exactly
+`scenario-*.sequence-report.json`) were refreshed (the eight debug PNGs from that run were later
+removed in T-001337). Every field the T-001283 report already had reproduces it exactly
 (0 value diffs across the seven reports, solve timings excepted): `walk` 734 body-mesh /
 0.0056 m @ 7 / proxy 245 / 0 deeper than 1 cm, failures 0; `moving_chair` 8,663 / 0.035 m @ 265 /
 > 1 cm 2,552 / proxy 1,045 / 52, failures 2, arm-end longest run 19 frames; `parkour` 56,595 /
@@ -2061,9 +2061,8 @@ The four T-001274 scenarios were re-run with the profile off (`-vcEvery 1000`):
 `arms_crossing` 198, `hand_on_thigh` 172, `sit_on_floor` 1,377, `stand_up` 1,972 body-mesh
 samples, all at the committed baseline (physics failures 0). On `hand_on_thigh` the pelvis
 profile gives 174 samples (worst 0.00630 m @ 12, stretch 1.577×) and the torso profile leaves it
-at 172 with identical physics; debug overlays:
-`docs/validation/collision-profile/before-hand_on_thigh.png` and
-`after-hand_on_thigh-pelvis.png`. Tests: 435 passing (11 new collision-profile tests).
+at 172 with identical physics (the two `hand_on_thigh` before/after debug stills from that run
+were later removed in T-001337). Tests: 435 passing (11 new collision-profile tests).
 Compile checks: Unity batchmode without Obi (`csc.rsp` hidden) and with `OBI_PRESENT` both
 compiled with no `error CS`; no Obi file committed. Production integration recommendation:
 keep the default off; revisit only after the body-mesh metric separates the blouse-bowl
@@ -2154,8 +2153,9 @@ configuration - anatomical regions, per-frame spans, existing-capsule coverage (
 coverage vs solver-limited), skinning and near-joint evidence, and a prioritised list of
 collision-geometry candidates - is in [`penetration-diagnostics.md`](penetration-diagnostics.md).
 It is produced read-only by `-vcPenetrationDiagnostics on` with the `-vcDiagnosticFrames`
-overlay frames; the per-frame machine-readable data is under `penetration-diagnostics/` and
-the images are `docs/validation/unity-visual/penetration-*.png`. The production eleven capsules
+overlay frames; the per-frame machine-readable data is under `penetration-diagnostics/` (the
+eight penetration overlay PNGs originally committed in `unity-visual/` were removed in T-001337).
+The production eleven capsules
 and `-vcCollisionProfile off` are unchanged.
 
 ## Targeted capsule refinements from the skin-penetration diagnostics (T-001290)
@@ -2544,8 +2544,8 @@ stretch 13.73× @ 92 with 92 edges over 1.5× and 60 over 2× (was 7.63× @ 85) 
 the leg poses in the lying frames, so the cloth metrics move; the committed cloth rig and defaults
 are unchanged. Media: `docs/validation/unity-visual/motionbricks-pose-puppet.gif` 4,465,491 bytes
 (960 × 480, 30 fps, 48 colours, 228 encoded frames from the 229 rendered; sha256
-`3152d04078883c5f580d206643f78f276b22d85d9836c97c1eedeba6388029dc`) and
-`docs/media/motionbricks-pose-puppet.mp4` 1,094,107 bytes (humanis-default, 1080p). The sequence
+`3152d04078883c5f580d206643f78f276b22d85d9836c97c1eedeba6388029dc`) and its 1080p humanis-default
+MP4 (1,094,107 bytes; removed in T-001337). The sequence
 report is `motionbricks-pose-puppet.sequence-report.json`.
 
 **parkour render (VRM spring-bone skirt, `-vcSkirtCloth off`).** The committed clip data (IK off,
@@ -2605,7 +2605,7 @@ spring-bone parkour was accepted for the committed media on that check: the fold
 thigh shows for 8 frames at the tuck onset, less exposed than the Obi render at the same frames.
 Media: `docs/validation/unity-visual/motionbricks-parkour.gif` 4,836,926 bytes (720 × 360, 20 fps,
 40 colours, 273 frames; sha256 `f158a23ba712d3cc10ac5ae463dd8761b070a8475905578fd5b309c8be442342`)
-and `docs/media/motionbricks-parkour.mp4` 2,422,890 bytes (humanis-default, 1080p).
+and its 1080p humanis-default MP4 (2,422,890 bytes; removed in T-001337).
 
 The T-001325 switches stay in the local rig, default off / default values, and the production
 cloth configuration is unchanged; the parkour fold in the Obi path remains open for the
@@ -2676,9 +2676,8 @@ stretch 19.31× @ 56 with 237 edges over 1.5× and 180 over 2× (was 13.73× @ 9
 sitting leg poses changed, so the skirt drapes over different knees; the cloth rig and defaults
 are unchanged. Media: `docs/validation/unity-visual/motionbricks-pose-puppet.gif` 4,380,661 bytes
 (960 × 480, 30 fps, 48 colours, 228 encoded frames from the 229 rendered; sha256
-`237eca91b0a23b86d836ea192ba1b30837de19edf04b6660b3a7fd2195cbf86f`) and
-`docs/media/motionbricks-pose-puppet.mp4` 1,091,065 bytes (humanis-default, 1080p; sha256
-`71b30e0b9284810ffffbb0b65819588725278cba88491b04bea5398d471de187`). The sequence report is
+`237eca91b0a23b86d836ea192ba1b30837de19edf04b6660b3a7fd2195cbf86f`) and its 1080p humanis-default
+MP4 (1,091,065 bytes; removed in T-001337). The sequence report is
 `motionbricks-pose-puppet.sequence-report.json`. The parkour media are the T-001326 render,
 unchanged.
 
@@ -2710,9 +2709,9 @@ displacement 0.679 m @ 41 (was 0.662 m @ 226), max edge stretch 13.58× @ 35 wit
 move through it more slowly, so the skirt drapes longer and flatter; the cloth rig and defaults are
 unchanged. Media: `docs/validation/unity-visual/motionbricks-pose-puppet.gif` 4,948,554 bytes
 (960 × 480, 20 fps, 48 colours, 256 encoded frames from the 385 rendered; sha256
-`d799ab14e5e8297e85c56f8337e3a2037145e37db1a4a3eed8e985801f4ae948`) and
-`docs/media/motionbricks-pose-puppet.mp4` 1,749,131 bytes (humanis-default, 1080p, 385 frames;
-sha256 `d96b133240fd58cf607d7785caa40551fd342171cf353c2654807d5c8a1905d6`). The sequence report is
+`d799ab14e5e8297e85c56f8337e3a2037145e37db1a4a3eed8e985801f4ae948`; rebuilt at the tip in T-001337
+as 4,948,549 bytes) and its 1080p humanis-default MP4 (1,749,131 bytes, 385 frames; removed in
+T-001337). The sequence report is
 `motionbricks-pose-puppet.sequence-report.json` (rewritten). The parkour and moving_chair media are
 unchanged.
 
@@ -3151,11 +3150,9 @@ unchanged on `Seed-san` (`65.64° @ 299`) and `Sakurada_Fumiriya` (`64.09° @ 12
 - `docs/validation/unity-visual/motionbricks-parkour.gif` — `4 820 639` bytes (`4.82 MB`,
   `720 × 360`, 20 fps, 40 colours, 273 frames, crop `x = 616`; sha256
   `a6c340f07f3ad2c77b85570cc020fda3038d4ff41df65bfed812b3a12c721291`).
-- `docs/media/motionbricks-parkour.mp4` — `2 423 924` bytes (`2.42 MB`, `1920 × 1080`, H.264
-  `yuv420p`, 30 fps, 411 frames, `humanis-default`; sha256
-  `7c946e9627b0b4bd6d4d44f74a5c02c249caa8e1220147d66aff4f9cf890f07f`).
 - `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` — sha256
-  `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316`.
+  `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316` (the companion 1080p MP4 of
+  that render, `2 423 924` bytes, was removed in T-001337).
 
 ### 2. Seated-skirt behaviour-map, fine-mesh bend and sticking-release sweeps (`pose_puppet`, local Obi 7.2)
 
@@ -3194,5 +3191,47 @@ diagnostics are in [docs/research/garment-behavior.md](../research/garment-behav
   below baseline) while adding `462–2 097` free overlaps `> 1 cm` and missing `57 %` lying floor.
   All Obi cloth switches therefore remain default-off and `tools/unity-visual-check` was verified
   to compile and pass `SkirtLookup.Run` (`exit 0`) in a clean checkout without Obi.
+
+## Tip demo media rebuild and stale imagery prune (T-001337)
+
+On 2026-12-30 the three non-parkour README demos were regenerated and re-rendered at the tip
+(`parkour` stays at its T-001334 render), using Unity 6000.7.0f1 (`OpenGLCore` on `llvmpipe` via
+`xvfb-run`, `-vcSpringBones on -vcSpringGravity 0.3 -vcSkirtCloth obi -job-worker-count 1`):
+
+- **Walk demo** (`soma_walk_demo`, 91 frames × 3 characters, `--contact-ik` into
+  `Assets/VisualCheckDataDemo`, 4.2 m camera, crop `x = 639`): exit 0 (`failures: []`),
+  `meshMinY` `−0.000375 m @ 50` (`Seed-san`) / `−0.003877 m @ 5` (`humanis-default`) /
+  `−0.005855 m @ 5` (`Sakurada_Fumiriya`), Obi cloth `250` surface overlaps (`9 > 1 cm`, worst
+  `0.0112 m @ 14`), skin-layer inside `746`, solve mean `36.11 ms/frame`. All four encoded walk
+  files reproduced byte-identically: `docs/media/demo-walk.gif` (`4,787,177` bytes, sha256
+  `7f7696d89e13ef584eb57bf2ead5dbabb002f76bb81b0d4084e7760993d7da5f`), `demo-walk-single.gif`
+  (`1,825,780` bytes, sha256 `4b7d8951e5665b35dfcd4b765dbbfb2907db3835e28a58e7e83f0cc7580e8294`),
+  `demo-walk.mp4` (`712,005` bytes, sha256
+  `653d0d5b5f0287c54f08d056f026f5c0badec6ecb63a241e410d0a17c7ed535a`), `demo-walk-poster.png`
+  (`384,054` bytes, sha256 `eb0714f1fe4c1f9e302f284a94ecaca569dc7d7b25fbf2860ec46289e0db0b82`).
+- **`pose_puppet`** (385 frames × 3 characters, `--floor-clamp`, 5.6 m follow-XZ camera, crop
+  `x = 672`): exit 1 (`3` mesh-floor failures: `−0.6301 @ 177` / `−0.0870 @ 41` / `−0.0592 @ 207`),
+  every physics and cloth field reproduces T-001329 (`100` surface overlaps, `4 > 1 cm`, skin-layer
+  inside `24 103`, whole-body `235 883`, drape lap `9.73 %` / floor `84.56 %`, stretch `13.58×`,
+  solve mean `47.52 ms/frame`). Refreshed
+  `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (`4,948,549` bytes, `960 × 480`,
+  20 fps, 48 colours, 256 frames, sha256
+  `8fea539d4cea39fe6ed05adafecf69c1997c5e9086e4d686a88ddcf69c0b9efe`) and
+  `motionbricks-pose-puppet.sequence-report.json` (sha256
+  `136c2c566a9c79985d50eafc66751688b65f6c45eb3af48cc80c626ac499c5f8`).
+- **`moving_chair`** (280 frames × 3 characters, unclamped, 5.1 m fixed camera with stripes and
+  `moving_chair.props.json`, crop `x = 559`): exit 1 (`2` mesh-floor failures: `−0.0364 @ 118` /
+  `−0.0211 @ 163`), every physics and cloth field reproduces T-001272/T-001288 (`1 045` surface
+  overlaps, `52 > 1 cm`, arm run `19` frames, stretch `5.92×`, prop/floor `119`, whole-body `8 663`,
+  skin-layer inside `3 229`, solve mean `39.74 ms/frame`). `docs/validation/unity-visual/motionbricks-moving-chair.gif`
+  reproduced byte-identically (`4,764,776` bytes, `960 × 480`, 20 fps, 48 colours, 186 frames,
+  sha256 `17debb141c49ea81cd4326aa1a29cd50d96b9a794f3a8aac06b9a4b8cc83847f`), and
+  `motionbricks-moving-chair.sequence-report.json` was refreshed to the tip report schema (sha256
+  `587930b90c32fea1ca1992748203c8ade83f746b64dd53397b8bd479d46c88e6`).
+
+All 32 non-README media files under `docs/` (the 11 shader-comparison images and their README,
+the 3 MotionBricks MP4s, the 8 cloth debug PNGs, the 8 penetration diagnostic PNGs and the 2
+collision-profile before/after PNGs) were removed from the repository, leaving only the seven
+README media files while preserving all measured tables and JSON reports.
 
 

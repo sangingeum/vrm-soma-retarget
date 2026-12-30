@@ -401,12 +401,9 @@ The pelvis boxes make `hand_on_thigh` slightly worse (172 → 174 samples, worst
 0.00511 → 0.00630 m @ 12, stretch 1.514 → 1.577×) although neither probe primitive touches the
 cloth surface in that clip (`clothSurfaceInsideSamples` 0 — the profile primitives overlap only
 the base capsules: the skirt sits elsewhere). The torso boxes leave the scenario physics identical
-to the baseline. Debug overlays (`-vcDebugCloth on`, coarse):
-[`before-hand_on_thigh.png`](collision-profile/before-hand_on_thigh.png) is the committed
-baseline worst-frame overlay, [`after-hand_on_thigh-pelvis.png`](collision-profile/after-hand_on_thigh-pelvis.png)
-the pelvis-profile run's worst-frame overlay (note the added boxes are drawn by the overlay as
-capsule approximations only to the extent the base rig draws capsules; the profile boxes are
-logged in the report geometry text).
+to the baseline. Two `-vcDebugCloth on` worst-frame debug overlays (baseline vs pelvis-profile)
+were originally committed alongside the fitting report and removed in T-001337 (the profile boxes
+are logged in the report geometry text).
 
 ## Tests and compile checks
 
@@ -429,9 +426,9 @@ logged in the report geometry text).
   `fixtures/<character>/<character>.collision-profile.json`;
 - profile generation prototype: `tools/collision-profile` (rest-pose SkinnedMeshRenderer/glTF
   geometry, dominant-weight vertices, capsules + oriented boxes + optional convex hulls);
-- per-character fitting report: [`collision-profile/fitting-report.json`](collision-profile/fitting-report.json);
-- before/after debug visualisations: `docs/validation/collision-profile/before-hand_on_thigh.png`
-  and `after-hand_on_thigh-pelvis.png`;
+- per-character fitting report: [`collision-profile/fitting-report.json`](collision-profile/fitting-report.json)
+  (the two `hand_on_thigh` before/after debug stills originally committed beside it were removed
+  in T-001337);
 - runtime integration: committed Obi-free profile loader
   (`Assets/Editor/VisualCheckCollisionProfile.cs`), sequence options
   (`-vcCollisionProfile`, `-vcCollisionProfilePrimitives`), and the `#if OBI_PRESENT` adapter in

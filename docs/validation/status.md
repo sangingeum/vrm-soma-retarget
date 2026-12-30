@@ -140,31 +140,28 @@ the committed clips' SHA-256 values are in [motionbricks-demos.md](motionbricks-
 
 ## Demo media
 
-The committed media under `docs/media/` were encoded from the T-001272 and T-001273 renders:
+The repository tracks only the **seven** media files referenced by `README.md` (earlier shader-compare
+stills/GIFs, MotionBricks MP4s, debug overlays and penetration stills were pruned in T-001337, with
+their measurements retained in the validation docs and JSON reports):
 
-| File | Bytes | Last media commit |
+| File | Bytes | Source / last refresh |
 | --- | ---: | --- |
-| `docs/media/demo-walk.gif` | 4,753,982 | `717755c` (T-001273, 2026-12-27) |
-| `docs/media/demo-walk-poster.png` | 383,979 | `0747e18` (T-001272, 2026-12-26) |
-| `docs/media/demo-walk-single.gif` | 1,815,315 | `0747e18` |
-| `docs/media/demo-walk.mp4` | 706,648 | `0747e18` |
-| `docs/media/motionbricks-moving-chair.mp4` | 1,687,949 | `0747e18` |
-| `docs/media/motionbricks-parkour.mp4` | 2,600,337 | `0747e18` |
-| `docs/media/motionbricks-pose-puppet.mp4` | 1,048,454 | `0747e18` |
-| `docs/media/shader-compare/*` (11 images + README) | 25 MB total | images `be0bfc1` (T-001243, 2026-12-25); README `2aa6db4` |
+| `docs/media/demo-walk.gif` | 4,787,177 | `266b31d` (T-001322 `--contact-ik`; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/media/demo-walk-poster.png` | 384,054 | `266b31d` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/media/demo-walk-single.gif` | 1,825,780 | `266b31d` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/media/demo-walk.mp4` | 712,005 | `266b31d` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,948,549 | T-001337 tip rebuild (2026-12-30; 385 frames, `--floor-clamp`, Obi skirt on `humanis-default`) |
+| `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,764,776 | `0747e18` (T-001272 unclamped; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,820,639 | T-001334 (2026-12-30; 411 frames, `--floor-clamp`, VRM spring-bone skirt) |
 
-They represent the current tip's **default (IK-off) implementation**: the tool's no-switch
-output is pinned byte-identical to the pre-switch pipeline by `VisualClipGeneratorContactIkTests`
-([foot-contact.md](foot-contact.md) `:126-131`), the last commits to `docs/media/` are `0747e18`
-(T-001272) and `717755c` (T-001273), and the library and generator changes since then are the
-opt-in `--contact-ik` switch (T-001296), the opt-in in-place mode (T-001311, T-001312), the
-collision-profile namespace (T-001287) and the body-mesh accounting helper (T-001289) - none of
-them changes the default transfer path. The
-committed demo clips' inputs are unchanged (`parkour.json` is untouched by T-001295; see
-[motionbricks-demos.md](motionbricks-demos.md) `:15-19`, `:767-772`). Two caveats: the renders
-use the local Obi 7.2 skirt cloth on `humanis-default` (a clean checkout renders the VRM
-spring-bone skirt instead, `README.md:53-54`), and the **IK-on preview media exist only out of
-tree** in `artifacts/unity-visual-ik/preview/` (git-ignored, not committed).
+The committed media follow the recorded per-clip defaults: `soma_walk_demo` uses `--contact-ik`,
+`pose_puppet` and `parkour` use `--floor-clamp` (clamp alone, IK off), and `moving_chair` stays
+unclamped (IK off; `--floor-clamp` was rejected on Obi cloth penetration guards in T-001334). The
+renders for `demo-walk`, `pose_puppet` and `moving_chair` use the local Obi 7.2 skirt cloth on
+`humanis-default` (a clean checkout renders the VRM spring-bone skirt instead, `README.md:53-54`),
+while `parkour` uses the VRM spring-bone skirt (`-vcSkirtCloth off`). The full IK-on preview set
+for the MotionBricks clips exists only out of tree in `artifacts/unity-visual-ik/preview/`
+(git-ignored, not committed).
 
 ## Stale statements and gaps
 
@@ -283,6 +280,7 @@ sweep and the seated-garment behaviour track landed:
 | P2-a / P2-b Pelvis/hip skin-envelope candidate | **Measured and not adopted.** Fitted pelvis/hip box candidate swept under the ratified tiered guard in `e4e79a5` (T-001321); failed the drape guard (`collision-profile.md`), so production capsules remain unchanged. | `e4e79a5` (T-001321) |
 | Seated-skirt garment behaviour track | **Active research & harness switches.** Seated lap/floor contact diagnostic, skin-constraint compliance/radius sweep, separated cloth/body collision-material friction, per-vertex garment behaviour map and region-limited thigh sticking added in `bf0fe1e`..`7ff82d8` (T-001330..T-001333), followed in T-001334 by single-variable tuning of leash radius/compliance, ramp band, soft-pin and compression-slack ablations, fine-mesh bend sagitta scaling (`(2/3) L <= 0.0173 m`, waking bend from `0.00 %` to `7.39–22.00 %` active particles) and sticking release (`0.030 / 0.035 / 0.040 m`). Cleanest point (`-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002`: `18.72x` stretch, `0` free samples `> 1 cm`, `0.00 %` conflict, `17 898` skin inside, `48.6 ms` quiet solve) still misses `drapeLap` (`19.07 % < 35 %`), total proxy `> 1 cm` (`4 -> 11`) and `skinWorst` (`+1.6 mm`), so all Obi cloth overrides remain default-off; recorded in [garment-behavior.md](../research/garment-behavior.md) §7.7 and [unity-visual.md](unity-visual.md). | `bf0fe1e`..`7ff82d8` (T-001330..T-001333), T-001334 |
 | Input hardening and boundary stabilization | **Completed.** Nine boundary defects fixed and pinned in `InputHardeningAndSolverBoundaryTests` (non-finite VRMA channels, non-finite exporter sample rate, `FootContactSolver` on partial-leg rigs, non-finite `Contact.Classify`, undefined `SomaRestReference`, non-finite MotionBricks endpoint guides, `SourceClip` zero-axis/short-vector validation, duplicate node indices in VRM 0.x/1.0 `humanBones`, and CLI keyframe failure report options), plus GLB chunk alignment, accessor byte offset and cycle detection in Unity's `VrmaClipData`. | T-001334 |
+| README demo media rebuild, stale imagery prune and history shrink | **Completed.** Re-rendered walk (`--contact-ik`), `pose_puppet` (`--floor-clamp`) and `moving_chair` (unclamped) at the tip (walk and `moving_chair` reproduced byte-identically; `pose_puppet` refreshed to `4,948,549` bytes; sequence reports updated); removed all 32 non-README media files and `shader-compare/README.md`, leaving only the 7 README media files under `docs/`. | T-001337 |
 
 ## Related documents
 

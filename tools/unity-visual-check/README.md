@@ -218,10 +218,9 @@ The committed `docs/media/demo-walk.gif`, `demo-walk-single.gif`, `demo-walk.mp4
 filenames and encoding commands as before. Since the 2026-12-29 media refresh they are rendered
 from the walk demo clip data regenerated with `--contact-ik` (the per-clip default) and with the
 local Obi skirt cloth on humanis-default (`-vcSkirtCloth obi -job-worker-count 1`); the three
-MotionBricks demo clips stay IK off and their media and sequence reports are unchanged. The
-comparison media under `docs/media/shader-compare/`
-hold all six shader variants re-rendered under the same light at the earlier 4.4 m framing (crop
-x = 660, rigid spring bones): they are a separate comparison and were not re-encoded in this pass.
+MotionBricks demo clips stay IK off. The earlier six-variant shader comparison images at the 4.4 m
+framing were removed in T-001337 (see "Shader comparison media" below for the local commands to
+regenerate them).
 
 The run exits 0 only when every frame keeps the projected vertex silhouette (vertices at or above
 the drawn floor: the opaque studio floor hides anything below the ground plane) inside a 2 %
@@ -848,7 +847,7 @@ frames), `demo-walk-single.gif` 1.82 MB (960 × 540, 90 frames), `demo-walk.mp4`
 4.34 MB (228 encoded frames = 229 clip frames, 960 × 480, 30 fps, 48 colours),
 `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48 colours),
 `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360, 40 colours);
-`docs/media/motionbricks-*.mp4` 1.05 / 1.69 / 2.60 MB; the three
+three 1080p MotionBricks MP4s (1.05 / 1.69 / 2.60 MB; removed in T-001337); the three
 `motionbricks-*.sequence-report.json` in `docs/validation/unity-visual/`.
 - Caveat: Obi is not distributed with this repository (the package is git-ignored, `OBI_PRESENT`
 comes from the git-ignored `Assets/csc.rsp`); the repository default and the clean-checkout path
@@ -1121,15 +1120,14 @@ prop/floor, per-frame numbers) is in
 ### Cloth debug visualisation (`-vcDebugCloth on`)
 
 `-vcDebugCloth on` (default off; needs `-vcSkirtCloth obi` and exits 2 with a message otherwise)
-draws one annotated frame per clip into the output directory as `debug-<clip>.png` (the clip's
-`clipName`: `debug-soma_walk_demo.png` for the walk demo, `debug-pose_puppet.png`, ...), alongside
-the normal `sequence-report.json` and frames. It renders the clip as usual and chooses the frame
-to annotate with the same mesh-surface metric the validation uses: among the rendered frames, the
-one whose skirt surface has the deepest sample inside a body capsule; ties (including a clip with
-no penetration at all) go to the frame whose cloth comes closest to a capsule (smallest
-clearance). The overlay is projected with that frame's own camera and drawn on top of the rendered
-character (x-ray, no occlusion), so a penetration hidden inside the body is visible:
-
+draws one annotated frame per clip into the output directory as `debug-<clip>.png` (using the
+clip's `clipName`), alongside the normal `sequence-report.json` and frames. It renders the clip as
+usual and chooses the frame to annotate with the same mesh-surface metric the validation uses:
+among the rendered frames, the one whose skirt surface has the deepest sample inside a body
+capsule; ties (including a clip with no penetration at all) go to the frame whose cloth comes
+closest to a capsule (smallest clearance). The overlay is projected with that frame's own camera
+and drawn on top of the rendered character (x-ray, no occlusion), so a penetration hidden inside
+the body is visible:
 - **cyan wireframes** — the eleven body capsule colliders (head and tail ring plus longitudinal
   lines), at the capsule radius the metric measures against;
 - **light green dots** — the 1 848 free cloth particles (1 px radius);
@@ -1160,21 +1158,22 @@ xvfb-run -a -s "-screen 0 1280x720x24" Unity -batchmode -projectPath tools/unity
 ```
 
 (The paths passed to the editor are absolute or relative to the Unity project directory.) The
-committed frames are `docs/validation/unity-visual/debug-<clip>.png`:
+eight worst-frame debug PNGs originally committed under `docs/validation/unity-visual/` were
+removed in T-001337; the measured marker and pixel counts from that pass remain below:
 
-| Clip | Frame | Worst depth | Min clearance | Markers (in view) | Red pixels | File |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| walk | 14 | 0.0100 m @ leftUpperLeg | −0.0100 m | 192 (192) | 986 | `debug-walk.png` |
-| pose_puppet | 80 | none | 0.0029 m | 0 (0) | 0 | `debug-pose_puppet.png` |
-| moving_chair | 112 | 0.0145 m @ rightHand | −0.0145 m | 46 (46) | 348 | `debug-moving_chair.png` |
-| parkour | 284 | 0.0370 m @ rightHand | −0.0370 m | 17 (17) | 436 | `debug-parkour.png` |
-| arms_crossing | 21 | none | 0.0045 m | 0 (0) | 0 | `debug-arms_crossing.png` |
-| hand_on_thigh | 18 | none | 0.0036 m | 0 (0) | 0 | `debug-hand_on_thigh.png` |
-| sit_on_floor | 0 | none | 0.0043 m | 0 (0) | 0 | `debug-sit_on_floor.png` |
-| stand_up | 40 | none | 0.0045 m | 0 (0) | 0 | `debug-stand_up.png` |
+| Clip | Frame | Worst depth | Min clearance | Markers (in view) | Red pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| walk | 14 | 0.0100 m @ leftUpperLeg | −0.0100 m | 192 (192) | 986 |
+| pose_puppet | 80 | none | 0.0029 m | 0 (0) | 0 |
+| moving_chair | 112 | 0.0145 m @ rightHand | −0.0145 m | 46 (46) | 348 |
+| parkour | 284 | 0.0370 m @ rightHand | −0.0370 m | 17 (17) | 436 |
+| arms_crossing | 21 | none | 0.0045 m | 0 (0) | 0 |
+| hand_on_thigh | 18 | none | 0.0036 m | 0 (0) | 0 |
+| sit_on_floor | 0 | none | 0.0043 m | 0 (0) | 0 |
+| stand_up | 40 | none | 0.0045 m | 0 (0) | 0 |
 
-Reading the images: a clip with no red discs (pose_puppet and the four validation scenarios) has
-no mesh-surface sample inside a capsule; its frame is the closest approach. pose_puppet is the
+Reading the measurements: a clip with no red discs (pose_puppet and the four validation scenarios)
+has no mesh-surface sample inside a capsule; its frame is the closest approach. pose_puppet is the
 draped/lying clip (the skirt lies on the lap and the floor with clearances of a few millimetres);
 arms_crossing, hand_on_thigh, sit_on_floor and stand_up are the clean scenarios. walk,
 moving_chair and parkour show red where the reports count overlaps: walk's frame 14 has 192
@@ -1923,11 +1922,11 @@ the terminator under the tuned shading and under each material's own toony/shift
 
 ### Shader comparison media
 
-`docs/media/shader-compare/` holds the same clip rendered once per variant:
-`still-<variant>.png` (three-up contact sheet at frame 22, 1920 x 960) and
-`demo-walk-<variant>.gif` (three-up loop, 960 x 480, 30 fps, 90 frames), with the comparison table
-in [`docs/media/shader-compare/README.md`](../../docs/media/shader-compare/README.md). Render one
-variant with `-vcShader <variant> -vcStripes off` (plain floor, same as the committed demo media):
+The six shader variants (`mtoon`, `liltoon`, `unlit`, `standard`, `standard-gloss`,
+`legacy-diffuse`) can be rendered locally for side-by-side inspection (the earlier committed
+4.4 m comparison stills/GIFs were removed in T-001337 to keep only the README media in the
+repository). Render one variant with `-vcShader <variant> -vcStripes off` (plain floor, same as
+the committed demo media):
 
 ```sh
 for v in mtoon liltoon unlit standard standard-gloss legacy-diffuse; do
@@ -1937,10 +1936,9 @@ for v in mtoon liltoon unlit standard standard-gloss legacy-diffuse; do
 done
 ```
 
-Encode each variant's frames into `docs/media/shader-compare/` with the same filters as the README
-media, per variant (`$V`, frames in `/tmp/vrm-soma-retarget-demo-$V`; these committed comparison
-media keep the earlier 4.4 m framing and crop x = 660, a separate shader comparison not
-re-encoded in the camera pass):
+Encode each variant's frames into a local scratch directory (`OUT`, e.g. `artifacts/shader-compare`)
+with the same filters as the README media, per variant (`$V`, frames in
+`/tmp/vrm-soma-retarget-demo-$V`; at the 4.4 m framing, crop x = 660):
 
 ```sh
 # three-up GIF, 960 x 480, 30 fps, 90 frames
@@ -1948,14 +1946,14 @@ ffmpeg -y -framerate 30 -start_number 0 -i /tmp/vrm-soma-retarget-demo-$V/Seed-s
   -framerate 30 -start_number 0 -i /tmp/vrm-soma-retarget-demo-$V/humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i /tmp/vrm-soma-retarget-demo-$V/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
   -filter_complex "[0:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=90,crop=720:1080:660:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,scale=960:480:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=192:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
-  -loop 0 docs/media/shader-compare/demo-walk-$V.gif
+  -loop 0 "$OUT/demo-walk-$V.gif"
 
 # three-up still at frame 22, 1920 x 960
 ffmpeg -y -i /tmp/vrm-soma-retarget-demo-$V/Seed-san/Seed-san_0022.png \
   -i /tmp/vrm-soma-retarget-demo-$V/humanis-default/humanis-default_0022.png \
   -i /tmp/vrm-soma-retarget-demo-$V/Sakurada_Fumiriya/Sakurada_Fumiriya_0022.png \
   -filter_complex "[0:v]crop=720:1080:660:0[a];[1:v]crop=720:1080:660:0[b];[2:v]crop=720:1080:660:0[c];[a][b][c]hstack=inputs=3,scale=1920:960:flags=lanczos" \
-  -frames:v 1 docs/media/shader-compare/still-$V.png
+  -frames:v 1 "$OUT/still-$V.png"
 ```
 
 ### Encode the GIF and MP4
@@ -2092,19 +2090,19 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png
   -filter_complex "[0:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[a];[1:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[b];[2:v]trim=end_frame=$N,crop=720:1080:$X:0,setpts=PTS-STARTPTS[c];[a][b][c]hstack=inputs=3,fps=$FPS,scale=$W:$H:flags=lanczos,split[s1][s2];[s1]palettegen=max_colors=$COLORS:stats_mode=diff[p];[s2][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
   -loop 0 docs/validation/unity-visual/motionbricks-$CLIP.gif
 
-# 1080p MP4 of humanis-default
+# optional local 1080p MP4 of humanis-default (not committed)
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
   -frames:v $N -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart \
-  docs/media/motionbricks-$CLIP.mp4
+  $OUT/motionbricks-$CLIP.mp4
 ```
 
 The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.95 MB,
-4,948,554 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
-`motionbricks-moving-chair.gif` (4.76 MB, 186 frames at 20 fps, 960 x 480, 48 colours) and
+4,948,549 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
+`motionbricks-moving-chair.gif` (4.76 MB, 4,764,776 bytes, 186 frames at 20 fps, 960 x 480, 48 colours) and
 `motionbricks-parkour.gif` (4.82 MB, 4,820,639 bytes, 273 frames at 20 fps, 720 x 360, 40
 colours); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)
-and the 2026-12-30 re-renders in its T-001326, T-001329 and T-001334 sections. They were rendered with the spring-bone
+and the 2026-12-30 re-renders in its T-001326, T-001329, T-001334 and T-001337 sections. They were rendered with the spring-bone
 simulation on (the default) and the spring gravity override at its default 0.3 (`-vcSpringGravity`,
 see "Spring gravity" above), at the closer cameras above, with `-job-worker-count 1` in T-001272 so
 the Burst solver's contact order (and with it the squeeze outcome) reproduces across runs;
@@ -2114,8 +2112,8 @@ Obi skirt cloth (`-vcSkirtCloth obi`) on humanis-default (see "Obi cloth (local,
 above); `pose_puppet` and `parkour` were re-rendered on 2026-12-30 from clip data regenerated with
 `--floor-clamp` (clamp alone; `moving_chair` stays unclamped because lifting its seated feet raises
 the thighs into the Obi skirt cloth), and `parkour` uses the VRM spring-bone skirt
-(`-vcSkirtCloth off`) as the skirt-fold fallback. The 1080p H.264 MP4s of humanis-default in
-`docs/media/` are 1.67 MB (`pose-puppet`, 385 frames), 1.69 MB (`moving-chair`) and 2.42 MB (`parkour`).
+(`-vcSkirtCloth off`) as the skirt-fold fallback. The companion MotionBricks 1080p MP4s were removed
+from `docs/media/` in T-001337 so only the README media remain tracked.
 
 ## Layout
 

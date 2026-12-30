@@ -275,7 +275,8 @@ renders. **Obi is a paid package and stays out of this repository**: a clean che
 VRM spring-bone skirt (`-vcSkirtCloth off`, the default) and `obi` exits 2 without the package.
 Committed media: `motionbricks-pose-puppet.gif` 4.74 MB (229 frames),
 `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps), `motionbricks-parkour.gif` 4.82 MB
-(273 frames at 20 fps, 720 × 360), `docs/media/motionbricks-*.mp4` 1.07 / 1.56 / 2.35 MB and the
+(273 frames at 20 fps, 720 × 360), the three 1080p MotionBricks MP4s (1.07 / 1.56 / 2.35 MB;
+removed in T-001337) and the
 walk media (`docs/media/demo-walk.gif` 4.78 MB, 960 × 480, 90 frames; `demo-walk-single.gif`
 1.78 MB; `demo-walk.mp4` 0.64 MB). humanis-default's cloth per clip: max particle displacement
 0.285 / 0.259 / 0.294 m (pose_puppet / moving_chair / parkour) against a spring-bone skirt tail
@@ -321,7 +322,7 @@ unchanged (walk exit 0; moving_chair 2 mesh-floor; parkour 15 = 3 mesh-floor + 1
 pose_puppet 3 mesh-floor). Committed media: `motionbricks-pose-puppet.gif` 4.70 MB (229 frames,
 960 × 480, 30 fps, 64 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps,
 960 × 480, 48 colours), `motionbricks-parkour.gif` 4.82 MB (273 frames at 20 fps, 720 × 360,
-40 colours), `docs/media/motionbricks-*.mp4` 1.09 / 1.59 / 2.39 MB, `demo-walk.gif` 4.80 MB
+40 colours), three 1080p MotionBricks MP4s (1.09 / 1.59 / 2.39 MB; removed in T-001337), `demo-walk.gif` 4.80 MB
 (960 × 480, 90 frames), `demo-walk-single.gif` 1.77 MB, `demo-walk.mp4` 0.66 MB,
 `demo-walk-poster.png` 0.39 MB. Report fields and the full tables are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -403,7 +404,7 @@ moving_chair 2 mesh-floor; parkour 15 = 3 mesh-floor + 12 prop margins; pose_pup
 Committed media: `motionbricks-pose-puppet.gif` 4.36 MB (228 encoded frames, 960 × 480, 30 fps,
 48 colours), `motionbricks-moving-chair.gif` 4.74 MB (186 frames at 20 fps, 960 × 480, 48
 colours), `motionbricks-parkour.gif` 4.85 MB (273 frames at 20 fps, 720 × 360, 40 colours),
-`docs/media/motionbricks-*.mp4` 1.31 / 1.58 / 2.38 MB, `demo-walk.gif` 4.73 MB (960 × 480, 90
+three 1080p MotionBricks MP4s (1.31 / 1.58 / 2.38 MB; removed in T-001337), `demo-walk.gif` 4.73 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.77 MB, `demo-walk.mp4` 0.67 MB, `demo-walk-poster.png` 0.39 MB.
 Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -529,7 +530,7 @@ the clean-checkout path stay the VRM spring-bone skirt.
 Committed media: `motionbricks-pose-puppet.gif` 4.38 MB (228 encoded frames, 960 × 480, 30 fps,
 48 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48
 colours), `motionbricks-parkour.gif` 4.85 MB (273 frames at 20 fps, 720 × 360, 40 colours),
-`docs/media/motionbricks-*.mp4` 1.04 / 1.67 / 2.52 MB, `demo-walk.gif` 4.71 MB (960 × 480, 90
+three 1080p MotionBricks MP4s (1.04 / 1.67 / 2.52 MB; removed in T-001337), `demo-walk.gif` 4.71 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.79 MB, `demo-walk.mp4` 0.70 MB, `demo-walk-poster.png` 0.39 MB.
 Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -649,7 +650,7 @@ the repository default and the clean-checkout path stay the VRM spring-bone skir
 Committed media: `motionbricks-pose-puppet.gif` 4.34 MB (228 encoded frames, 960 × 480, 30 fps,
 48 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48
 colours), `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360, 40 colours),
-`docs/media/motionbricks-*.mp4` 1.05 / 1.69 / 2.60 MB, `demo-walk.gif` 4.71 MB (960 × 480, 90
+three 1080p MotionBricks MP4s (1.05 / 1.69 / 2.60 MB; removed in T-001337), `demo-walk.gif` 4.71 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.82 MB, `demo-walk.mp4` 0.71 MB, `demo-walk-poster.png` 0.38 MB.
 Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -817,9 +818,9 @@ numbers, commands and the pixel comparison in
 
 Committed media after the re-render: `motionbricks-pose-puppet.gif` 4,465,491 bytes (228 encoded
 frames, 960 × 480, 30 fps, 48 colours), `motionbricks-parkour.gif` 4,836,926 bytes (273 frames at
-20 fps, 720 × 360, 40 colours), `docs/media/motionbricks-pose-puppet.mp4` 1.09 MB and
-`motionbricks-parkour.mp4` 2.42 MB (1080p, humanis-default); `motionbricks-moving-chair.gif` 4.76 MB
-(186 frames at 20 fps, 960 × 480, 48 colours) and its MP4 (1.69 MB) are unchanged from the T-001272
+20 fps, 720 × 360, 40 colours), plus the two 1080p humanis-default MP4s (1.09 MB and 2.42 MB;
+later removed in T-001337); `motionbricks-moving-chair.gif` 4.76 MB
+(186 frames at 20 fps, 960 × 480, 48 colours) and its 1.69 MB MP4 (removed in T-001337) were unchanged from the T-001272
 render. The sequence reports `motionbricks-pose-puppet.sequence-report.json` and
 `motionbricks-parkour.sequence-report.json` were rewritten with the runs; the walk media are
 unchanged.
@@ -847,8 +848,8 @@ foot's sole plane (full numbers, commands and tables in
   are 6.0–5.7 cm shallower), 0 magenta pixels, viewport margin 0.130 / 0.129 / 0.112.
 
 Committed media after this re-render: `motionbricks-pose-puppet.gif` 4,380,661 bytes (228 encoded
-frames, 960 × 480, 30 fps, 48 colours) and `docs/media/motionbricks-pose-puppet.mp4` 1,091,065
-bytes (1080p, humanis-default); `motionbricks-pose-puppet.sequence-report.json` was rewritten
+frames, 960 × 480, 30 fps, 48 colours) and its 1080p humanis-default MP4 (1,091,065 bytes; later
+removed in T-001337); `motionbricks-pose-puppet.sequence-report.json` was rewritten
 with the run. The parkour and moving_chair media are unchanged.
 
 ## Smoother pose_puppet keyframes (T-001329)
@@ -926,8 +927,9 @@ humanis-default, `-vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, 3
 [unity-visual.md](unity-visual.md#smoother-keyframe-pose_puppet-re-render-t-001329)): exit 1 with
 the same 3 mesh-floor failures (Seed-san −0.6301 @ 177 hair tails, humanis-default −0.0870 @ 41,
 Sakurada −0.0592 @ 207), 0 magenta pixels, viewport margin 0.132 / 0.122 / 0.102. Committed media:
-`motionbricks-pose-puppet.gif` 4,948,554 bytes (960 × 480, 20 fps, 48 colours, 256 encoded frames)
-and `docs/media/motionbricks-pose-puppet.mp4` 1,749,131 bytes (1080p, humanis-default); the
+`motionbricks-pose-puppet.gif` 4,948,554 bytes (960 × 480, 20 fps, 48 colours, 256 encoded frames;
+rebuilt at the tip in T-001337 as 4,948,549 bytes)
+and its 1080p humanis-default MP4 (1,749,131 bytes; removed in T-001337); the
 sequence report was rewritten. Parkour and moving_chair media are unchanged.
 
 ## Grounded `sit_floor` pose_puppet clip (T-001331)
@@ -1000,10 +1002,9 @@ Unity 6000.7.0f1 sequence harness:
   media refreshed: `docs/validation/unity-visual/motionbricks-parkour.gif` (`4 820 639` bytes,
   `720 × 360`, 20 fps, 40 colours, 273 frames, sha256
   `a6c340f07f3ad2c77b85570cc020fda3038d4ff41df65bfed812b3a12c721291`),
-  `docs/media/motionbricks-parkour.mp4` (`2 423 924` bytes, 1080p, 411 frames, sha256
-  `7c946e9627b0b4bd6d4d44f74a5c02c249caa8e1220147d66aff4f9cf890f07f`), and
-  `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` (sha256
-  `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316`). Full record:
+  and `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` (sha256
+  `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316`; the 1080p MP4 of that render,
+  `2 423 924` bytes, was removed in T-001337). Full record:
   [unity-visual.md](unity-visual.md#floor-clamp-parkour-re-render-moving_chair-clamp-check-and-behaviour-map-single-variable-sweeps-t-001334).
 
 ## Camera pass (T-001266)
@@ -1040,8 +1041,8 @@ The three GIFs were re-encoded to stay under 5 MB with the larger character: pos
 at 30 fps, 64 colours (4.73 MB); moving_chair 960 × 480 at 20 fps, 48 colours (4.80 MB); parkour
 720 × 360 at 20 fps, 40 colours (4.84 MB). The walk media were re-encoded at crop x = 639:
 demo-walk.gif 4.79 MB (960 × 480, 30 fps), demo-walk-single.gif 1.75 MB (960 × 540),
-demo-walk.mp4 0.66 MB, demo-walk-poster.png 0.39 MB (1440 × 720); the `docs/media/shader-compare/`
-media keep the earlier 4.4 m framing and were not re-encoded. Full numbers and margins in
+demo-walk.mp4 0.66 MB, demo-walk-poster.png 0.39 MB (1440 × 720); the separate 4.4 m
+shader-comparison media were not re-encoded and were later removed in T-001337. Full numbers and margins in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
 
 ## Tests updated for the regenerated clips

@@ -15,10 +15,11 @@ T-001286-T-001288: `-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
 options `-vcPenetrationDiagnostics on -vcDebugCloth on -vcDiagnosticFrames ...`). Data: the
 `skirtCloth.penetrationDiagnostics` object of the run reports (the local `artifacts/` tree is
 not tracked), the committed per-frame files under [`penetration-diagnostics/`](penetration-diagnostics/)
-(`per-frame-pose_puppet.json`, `per-frame-parkour.json`, `per-frame-moving_chair.json`), the
-committed images under [`unity-visual/`](unity-visual/) (`penetration-*.png`), and the
+(`per-frame-pose_puppet.json`, `per-frame-parkour.json`, `per-frame-moving_chair.json`) and the
 deterministic table generator and identity checker
-[`penetration_diagnostics.py`](penetration_diagnostics.py).
+[`penetration_diagnostics.py`](penetration_diagnostics.py) (the eight diagnostic overlay PNGs
+originally committed under `unity-visual/` were removed in T-001337; the per-frame counts below
+are the retained record).
 
 ## Metric accounting: the two layers are not a partition
 
@@ -357,21 +358,22 @@ white, and text at the top-left prints the clip name, frame, counts and the regi
 colour swatches. `-vcDiagnosticFrames a,b,c` renders the listed frames in addition to the
 `-vcEvery` stride.
 
-Committed images (1920 x 1080; the overlay colours were verified by exact pixel counts on each
-PNG: legend swatches 140 px per region colour, capsule cyan 3,200-4,510 px, skin boundary
-180-265 px, clothing boundary plus clothing markers 950-3,244 px, white worst triangle/rings
-1,100-3,800 px, text/legend band 1,780-2,050 bright px at the top-left):
+Rendered diagnostic frames (1920 x 1080; the eight overlay PNGs were removed from the repository
+in T-001337 while keeping the measured counts below; the overlay colours were verified by exact
+pixel counts on each PNG: legend swatches 140 px per region colour, capsule cyan 3,200-4,510 px,
+skin boundary 180-265 px, clothing boundary plus clothing markers 950-3,244 px, white worst
+triangle/rings 1,100-3,800 px, text/legend band 1,780-2,050 bright px at the top-left):
 
-| Image | Clip | Frame | Why this frame | Overlay content (console counts) |
-| --- | --- | ---: | --- | --- |
-| [`penetration-pose_puppet-f0110.png`](unity-visual/penetration-pose_puppet-f0110.png) | pose_puppet | 110 | worst skin depth (45.6 mm, pelvis) | 863 skin markers (all pelvis/upper legs, all outside capsules), 4,192 clothing markers, nearest capsule hips +4.7 mm, influence 3, dominant 0.910 |
-| [`penetration-pose_puppet-f0134.png`](unity-visual/penetration-pose_puppet-f0134.png) | pose_puppet | 134 | clothing-layer worst frame (0.0940 m) for the skin vs clothing distinction | 2,047 skin markers, 3,844 clothing markers, worst skin 44.6 mm pelvis, hips +4.9 mm |
-| [`penetration-pose_puppet-f0141.png`](unity-visual/penetration-pose_puppet-f0141.png) | pose_puppet | 141 | largest skin sample count (2,102) | 2,102 skin markers, 3,991 clothing markers, worst 44.0 mm pelvis, hips +5.1 mm |
-| [`penetration-parkour-f0312.png`](unity-visual/penetration-parkour-f0312.png) | parkour | 312 | worst skin depth and largest count (63.1 mm, 2,442 samples) | 2,442 skin markers (chest 1,216 / pelvis 1,176), 3,339 clothing markers, nearest capsule hips +5.7 mm, 2,439 outside / 3 inside |
-| [`penetration-parkour-f0320.png`](unity-visual/penetration-parkour-f0320.png) | parkour | 320 | inside-capsule cluster (solver-limited) and clothing-layer worst frame (0.1008 m) | 261 skin markers, 696 clothing markers, 50 outside / 211 inside, worst 41.8 mm upper legs with rightUpperLeg -25.6 mm |
-| [`penetration-moving_chair-f0114.png`](unity-visual/penetration-moving_chair-f0114.png) | moving_chair | 114 | worst skin depth (9.6 mm, arms) | 60 skin markers, 137 clothing markers, 28 outside / 32 inside, worst rightHand -10.5 mm |
-| [`penetration-moving_chair-f0250.png`](unity-visual/penetration-moving_chair-f0250.png) | moving_chair | 250 | clothing-only frame (skin layer clear, clothing worst 0.0488 m) | 0 skin markers, 2 clothing markers (magenta rings only) |
-| [`penetration-moving_chair-f0267.png`](unity-visual/penetration-moving_chair-f0267.png) | moving_chair | 267 | largest skin count (128), all outside all capsules | 128 skin markers, 0 clothing markers, worst 5.9 mm arms, leftUpperLeg +5.7 mm |
+| Clip | Frame | Why this frame | Overlay content (console counts) |
+| --- | ---: | --- | --- |
+| pose_puppet | 110 | worst skin depth (45.6 mm, pelvis) | 863 skin markers (all pelvis/upper legs, all outside capsules), 4,192 clothing markers, nearest capsule hips +4.7 mm, influence 3, dominant 0.910 |
+| pose_puppet | 134 | clothing-layer worst frame (0.0940 m) for the skin vs clothing distinction | 2,047 skin markers, 3,844 clothing markers, worst skin 44.6 mm pelvis, hips +4.9 mm |
+| pose_puppet | 141 | largest skin sample count (2,102) | 2,102 skin markers, 3,991 clothing markers, worst 44.0 mm pelvis, hips +5.1 mm |
+| parkour | 312 | worst skin depth and largest count (63.1 mm, 2,442 samples) | 2,442 skin markers (chest 1,216 / pelvis 1,176), 3,339 clothing markers, nearest capsule hips +5.7 mm, 2,439 outside / 3 inside |
+| parkour | 320 | inside-capsule cluster (solver-limited) and clothing-layer worst frame (0.1008 m) | 261 skin markers, 696 clothing markers, 50 outside / 211 inside, worst 41.8 mm upper legs with rightUpperLeg -25.6 mm |
+| moving_chair | 114 | worst skin depth (9.6 mm, arms) | 60 skin markers, 137 clothing markers, 28 outside / 32 inside, worst rightHand -10.5 mm |
+| moving_chair | 250 | clothing-only frame (skin layer clear, clothing worst 0.0488 m) | 0 skin markers, 2 clothing markers (magenta rings only) |
+| moving_chair | 267 | largest skin count (128), all outside all capsules | 128 skin markers, 0 clothing markers, worst 5.9 mm arms, leftUpperLeg +5.7 mm |
 
 ## Prioritised collision-geometry improvement candidates (measured evidence; NOT implemented)
 
@@ -456,13 +458,13 @@ pose_puppet drape lap/floor).
   skin and whole-body numbers exactly (table above); the eight committed sequence reports and
   debug images in `docs/validation/unity-visual/` are unchanged.
 - Deliverables: this note; the per-frame machine-readable files in
-  [`penetration-diagnostics/`](penetration-diagnostics/); the eight images above in
-  [`unity-visual/`](unity-visual/); the generator/identity checker
+  [`penetration-diagnostics/`](penetration-diagnostics/); the generator/identity checker
   [`penetration_diagnostics.py`](penetration_diagnostics.py); the accounting helper and tests
   `src/VrmSomaRetarget/Validation/BodyMeshLayerAccounting.cs` and
   `tests/VrmSomaRetarget.Tests/BodyMeshLayerAccountingTests.cs`; the rig/overlay instrumentation
   in `tools/unity-visual-check/Assets/` and the option/field documentation in
-  `tools/unity-visual-check/README.md`.
+  `tools/unity-visual-check/README.md` (the eight overlay PNGs originally committed in
+  `unity-visual/` were removed in T-001337).
 - No production collider, solver parameter or guard was changed; the prioritised candidates
   above are a read-only diagnosis for a future round.
 
