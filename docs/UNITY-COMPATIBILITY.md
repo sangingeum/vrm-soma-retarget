@@ -4,15 +4,20 @@ This document records the tested-versus-expected compatibility of `VrmSomaRetarg
 validation harness across Unity 6000.x, UniVRM versions, and scripting backends (Mono / IL2CPP).
 
 > **Scope and honesty boundary:**
-> - There is **no Unity UPM package or Unity runtime adapter yet** (tracked separately in the
->   next roadmap phase). This matrix covers (1) the engine-independent `VrmSomaRetarget`
->   `netstandard2.1` library assembly and its `.vrma` output contract, and (2) the repository's
->   Editor-only visual-check harness (`tools/unity-visual-check/`).
-> - **Only one row has actually been executed in Unity:** Unity `6000.7.0f1` + UniVRM `v0.131.4`
->   + Mono in Linux Editor batch mode (recorded 2026-12-29 / 2026-12-30 runs in
->   [`docs/validation/unity-visual.md`](validation/unity-visual.md)). Every other row is
->   explicitly marked **Expected, untested** or **Unsupported** with its technical basis; no other
->   Unity version, UniVRM release, or IL2CPP player build has been executed.
+> - The in-repo **Unity Package Manager (UPM) package** lives at
+>   [`unity/com.sangingeum.vrm-soma-retarget/`](../unity/README.md) with isolated Core
+>   (`VrmSomaRetarget.dll`), Runtime (`VrmSomaRetarget.Unity.Runtime`), optional UniVRM 1.0
+>   (`VrmSomaRetarget.Unity.UniVrm`), and Editor (`VrmSomaRetarget.Unity.Editor`) assemblies.
+>   This matrix covers both that UPM package / `netstandard2.1` library and the Editor-only
+>   visual-check harness (`tools/unity-visual-check/`).
+> - **Verified rows were genuinely executed in Unity `6000.7.0f1` (Linux Editor batch mode, Mono):**
+>   (1) the `.vrma` playback & visual-check harness with UniVRM `v0.131.4`
+>   ([`docs/validation/unity-visual.md`](validation/unity-visual.md)), and (2) the UPM package
+>   loading and executing `VrmSomaRetarget.dll` end to end (SOMA transfer + VRMA export/readback
+>   via `System.Text.Json`) both **without** UniVRM (`uniVrmAdapter=absent`) and **with** UniVRM
+>   `v0.131.4` (`uniVrmAdapter=loaded`). Every other row is explicitly marked **Expected,
+>   untested** or **Unsupported** with its technical basis; no other Unity version, UniVRM
+>   release, or IL2CPP player build has been executed.
 
 ## 1. Pinned Reference Configuration (In Repository)
 
@@ -48,7 +53,7 @@ Status key:
 | Unity version | UniVRM version | Scripting backend | Scope | Status | Basis / notes |
 | --- | --- | --- | --- | --- | --- |
 | `6000.7.0f1` (6.7 LTS) | `v0.131.4` (`com.vrmc.vrm` + `com.vrmc.gltf`) | Mono (Linux Editor batch mode) | `.vrma` playback & Editor visual harness (VRM 1.0 + migrated VRM 0.x) | **Verified** | Recorded 2026-12-29 / 2026-12-30 runs of `Harness.Run` & `Sequence.Run` on `Seed-san` (VRM 1.0), `humanis-default` (VRM 1.0), and `Sakurada_Fumiriya` (VRM 0.x migrated via `canLoadVrm0X: true`): worst joint diff `2.6e-6 m`, pose delta `3.4e-5°`, `magentaPixels: 0`, `failures: []` ([`report.json`](validation/unity-visual/report.json)). |
-| `6000.7.0f1` (6.7 LTS) | `v0.131.4` | Mono (Editor / Standalone player) | Direct in-Unity `VrmSomaRetarget.dll` (`netstandard2.1`) call | **Expected, untested** | `VrmSomaRetarget` compiles warn-clean to `netstandard2.1` with 75-type surface parity verified by `PublicApiContractTests` and zero Unity dependency; requires deploying `System.Text.Json 10.0.16` and its 4 transitive BCL assemblies into Unity. Not yet executed inside Unity. |
+| `6000.7.0f1` (6.7 LTS) | None (UniVRM absent) & `v0.131.4` (`com.vrmc.vrm`) | Mono (Linux Editor batch mode) | Direct in-Unity UPM package (`com.sangingeum.vrm-soma-retarget`, `VrmSomaRetarget.dll` `netstandard2.1`) | **Verified (Editor batch mode); player untested** | Executed 2026-12-30 in isolated scratch projects via `VrmSomaRetargetMenu.VerifyPackageLoaded`: 0 CS errors, SOMA transfer + `VrmaExporter` + `VrmaReader` (`System.Text.Json`) succeeded (`vrmaBytes=7152`, `readbackSamples=1`) both without UniVRM (`uniVrmAdapter=absent`) and with UniVRM `0.131.4` (`uniVrmAdapter=loaded`). Standalone player build remains untested. |
 | `6000.0 LTS` – `6000.6.x` (other Unity 6000.x) | `v0.131.4` (`VRM10`) | Mono | Library `netstandard2.1` + `.vrma` + Editor harness | **Expected, untested** | All Unity 6000.x releases support `.NET Standard 2.1` and the `UniVRM10` APIs used by the harness (`Vrm10.LoadPathAsync`, `IVrm10SpringBoneRuntime`). Manifest package versions (`com.unity.collections 6.7.0`, `com.unity.burst 2.0.0`) may need adjustment to match the target 6000.x minor when opening `tools/unity-visual-check`. |
 | `6000.x` | `v0.127.x` – `v0.131.x` (`VRM10`) | Mono | `.vrma` playback + library `netstandard2.1` | **Expected, untested** | `VrmaExporter` emits spec-compliant glTF 2.0 + `VRMC_vrm_animation` 1.0 (verified in CI by Khronos glTF Validator and `@pixiv/three-vrm-animation 3.7.0`). The visual harness itself pins `v0.131.4` and relies on `Vrm10FastSpringboneRuntimeStandalone` and `MToon10` material properties that may differ on older UniVRM minors. |
 | `6000.x` | Legacy UniVRM `0.x` (`com.vrmc.univrm` / `VRM`) | Mono | Library VRM 0.x ingest only (not `.vrma` playback or harness) | **Expected (partial), untested** | `VrmAdapter.ReadFile` reads VRM 0.x `.vrm` files directly from glTF JSON (handling thumb-chain rename and 180° Y frame conversion). However, `.vrma` (`VRMC_vrm_animation`) is a VRM 1.0 extension: playback in Unity needs `VRM10` (`com.vrmc.vrm`, which migrates 0.x avatars via `canLoadVrm0X: true`) or applying retargeted `Pose` rotations directly to Unity `Humanoid` bones. The visual harness does not install or support legacy `com.vrmc.univrm`. |
@@ -169,6 +174,4 @@ Follow [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md) and
 - **Measured Unity 6000.7.0f1 + UniVRM 0.131.4 results:** [`docs/validation/unity-visual.md`](validation/unity-visual.md)
 - **Library architecture & data flow:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)
 - **Frozen 1.0 API & dual-TFM parity:** [`docs/API.md`](API.md)
-- **Upcoming Unity UPM package / runtime adapter:** planned in the next release phase (after the
-  Phase 0 golden dataset milestone), at which point direct in-Unity runtime and IL2CPP rows will
-  be executed and promoted to **Verified**.
+- **Unity UPM package (`com.sangingeum.vrm-soma-retarget`):** [`unity/README.md`](../unity/README.md) — installable UPM package with isolated Core, Runtime, optional UniVRM 1.0, and Editor assemblies plus `Runtime/Plugins/link.xml`. Standalone Mono and IL2CPP player build verification remains the next step.

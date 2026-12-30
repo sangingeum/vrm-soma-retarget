@@ -112,6 +112,20 @@ if ! grep -Eq "^## \[${ESCAPED_VERSION}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" "${CHAN
 fi
 ok "${CHANGELOG_FILE} contains [Unreleased] and dated entry for [${VERSION}]"
 
+# 4b. UPM package version coherence check
+UPM_PKG="unity/com.sangingeum.vrm-soma-retarget/package.json"
+UPM_INFO="unity/com.sangingeum.vrm-soma-retarget/Runtime/VrmSomaRetargetRuntimeInfo.cs"
+if [[ -f "${UPM_PKG}" ]]; then
+    UPM_VERSION="$(grep -E '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "${UPM_PKG}" | head -n 1 | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+    if [[ "${UPM_VERSION}" != "${VERSION}" ]]; then
+        fail "${UPM_PKG} version '${UPM_VERSION}' does not match ${PROPS_FILE} (${VERSION})"
+    fi
+    if [[ -f "${UPM_INFO}" ]] && ! grep -q "PackageVersion = \"${VERSION}\";" "${UPM_INFO}"; then
+        fail "${UPM_INFO} PackageVersion does not match ${PROPS_FILE} (${VERSION})"
+    fi
+    ok "UPM package (${UPM_PKG}) version matches ${PROPS_FILE} (${VERSION})"
+fi
+
 # 5. Tag check
 TAG="v${VERSION}"
 if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then

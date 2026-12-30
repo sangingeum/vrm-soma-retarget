@@ -148,6 +148,7 @@ tests/VrmSomaRetarget.Tests/ xUnit tests: worked numbers, round trips, VRMA expo
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
 docs/                        ARCHITECTURE.md (layers, data flow, invariants and extension points), API.md (frozen 1.0 public API contract and SemVer stability policy), API-REFERENCE.md (generated XML-backed API reference with consumer snippets), TROUBLESHOOTING.md (all 41 diagnostic codes, common failure modes and known limits), RELEASING.md (SemVer versioning and release procedure), REPRODUCIBLE-VALIDATION.md (standard Unity and ONNX validation runbook), DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
+unity/                       com.sangingeum.vrm-soma-retarget UPM package (precompiled netstandard2.1 plugins, Unity Runtime bridge, optional UniVRM 1.0 adapter, and Editor-only tooling; see unity/README.md)
 ```
 
 ## Documentation
@@ -161,6 +162,7 @@ tools/                       retarget-cli (the command-line tool), visual-clip-g
 | [docs/RELEASING.md](docs/RELEASING.md) | Single-source SemVer versioning, release checklist, and NuGet packaging / publishing steps |
 | [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) | Canonical local runbook for Unity 6000.7.0f1 + UniVRM and MotionBricks ONNX reproduction |
 | [docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md) | Tested-vs-expected compatibility matrix across Unity 6000.x, UniVRM versions, and Mono / IL2CPP |
+| [unity/README.md](unity/README.md) | Unity Package Manager (UPM) installation, Runtime / Editor / optional UniVRM assembly isolation, and plugin sync |
 | [docs/LICENSES.md](docs/LICENSES.md) | Complete licence and provenance audit of all fixtures, producer slices, demo media, and third-party dependencies |
 | [docs/DESIGN.md](docs/DESIGN.md) | Original v0.1 design document, ecosystem licence notes, and VRM ↔ SOMA mapping table |
 | [docs/MATH.md](docs/MATH.md) / [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md) | Normative mathematical specification, rest-pose tables, and worked measurements |
@@ -279,6 +281,10 @@ The frozen public API surface and SemVer stability policy are documented in
   ```xml
   <ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
   ```
+- **Unity Package Manager (UPM, Unity 6000.0+):**
+  Add `https://github.com/sangingeum/vrm-soma-retarget.git?path=/unity/com.sangingeum.vrm-soma-retarget`
+  in Package Manager (or via local `file:` path). See [unity/README.md](unity/README.md) for the
+  Runtime / Editor / optional UniVRM assembly layout.
 ### A SOMA pose on a VRM avatar, written as a VRMA clip
 
 ```csharp

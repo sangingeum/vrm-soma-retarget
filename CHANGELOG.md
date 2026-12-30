@@ -48,6 +48,17 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   (`manifest.json`, `rest-poses.json`, `soma-to-vrm.json`, `cross-rig-pairs.json`, `producers.json`)
   under `tests/VrmSomaRetarget.Tests/GoldenDataset/` with tolerance-checked xUnit regression tests
   (`GoldenDatasetTests`) and deliberate refresh support (`VRM_SOMA_UPDATE_GOLDEN_DATASET=1`).
+- **Unity Package Manager (UPM) package (`com.sangingeum.vrm-soma-retarget`):** Added installable
+  UPM package under `unity/com.sangingeum.vrm-soma-retarget/` ([`unity/README.md`](unity/README.md))
+  with strict isolation across four layers — precompiled engine-agnostic `VrmSomaRetarget.dll`
+  (`netstandard2.1`) + `System.Text.Json` BCL plugins + IL2CPP `link.xml`,
+  `VrmSomaRetarget.Unity.Runtime` (`UnityCoordinateBridge`, `HumanoidBoneMap`,
+  `VrmSomaRetargetRuntimeInfo`, zero UniVRM / `UnityEditor` dependency), optional
+  `VrmSomaRetarget.Unity.UniVrm` (`UniVrmRetargetBridge` guarded by `versionDefines` on
+  `com.vrmc.vrm`), and Editor-only `VrmSomaRetarget.Unity.Editor` — plus
+  `tools/sync-unity-plugins.sh` and UPM version-sync enforcement in `tools/release-check.sh`.
+  Verified headless compile and end-to-end execution in Unity `6000.7.0f1` both without UniVRM
+  and with UniVRM `v0.131.4` (0 compiler errors).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

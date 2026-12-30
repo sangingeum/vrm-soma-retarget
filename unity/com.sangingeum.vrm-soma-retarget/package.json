@@ -1,0 +1,27 @@
+{
+  "name": "com.sangingeum.vrm-soma-retarget",
+  "version": "0.1.0",
+  "displayName": "VRM SOMA Retarget",
+  "description": "Engine-independent bidirectional pose and animation retargeting between VRM (1.0 / 0.x) avatars and NVIDIA SOMA skeletons, with isolated Unity Runtime, Editor, and optional UniVRM 1.0 assemblies.",
+  "unity": "6000.0",
+  "license": "Apache-2.0",
+  "licensesUrl": "https://github.com/sangingeum/vrm-soma-retarget/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/sangingeum/vrm-soma-retarget/blob/main/unity/README.md",
+  "changelogUrl": "https://github.com/sangingeum/vrm-soma-retarget/blob/main/CHANGELOG.md",
+  "author": {
+    "name": "sangingeum",
+    "url": "https://github.com/sangingeum/vrm-soma-retarget"
+  },
+  "keywords": [
+    "vrm",
+    "soma",
+    "vrma",
+    "retargeting",
+    "humanoid",
+    "animation",
+    "gltf"
+  ],
+  "dependencies": {
+    "com.unity.modules.animation": "1.0.0"
+  }
+}

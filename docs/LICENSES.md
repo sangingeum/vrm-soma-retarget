@@ -86,6 +86,7 @@ shipped with `VrmSomaRetarget`:
 | `tools/gltf-validate` | `gltf-validator` `2.0.0-dev.3.10` (Apache-2.0) |
 | `tools/three-vrm-check` | `@pixiv/three-vrm` `3.7.0` (MIT), `@pixiv/three-vrm-animation` `3.7.0` (MIT), `three` `0.188.0` (MIT) |
 | `tools/unity-visual-check` (local-only) | `UniVRM` `v0.131.4` (`com.vrmc.vrm`, `com.vrmc.gltf`, MIT), `lilToon` `2.4.1` (MIT), Unity Editor packages (Unity Terms of Service) |
+| `unity/com.sangingeum.vrm-soma-retarget/Runtime/Plugins/` (UPM package) | Microsoft .NET BCL assemblies bundled for Unity's `.NET Standard 2.1` profile: `System.Text.Json 10.0.16`, `System.IO.Pipelines 10.0.16`, `System.Text.Encodings.Web 10.0.16`, `Microsoft.Bcl.AsyncInterfaces 10.0.16`, `System.Runtime.CompilerServices.Unsafe 6.1.2` (all MIT, Microsoft; recorded in `Third Party Notices.md`) |
 
 ## 7. Explicitly NOT Redistributed in This Repository
 

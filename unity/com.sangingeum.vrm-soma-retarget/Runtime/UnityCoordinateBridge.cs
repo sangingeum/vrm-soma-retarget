@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using VrmSomaRetarget.Canonical;
+using CanonicalPose = VrmSomaRetarget.Canonical.Pose;
+using NumQuaternion = System.Numerics.Quaternion;
+using NumVector3 = System.Numerics.Vector3;
+
+namespace VrmSomaRetarget.Unity
+{
+    /// <summary>
+    /// Converts coordinates between VrmSomaRetarget's glTF 2.0 right-handed space (+Y up, +Z forward, metres)
+    /// and Unity's left-handed space (+Y up, +Z forward, metres), and applies canonical poses onto a standard
+    /// Unity <see cref="Animator"/> without any UniVRM dependency.
+    /// </summary>
+    public static class UnityCoordinateBridge
+    {
+        /// <summary>Converts a glTF right-handed position to Unity left-handed space: (-x, y, z).</summary>
+        public static Vector3 ToUnityPosition(NumVector3 gltfPosition)
+        {
+            return new Vector3(-gltfPosition.X, gltfPosition.Y, gltfPosition.Z);
+        }
+
+        /// <summary>Converts a Unity left-handed position to glTF right-handed space: (-x, y, z).</summary>
+        public static NumVector3 ToGltfPosition(Vector3 unityPosition)
+        {
+            return new NumVector3(-unityPosition.x, unityPosition.y, unityPosition.z);
+        }
+
+        /// <summary>Converts a glTF right-handed quaternion to Unity left-handed space: (x, -y, -z, w).</summary>
+        public static Quaternion ToUnityRotation(NumQuaternion gltfRotation)
+        {
+            return new Quaternion(gltfRotation.X, -gltfRotation.Y, -gltfRotation.Z, gltfRotation.W);
+        }
+
+        /// <summary>Converts a Unity left-handed quaternion to glTF right-handed space: (x, -y, -z, w).</summary>
+        public static NumQuaternion ToGltfRotation(Quaternion unityRotation)
+        {
+            return new NumQuaternion(unityRotation.x, -unityRotation.y, -unityRotation.z, unityRotation.w);
+        }
+
+        /// <summary>
+        /// Captures the world rest rotations of every mapped humanoid bone on an <see cref="Animator"/>
+        /// for rest-normalised delta application via <see cref="ApplyRestNormalizedPose"/>.
+        /// </summary>
+        public static Dictionary<HumanoidJoint, Quaternion> CaptureRestWorldRotations(Animator animator, Skeleton skeleton)
+        {
+            if (animator == null)
+            {
+                throw new ArgumentNullException(nameof(animator));
+            }
+
+            if (skeleton == null)
+            {
+                throw new ArgumentNullException(nameof(skeleton));
+            }
+
+            var restRotations = new Dictionary<HumanoidJoint, Quaternion>(skeleton.Count);
+            for (var i = 0; i < skeleton.Count; i++)
+            {
+                var semantic = skeleton.SemanticOf(i);
+                if (!HumanoidBoneMap.TryToUnityBone(semantic, out var unityBone))
+                {
+                    continue;
+                }
+
+                var boneTransform = animator.GetBoneTransform(unityBone);
+                if (boneTransform != null)
+                {
+                    restRotations[semantic] = boneTransform.rotation;
+                }
+            }
+
+            return restRotations;
+        }
+
+        /// <summary>
+        /// Applies a canonical <see cref="Pose"/> onto a Unity humanoid <see cref="Animator"/> using
+        /// rest-normalised world deltas (<c>world = delta * restWorld</c>) and root hips translation.
+        /// Returns the number of humanoid bone transforms updated.
+        /// </summary>
+        public static int ApplyRestNormalizedPose(
+            Animator animator,
+            Skeleton skeleton,
+            CanonicalPose pose,
+            IReadOnlyDictionary<HumanoidJoint, Quaternion> restWorldRotations,
+            Transform rootReference = null)
+        {
+            if (animator == null)
+            {
+                throw new ArgumentNullException(nameof(animator));
+            }
+
+            if (skeleton == null)
+            {
+                throw new ArgumentNullException(nameof(skeleton));
+            }
+
+            if (pose == null)
+            {
+                throw new ArgumentNullException(nameof(pose));
+            }
+
+            if (restWorldRotations == null)
+            {
+                throw new ArgumentNullException(nameof(restWorldRotations));
+            }
+
+            var worldDeltas = skeleton.WorldDeltas(pose);
+            var appliedCount = 0;
+
+            for (var i = 0; i < skeleton.Count; i++)
+            {
+                var semantic = skeleton.SemanticOf(i);
+                if (!HumanoidBoneMap.TryToUnityBone(semantic, out var unityBone))
+                {
+                    continue;
+                }
+
+                var boneTransform = animator.GetBoneTransform(unityBone);
+                if (boneTransform == null)
+                {
+                    continue;
+                }
+
+                if (!restWorldRotations.TryGetValue(semantic, out var restWorld))
+                {
+                    continue;
+                }
+
+                var unityDelta = ToUnityRotation(worldDeltas[i]);
+                boneTransform.rotation = unityDelta * restWorld;
+                appliedCount++;
+
+                if (i == skeleton.RootIndex)
+                {
+                    var localHipsPos = ToUnityPosition(pose.RootTranslation);
+                    boneTransform.position = rootReference != null
+                        ? rootReference.TransformPoint(localHipsPos)
+                        : localHipsPos;
+                }
+            }
+
+            return appliedCount;
+        }
+    }
+}

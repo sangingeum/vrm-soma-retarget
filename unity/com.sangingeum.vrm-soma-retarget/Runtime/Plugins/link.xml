@@ -1,0 +1,6 @@
+<linker>
+  <!-- Preserve CollisionProfileDocument DTOs used with System.Text.Json.JsonSerializer under IL2CPP stripping. -->
+  <assembly fullname="VrmSomaRetarget">
+    <namespace fullname="VrmSomaRetarget.Collision" preserve="all" />
+  </assembly>
+</linker>

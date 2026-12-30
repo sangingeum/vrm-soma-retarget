@@ -89,6 +89,10 @@ Let `X.Y.Z` be the target release version (for example `1.0.0` or `1.1.0-rc.1`).
    ```xml
    <Version>X.Y.Z</Version>
    ```
+   Also update `"version"` in `unity/com.sangingeum.vrm-soma-retarget/package.json` and
+   `PackageVersion` in `unity/com.sangingeum.vrm-soma-retarget/Runtime/VrmSomaRetargetRuntimeInfo.cs`,
+   then refresh the UPM plugins with `./tools/sync-unity-plugins.sh` (`./tools/release-check.sh`
+   verifies all three versions match).
 2. **Update [`CHANGELOG.md`](../CHANGELOG.md):**
    - Move the entries under `## [Unreleased]` into a new heading `## [X.Y.Z] - YYYY-MM-DD` (UTC
      or local release date in ISO-8601 format).

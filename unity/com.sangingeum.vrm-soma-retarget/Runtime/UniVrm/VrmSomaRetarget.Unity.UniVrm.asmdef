@@ -1,0 +1,27 @@
+{
+  "name": "VrmSomaRetarget.Unity.UniVrm",
+  "rootNamespace": "VrmSomaRetarget.Unity.UniVrm",
+  "references": [
+    "VrmSomaRetarget.Unity.Runtime",
+    "VRM10",
+    "UniGLTF",
+    "UniHumanoid"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "VRM_SOMA_UNIVRM_10"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.vrmc.vrm",
+      "expression": "0.120.0",
+      "define": "VRM_SOMA_UNIVRM_10"
+    }
+  ],
+  "noEngineReferences": false
+}
