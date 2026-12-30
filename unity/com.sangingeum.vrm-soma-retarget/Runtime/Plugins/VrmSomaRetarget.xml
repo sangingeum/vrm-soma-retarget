@@ -581,6 +581,112 @@
         <member name="M:VrmSomaRetarget.Collision.CollisionProfileFitter.RotationFromAxes(System.Numerics.Vector3,System.Numerics.Vector3,System.Numerics.Vector3)">
             <summary>Quaternion of the rotation whose matrix columns are the three (right-handed) axes.</summary>
         </member>
+        <member name="T:VrmSomaRetarget.Collision.EnvironmentObstacleKind">
+            <summary>Geometric primitive shape of a world-space <see cref="T:VrmSomaRetarget.Collision.EnvironmentObstacle"/>.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Plane">
+            <summary>Infinite solid half-space bounded by a plane (<see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Center"/> + outward unit <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.SecondaryPoint"/>).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Box">
+            <summary>Oriented bounding box (OBB) defined by <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Center"/>, half extents (<see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.SecondaryPoint"/>), and world <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Rotation"/>.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Capsule">
+            <summary>World-space capsule defined by segment endpoints <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Center"/> and <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.SecondaryPoint"/> and <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Radius"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Collision.EnvironmentObstacle">
+            <summary>
+            Minimal host-supplied description of an environment obstacle (floor plane, table/wall box, or
+            rail/column capsule) expressed in canonical right-handed glTF world space (<c>+Y</c> up,
+            <c>+Z</c> forward, metres).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Id">
+            <summary>Optional identifier used in diagnostics (e.g. <c>"table_top"</c>, <c>"wall_north"</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Kind">
+            <summary>Primitive shape kind.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Enabled">
+            <summary>When <c>false</c>, the obstacle is ignored by collision awareness. Defaults to <c>true</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.MarginMetres">
+            <summary>Extra clearance buffer added outside the obstacle surface, in metres (<c>&gt;= 0</c>). Defaults to <c>0</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.IsFloor">
+            <summary>
+            Marks this obstacle as a ground/floor surface so collision awareness can defer leg/foot
+            contact handling to <c>FootContactSolver</c> when floor-contact cooperation is enabled.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Center">
+            <summary>
+            Primary spatial anchor in world metres: plane origin for <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Plane"/>,
+            box center for <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Box"/>, or segment start point A for
+            <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Capsule"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.SecondaryPoint">
+            <summary>
+            Secondary vector in world metres: outward unit normal for <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Plane"/>,
+            positive half extents for <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Box"/>, or segment end point B for
+            <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Capsule"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Rotation">
+            <summary>World-space orientation quaternion (used by <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Box"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Collision.EnvironmentObstacle.Radius">
+            <summary>Capsule radius in metres (used by <see cref="F:VrmSomaRetarget.Collision.EnvironmentObstacleKind.Capsule"/>).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.Plane(System.Numerics.Vector3,System.Numerics.Vector3,System.String,System.Single,System.Boolean)">
+            <summary>Creates a half-space plane obstacle whose interior lies on the negative side of <paramref name="normal"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.Floor(System.Single,System.String,System.Single)">
+            <summary>Creates an upward-facing ground plane at <c>y = heightY</c> with <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.IsFloor"/> set to <c>true</c>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.Box(System.Numerics.Vector3,System.Numerics.Vector3,System.Nullable{System.Numerics.Quaternion},System.String,System.Single)">
+            <summary>Creates an oriented bounding box (OBB) obstacle (e.g. a table, chair, desk, or wall).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.Capsule(System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.String,System.Single)">
+            <summary>Creates a world-space capsule obstacle (e.g. a railing, pillar, or armrest bar).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.Validate">
+            <summary>Validates all geometry parameters and throws <see cref="T:System.ArgumentOutOfRangeException"/> on invalid values.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.ToJson">
+            <summary>Serializes this obstacle to indented JSON so environment layouts can be persisted or shared.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.FromJson(System.String)">
+            <summary>Deserializes and validates an <see cref="T:VrmSomaRetarget.Collision.EnvironmentObstacle"/> from JSON created by <see cref="M:VrmSomaRetarget.Collision.EnvironmentObstacle.ToJson"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.EvaluatePoint(System.Numerics.Vector3,System.Numerics.Vector3@)">
+            <summary>
+            Evaluates the signed distance from <paramref name="worldPoint"/> to the obstacle's effective
+            surface (expanded by <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.MarginMetres"/>) and returns the unit outward push normal.
+            A negative value indicates penetration by <c>-distance</c> metres. Allocates zero memory.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.EvaluateSphere(System.Numerics.Vector3,System.Single,System.Numerics.Vector3@)">
+            <summary>
+            Evaluates the signed distance from a sphere (<paramref name="worldCenter"/>,
+            <paramref name="sphereRadius"/>) to this obstacle and returns the unit outward push normal.
+            Negative values indicate penetration. Allocates zero memory.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.EvaluateCapsule(System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Numerics.Vector3@,System.Numerics.Vector3@)">
+            <summary>
+            Evaluates the minimum signed distance from a world-space capsule segment
+            (<paramref name="pointA"/>, <paramref name="pointB"/>, <paramref name="capsuleRadius"/>)
+            to this obstacle, returning the deepest point on the segment and the unit outward push
+            normal. Negative values indicate penetration. Allocates zero memory.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Collision.EnvironmentObstacle.ClosestPointsBetweenSegments(System.Numerics.Vector3,System.Numerics.Vector3,System.Numerics.Vector3,System.Numerics.Vector3,System.Numerics.Vector3@,System.Numerics.Vector3@)">
+            <summary>
+            Exact clamped closest points between segments [p1, q1] and [p2, q2]
+            (Ericson, Real-Time Collision Detection, §5.1.9).
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Guard">
             <summary>
             Argument checks shared by the netstandard2.1 and net10.0 targets. They throw the same
@@ -1304,6 +1410,14 @@
             pelvis and spine rotations unchanged.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.CollisionAwareness">
+            <summary>
+            Optional body–environment collision-awareness pass (<see cref="T:VrmSomaRetarget.Retarget.CollisionAwarenessSolver"/>)
+            that pushes penetrating torso, arm, or leg proxies out of host-supplied
+            <see cref="T:VrmSomaRetarget.Collision.EnvironmentObstacle"/> shapes. <c>null</c> (default) leaves poses
+            unchanged.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.UseSoma77Expansion">
             <summary>
             When <c>true</c>, 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> inputs are expanded onto the 77-joint
@@ -1428,6 +1542,143 @@
         </member>
         <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.ClearClips">
             <summary>Clears all clips registered on this profile.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.CollisionAwarenessOptions">
+            <summary>
+            Options for the opt-in body–environment collision-awareness pass
+            (<see cref="T:VrmSomaRetarget.Retarget.CollisionAwarenessSolver"/>).
+            </summary>
+            <remarks>
+            Disabled by default when <c>null</c>, when <see cref="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Enable"/> is <c>false</c>, or when
+            <see cref="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Obstacles"/> is empty / has no enabled obstacles — leaving retargeted poses
+            bit-identical to pure FK / contact-IK output.
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Default">
+            <summary>
+            Default options (<see cref="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Enable"/> = <c>true</c> with empty obstacle list, so no
+            adjustments occur until obstacles are supplied).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Enable">
+            <summary>
+            Master opt-in switch. When <c>false</c>, <see cref="T:VrmSomaRetarget.Retarget.CollisionAwarenessSolver"/> returns
+            poses unchanged. Defaults to <c>true</c> when an options object is explicitly supplied.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Obstacles">
+            <summary>
+            Environment obstacles to evaluate against the character's collision proxies.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Profile">
+            <summary>
+            Optional fitted character collision profile (<see cref="T:VrmSomaRetarget.Collision.CollisionProfileDocument"/>).
+            When <c>null</c>, deterministic default body proxies are derived directly from the target
+            <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> segment lengths and hip height.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.PenetrationToleranceMetres">
+            <summary>
+            Penetration depths at or below this threshold (in metres) are treated as resolved and do
+            not trigger corrective motion. Defaults to <c>0.002</c> m (2 mm).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.DiagnosticToleranceMetres">
+            <summary>
+            Residual penetrations exceeding this threshold (in metres) after bounded resolution emit
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.CollisionPenetrationResidual"/>. Defaults to
+            <c>0.003</c> m (3 mm).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.MaxRootCorrectionMetres">
+            <summary>
+            Maximum cumulative root translation displacement allowed per pose to clear torso, pelvis,
+            or head penetrations, in metres. Defaults to <c>0.15</c> m.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.MaxLimbCorrectionMetres">
+            <summary>
+            Maximum cumulative limb endpoint displacement allowed per arm or leg to clear limb
+            penetrations via analytic two-bone IK, in metres. Defaults to <c>0.20</c> m.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.MaxIterations">
+            <summary>
+            Maximum solver refinement passes per frame (<c>1..8</c>). Defaults to <c>3</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.ResolveRoot">
+            <summary>
+            Priority 1: push root translation minimally along the obstacle outward normal when pelvis,
+            torso, or head proxies penetrate an obstacle. Defaults to <c>true</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.ResolveArms">
+            <summary>
+            Priority 2: adjust arms via analytic two-bone IK when upper-arm, forearm, or hand proxies
+            penetrate an obstacle. Defaults to <c>true</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.ResolveLegs">
+            <summary>
+            Priority 3: adjust legs via analytic two-bone IK when thigh, shin, or foot proxies
+            penetrate a non-floor obstacle. Defaults to <c>true</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.RespectFloorContacts">
+            <summary>
+            When <c>true</c> (default), obstacles marked <see cref="P:VrmSomaRetarget.Collision.EnvironmentObstacle.IsFloor"/> do
+            not trigger leg IK pushes and root pushes will not push the hips downward past the current
+            root height when a floor obstacle is present, keeping floor contact under the ownership of
+            <see cref="T:VrmSomaRetarget.Retarget.FootContactSolver"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.HasActiveObstacles">
+            <summary>True when <see cref="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.Enable"/> is set and at least one enabled obstacle is present.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.CollisionAwarenessSolver">
+            <summary>
+            Deterministic, opt-in body–environment collision-awareness solver.
+            Evaluates the character's collision proxies (either a fitted <see cref="T:VrmSomaRetarget.Collision.CollisionProfileDocument"/>
+            or default canonical skeleton proxies) against host-supplied <see cref="T:VrmSomaRetarget.Collision.EnvironmentObstacle"/>
+            shapes in the posed frame and applies minimal bounded resolution in priority order:
+            (1) root/torso push, (2) arm two-bone IK push, (3) non-floor leg two-bone IK push.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CollisionAwarenessSolver.MeasureMaxPenetration(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Measures the maximum body–environment penetration depth (in metres, <c>&gt;= 0</c>) for
+            <paramref name="pose"/> against <paramref name="options"/>. Returns <c>0</c> when disabled
+            or when no proxy penetrates an obstacle.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CollisionAwarenessSolver.MeasureMaxPenetration(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Measures the maximum body–environment penetration depth (in metres, <c>&gt;= 0</c>) on a
+            live <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> with zero heap allocations.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CollisionAwarenessSolver.ResolvePose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Retarget.CollisionAwarenessOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.Diagnostic})">
+            <summary>
+            Resolves body–environment penetrations on a single canonical <paramref name="pose"/>.
+            When <paramref name="options"/> is <c>null</c>, disabled, has no active obstacles, or no
+            proxy penetrates beyond <see cref="P:VrmSomaRetarget.Retarget.CollisionAwarenessOptions.PenetrationToleranceMetres"/>,
+            returns <paramref name="pose"/> unchanged.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CollisionAwarenessSolver.ResolveBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.CollisionAwarenessOptions,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Resolves body–environment penetrations directly inside a live <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>.
+            Allocates zero heap memory on collision-free frames and during steady-state resolution
+            when no residual diagnostic is emitted. Returns <c>true</c> if the pose was modified.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.CollisionAwarenessSolver.ResolveClip(VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Retarget.CollisionAwarenessOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.ClipDiagnostic})">
+            <summary>
+            Resolves body–environment penetrations across every frame of a pose sequence.
+            When disabled or no obstacles are active, returns <paramref name="poses"/> unchanged.
+            </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.ContactBlender">
             <summary>
@@ -2583,6 +2834,9 @@
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.BodyOrientationApplied">
             <summary>Whether opt-in upper-body and pelvis orientation coordination was applied during retargeting.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.CollisionAwarenessApplied">
+            <summary>Whether opt-in body–environment collision awareness was applied during retargeting.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Soma77Applied">
             <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
         </member>
@@ -2634,6 +2888,14 @@
             blending, contact-safe motion smoothing, and anatomical joint limits.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSomaClip(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,System.Boolean,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions,VrmSomaRetarget.Retarget.BodyOrientationOptions,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto <paramref name="target"/> once with
+            optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware
+            blending, body–environment collision awareness, contact-safe motion smoothing, and
+            anatomical joint limits.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
@@ -2671,6 +2933,14 @@
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
             with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware
             blending, contact-safe motion smoothing, and anatomical joint limits.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions,VrmSomaRetarget.Retarget.BodyOrientationOptions,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
+            with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware
+            blending, body–environment collision awareness, contact-safe motion smoothing, and anatomical
+            joint limits.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromTransferResult(VrmSomaRetarget.Retarget.TransferClipResult)">
@@ -3016,6 +3286,9 @@
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.BodyOrientationApplied">
             <summary>Whether the optional upper-body and pelvis orientation coordination pass was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.CollisionAwarenessApplied">
+            <summary>Whether the optional body–environment collision-awareness pass was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.Name">
             <summary>Optional name of the source clip.</summary>
         </member>
@@ -3092,6 +3365,15 @@
             joint limits (run last). Disabled passes leave poses bit-identical.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions,VrmSomaRetarget.Retarget.BodyOrientationOptions,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+            opt-in body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware
+            constraint blending, body–environment collision awareness (<paramref name="collisionAwareness"/>),
+            contact-safe temporal motion smoothing, and anatomical joint limits (run last). Disabled
+            passes leave poses bit-identical.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton via
@@ -3134,6 +3416,14 @@
             every frame onto <paramref name="target"/> with optional body-orientation coordination,
             foot-contact IK, hand-contact IK, contact-aware constraint blending, contact-safe motion
             smoothing, and anatomical joint limits.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions,VrmSomaRetarget.Retarget.BodyOrientationOptions,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+            every frame onto <paramref name="target"/> with optional body-orientation coordination,
+            foot-contact IK, hand-contact IK, contact-aware constraint blending, body–environment
+            collision awareness, contact-safe motion smoothing, and anatomical joint limits.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
@@ -3179,6 +3469,15 @@
             foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending
             (<paramref name="contactBlend"/>), contact-safe motion smoothing, and opt-in anatomical
             joint limits.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.MotionSmoothingOptions,VrmSomaRetarget.Retarget.ContactBlendOptions,VrmSomaRetarget.Retarget.BodyOrientationOptions,VrmSomaRetarget.Retarget.CollisionAwarenessOptions)">
+            <summary>
+            Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
+            with optional body-orientation coordination, foot-contact IK, opt-in hand-contact IK,
+            contact-aware constraint blending, body–environment collision awareness
+            (<paramref name="collisionAwareness"/>), contact-safe motion smoothing, and opt-in
+            anatomical joint limits.
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.TwoHandConstraint">

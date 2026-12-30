@@ -2118,7 +2118,7 @@ raw `RetargetCore` transfer and **before** Foot IK and Hand IK so subsequent con
 the coordinated pelvis and upper body without introducing contact drift:
 
 ```
-Raw Transfer -> Body Orientation -> Foot IK -> Hand IK -> Contact Blending -> Motion Smoothing -> Joint Limits -> Sign Continuity
+Raw Transfer -> Body Orientation -> Foot IK -> Hand IK -> Contact Blending -> Collision Awareness -> Motion Smoothing -> Joint Limits -> Sign Continuity
 ```
 
 **Measured evidence (`BodyOrientationTests`) [NUM]:**
@@ -2133,6 +2133,83 @@ Raw Transfer -> Body Orientation -> Foot IK -> Hand IK -> Contact Blending -> Mo
   `UpperChest = 1.49e-5°`, `Head = 1.92e-5°`.
 - Live `ApplyBuffer`: matches `ApplyPose` to `< 1e-4°` with `0` bytes allocated across 1,000
   iterations.
+
+### 11.15 Body–environment collision awareness [SPEC]
+
+`src/VrmSomaRetarget/Collision/EnvironmentObstacle.cs` (`EnvironmentObstacleKind`,
+`EnvironmentObstacle`) and `src/VrmSomaRetarget/Retarget/CollisionAwarenessSolver.cs`
+(`CollisionAwarenessOptions`, `CollisionAwarenessSolver`) provide an opt-in, deterministic pass
+that evaluates character body proxies against host-supplied environment obstacles in the posed
+frame and applies minimal bounded resolution without fighting floor/foot contacts. Disabled by
+default (`CollisionAwarenessOptions` is `null`, `Enable = false`, or `Obstacles` has no enabled
+entries), leaving poses bit-identical.
+
+**Environment obstacle signed-distance functions [DERIVED].** Every obstacle is expressed in
+canonical right-handed glTF world space (`+Y` up, `+Z` forward, metres) with an optional clearance
+margin `m >= 0`:
+
+- **Half-space plane (`EnvironmentObstacleKind.Plane` / `Floor`):** anchor `p_0`, unit outward
+  normal `n`: `d(p) = (p - p_0) · n - m`, outward normal `n`.
+- **Oriented bounding box (`EnvironmentObstacleKind.Box`):** center `c`, half extents `h > 0`,
+  unit world rotation `q`. In box-local coordinates `u = q⁻¹ (p - c)` with `q_i = |u_i| - h_i`:
+  - outside (`max_i q_i > 0`): `d(p) = ||max(q, 0)||_2 - m`, outward normal
+    `q · normalize(sign(u) ⊙ max(q, 0))`;
+  - inside (`max_i q_i <= 0`): `d(p) = max_i q_i - m` along the nearest face (deterministic
+    `Y -> Z -> X` tie-break).
+- **Capsule (`EnvironmentObstacleKind.Capsule`):** segment `[a, b]`, radius `R > 0`:
+  `d(p) = ||p - proj_[a,b](p)||_2 - (R + m)` with radial outward unit normal.
+
+A character sphere `(p, r)` has signed distance `d(p) - r`. A character capsule `(a_c, b_c, r_c)`
+uses exact endpoint comparison against a plane, Ericson §5.1.9 clamped segment–segment closest
+points against a capsule, and 12-iteration golden-section minimization on `[0, 1]` (exploiting
+unimodality of the convex OBB signed-distance along a line segment) plus explicit endpoints
+against an oriented box.
+
+**Character proxies [SPEC].** When `CollisionAwarenessOptions.Profile` supplies a fitted
+`CollisionProfileDocument`, each primitive (`capsule`, `box`, `convexHull`) is transformed from
+its bone-local rest frame into posed world space via `p_world = P(b) + W_m(b) · p_local`. When
+`Profile` is `null`, deterministic default body proxies are derived directly from the target
+`Skeleton` (`Hips` pelvis sphere, `Hips -> UpperChest/Chest/Spine` torso capsule, `Head` sphere,
+arm capsules/hand spheres, and leg capsules/foot spheres scaled by `clamp(HipHeight / 0.90, 0.5, 1.5)`).
+
+**Priority order, bounded resolution, and floor-contact cooperation [SPEC].** Up to
+`MaxIterations` (default `3`) passes run until penetration is within `PenetrationToleranceMetres`
+(default `0.002 m`):
+
+1. **Priority 1 — Root / Torso / Pelvis / Head (`ResolveRoot`):** shifts `RootTranslation`
+   minimally along the deepest outward normal (`depth · n`), capped cumulatively at
+   `MaxRootCorrectionMetres` (default `0.15 m`). When `RespectFloorContacts = true` (default) and
+   an enabled `IsFloor` obstacle is present, downward root pushes below the pre-solve root height
+   are suppressed.
+2. **Priority 2 — Left & Right Arms (`ResolveArms`):** displaces the penetrating arm's hand target
+   and elbow pole along `depth · n` (capped cumulatively at `MaxLimbCorrectionMetres`, default
+   `0.20 m`) and solves analytic two-bone arm IK (`UpperArm -> LowerArm -> Hand`) preserving bone
+   lengths and hand world rotation.
+3. **Priority 3 — Left & Right Legs (`ResolveLegs`):** applies the same bounded two-bone leg IK
+   (`UpperLeg -> LowerLeg -> Foot`) against non-floor obstacles (skipping `IsFloor` obstacles when
+   `RespectFloorContacts = true` so `FootContactSolver` keeps sole ownership of ground contact).
+4. **Residual diagnostic:** if remaining penetration after bounded resolution exceeds
+   `DiagnosticToleranceMetres` (default `0.003 m`), emits
+   `DiagnosticCodes.CollisionPenetrationResidual` (`RETARGET_COLLISION_PENETRATION_RESIDUAL`,
+   `Warning`) naming the obstacle ID, deepest joint, and residual in millimetres.
+
+Inside `TransferClip`, collision awareness runs right after Foot IK / Hand IK / Contact Blending
+and before Motion Smoothing and Joint Limits.
+
+**Measured evidence (`CollisionAwarenessTests`) [NUM]:**
+
+- Torso vs `front_wall` box (`humanis-default`): `69.69 mm -> 0.00 mm` residual (root shifted
+  `-0.0697 m` in Z, `0` diagnostics).
+- Right arm vs `side_table` box (`humanis-default`, torso clear): `50.00 mm -> 1.16 mm` residual
+  (root unchanged, hand lifted `+0.0612 m` in Y, segment lengths preserved to `< 1e-4 m`).
+- Fitted `CollisionProfileDocument` (`pelvis_box` + `right_forearm_capsule`) vs `counter_edge`
+  box + `forearm_rail` capsule: `61.41 mm -> 0.34 mm` residual.
+- Bounded cap (`MaxRootCorrectionMetres = 0.05 m`) vs `trapped_wall` box: `149.69 mm -> 99.69 mm`
+  (`50.00 mm` capped root shift) with `RETARGET_COLLISION_PENETRATION_RESIDUAL` emitted.
+- `TransferClip` with Foot IK + `Floor(0)` + `corridor_wall` box: `0.00 mm` max post-solve
+  penetration across 12 frames with zero downward root push below Foot IK.
+- Live `ResolveBuffer` + `MeasureMaxPenetration`: `0` bytes allocated across 1,000 iterations on
+  both collision-free and active-resolution frames.
 
 </br>
 

@@ -18,10 +18,10 @@ python3 tools/generate-api-reference.py
 
 - [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (12 types)
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
-- [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
+- [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (27 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (29 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -90,6 +90,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | Member | Summary |
 | --- | --- |
 | `public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"` |  |
+| `public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL"` |  |
 | `public const string Degenerate6D = "SOMA_DEGENERATE_6D"` |  |
 | `public const string DroppedJoint = "RETARGET_DROPPED_JOINT"` |  |
 | `public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"` |  |
@@ -734,6 +735,51 @@ public sealed class VrmSomaRetarget.Collision.CollisionRegionCoverage
 | `public int Vertices { get; set; }` |  |
 | `public string Region { get; set; }` |  |
 
+### `EnvironmentObstacle`
+
+Minimal host-supplied description of an environment obstacle (floor plane, table/wall box, or rail/column capsule) expressed in canonical right-handed glTF world space (`+Y` up, `+Z` forward, metres).
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.EnvironmentObstacle
+```
+
+| Member | Summary |
+| --- | --- |
+| `public EnvironmentObstacle()` |  |
+| `public EnvironmentObstacleKind Kind { get; init; }` | Primitive shape kind. |
+| `public Quaternion Rotation { get; init; }` | World-space orientation quaternion (used by `EnvironmentObstacleKind.Box`). |
+| `public Vector3 Center { get; init; }` | Primary spatial anchor in world metres: plane origin for `EnvironmentObstacleKind.Plane`, box center for `EnvironmentObstacleKind.Box`, or segment start point A for `EnvironmentObstacleKind.Capsule`. |
+| `public Vector3 SecondaryPoint { get; init; }` | Secondary vector in world metres: outward unit normal for `EnvironmentObstacleKind.Plane`, positive half extents for `EnvironmentObstacleKind.Box`, or segment end point B for `EnvironmentObstacleKind.Capsule`. |
+| `public bool Enabled { get; init; }` | When `false`, the obstacle is ignored by collision awareness. Defaults to `true`. |
+| `public bool IsFloor { get; init; }` | Marks this obstacle as a ground/floor surface so collision awareness can defer leg/foot contact handling to `FootContactSolver` when floor-contact cooperation is enabled. |
+| `public float MarginMetres { get; init; }` | Extra clearance buffer added outside the obstacle surface, in metres (`>= 0`). Defaults to `0`. |
+| `public float Radius { get; init; }` | Capsule radius in metres (used by `EnvironmentObstacleKind.Capsule`). |
+| `public string Id { get; init; }` | Optional identifier used in diagnostics (e.g. `"table_top"`, `"wall_north"`). |
+| `public float EvaluateCapsule(Vector3 pointA, Vector3 pointB, float capsuleRadius, out Vector3 deepestPoint, out Vector3 outwardNormal)` | Evaluates the minimum signed distance from a world-space capsule segment (`pointA`, `pointB`, `capsuleRadius`) to this obstacle, returning the deepest point on the segment and the unit outward push normal. Negative values indicate penetration. Allocates zero memory. |
+| `public float EvaluatePoint(Vector3 worldPoint, out Vector3 outwardNormal)` | Evaluates the signed distance from `worldPoint` to the obstacle's effective surface (expanded by `EnvironmentObstacle.MarginMetres`) and returns the unit outward push normal. A negative value indicates penetration by `-distance` metres. Allocates zero memory. |
+| `public float EvaluateSphere(Vector3 worldCenter, float sphereRadius, out Vector3 outwardNormal)` | Evaluates the signed distance from a sphere (`worldCenter`, `sphereRadius`) to this obstacle and returns the unit outward push normal. Negative values indicate penetration. Allocates zero memory. |
+| `public static EnvironmentObstacle Box(Vector3 center, Vector3 halfExtents, Quaternion? rotation = null, string? id = null, float marginMetres = 0f)` | Creates an oriented bounding box (OBB) obstacle (e.g. a table, chair, desk, or wall). |
+| `public static EnvironmentObstacle Capsule(Vector3 pointA, Vector3 pointB, float radius, string? id = null, float marginMetres = 0f)` | Creates a world-space capsule obstacle (e.g. a railing, pillar, or armrest bar). |
+| `public static EnvironmentObstacle Floor(float heightY = 0f, string? id = null, float marginMetres = 0f)` | Creates an upward-facing ground plane at `y = heightY` with `EnvironmentObstacle.IsFloor` set to `true`. |
+| `public static EnvironmentObstacle FromJson(string json)` | Deserializes and validates an `EnvironmentObstacle` from JSON created by `EnvironmentObstacle.ToJson`. |
+| `public static EnvironmentObstacle Plane(Vector3 point, Vector3 normal, string? id = null, float marginMetres = 0f, bool isFloor = false)` | Creates a half-space plane obstacle whose interior lies on the negative side of `normal`. |
+| `public string ToJson()` | Serializes this obstacle to indented JSON so environment layouts can be persisted or shared. |
+| `public void Validate()` | Validates all geometry parameters and throws `ArgumentOutOfRangeException` on invalid values. |
+
+### `EnvironmentObstacleKind`
+
+Geometric primitive shape of a world-space `EnvironmentObstacle`.
+
+```csharp
+public enum VrmSomaRetarget.Collision.EnvironmentObstacleKind
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Plane` | `0` | Infinite solid half-space bounded by a plane (`EnvironmentObstacle.Center` + outward unit `EnvironmentObstacle.SecondaryPoint`). |
+| `Box` | `1` | Oriented bounding box (OBB) defined by `EnvironmentObstacle.Center`, half extents (`EnvironmentObstacle.SecondaryPoint`), and world `EnvironmentObstacle.Rotation`. |
+| `Capsule` | `2` | World-space capsule defined by segment endpoints `EnvironmentObstacle.Center` and `EnvironmentObstacle.SecondaryPoint` and `EnvironmentObstacle.Radius`. |
+
 ## `VrmSomaRetarget.Mapping`
 
 ### `HumanoidMapping`
@@ -1029,6 +1075,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
 | --- | --- |
 | `public CharacterRetargetConfig()` |  |
 | `public BodyOrientationOptions? BodyOrientation { get; init; }` | Optional upper-body and pelvis orientation coordination pass (`BodyOrientationCoordinator`) that distributes spine twist and aligns or caps pelvis-to-chest yaw while preserving upper-body facing. `null` (default) leaves pelvis and spine rotations unchanged. |
+| `public CollisionAwarenessOptions? CollisionAwareness { get; init; }` | Optional body–environment collision-awareness pass (`CollisionAwarenessSolver`) that pushes penetrating torso, arm, or leg proxies out of host-supplied `EnvironmentObstacle` shapes. `null` (default) leaves poses unchanged. |
 | `public ContactBlendOptions? ContactBlend { get; init; }` | Optional contact-aware constraint blending pass (`ContactBlender`) that blends foot-contact IK, hand-contact IK, and two-hand constraint solves over the raw retargeted pose using onset/release ramps and weights. `null` (default) keeps unblended solves. |
 | `public ContactIkOptions? ContactIk { get; init; }` | Optional foot-contact IK / in-place / sole-plane floor-clamp options. `null` keeps pure forward-kinematics retargeting. |
 | `public HandContactOptions? HandContactIk { get; init; }` | Optional hand-contact IK options (analytic two-bone arm IK for table rests, armrests, props, or two-handed holds). `null` (default) leaves arms on pure FK retargeting. |
@@ -1075,6 +1122,48 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
 | `public int ValidateSkeleton(RuntimeDiagnosticsCollector diagnostics)` | Checks this profile's canonical `CharacterRetargetProfile.Skeleton` for missing required humanoid bones and reports each missing bone once under `DiagnosticCodes.RuntimeMissingBone` to `diagnostics`. Returns the number of missing-bone diagnostics reported. |
 | `public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)` | Creates a `CharacterRetargetProfile` directly from a valid `VrmModel` loaded by `VrmAdapter`. |
 | `public void ClearClips()` | Clears all clips registered on this profile. |
+
+### `CollisionAwarenessOptions`
+
+Options for the opt-in body–environment collision-awareness pass (`CollisionAwarenessSolver`).
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.CollisionAwarenessOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionAwarenessOptions()` |  |
+| `public CollisionProfileDocument? Profile { get; init; }` | Optional fitted character collision profile (`CollisionProfileDocument`). When `null`, deterministic default body proxies are derived directly from the target `Skeleton` segment lengths and hip height. |
+| `public IReadOnlyList<EnvironmentObstacle>? Obstacles { get; init; }` | Environment obstacles to evaluate against the character's collision proxies. |
+| `public bool Enable { get; init; }` | Master opt-in switch. When `false`, `CollisionAwarenessSolver` returns poses unchanged. Defaults to `true` when an options object is explicitly supplied. |
+| `public bool HasActiveObstacles { get; }` | True when `CollisionAwarenessOptions.Enable` is set and at least one enabled obstacle is present. |
+| `public bool ResolveArms { get; init; }` | Priority 2: adjust arms via analytic two-bone IK when upper-arm, forearm, or hand proxies penetrate an obstacle. Defaults to `true`. |
+| `public bool ResolveLegs { get; init; }` | Priority 3: adjust legs via analytic two-bone IK when thigh, shin, or foot proxies penetrate a non-floor obstacle. Defaults to `true`. |
+| `public bool ResolveRoot { get; init; }` | Priority 1: push root translation minimally along the obstacle outward normal when pelvis, torso, or head proxies penetrate an obstacle. Defaults to `true`. |
+| `public bool RespectFloorContacts { get; init; }` | When `true` (default), obstacles marked `EnvironmentObstacle.IsFloor` do not trigger leg IK pushes and root pushes will not push the hips downward past the current root height when a floor obstacle is present, keeping floor contact under the ownership of `FootContactSolver`. |
+| `public float DiagnosticToleranceMetres { get; init; }` | Residual penetrations exceeding this threshold (in metres) after bounded resolution emit `DiagnosticCodes.CollisionPenetrationResidual`. Defaults to `0.003` m (3 mm). |
+| `public float MaxLimbCorrectionMetres { get; init; }` | Maximum cumulative limb endpoint displacement allowed per arm or leg to clear limb penetrations via analytic two-bone IK, in metres. Defaults to `0.20` m. |
+| `public float MaxRootCorrectionMetres { get; init; }` | Maximum cumulative root translation displacement allowed per pose to clear torso, pelvis, or head penetrations, in metres. Defaults to `0.15` m. |
+| `public float PenetrationToleranceMetres { get; init; }` | Penetration depths at or below this threshold (in metres) are treated as resolved and do not trigger corrective motion. Defaults to `0.002` m (2 mm). |
+| `public int MaxIterations { get; init; }` | Maximum solver refinement passes per frame (`1..8`). Defaults to `3`. |
+| `public static CollisionAwarenessOptions Default { get; }` | Default options (`CollisionAwarenessOptions.Enable` = `true` with empty obstacle list, so no adjustments occur until obstacles are supplied). |
+
+### `CollisionAwarenessSolver`
+
+Deterministic, opt-in body–environment collision-awareness solver. Evaluates the character's collision proxies (either a fitted `CollisionProfileDocument` or default canonical skeleton proxies) against host-supplied `EnvironmentObstacle` shapes in the posed frame and applies minimal bounded resolution in priority order: (1) root/torso push, (2) arm two-bone IK push, (3) non-floor leg two-bone IK push.
+
+```csharp
+public static class VrmSomaRetarget.Retarget.CollisionAwarenessSolver
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyList<Pose> ResolveClip(Skeleton target, IReadOnlyList<Pose> poses, CollisionAwarenessOptions? options = null, IList<ClipDiagnostic>? diagnostics = null)` | Resolves body–environment penetrations across every frame of a pose sequence. When disabled or no obstacles are active, returns `poses` unchanged. |
+| `public static Pose ResolvePose(Skeleton target, Pose pose, CollisionAwarenessOptions? options = null, IList<Diagnostic>? diagnostics = null)` | Resolves body–environment penetrations on a single canonical `pose`. When `options` is `null`, disabled, has no active obstacles, or no proxy penetrates beyond `CollisionAwarenessOptions.PenetrationToleranceMetres`, returns `pose` unchanged. |
+| `public static bool ResolveBuffer(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)` | Resolves body–environment penetrations directly inside a live `RuntimePoseBuffer`. Allocates zero heap memory on collision-free frames and during steady-state resolution when no residual diagnostic is emitted. Returns `true` if the pose was modified. |
+| `public static float MeasureMaxPenetration(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options)` | Measures the maximum body–environment penetration depth (in metres, `>= 0`) for `pose` against `options`. Returns `0` when disabled or when no proxy penetrates an obstacle. |
+| `public static float MeasureMaxPenetration(Skeleton target, Pose pose, CollisionAwarenessOptions? options)` | Measures the maximum body–environment penetration depth (in metres, `>= 0`) on a live `RuntimePoseBuffer` with zero heap allocations. |
 
 ### `ContactBlendCurve`
 
@@ -1421,6 +1510,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public Skeleton Target { get; }` | The target skeleton this player produces poses for. |
 | `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)`. |
 | `public bool BodyOrientationApplied { get; }` | Whether opt-in upper-body and pelvis orientation coordination was applied during retargeting. |
+| `public bool CollisionAwarenessApplied { get; }` | Whether opt-in body–environment collision awareness was applied during retargeting. |
 | `public bool ContactBlendApplied { get; }` | Whether opt-in contact-aware constraint blending was applied during retargeting. |
 | `public bool ContactIkApplied { get; }` | Whether opt-in foot-contact IK or floor clamping was applied during retargeting. |
 | `public bool HandContactIkApplied { get; }` | Whether opt-in hand-contact IK was applied during retargeting. |
@@ -1442,12 +1532,14 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion smoothing, and anatomical joint limits. |
+| `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware blending, body–environment collision awareness, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)` | Retargets a 30-joint `SomaClip` onto `target` once with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware blending, contact-safe motion smoothing, and anatomical joint limits. |
+| `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)` | Retargets a 30-joint `SomaClip` onto `target` once with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware blending, body–environment collision awareness, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
 | `public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)` | Wraps an imported `VrmaClip` (from `VrmaReader`) so it can be sampled, blended, and crossfaded through the same `RuntimePoseBuffer` pipeline. |
 | `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
@@ -1554,19 +1646,22 @@ public static class VrmSomaRetarget.Retarget.TransferClip
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`), opt-in hand-contact IK (`handContact`), and opt-in anatomical joint limits (`jointLimits`). Disabled passes leave poses bit-identical. |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Transfers every frame of `clip` onto `target` with opt-in foot-contact IK, hand-contact IK, contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last so clamped limits hold after all solves and smoothing). Disabled passes leave poses bit-identical. |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)` | Transfers every frame of `clip` onto `target` with opt-in foot-contact IK, hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last so clamped limits hold after all solves, blending, and smoothing). Disabled passes leave poses bit-identical. |
-| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with opt-in body-orientation coordination (`bodyOrientation`), foot-contact IK, hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last). Disabled passes leave poses bit-identical. |
+| `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)` | Transfers every frame of `clip` onto `target` with opt-in body-orientation coordination (`bodyOrientation`), foot-contact IK, hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe temporal motion smoothing (`motionSmoothing`), and anatomical joint limits (run last). Disabled passes leave poses bit-identical. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with opt-in body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware constraint blending, body–environment collision awareness (`collisionAwareness`), contact-safe temporal motion smoothing, and anatomical joint limits (run last). Disabled passes leave poses bit-identical. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` using the canonical 77-tree T-pose rest skeleton (`Soma77Adapter.Skeleton`), driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional foot-contact IK or floor clamping. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone curls attached to the solved hand orientation). |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, and opt-in anatomical joint limits. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, contact-safe motion smoothing, and opt-in anatomical joint limits. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe motion smoothing, and opt-in anatomical joint limits. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional body-orientation coordination (`bodyOrientation`), foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending (`contactBlend`), contact-safe motion smoothing, and opt-in anatomical joint limits. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional body-orientation coordination, foot-contact IK, opt-in hand-contact IK, contact-aware constraint blending, body–environment collision awareness (`collisionAwareness`), contact-safe motion smoothing, and opt-in anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton via `Soma77Adapter.ExpandClip(VrmSomaRetarget.Soma.SomaClip)` (relaxed-hands template + 30-joint overwrite + 77-tree FK) and transfers every frame onto `target`, driving all 30 canonical finger bones directly. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK and opt-in hand-contact IK. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, contact-aware constraint blending, contact-safe motion smoothing, and anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware constraint blending, contact-safe motion smoothing, and anatomical joint limits. |
+| `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware constraint blending, body–environment collision awareness, contact-safe motion smoothing, and anatomical joint limits. |
 
 ### `TransferClipResult`
 
@@ -1584,6 +1679,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
 | `public Soma77Clip? ExpandedClip { get; }` | The 77-joint SOMA clip when transferred on the SOMA-77 path, or null on the 30-joint path. |
 | `public SomaClip Clip { get; }` | The source clip that was transferred. |
 | `public bool BodyOrientationApplied { get; }` | Whether the optional upper-body and pelvis orientation coordination pass was applied to `TransferClipResult.Poses`. |
+| `public bool CollisionAwarenessApplied { get; }` | Whether the optional body–environment collision-awareness pass was applied to `TransferClipResult.Poses`. |
 | `public bool ContactBlendApplied { get; }` | Whether the optional contact-aware constraint blending pass was applied to `TransferClipResult.Poses`. |
 | `public bool ContactIkApplied { get; }` | Whether the optional foot-contact solve was applied to `TransferClipResult.Poses`. |
 | `public bool HandContactIkApplied { get; }` | Whether the optional hand-contact IK solve was applied to `TransferClipResult.Poses`. |

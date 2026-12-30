@@ -175,8 +175,8 @@ public sealed class CharacterRetargetProfile
         var cfg = configOverride ?? Config;
         var effectiveClip = ApplyRestReferenceOverride(clip, cfg);
         var transfer = cfg.UseSoma77Expansion
-            ? TransferClip.TransferExpanded(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing, cfg.ContactBlend, cfg.BodyOrientation)
-            : TransferClip.Transfer(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing, cfg.ContactBlend, cfg.BodyOrientation);
+            ? TransferClip.TransferExpanded(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing, cfg.ContactBlend, cfg.BodyOrientation, cfg.CollisionAwareness)
+            : TransferClip.Transfer(effectiveClip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing, cfg.ContactBlend, cfg.BodyOrientation, cfg.CollisionAwareness);
         var player = RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
         if (Diagnostics is not null)
         {
@@ -194,7 +194,7 @@ public sealed class CharacterRetargetProfile
     {
         Guard.NotNull(clip);
         var cfg = configOverride ?? Config;
-        var transfer = TransferClip.Transfer(clip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing, cfg.ContactBlend, cfg.BodyOrientation);
+        var transfer = TransferClip.Transfer(clip, Skeleton, cfg.ContactIk, cfg.HandContactIk, cfg.JointLimits, cfg.MotionSmoothing, cfg.ContactBlend, cfg.BodyOrientation, cfg.CollisionAwareness);
         var player = RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
         if (Diagnostics is not null)
         {
@@ -304,7 +304,8 @@ public sealed class CharacterRetargetProfile
             transfer.JointLimitsApplied,
             transfer.MotionSmoothingApplied,
             transfer.ContactBlendApplied,
-            transfer.BodyOrientationApplied);
+            transfer.BodyOrientationApplied,
+            transfer.CollisionAwarenessApplied);
     }
 
     private static void ValidateClipId(string clipId)

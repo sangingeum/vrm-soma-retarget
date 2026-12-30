@@ -32,6 +32,7 @@ public readonly struct VrmSomaRetarget.Canonical.Diagnostic : IEquatable<Diagnos
 
 public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"
+  public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL"
   public const string Degenerate6D = "SOMA_DEGENERATE_6D"
   public const string DroppedJoint = "RETARGET_DROPPED_JOINT"
   public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"
@@ -429,6 +430,33 @@ public sealed class VrmSomaRetarget.Collision.CollisionRegionCoverage
   public int Vertices { get; set; }
   public string Region { get; set; }
 
+public sealed class VrmSomaRetarget.Collision.EnvironmentObstacle
+  public EnvironmentObstacle()
+  public EnvironmentObstacleKind Kind { get; init; }
+  public Quaternion Rotation { get; init; }
+  public Vector3 Center { get; init; }
+  public Vector3 SecondaryPoint { get; init; }
+  public bool Enabled { get; init; }
+  public bool IsFloor { get; init; }
+  public float MarginMetres { get; init; }
+  public float Radius { get; init; }
+  public string Id { get; init; }
+  public float EvaluateCapsule(Vector3 pointA, Vector3 pointB, float capsuleRadius, out Vector3 deepestPoint, out Vector3 outwardNormal)
+  public float EvaluatePoint(Vector3 worldPoint, out Vector3 outwardNormal)
+  public float EvaluateSphere(Vector3 worldCenter, float sphereRadius, out Vector3 outwardNormal)
+  public static EnvironmentObstacle Box(Vector3 center, Vector3 halfExtents, Quaternion? rotation = null, string? id = null, float marginMetres = 0f)
+  public static EnvironmentObstacle Capsule(Vector3 pointA, Vector3 pointB, float radius, string? id = null, float marginMetres = 0f)
+  public static EnvironmentObstacle Floor(float heightY = 0f, string? id = null, float marginMetres = 0f)
+  public static EnvironmentObstacle FromJson(string json)
+  public static EnvironmentObstacle Plane(Vector3 point, Vector3 normal, string? id = null, float marginMetres = 0f, bool isFloor = false)
+  public string ToJson()
+  public void Validate()
+
+public enum VrmSomaRetarget.Collision.EnvironmentObstacleKind
+  Plane = 0
+  Box = 1
+  Capsule = 2
+
 public static class VrmSomaRetarget.Mapping.HumanoidMapping
   public const int SomaJointCount = 30
   public const int VrmVocabularyCount = 55
@@ -574,6 +602,7 @@ public sealed class VrmSomaRetarget.Retarget.BodyOrientationOptions
 public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
   public CharacterRetargetConfig()
   public BodyOrientationOptions? BodyOrientation { get; init; }
+  public CollisionAwarenessOptions? CollisionAwareness { get; init; }
   public ContactBlendOptions? ContactBlend { get; init; }
   public ContactIkOptions? ContactIk { get; init; }
   public HandContactOptions? HandContactIk { get; init; }
@@ -611,6 +640,30 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
   public int ValidateSkeleton(RuntimeDiagnosticsCollector diagnostics)
   public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)
   public void ClearClips()
+
+public sealed class VrmSomaRetarget.Retarget.CollisionAwarenessOptions
+  public CollisionAwarenessOptions()
+  public CollisionProfileDocument? Profile { get; init; }
+  public IReadOnlyList<EnvironmentObstacle>? Obstacles { get; init; }
+  public bool Enable { get; init; }
+  public bool HasActiveObstacles { get; }
+  public bool ResolveArms { get; init; }
+  public bool ResolveLegs { get; init; }
+  public bool ResolveRoot { get; init; }
+  public bool RespectFloorContacts { get; init; }
+  public float DiagnosticToleranceMetres { get; init; }
+  public float MaxLimbCorrectionMetres { get; init; }
+  public float MaxRootCorrectionMetres { get; init; }
+  public float PenetrationToleranceMetres { get; init; }
+  public int MaxIterations { get; init; }
+  public static CollisionAwarenessOptions Default { get; }
+
+public static class VrmSomaRetarget.Retarget.CollisionAwarenessSolver
+  public static IReadOnlyList<Pose> ResolveClip(Skeleton target, IReadOnlyList<Pose> poses, CollisionAwarenessOptions? options = null, IList<ClipDiagnostic>? diagnostics = null)
+  public static Pose ResolvePose(Skeleton target, Pose pose, CollisionAwarenessOptions? options = null, IList<Diagnostic>? diagnostics = null)
+  public static bool ResolveBuffer(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
+  public static float MeasureMaxPenetration(RuntimePoseBuffer buffer, CollisionAwarenessOptions? options)
+  public static float MeasureMaxPenetration(Skeleton target, Pose pose, CollisionAwarenessOptions? options)
 
 public enum VrmSomaRetarget.Retarget.ContactBlendCurve
   Linear = 0
@@ -784,6 +837,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public Skeleton Target { get; }
   public TransferClipResult? TransferResult { get; }
   public bool BodyOrientationApplied { get; }
+  public bool CollisionAwarenessApplied { get; }
   public bool ContactBlendApplied { get; }
   public bool ContactIkApplied { get; }
   public bool HandContactIkApplied { get; }
@@ -805,12 +859,14 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)
+  public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)
+  public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)
   public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)
   public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
@@ -871,6 +927,7 @@ public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)
+  public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
@@ -878,12 +935,14 @@ public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)
+  public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation)
+  public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits, MotionSmoothingOptions? motionSmoothing, ContactBlendOptions? contactBlend, BodyOrientationOptions? bodyOrientation, CollisionAwarenessOptions? collisionAwareness)
 
 public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
@@ -892,6 +951,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public Soma77Clip? ExpandedClip { get; }
   public SomaClip Clip { get; }
   public bool BodyOrientationApplied { get; }
+  public bool CollisionAwarenessApplied { get; }
   public bool ContactBlendApplied { get; }
   public bool ContactIkApplied { get; }
   public bool HandContactIkApplied { get; }

@@ -21,7 +21,8 @@ public sealed class TransferClipResult
         bool jointLimitsApplied = false,
         bool motionSmoothingApplied = false,
         bool contactBlendApplied = false,
-        bool bodyOrientationApplied = false)
+        bool bodyOrientationApplied = false,
+        bool collisionAwarenessApplied = false)
     {
         Clip = clip;
         Poses = poses;
@@ -35,6 +36,7 @@ public sealed class TransferClipResult
         MotionSmoothingApplied = motionSmoothingApplied;
         ContactBlendApplied = contactBlendApplied;
         BodyOrientationApplied = bodyOrientationApplied;
+        CollisionAwarenessApplied = collisionAwarenessApplied;
     }
 
     /// <summary>The source clip that was transferred.</summary>
@@ -81,6 +83,9 @@ public sealed class TransferClipResult
 
     /// <summary>Whether the optional upper-body and pelvis orientation coordination pass was applied to <see cref="Poses"/>.</summary>
     public bool BodyOrientationApplied { get; }
+
+    /// <summary>Whether the optional body–environment collision-awareness pass was applied to <see cref="Poses"/>.</summary>
+    public bool CollisionAwarenessApplied { get; }
 
     /// <summary>Optional name of the source clip.</summary>
     public string? Name => Clip.Name;
@@ -194,6 +199,25 @@ public static class TransferClip
         MotionSmoothingOptions? motionSmoothing,
         ContactBlendOptions? contactBlend,
         BodyOrientationOptions? bodyOrientation)
+        => Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend, bodyOrientation, null);
+
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+    /// opt-in body-orientation coordination, foot-contact IK, hand-contact IK, contact-aware
+    /// constraint blending, body–environment collision awareness (<paramref name="collisionAwareness"/>),
+    /// contact-safe temporal motion smoothing, and anatomical joint limits (run last). Disabled
+    /// passes leave poses bit-identical.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend,
+        BodyOrientationOptions? bodyOrientation,
+        CollisionAwarenessOptions? collisionAwareness)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -202,6 +226,12 @@ public static class TransferClip
         if (bodyOrientation is not null)
         {
             bodyOrientation.Validate();
+        }
+
+        var collisionAwarenessEnabled = collisionAwareness is not null && collisionAwareness.HasActiveObstacles;
+        if (collisionAwareness is not null)
+        {
+            collisionAwareness.Validate();
         }
 
         var contactIkEnabled = contactIk is not null && (contactIk.Enable || contactIk.FloorClamp);
@@ -307,6 +337,18 @@ public static class TransferClip
             contactBlendApplied = true;
         }
 
+        if (collisionAwarenessEnabled)
+        {
+            var collisionDiagnostics = new List<ClipDiagnostic>();
+            var resolved = CollisionAwarenessSolver.ResolveClip(target, poses, collisionAwareness, collisionDiagnostics);
+            if (!ReferenceEquals(resolved, poses))
+            {
+                poses = QuaternionSignContinuity.Apply(resolved);
+            }
+
+            MergeClipDiagnostics(diagnostics, indexByKey, collisionDiagnostics);
+        }
+
         if (smoothingEnabled)
         {
             var protectedJoints = motionSmoothing!.ProtectContacts
@@ -343,7 +385,8 @@ public static class TransferClip
             jointLimitsApplied: jointLimitsEnabled,
             motionSmoothingApplied: smoothingEnabled,
             contactBlendApplied: contactBlendApplied,
-            bodyOrientationApplied: bodyOrientationEnabled);
+            bodyOrientationApplied: bodyOrientationEnabled,
+            collisionAwarenessApplied: collisionAwarenessEnabled);
     }
 
     /// <summary>
@@ -424,10 +467,28 @@ public static class TransferClip
         MotionSmoothingOptions? motionSmoothing,
         ContactBlendOptions? contactBlend,
         BodyOrientationOptions? bodyOrientation)
+        => TransferExpanded(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend, bodyOrientation, null);
+
+    /// <summary>
+    /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+    /// every frame onto <paramref name="target"/> with optional body-orientation coordination,
+    /// foot-contact IK, hand-contact IK, contact-aware constraint blending, body–environment
+    /// collision awareness, contact-safe motion smoothing, and anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult TransferExpanded(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend,
+        BodyOrientationOptions? bodyOrientation,
+        CollisionAwarenessOptions? collisionAwareness)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend, bodyOrientation);
+        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend, bodyOrientation, collisionAwareness);
     }
 
     /// <summary>
@@ -509,6 +570,25 @@ public static class TransferClip
         MotionSmoothingOptions? motionSmoothing,
         ContactBlendOptions? contactBlend,
         BodyOrientationOptions? bodyOrientation)
+        => Transfer(clip, target, contactIk, handContact, jointLimits, motionSmoothing, contactBlend, bodyOrientation, null);
+
+    /// <summary>
+    /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
+    /// with optional body-orientation coordination, foot-contact IK, opt-in hand-contact IK,
+    /// contact-aware constraint blending, body–environment collision awareness
+    /// (<paramref name="collisionAwareness"/>), contact-safe motion smoothing, and opt-in
+    /// anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits,
+        MotionSmoothingOptions? motionSmoothing,
+        ContactBlendOptions? contactBlend,
+        BodyOrientationOptions? bodyOrientation,
+        CollisionAwarenessOptions? collisionAwareness)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -517,6 +597,12 @@ public static class TransferClip
         if (bodyOrientation is not null)
         {
             bodyOrientation.Validate();
+        }
+
+        var collisionAwarenessEnabled = collisionAwareness is not null && collisionAwareness.HasActiveObstacles;
+        if (collisionAwareness is not null)
+        {
+            collisionAwareness.Validate();
         }
 
         var contactIkEnabled = contactIk is not null && (contactIk.Enable || contactIk.FloorClamp);
@@ -619,6 +705,18 @@ public static class TransferClip
             contactBlendApplied = true;
         }
 
+        if (collisionAwarenessEnabled)
+        {
+            var collisionDiagnostics = new List<ClipDiagnostic>();
+            var resolved = CollisionAwarenessSolver.ResolveClip(target, poses, collisionAwareness, collisionDiagnostics);
+            if (!ReferenceEquals(resolved, poses))
+            {
+                poses = QuaternionSignContinuity.Apply(resolved);
+            }
+
+            MergeClipDiagnostics(diagnostics, indexByKey, collisionDiagnostics);
+        }
+
         if (smoothingEnabled)
         {
             var protectedJoints = motionSmoothing!.ProtectContacts
@@ -655,7 +753,8 @@ public static class TransferClip
             jointLimitsEnabled,
             smoothingEnabled,
             contactBlendApplied,
-            bodyOrientationEnabled);
+            bodyOrientationEnabled,
+            collisionAwarenessEnabled);
     }
 
     private static void AddDiagnostic(

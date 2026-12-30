@@ -192,6 +192,27 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   spines (`-38.5%` peak) with `< 1e-4°` upper-body/head drift; `pose_puppet.json` peak
   single-spine-joint twist drops `4.88° -> 1.66°` (`-66.0%`) with max world drift `<= 1.92e-5°`;
   `0` bytes allocated across 1,000 live `ApplyBuffer` calls; bit-identical when disabled.
+- **Body–environment collision awareness (`CollisionAwarenessSolver`, `EnvironmentObstacle`):** Added
+  opt-in, deterministic body–environment collision evaluation and bounded priority-ordered
+  resolution (`EnvironmentObstacleKind`, `EnvironmentObstacle` with `Plane`/`Floor`/`Box`/`Capsule`
+  factories, SDF/outward-normal evaluation, and JSON round-trip; `CollisionAwarenessOptions`;
+  `CollisionAwarenessSolver`: `MeasureMaxPenetration`, `ResolvePose`, zero-allocation
+  `ResolveBuffer`, and `ResolveClip`; new diagnostic code
+  `DiagnosticCodes.CollisionPenetrationResidual` = `RETARGET_COLLISION_PENETRATION_RESIDUAL`, 48
+  codes total, 100 public types across 10 namespaces; updated `PublicApi.snapshot.txt`,
+  `docs/MATH.md` §11.15, `docs/API.md`, `docs/API-REFERENCE.md`, `docs/TROUBLESHOOTING.md`, and
+  synced UPM plugin). Evaluates either a fitted `CollisionProfileDocument` or default
+  skeleton-derived body proxies in priority order (root/torso push, arm two-bone IK, non-floor leg
+  two-bone IK), cooperates with `FootContactSolver` via `RespectFloorContacts`, and wires into
+  `TransferClip` (after Foot/Hand IK & Contact Blending, before Motion Smoothing & Joint Limits),
+  `TransferClipResult.CollisionAwarenessApplied`, `CharacterRetargetConfig.CollisionAwareness`,
+  `CharacterRetargetProfile`, and `RuntimeClipPlayer`. Verified in .NET xUnit
+  (`CollisionAwarenessTests`, 619 tests passing): torso vs `front_wall` box `69.69 mm -> 0.00 mm`,
+  right arm vs `side_table` box `50.00 mm -> 1.16 mm` (root unchanged), fitted
+  `CollisionProfileDocument` vs box + capsule rail `61.41 mm -> 0.34 mm`, capped push emits
+  `RETARGET_COLLISION_PENETRATION_RESIDUAL`, `TransferClip` with Foot IK + floor + wall reaches
+  `0.00 mm` residual without fighting Foot IK, and `ResolveBuffer` allocates `0` bytes across 1,000
+  clear and active-resolution iterations; bit-identical when disabled.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

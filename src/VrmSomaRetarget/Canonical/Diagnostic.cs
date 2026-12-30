@@ -80,6 +80,7 @@ public static class DiagnosticCodes
     public const string HandContactOutOfReach = "RETARGET_HAND_CONTACT_OUT_OF_REACH";
     public const string TwoHandSpanUnreachable = "RETARGET_TWO_HAND_SPAN_UNREACHABLE";
     public const string JointLimitClamped = "RETARGET_JOINT_LIMIT_CLAMPED";
+    public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL";
 
     // VRMA export.
     public const string VrmaExport = "VRMA_EXPORT";

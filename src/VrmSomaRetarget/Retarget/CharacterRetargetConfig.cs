@@ -50,6 +50,14 @@ public sealed class CharacterRetargetConfig
     public BodyOrientationOptions? BodyOrientation { get; init; }
 
     /// <summary>
+    /// Optional body–environment collision-awareness pass (<see cref="CollisionAwarenessSolver"/>)
+    /// that pushes penetrating torso, arm, or leg proxies out of host-supplied
+    /// <see cref="Collision.EnvironmentObstacle"/> shapes. <c>null</c> (default) leaves poses
+    /// unchanged.
+    /// </summary>
+    public CollisionAwarenessOptions? CollisionAwareness { get; init; }
+
+    /// <summary>
     /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
     /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
     /// Defaults to <c>false</c>.
