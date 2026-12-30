@@ -1,4 +1,5 @@
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Validation;
 
 namespace VrmSomaRetarget.Retarget;
 
@@ -36,8 +37,25 @@ public sealed class RuntimeClipCrossfader
     public static RuntimeClipCrossfader FromProfile(CharacterRetargetProfile profile)
     {
         Guard.NotNull(profile);
-        return new RuntimeClipCrossfader(profile.Skeleton);
+        return new RuntimeClipCrossfader(profile.Skeleton)
+        {
+            Diagnostics = profile.Diagnostics,
+        };
     }
+
+    /// <summary>
+    /// Optional runtime diagnostics collector. When attached, clip transfer diagnostics are
+    /// forwarded on <see cref="Play"/>/<see cref="CrossfadeTo"/>, invalid sampled poses are
+    /// rejected without mutating the destination buffer, and runtime contact failures are reported
+    /// with zero heap allocations on healthy frames.
+    /// </summary>
+    public RuntimeDiagnosticsCollector? Diagnostics { get; set; }
+
+    /// <summary>
+    /// Optional foot-contact tolerances used when <see cref="Diagnostics"/> is attached. Defaults
+    /// to <see cref="ContactTolerances.Default"/> when <c>null</c>.
+    /// </summary>
+    public ContactTolerances? ContactTolerances { get; set; }
 
     /// <summary>Plays a clip registered on <paramref name="profile"/> by its <paramref name="clipId"/>.</summary>
     public void PlayClip(
@@ -127,6 +145,11 @@ public sealed class RuntimeClipCrossfader
         NextTime = 0f;
         CrossfadeDuration = 0f;
         CrossfadeElapsed = 0f;
+
+        if (Diagnostics is not null)
+        {
+            clip.ReportTransferDiagnostics(Diagnostics);
+        }
     }
 
     /// <summary>
@@ -167,6 +190,11 @@ public sealed class RuntimeClipCrossfader
         NextTime = nextStartTime;
         CrossfadeDuration = durationSeconds;
         CrossfadeElapsed = 0f;
+
+        if (Diagnostics is not null)
+        {
+            nextClip.ReportTransferDiagnostics(Diagnostics);
+        }
     }
 
     /// <summary>
@@ -182,28 +210,42 @@ public sealed class RuntimeClipCrossfader
             return;
         }
 
+        var diagnostics = Diagnostics;
+        if (diagnostics is null)
+        {
+            SampleFast(destination);
+            return;
+        }
+
+        var tolerances = ContactTolerances;
         if (NextClip is null)
         {
-            CurrentClip.Sample(CurrentTime, destination, _currentLoop, _currentSpeed);
+            CurrentClip.Sample(CurrentTime, destination, _currentLoop, _currentSpeed, diagnostics, tolerances);
             return;
         }
 
         var weight = BlendWeight;
         if (weight <= 0f)
         {
-            CurrentClip.Sample(CurrentTime, destination, _currentLoop, _currentSpeed);
+            CurrentClip.Sample(CurrentTime, destination, _currentLoop, _currentSpeed, diagnostics, tolerances);
             return;
         }
 
         if (weight >= 1f)
         {
-            NextClip.Sample(NextTime, destination, _nextLoop, _nextSpeed);
+            NextClip.Sample(NextTime, destination, _nextLoop, _nextSpeed, diagnostics, tolerances);
             return;
         }
 
-        CurrentClip.Sample(CurrentTime, _fromBuffer, _currentLoop, _currentSpeed);
-        NextClip.Sample(NextTime, _toBuffer, _nextLoop, _nextSpeed);
+        var okFrom = CurrentClip.Sample(CurrentTime, _fromBuffer, _currentLoop, _currentSpeed, diagnostics, tolerances);
+        var okTo = NextClip.Sample(NextTime, _toBuffer, _nextLoop, _nextSpeed, diagnostics, tolerances);
+        if (!okFrom || !okTo)
+        {
+            return;
+        }
+
         destination.Blend(_fromBuffer, _toBuffer, weight, _toBuffer.SampleTime);
+        destination.CheckSoleFloorPenetration(diagnostics, tolerances);
     }
 
     /// <summary>
@@ -249,6 +291,32 @@ public sealed class RuntimeClipCrossfader
         }
 
         Sample(destination);
+    }
+
+    private void SampleFast(RuntimePoseBuffer destination)
+    {
+        if (NextClip is null)
+        {
+            CurrentClip!.Sample(CurrentTime, destination, _currentLoop, _currentSpeed);
+            return;
+        }
+
+        var weight = BlendWeight;
+        if (weight <= 0f)
+        {
+            CurrentClip!.Sample(CurrentTime, destination, _currentLoop, _currentSpeed);
+            return;
+        }
+
+        if (weight >= 1f)
+        {
+            NextClip.Sample(NextTime, destination, _nextLoop, _nextSpeed);
+            return;
+        }
+
+        CurrentClip!.Sample(CurrentTime, _fromBuffer, _currentLoop, _currentSpeed);
+        NextClip.Sample(NextTime, _toBuffer, _nextLoop, _nextSpeed);
+        destination.Blend(_fromBuffer, _toBuffer, weight, _toBuffer.SampleTime);
     }
 
     private void ValidateClip(RuntimeClipPlayer clip, string paramName)

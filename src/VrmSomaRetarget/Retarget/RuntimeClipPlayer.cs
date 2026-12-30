@@ -1,5 +1,6 @@
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Soma;
+using VrmSomaRetarget.Validation;
 using VrmSomaRetarget.Vrm;
 
 namespace VrmSomaRetarget.Retarget;
@@ -19,6 +20,7 @@ public sealed class RuntimeClipPlayer
 {
     private readonly IReadOnlyList<Pose> _poses;
     private readonly float[]? _sampleTimes;
+    private readonly byte[]? _plantedFootMaskPerFrame;
     private readonly float _durationSeconds;
 
     private RuntimeClipPlayer(TransferClipResult transferResult)
@@ -39,6 +41,7 @@ public sealed class RuntimeClipPlayer
         Diagnostics = transferResult.Diagnostics;
         _poses = transferResult.Poses;
         _sampleTimes = null;
+        _plantedFootMaskPerFrame = BuildPlantedFootMasks(transferResult.Clip.ContactLabelsPerFrame, _poses.Count);
         _durationSeconds = _poses.Count <= 1 ? 0f : (_poses.Count - 1) / Fps;
     }
 
@@ -55,6 +58,7 @@ public sealed class RuntimeClipPlayer
         ClipName = vrmaClip.Skeleton.Definition.Name;
         _poses = vrmaClip.Samples;
         _sampleTimes = vrmaClip.SampleTimes;
+        _plantedFootMaskPerFrame = null;
 
         var startTime = _sampleTimes.Length > 0 ? _sampleTimes[0] : 0f;
         var endTime = _sampleTimes.Length > 0 ? _sampleTimes[^1] : 0f;
@@ -65,7 +69,7 @@ public sealed class RuntimeClipPlayer
         RootScale = 1f;
         ContactIkApplied = false;
         Soma77Applied = false;
-        Diagnostics = Array.Empty<ClipDiagnostic>();
+        Diagnostics = ConvertDiagnostics(vrmaClip.Diagnostics);
     }
 
     /// <summary>
@@ -100,6 +104,16 @@ public sealed class RuntimeClipPlayer
 
     /// <summary>Clip-level deduplicated diagnostics reported during retargeting.</summary>
     public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
+
+    /// <summary>
+    /// Forwards this clip's transfer/import diagnostics into <paramref name="diagnostics"/>
+    /// respecting its severity threshold. Returns the number of diagnostics accepted.
+    /// </summary>
+    public int ReportTransferDiagnostics(RuntimeDiagnosticsCollector diagnostics, bool deduplicate = true)
+    {
+        Guard.NotNull(diagnostics);
+        return diagnostics.ReportClipDiagnostics(Diagnostics, deduplicate);
+    }
 
     /// <summary>
     /// Retargets a 30-joint <see cref="SomaClip"/> onto <paramref name="target"/> once and returns
@@ -253,6 +267,121 @@ public sealed class RuntimeClipPlayer
     }
 
     /// <summary>
+    /// Diagnostic-aware sampling: validates inputs and sampled poses (rejecting invalid poses
+    /// without mutating <paramref name="destination"/> and reporting
+    /// <see cref="DiagnosticCodes.RuntimeInvalidPose"/>), then checks planted foot contacts and
+    /// sole floor penetration (reporting <see cref="DiagnosticCodes.RuntimeContactFailure"/>).
+    /// Allocates zero heap memory on healthy frames. Returns <c>true</c> if a valid pose was
+    /// written to <paramref name="destination"/>; <c>false</c> if rejected.
+    /// </summary>
+    public bool Sample(
+        float timeSeconds,
+        RuntimePoseBuffer destination,
+        bool loop,
+        float playbackSpeed,
+        RuntimeDiagnosticsCollector? diagnostics,
+        ContactTolerances? contactTolerances = null)
+    {
+        Guard.NotNull(destination);
+        if (!float.IsFinite(timeSeconds) || !float.IsFinite(playbackSpeed))
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Sample time or playback speed is non-finite; pose rejected.");
+            return false;
+        }
+
+        if (!ReferenceEquals(destination.Skeleton, Target) && destination.JointCount != Target.Count)
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                $"Destination buffer has {destination.JointCount} joints, expected {Target.Count} for target '{Target.Definition.Name}'; pose rejected.");
+            return false;
+        }
+
+        var duration = _durationSeconds;
+        byte plantedMask = 0;
+        bool wrote;
+
+        if (FrameCount == 1 || duration <= 0f)
+        {
+            wrote = destination.TryWriteFrom(_poses[0], 0f, diagnostics);
+            if (_plantedFootMaskPerFrame is not null)
+            {
+                plantedMask = _plantedFootMaskPerFrame[0];
+            }
+        }
+        else
+        {
+            var scaledTime = timeSeconds * playbackSpeed;
+            float resolvedTime;
+            if (loop)
+            {
+                resolvedTime = scaledTime % duration;
+                if (resolvedTime < 0f)
+                {
+                    resolvedTime += duration;
+                }
+            }
+            else
+            {
+                resolvedTime = Math.Clamp(scaledTime, 0f, duration);
+            }
+
+            if (_sampleTimes is not null)
+            {
+                wrote = TrySampleNonUniform(resolvedTime, destination, diagnostics);
+            }
+            else
+            {
+                var exactFrame = resolvedTime * Fps;
+                var index0 = (int)MathF.Floor(exactFrame);
+                if (index0 < 0)
+                {
+                    index0 = 0;
+                }
+
+                if (index0 >= FrameCount - 1)
+                {
+                    wrote = destination.TryWriteFrom(_poses[FrameCount - 1], resolvedTime, diagnostics);
+                    if (_plantedFootMaskPerFrame is not null)
+                    {
+                        plantedMask = _plantedFootMaskPerFrame[FrameCount - 1];
+                    }
+                }
+                else
+                {
+                    var index1 = index0 + 1;
+                    var alpha = exactFrame - index0;
+                    wrote = destination.TryWriteInterpolated(_poses[index0], _poses[index1], alpha, resolvedTime, diagnostics);
+                    if (_plantedFootMaskPerFrame is not null)
+                    {
+                        plantedMask = alpha <= 0f
+                            ? _plantedFootMaskPerFrame[index0]
+                            : alpha >= 1f
+                                ? _plantedFootMaskPerFrame[index1]
+                                : (byte)(_plantedFootMaskPerFrame[index0] & _plantedFootMaskPerFrame[index1]);
+                    }
+                }
+            }
+        }
+
+        if (!wrote)
+        {
+            return false;
+        }
+
+        if (diagnostics is not null)
+        {
+            destination.CheckPlantedFootMask(plantedMask, diagnostics, contactTolerances);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Samples the clip by normalized progress <paramref name="normalizedTime"/> in <c>[0, 1]</c>
     /// (wrapped modulo 1 when <paramref name="loop"/> is true) without allocating.
     /// </summary>
@@ -283,7 +412,6 @@ public sealed class RuntimeClipPlayer
             return;
         }
 
-        // Binary search for largest index lo such that times[lo] <= targetTime < times[lo + 1].
         var lo = 0;
         var hi = lastIndex;
         while (lo + 1 < hi)
@@ -302,5 +430,108 @@ public sealed class RuntimeClipPlayer
         var span = times[hi] - times[lo];
         var alpha = span > 0f ? (targetTime - times[lo]) / span : 0f;
         destination.WriteInterpolated(_poses[lo], _poses[hi], alpha, resolvedTime);
+    }
+
+    private bool TrySampleNonUniform(
+        float resolvedTime,
+        RuntimePoseBuffer destination,
+        RuntimeDiagnosticsCollector? diagnostics)
+    {
+        var times = _sampleTimes!;
+        var targetTime = times[0] + resolvedTime;
+        if (targetTime <= times[0])
+        {
+            return destination.TryWriteFrom(_poses[0], resolvedTime, diagnostics);
+        }
+
+        var lastIndex = times.Length - 1;
+        if (targetTime >= times[lastIndex])
+        {
+            return destination.TryWriteFrom(_poses[lastIndex], resolvedTime, diagnostics);
+        }
+
+        var lo = 0;
+        var hi = lastIndex;
+        while (lo + 1 < hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            if (times[mid] <= targetTime)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        var span = times[hi] - times[lo];
+        var alpha = span > 0f ? (targetTime - times[lo]) / span : 0f;
+        return destination.TryWriteInterpolated(_poses[lo], _poses[hi], alpha, resolvedTime, diagnostics);
+    }
+
+    private static byte[]? BuildPlantedFootMasks(
+        IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? labelsPerFrame,
+        int frameCount)
+    {
+        if (labelsPerFrame is null || labelsPerFrame.Count != frameCount)
+        {
+            return null;
+        }
+
+        var masks = new byte[frameCount];
+        var anyPlanted = false;
+        for (var f = 0; f < frameCount; f++)
+        {
+            var frameLabels = labelsPerFrame[f];
+            if (frameLabels is null || frameLabels.Count == 0)
+            {
+                continue;
+            }
+
+            byte mask = 0;
+            foreach (var joint in frameLabels)
+            {
+                switch (joint)
+                {
+                    case HumanoidJoint.LeftFoot:
+                        mask |= 1 << 0;
+                        break;
+                    case HumanoidJoint.RightFoot:
+                        mask |= 1 << 1;
+                        break;
+                    case HumanoidJoint.LeftToes:
+                        mask |= 1 << 2;
+                        break;
+                    case HumanoidJoint.RightToes:
+                        mask |= 1 << 3;
+                        break;
+                }
+            }
+
+            if (mask != 0)
+            {
+                masks[f] = mask;
+                anyPlanted = true;
+            }
+        }
+
+        return anyPlanted ? masks : null;
+    }
+
+    private static IReadOnlyList<ClipDiagnostic> ConvertDiagnostics(IReadOnlyList<Diagnostic> diagnostics)
+    {
+        if (diagnostics is null || diagnostics.Count == 0)
+        {
+            return Array.Empty<ClipDiagnostic>();
+        }
+
+        var result = new ClipDiagnostic[diagnostics.Count];
+        for (var i = 0; i < diagnostics.Count; i++)
+        {
+            result[i] = ClipDiagnostic.FromDiagnostic(diagnostics[i], 0);
+        }
+
+        return result;
     }
 }

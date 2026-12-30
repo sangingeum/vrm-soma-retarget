@@ -20,11 +20,16 @@ namespace VrmSomaRetarget.Unity
         public UnityCharacterProfile(
             CharacterRetargetProfile profile,
             HumanoidBoneBinding boneBinding,
-            Transform rootTransform = null)
+            Transform rootTransform = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             Profile = profile ?? throw new ArgumentNullException(nameof(profile));
             BoneBinding = boneBinding ?? throw new ArgumentNullException(nameof(boneBinding));
             RootTransform = rootTransform;
+            if (diagnostics != null)
+            {
+                Diagnostics = diagnostics;
+            }
         }
 
         /// <summary>Engine-agnostic profile holding the cached rest pose, config, and clip registry.</summary>
@@ -36,6 +41,24 @@ namespace VrmSomaRetarget.Unity
         /// <summary>Optional character root transform used to place world-space root translation.</summary>
         public Transform RootTransform { get; }
 
+        /// <summary>
+        /// Optional runtime diagnostics collector. Setting this attaches the collector to
+        /// <see cref="Profile"/> and reports any missing skeleton or Unity rig bones once.
+        /// </summary>
+        public RuntimeDiagnosticsCollector Diagnostics
+        {
+            get => Profile.Diagnostics;
+            set
+            {
+                Profile.Diagnostics = value;
+                if (value != null)
+                {
+                    Profile.ValidateSkeleton(value);
+                    BoneBinding.ReportMissingBones(value);
+                }
+            }
+        }
+
         public string CharacterId => Profile.CharacterId;
         public Skeleton Skeleton => Profile.Skeleton;
         public CharacterRetargetConfig Config => Profile.Config;
@@ -44,6 +67,7 @@ namespace VrmSomaRetarget.Unity
         public float HipHeightMetres => Profile.HipHeightMetres;
         public float SomaRootScale => Profile.SomaRootScale;
         public int BoundBoneCount => BoneBinding.BoundBoneCount;
+        public IReadOnlyList<HumanoidJoint> MissingBones => BoneBinding.MissingBones;
         public IReadOnlyCollection<string> RegisteredClipIds => Profile.RegisteredClipIds;
 
         /// <summary>
@@ -55,7 +79,8 @@ namespace VrmSomaRetarget.Unity
             Animator animator,
             Skeleton canonicalSkeleton,
             CharacterRetargetConfig config = null,
-            Transform rootTransform = null)
+            Transform rootTransform = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             if (animator == null)
             {
@@ -63,8 +88,8 @@ namespace VrmSomaRetarget.Unity
             }
 
             var profile = new CharacterRetargetProfile(characterId, canonicalSkeleton, config);
-            var binding = HumanoidBoneBinding.FromAnimator(animator, canonicalSkeleton);
-            return new UnityCharacterProfile(profile, binding, rootTransform != null ? rootTransform : animator.transform);
+            var binding = HumanoidBoneBinding.FromAnimator(animator, canonicalSkeleton, diagnostics);
+            return new UnityCharacterProfile(profile, binding, rootTransform != null ? rootTransform : animator.transform, diagnostics);
         }
 
         /// <summary>
@@ -75,12 +100,18 @@ namespace VrmSomaRetarget.Unity
             string vrmPath,
             Animator animator,
             CharacterRetargetConfig config = null,
-            Transform rootTransform = null)
+            Transform rootTransform = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             var model = VrmAdapter.ReadFile(vrmPath);
+            if (diagnostics != null)
+            {
+                diagnostics.ReportRange(model.Diagnostics);
+            }
+
             var profile = CharacterRetargetProfile.FromVrmModel(model, characterId, config);
-            var binding = HumanoidBoneBinding.FromAnimator(animator, profile.Skeleton);
-            return new UnityCharacterProfile(profile, binding, rootTransform != null ? rootTransform : animator.transform);
+            var binding = HumanoidBoneBinding.FromAnimator(animator, profile.Skeleton, diagnostics);
+            return new UnityCharacterProfile(profile, binding, rootTransform != null ? rootTransform : animator.transform, diagnostics);
         }
 
         /// <summary>
@@ -92,11 +123,12 @@ namespace VrmSomaRetarget.Unity
             Skeleton canonicalSkeleton,
             Func<HumanoidJoint, Transform> boneResolver,
             CharacterRetargetConfig config = null,
-            Transform rootTransform = null)
+            Transform rootTransform = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             var profile = new CharacterRetargetProfile(characterId, canonicalSkeleton, config);
-            var binding = HumanoidBoneBinding.FromResolver(canonicalSkeleton, boneResolver);
-            return new UnityCharacterProfile(profile, binding, rootTransform);
+            var binding = HumanoidBoneBinding.FromResolver(canonicalSkeleton, boneResolver, diagnostics);
+            return new UnityCharacterProfile(profile, binding, rootTransform, diagnostics);
         }
 
         /// <summary>Retargets and registers a 30-joint <see cref="SomaClip"/> under <paramref name="clipId"/>.</summary>
@@ -117,6 +149,6 @@ namespace VrmSomaRetarget.Unity
 
         /// <summary>Applies a <see cref="RuntimePoseBuffer"/> directly onto this character's cached bones.</summary>
         public int Apply(RuntimePoseBuffer buffer)
-            => BoneBinding.Apply(buffer, RootTransform);
+            => BoneBinding.Apply(buffer, RootTransform, Diagnostics);
     }
 }

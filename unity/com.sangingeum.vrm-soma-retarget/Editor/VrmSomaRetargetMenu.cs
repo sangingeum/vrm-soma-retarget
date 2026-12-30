@@ -442,6 +442,193 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode verification entry point for runtime diagnostics: constructs and verifies
+        /// all four named cases inside Unity 6000.7.0f1 — missing bone, invalid pose rejection,
+        /// retargeting warning forwarding, and planted foot-contact failure — plus a healthy control.
+        /// </summary>
+        public static void VerifyRuntimeDiagnostics()
+        {
+            GameObject rootObj = null;
+            try
+            {
+                var soma = SomaAdapter.Skeleton;
+                var miniVrm = BuildMinimalVrmSkeleton();
+
+                rootObj = new GameObject("SomaDiagnosticsSmokeRig");
+                var bones = new Dictionary<HumanoidJoint, Transform>(miniVrm.Count);
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    var semantic = miniVrm.SemanticOf(i);
+                    var go = new GameObject(semantic.ToString());
+                    var parentIndex = miniVrm.ParentOf(i);
+                    go.transform.SetParent(parentIndex < 0 ? rootObj.transform : bones[miniVrm.SemanticOf(parentIndex)], false);
+                    go.transform.localPosition = UnityCoordinateBridge.ToUnityPosition(miniVrm.RestLocalPosition(i));
+                    go.transform.localRotation = UnityCoordinateBridge.ToUnityRotation(miniVrm.RestLocalRotation(i));
+                    bones[semantic] = go.transform;
+                }
+
+                var sinkCount = 0;
+                var collector = new RuntimeDiagnosticsCollector(
+                    DiagnosticSeverity.Warning,
+                    diag =>
+                    {
+                        sinkCount++;
+                        UnityDiagnosticsSink.LogToUnityConsole(diag);
+                    });
+
+                // 1. Missing bone: omit LeftHand (required -> Error) and LeftToes (optional -> Warning).
+                var profile = UnityCharacterProfile.FromResolver(
+                    "diag-smoke-hero",
+                    miniVrm,
+                    j => (j == HumanoidJoint.LeftHand || j == HumanoidJoint.LeftToes)
+                        ? null
+                        : (bones.TryGetValue(j, out var tr) ? tr : null),
+                    config: null,
+                    rootTransform: rootObj.transform,
+                    diagnostics: collector);
+
+                var missingHand = collector.Diagnostics.FirstOrDefault(
+                    d => d.Code == DiagnosticCodes.RuntimeMissingBone && d.Joint == HumanoidJoint.LeftHand);
+                var missingToes = collector.Diagnostics.FirstOrDefault(
+                    d => d.Code == DiagnosticCodes.RuntimeMissingBone && d.Joint == HumanoidJoint.LeftToes);
+                var beforeDedup = collector.Count;
+                profile.BoneBinding.ReportMissingBones(collector);
+                var reportedOnce = collector.Count == beforeDedup;
+
+                if (missingHand.Code != DiagnosticCodes.RuntimeMissingBone ||
+                    missingHand.Severity != DiagnosticSeverity.Error ||
+                    missingToes.Code != DiagnosticCodes.RuntimeMissingBone ||
+                    missingToes.Severity != DiagnosticSeverity.Warning ||
+                    !reportedOnce)
+                {
+                    throw new InvalidOperationException("Missing bone diagnostic check failed.");
+                }
+
+                // 2. Invalid pose: NaN rotation must be rejected without mutating buffer or rig transform.
+                collector.Clear();
+                var behaviour = rootObj.AddComponent<SomaClipPlayerBehaviour>();
+                behaviour.Diagnostics = collector;
+                behaviour.BindProfile(profile);
+
+                var validClip = BuildAnimatedSomaClip(soma);
+                behaviour.PlayClip(validClip);
+                behaviour.SampleAt(0.50f);
+                var armRotBefore = bones[HumanoidJoint.LeftUpperArm].rotation;
+
+                var badRotations = new NumQuaternion[miniVrm.Count];
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    badRotations[i] = miniVrm.RestLocalRotation(i);
+                }
+
+                badRotations[miniVrm.IndexOf(HumanoidJoint.LeftUpperArm)] = new NumQuaternion(float.NaN, 0f, 0f, 1f);
+                var badPose = new CanonicalPose(badRotations, miniVrm.RestPosition(miniVrm.RootIndex));
+                var wroteBad = behaviour.CurrentBuffer.TryWriteFrom(badPose, 0.55f, collector);
+                var invalidDiag = collector.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.RuntimeInvalidPose);
+                var armRotAfter = bones[HumanoidJoint.LeftUpperArm].rotation;
+                var poseRejected = !wroteBad && Quaternion.Angle(armRotBefore, armRotAfter) < 1e-4f;
+
+                if (!poseRejected ||
+                    invalidDiag.Code != DiagnosticCodes.RuntimeInvalidPose ||
+                    invalidDiag.Severity != DiagnosticSeverity.Error)
+                {
+                    throw new InvalidOperationException("Invalid pose rejection check failed.");
+                }
+
+                // 3. Retargeting warning: identity rotations under Absolute convention trigger SOMA_TPOSE_CONVENTION_SUSPECTED.
+                collector.Clear();
+                var identityRots = new NumQuaternion[SomaPose.JointCount];
+                var somaRestPositions = soma.RestPositions;
+                var restPosCopy = new NumVector3[SomaPose.JointCount];
+                for (var i = 0; i < SomaPose.JointCount; i++)
+                {
+                    identityRots[i] = NumQuaternion.Identity;
+                    restPosCopy[i] = somaRestPositions[i];
+                }
+
+                var warnPose = new SomaPose(restPosCopy, identityRots);
+                var warnClip = new SomaClip(
+                    "diag-tpose-warning",
+                    30f,
+                    new[] { warnPose, warnPose },
+                    rotationConvention: SomaRotationConvention.Absolute);
+                profile.RegisterClip("warn", warnClip);
+                var retargetWarn = collector.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.TposeConventionSuspected);
+
+                if (retargetWarn.Code != DiagnosticCodes.TposeConventionSuspected ||
+                    retargetWarn.Severity != DiagnosticSeverity.Warning)
+                {
+                    throw new InvalidOperationException("Retargeting warning forwarding check failed.");
+                }
+
+                // 4. Contact failure: planted LeftFoot sinking 0.12 m below floor triggers RUNTIME_CONTACT_FAILURE.
+                collector.Clear();
+                var sunkRoot = soma.RestPosition(soma.RootIndex) + new NumVector3(0f, -0.12f, 0f);
+                var sunkCanonical = soma.PoseFromNormalizedRotations(new Dictionary<HumanoidJoint, NumQuaternion>(), sunkRoot);
+                var sunkSoma = SomaAdapter.Encode(sunkCanonical);
+                var plantedLabels = new IReadOnlyCollection<HumanoidJoint>[]
+                {
+                    new[] { HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot },
+                    new[] { HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot },
+                };
+                var contactFailClip = new SomaClip(
+                    "diag-contact-fail",
+                    30f,
+                    new[] { sunkSoma, sunkSoma },
+                    contactLabelsPerFrame: plantedLabels);
+                profile.RegisterClip("contact-fail", contactFailClip);
+                behaviour.PlayRegisteredClip("contact-fail", startTime: 0f);
+                var contactDiag = collector.Diagnostics.FirstOrDefault(
+                    d => d.Code == DiagnosticCodes.RuntimeContactFailure && d.Joint == HumanoidJoint.LeftFoot);
+
+                if (contactDiag.Code != DiagnosticCodes.RuntimeContactFailure ||
+                    contactDiag.Severity != DiagnosticSeverity.Warning)
+                {
+                    throw new InvalidOperationException("Contact failure diagnostic check failed.");
+                }
+
+                // 5. Healthy control: sampling a rest-pose clip produces 0 per-frame runtime diagnostics.
+                var restSoma = SomaAdapter.Encode(soma.RestPose());
+                var healthyClip = new SomaClip("diag-healthy", 30f, new[] { restSoma, restSoma });
+                profile.RegisterClip("healthy", healthyClip);
+                behaviour.PlayRegisteredClip("healthy", startTime: 0f);
+                collector.Clear();
+                behaviour.AdvanceBy(0.016f);
+                var healthyCount = collector.Count;
+
+                if (healthyCount != 0)
+                {
+                    throw new InvalidOperationException("Expected 0 runtime diagnostics on healthy sample, got " + healthyCount);
+                }
+
+                var summary =
+                    "VRM-SOMA-RETARGET DIAGNOSTICS OK: " +
+                    "missingBone=" + missingHand.Code + "(" + missingHand.Severity + "+" + missingToes.Severity + ",once=" + reportedOnce + ")" +
+                    " invalidPose=" + invalidDiag.Code + "(" + invalidDiag.Severity + ",rejected=" + poseRejected + ")" +
+                    " retargetWarn=" + retargetWarn.Code + "(" + retargetWarn.Severity + ")" +
+                    " contactFail=" + contactDiag.Code + "(" + contactDiag.Severity + "," + contactDiag.Joint + ")" +
+                    " healthyDiagnostics=" + healthyCount +
+                    " sinkReceived=" + sinkCount +
+                    " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+
+                EmitSummaryAndExit(summary);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET DIAGNOSTICS FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                if (rootObj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(rootObj);
+                }
+            }
+        }
+
         private static double MaxRotationDiffDegrees(RuntimePoseBuffer expected, RuntimePoseBuffer actual)
         {
             double maxDeg = 0.0;

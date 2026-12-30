@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (11 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (12 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -117,6 +117,9 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string NpzInvalidArchive = "NPZ_INVALID_ARCHIVE"` |  |
 | `public const string NpzUnreadableArray = "NPZ_UNREADABLE_ARRAY"` |  |
 | `public const string RestPoseNormalized = "VRM_REST_POSE_NORMALIZED"` |  |
+| `public const string RuntimeContactFailure = "RUNTIME_CONTACT_FAILURE"` |  |
+| `public const string RuntimeInvalidPose = "RUNTIME_INVALID_POSE"` |  |
+| `public const string RuntimeMissingBone = "RUNTIME_MISSING_BONE"` |  |
 | `public const string SomaContactClamped = "SOMA_CONTACT_CLAMPED"` |  |
 | `public const string SomaMotionNonFinite = "SOMA_MOTION_NON_FINITE"` |  |
 | `public const string SomaMotionTrimEmpty = "SOMA_MOTION_TRIM_EMPTY"` |  |
@@ -1006,12 +1009,13 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
 | `public IReadOnlyList<Vector3> RestLocalPositions { get; }` | Cached per-joint rest local positions in metres. |
 | `public IReadOnlyList<Vector3> RestWorldPositions { get; }` | Cached per-joint rest world positions in metres. |
 | `public Pose CachedRestPose { get; }` | Cached canonical rest pose computed once at profile creation. |
+| `public RuntimeDiagnosticsCollector? Diagnostics { get; set; }` | Optional runtime diagnostics collector. When set, clip transfer diagnostics from `CharacterRetargetProfile.CreatePlayer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)` / `CharacterRetargetProfile.RegisterClip(System.String,VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)` are forwarded automatically, and `CharacterRetargetProfile.CreateCrossfader` inherits the collector. |
 | `public Skeleton Skeleton { get; }` | Canonical target skeleton bound to this character. |
 | `public float HeightMetres { get; }` | Character height in metres from the canonical skeleton definition. |
 | `public float HipHeightMetres { get; }` | Character rest hips height above ground in metres. |
 | `public float SomaRootScale { get; }` | Target-to-SOMA hip height ratio (`HipHeightMetres / SomaAdapter.Skeleton.HipHeight`). |
 | `public string CharacterId { get; }` | Stable identifier for this character profile. |
-| `public RuntimeClipCrossfader CreateCrossfader()` | Allocates a `RuntimeClipCrossfader` bound to this character's skeleton. |
+| `public RuntimeClipCrossfader CreateCrossfader()` | Allocates a `RuntimeClipCrossfader` bound to this character's skeleton and collector. |
 | `public RuntimeClipPlayer CreatePlayer(Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Retargets a 30-joint `SomaClip` onto this character using `CharacterRetargetProfile.Config` (or `configOverride`) and returns a ready-to-sample `RuntimeClipPlayer`. |
 | `public RuntimeClipPlayer CreatePlayer(SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Retargets a native 77-joint `Soma77Clip` onto this character using `CharacterRetargetProfile.Config` (or `configOverride`) and returns a ready-to-sample `RuntimeClipPlayer`. |
 | `public RuntimeClipPlayer RegisterClip(string clipId, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Retargets and registers a 30-joint `SomaClip` in this profile's clip registry. |
@@ -1020,6 +1024,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
 | `public RuntimePoseBuffer CreatePoseBuffer()` | Allocates a reusable `RuntimePoseBuffer` sized for this character's skeleton. |
 | `public bool RemoveClip(string clipId)` | Removes a clip from this profile's registry. Returns true if it was present. |
 | `public bool TryGetClip(string clipId, out RuntimeClipPlayer? player)` | Looks up a previously registered clip player by `clipId`. |
+| `public int ValidateSkeleton(RuntimeDiagnosticsCollector diagnostics)` | Checks this profile's canonical `CharacterRetargetProfile.Skeleton` for missing required humanoid bones and reports each missing bone once under `DiagnosticCodes.RuntimeMissingBone` to `diagnostics`. Returns the number of missing-bone diagnostics reported. |
 | `public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)` | Creates a `CharacterRetargetProfile` directly from a valid `VrmModel` loaded by `VrmAdapter`. |
 | `public void ClearClips()` | Clears all clips registered on this profile. |
 
@@ -1112,8 +1117,10 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
 | Member | Summary |
 | --- | --- |
 | `public RuntimeClipCrossfader(Skeleton target)` | Creates a crossfader with pre-allocated scratch buffers for `target`. |
+| `public ContactTolerances? ContactTolerances { get; set; }` | Optional foot-contact tolerances used when `RuntimeClipCrossfader.Diagnostics` is attached. Defaults to `ContactTolerances.Default` when `null`. |
 | `public RuntimeClipPlayer? CurrentClip { get; }` | The primary playing clip (source clip while crossfading), or `null` before `RuntimeClipCrossfader.Play(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Boolean,System.Single,System.Single)`. |
 | `public RuntimeClipPlayer? NextClip { get; }` | The incoming clip while a crossfade is active, or `null` when idle. |
+| `public RuntimeDiagnosticsCollector? Diagnostics { get; set; }` | Optional runtime diagnostics collector. When attached, clip transfer diagnostics are forwarded on `RuntimeClipCrossfader.Play(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Boolean,System.Single,System.Single)`/`RuntimeClipCrossfader.CrossfadeTo(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Single,System.Boolean,System.Single,System.Single)`, invalid sampled poses are rejected without mutating the destination buffer, and runtime contact failures are reported with zero heap allocations on healthy frames. |
 | `public Skeleton Target { get; }` | The target skeleton shared by all clips played through this crossfader. |
 | `public bool IsCrossfading { get; }` | True while a timed transition from `RuntimeClipCrossfader.CurrentClip` to `RuntimeClipCrossfader.NextClip` is in progress. |
 | `public float BlendWeight { get; }` | Current blend weight toward `RuntimeClipCrossfader.NextClip` in `[0, 1]` (`0` when not crossfading or at crossfade start). |
@@ -1149,15 +1156,45 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public float RootScale { get; }` | Target-to-source hip height ratio applied to root displacement (1 for imported VRMA clips). |
 | `public int FrameCount { get; }` | Number of keyframes in the clip. |
 | `public string? ClipName { get; }` | Optional name of the source clip. |
+| `public bool Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed, RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? contactTolerances = null)` | Samples the clip at `timeSeconds` (frame-rate independent) and writes the interpolated pose into `destination` without allocating. |
+| `public int ReportTransferDiagnostics(RuntimeDiagnosticsCollector diagnostics, bool deduplicate = true)` | Forwards this clip's transfer/import diagnostics into `diagnostics` respecting its severity threshold. Returns the number of diagnostics accepted. |
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a 30-joint `SomaClip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a native 77-joint `Soma77Clip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
 | `public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)` | Wraps an imported `VrmaClip` (from `VrmaReader`) so it can be sampled, blended, and crossfaded through the same `RuntimePoseBuffer` pipeline. |
-| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` (frame-rate independent) and writes the interpolated pose into `destination` without allocating. |
-| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
+| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
+| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed)` | Diagnostic-aware sampling: validates inputs and sampled poses (rejecting invalid poses without mutating `destination` and reporting `DiagnosticCodes.RuntimeInvalidPose`), then checks planted foot contacts and sole floor penetration (reporting `DiagnosticCodes.RuntimeContactFailure`). Allocates zero heap memory on healthy frames. Returns `true` if a valid pose was written to `destination`; `false` if rejected. |
 | `public void SampleNormalized(float normalizedTime, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip by normalized progress `normalizedTime` in `[0, 1]` (wrapped modulo 1 when `loop` is true) without allocating. |
+
+### `RuntimeDiagnosticsCollector`
+
+Lightweight diagnostics collector for real-time playback (`RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, and `CharacterRetargetProfile`). Reuses `Diagnostic`, `DiagnosticSeverity`, and `DiagnosticCodes` without introducing a separate diagnostics vocabulary.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector
+```
+
+| Member | Summary |
+| --- | --- |
+| `public RuntimeDiagnosticsCollector(DiagnosticSeverity minimumSeverity = DiagnosticSeverity.Warning, Action<Diagnostic>? sink = null, bool recordEntries = true)` | Creates a collector with the given severity threshold, optional real-time callback `sink`, and optional in-memory entry recording. |
+| `public Action<Diagnostic>? Sink { get; set; }` | Optional callback invoked synchronously for every accepted diagnostic (for example, a Unity log sink). |
+| `public DiagnosticSeverity MinimumSeverity { get; set; }` | Minimum severity required for a diagnostic to be recorded or forwarded to `RuntimeDiagnosticsCollector.Sink`. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Recorded diagnostics accepted since construction or the last `RuntimeDiagnosticsCollector.Clear`/`RuntimeDiagnosticsCollector.Reset`. |
+| `public bool HasErrors { get; }` | True if at least one `DiagnosticSeverity.Error` diagnostic was accepted since the last clear. |
+| `public bool HasWarnings { get; }` | True if at least one `DiagnosticSeverity.Warning` diagnostic was accepted since the last clear. |
+| `public bool RecordEntries { get; set; }` | When `true` (default), accepted diagnostics are appended to `RuntimeDiagnosticsCollector.Diagnostics`. |
+| `public int Count { get; }` | Number of recorded diagnostics currently held in `RuntimeDiagnosticsCollector.Diagnostics`. |
+| `public bool Report(Diagnostic diagnostic)` | Reports a `Diagnostic` if its severity meets `RuntimeDiagnosticsCollector.MinimumSeverity`. Returns `true` when accepted, or `false` when filtered out. |
+| `public bool Report(string code, DiagnosticSeverity severity, string message, HumanoidJoint? joint = null)` | Reports a diagnostic constructed from its components if `severity` meets `RuntimeDiagnosticsCollector.MinimumSeverity`. |
+| `public bool ReportMissingBone(HumanoidJoint joint, string? context = null)` | Reports a missing humanoid bone on a runtime rig once under `DiagnosticCodes.RuntimeMissingBone`: `DiagnosticSeverity.Error` for the 15 required VRM humanoid bones and `DiagnosticSeverity.Warning` for optional bones. |
+| `public bool ReportOnce(Diagnostic diagnostic)` | Reports `diagnostic` at most once per distinct `(Code, Joint)` pair until `RuntimeDiagnosticsCollector.Reset` is called. Ideal for bind-time missing bones and clip-level warnings. |
+| `public int ReportClipDiagnostics(IReadOnlyList<ClipDiagnostic> clipDiagnostics, bool deduplicate = true)` | Forwards clip-level deduplicated diagnostics (from `TransferClipResult.Diagnostics` or `RuntimeClipPlayer.Diagnostics`) respecting `RuntimeDiagnosticsCollector.MinimumSeverity`. Returns the number of diagnostics accepted. |
+| `public int ReportRange(IReadOnlyList<Diagnostic> diagnostics, bool deduplicate = true)` | Forwards every entry in `diagnostics` respecting `RuntimeDiagnosticsCollector.MinimumSeverity` (deduplicated per `(Code, Joint)` when `deduplicate` is `true`). Returns the number of diagnostics accepted. |
+| `public static bool IsRequiredHumanoidBone(HumanoidJoint joint)` | Returns `true` if `joint` is one of the 15 required VRM humanoid bones (`Hips`, `Spine`, `Head`, upper/lower arms, hands, upper/lower legs, feet). |
+| `public void Clear()` | Clears recorded `RuntimeDiagnosticsCollector.Diagnostics` and resets `RuntimeDiagnosticsCollector.HasErrors`/`RuntimeDiagnosticsCollector.HasWarnings` without releasing backing storage or forgetting once-only deduplication keys. |
+| `public void Reset()` | Clears recorded `RuntimeDiagnosticsCollector.Diagnostics`, resets severity flags, and forgets all `RuntimeDiagnosticsCollector.ReportOnce(VrmSomaRetarget.Canonical.Diagnostic)` deduplication keys so subsequent bind/clip warnings are emitted again. |
 
 ### `RuntimePoseBuffer`
 
@@ -1183,6 +1220,12 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
 | `public Quaternion GetWorldDelta(int jointIndex)` | Returns the rest-normalised world delta of joint `jointIndex`. |
 | `public Quaternion GetWorldRotation(int jointIndex)` | Returns the model-space world rotation of joint `jointIndex`. |
 | `public Vector3 GetWorldPosition(int jointIndex)` | Returns the model-space world position of joint `jointIndex`, in metres. |
+| `public bool CheckPlantedContacts(IReadOnlyList<HumanoidJoint>? plantedJoints, RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? tolerances = null)` | Checks whether every joint in `plantedJoints` satisfies the vertical contact tolerance band (`[-PenetrationTolerance, +HeightTolerance]` relative to its rest height). Allocates zero memory when all planted contacts pass; reports `DiagnosticCodes.RuntimeContactFailure` (`DiagnosticSeverity.Warning`) to `diagnostics` for each unsatisfied planted joint. |
+| `public bool CheckSoleFloorPenetration(RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? tolerances = null)` | Checks the target skeleton's foot and toe joints (`LeftFoot`, `RightFoot`, `LeftToes`, `RightToes`) for floor penetration exceeding `ContactTolerances.PenetrationTolerance`. Allocates zero memory when no foot penetrates; reports `DiagnosticCodes.RuntimeContactFailure` (`DiagnosticSeverity.Warning`) to `diagnostics` otherwise. |
+| `public bool TryValidate(RuntimeDiagnosticsCollector? diagnostics = null)` | Validates the current contents of this buffer (finite sample time, finite root translation, and finite non-degenerate local rotations). Allocates zero memory when valid; emits `DiagnosticCodes.RuntimeInvalidPose` (`DiagnosticSeverity.Error`) to `diagnostics` when invalid. |
+| `public bool TryWriteFrom(Pose pose, float sampleTime = 0f, RuntimeDiagnosticsCollector? diagnostics = null)` | Validates `pose` and `sampleTime`, and writes into this buffer in place if valid (zero heap allocations). If invalid (null, mismatched length, non-finite root, non-finite sample time, or non-finite/degenerate rotation), leaves this buffer completely unchanged, emits `DiagnosticCodes.RuntimeInvalidPose` to `diagnostics`, and returns `false`. |
+| `public bool TryWriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime, RuntimeDiagnosticsCollector? diagnostics = null)` | Validates `poseA`, `poseB`, `t`, and `sampleTime`, and writes the interpolated pose in place if valid (zero heap allocations). On any invalid input, leaves this buffer completely unchanged, emits `DiagnosticCodes.RuntimeInvalidPose` to `diagnostics`, and returns `false`. |
+| `public static bool IsValidPose(Pose pose)` | Returns `true` if `pose` has a finite root translation and every local rotation is finite and non-degenerate (`LengthSquared >= 1e-12`). Allocates zero memory. |
 | `public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight)` | Blends `poseA` and `poseB` at `weight` (clamped to `[0, 1]`, where `0` = `poseA` and `1` = `poseB`) using shortest-arc quaternion slerp on local rotations and linear interpolation on root translation, updating this buffer in place without allocating. Safe when this buffer aliases `poseA` or `poseB`. |
 | `public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight, float sampleTime)` | Blends `poseA` and `poseB` at `weight` (clamped to `[0, 1]`) and records `sampleTime` in place without allocating. Safe when this buffer aliases `poseA` or `poseB`. |
 | `public void CopyFrom(RuntimePoseBuffer source)` | Copies all joint rotations, cached kinematics, root translation, and sample time from `source` into this buffer in place without allocating. |

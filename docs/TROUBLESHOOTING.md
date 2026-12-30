@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 41 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 44 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -90,7 +90,33 @@ and fixes, and states the library's known limits.
 - **Fix:** Verify the file with `tools/gltf-validate` (Khronos glTF Validator) and ensure all
   animation samplers use standard glTF 2.0 interpolation (`LINEAR`, `STEP`, or `CUBICSPLINE`).
 
-## 2. Complete `DiagnosticCodes` Catalogue (41 Codes)
+### 1.7 Real-Time Runtime Diagnostics (`RuntimeDiagnosticsCollector`)
+
+- **Symptom:** Missing bones on a Unity rig, corrupt frames during live playback, silent retargeting
+  warnings, or planted feet sinking through the floor.
+- **Inspect:** Attach a `RuntimeDiagnosticsCollector` (or `UnityDiagnosticsSink.CreateUnityLogCollector()`
+  in Unity) to `CharacterRetargetProfile.Diagnostics`, `RuntimeClipCrossfader.Diagnostics`, or
+  `SomaClipPlayerBehaviour.Diagnostics`.
+- **The four runtime cases:**
+  - **Missing bone (`RUNTIME_MISSING_BONE`):** Emitted once at bind time (`HumanoidBoneBinding` /
+    `CharacterRetargetProfile.ValidateSkeleton`) — `Error` for any of the 15 required VRM humanoid
+    bones, `Warning` for optional bones. Check the avatar's `Animator` humanoid bone mapping or
+    custom resolver.
+  - **Invalid pose (`RUNTIME_INVALID_POSE`):** Emitted as `Error` when `TryWriteFrom`,
+    `TryWriteInterpolated`, `TryValidate`, `RuntimeClipPlayer.Sample(..., diagnostics)`, or
+    `HumanoidBoneBinding.Apply(..., diagnostics)` sees `NaN`/`Infinity` or a zero-length
+    quaternion. The invalid pose is **rejected** and the previous valid pose in the buffer / rig
+    is preserved unchanged.
+  - **Retargeting warning (library codes such as `SOMA_TPOSE_CONVENTION_SUSPECTED`,
+    `SOMA_DEGENERATE_6D`, `RETARGET_DROPPED_JOINT`, `RETARGET_NON_POSITIVE_HIP_HEIGHT`):**
+    Forwarded automatically when registering or playing a clip on a profile or crossfader with an
+    attached collector.
+  - **Contact failure (`RUNTIME_CONTACT_FAILURE`):** Emitted as `Warning` when a planted foot/toe
+    violates `ContactTolerances` (default penetration `< -0.03 m` or elevation `> 0.02 m`), or
+    when any foot sole penetrates below `-0.03 m` during sampling. Enable `ContactIkOptions`
+    (`FloorClamp = true` or `Enable = true`) on `CharacterRetargetConfig` to resolve floor sinks.
+
+## 2. Complete `DiagnosticCodes` Catalogue (44 Codes)
 
 Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsystem:
 
@@ -159,6 +185,14 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `TargetOnlyJointAtRest` | `RETARGET_TARGET_ONLY_JOINT_AT_REST` | Info | A joint present on the target but absent from the source (e.g., VRM eyes or unmapped bones) kept its rest rotation. |
 | `NonFinitePose` | `RETARGET_NON_FINITE_POSE` | Error | Source `Pose` contains a non-finite rotation or root translation; target rest pose returned with `RootScale = 0`. |
 | `NonPositiveHipHeight` | `RETARGET_NON_POSITIVE_HIP_HEIGHT` | Error | Either the source or target skeleton has a non-positive or non-finite rest `HipHeight`; rotations are computed normally, root sits at target rest, and `RootScale = 0` (never `NaN`/`Infinity`). |
+
+### 2.6 Runtime Playback Diagnostics (3 codes)
+
+| Constant | Code string | Typical severity | Meaning and remedy |
+| --- | --- | --- | --- |
+| `RuntimeMissingBone` | `RUNTIME_MISSING_BONE` | Error (required) / Warning (optional) | A canonical skeleton bone is absent on a runtime profile or resolved to `null` on a Unity rig (`HumanoidBoneBinding` / `CharacterRetargetProfile.ValidateSkeleton`). Reported once per missing bone. Fix the Avatar humanoid bone map or accept fallback if the bone is optional. |
+| `RuntimeInvalidPose` | `RUNTIME_INVALID_POSE` | Error | A runtime sample, root translation, sample time, or quaternion is non-finite (`NaN`/`Infinity`) or zero-length (`LengthSquared < 1e-12`). The invalid pose is rejected and not written to `RuntimePoseBuffer` or applied to Unity transforms. Sanitize the source clip or pose producer. |
+| `RuntimeContactFailure` | `RUNTIME_CONTACT_FAILURE` | Warning | A planted foot/toe joint exceeded `ContactTolerances` (`PenetrationTolerance = 0.03 m` or `HeightTolerance = 0.02 m`), or a foot sole penetrated below `-PenetrationTolerance` at runtime. Enable `ContactIkOptions` (`FloorClamp = true` or `Enable = true`) or adjust `ContactTolerances` on `RuntimeClipCrossfader`. |
 
 ## 3. Known Limits (1.0 Scope)
 

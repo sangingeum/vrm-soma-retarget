@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Retarget;
@@ -17,19 +18,22 @@ namespace VrmSomaRetarget.Unity
         private readonly Transform[] _bones;
         private readonly Quaternion[] _restWorldRotations;
         private readonly bool[] _bound;
+        private readonly HumanoidJoint[] _missingBones;
 
         private HumanoidBoneBinding(
             Skeleton skeleton,
             Transform[] bones,
             Quaternion[] restWorldRotations,
             bool[] bound,
-            int boundBoneCount)
+            int boundBoneCount,
+            HumanoidJoint[] missingBones)
         {
             _skeleton = skeleton;
             _bones = bones;
             _restWorldRotations = restWorldRotations;
             _bound = bound;
             BoundBoneCount = boundBoneCount;
+            _missingBones = missingBones;
         }
 
         /// <summary>The canonical skeleton whose joint indexing this binding matches.</summary>
@@ -38,33 +42,48 @@ namespace VrmSomaRetarget.Unity
         /// <summary>Number of humanoid bones resolved and ready for per-frame application.</summary>
         public int BoundBoneCount { get; }
 
+        /// <summary>Humanoid joints present in <see cref="Skeleton"/> that resolved to <c>null</c> at bind time.</summary>
+        public IReadOnlyList<HumanoidJoint> MissingBones => _missingBones;
+
         /// <summary>
         /// Binds every mapped humanoid bone of a Unity <see cref="Animator"/> and captures its
-        /// current world rotation as the rest orientation.
+        /// current world rotation as the rest orientation. Reports any unresolved bone once to
+        /// <paramref name="diagnostics"/> under <see cref="DiagnosticCodes.RuntimeMissingBone"/>.
         /// </summary>
-        public static HumanoidBoneBinding FromAnimator(Animator animator, Skeleton skeleton)
+        public static HumanoidBoneBinding FromAnimator(
+            Animator animator,
+            Skeleton skeleton,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             if (animator == null)
             {
                 throw new ArgumentNullException(nameof(animator));
             }
 
-            return FromResolver(skeleton, joint =>
-            {
-                if (!HumanoidBoneMap.TryToUnityBone(joint, out var unityBone))
+            return FromResolver(
+                skeleton,
+                joint =>
                 {
-                    return null;
-                }
+                    if (!HumanoidBoneMap.TryToUnityBone(joint, out var unityBone))
+                    {
+                        return null;
+                    }
 
-                return animator.GetBoneTransform(unityBone);
-            });
+                    return animator.GetBoneTransform(unityBone);
+                },
+                diagnostics);
         }
 
         /// <summary>
         /// Binds humanoid bones using a custom resolver (for example, a UniVRM <c>Vrm10Instance</c>
-        /// or a synthetic rig) and captures each resolved bone's world rotation as rest.
+        /// or a synthetic rig) and captures each resolved bone's world rotation as rest. Reports
+        /// any unresolved bone once to <paramref name="diagnostics"/> under
+        /// <see cref="DiagnosticCodes.RuntimeMissingBone"/>.
         /// </summary>
-        public static HumanoidBoneBinding FromResolver(Skeleton skeleton, Func<HumanoidJoint, Transform> boneResolver)
+        public static HumanoidBoneBinding FromResolver(
+            Skeleton skeleton,
+            Func<HumanoidJoint, Transform> boneResolver,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             if (skeleton == null)
             {
@@ -81,12 +100,20 @@ namespace VrmSomaRetarget.Unity
             var restRotations = new Quaternion[count];
             var bound = new bool[count];
             var boundCount = 0;
+            List<HumanoidJoint> missing = null;
 
             for (var i = 0; i < count; i++)
             {
-                var boneTransform = boneResolver(skeleton.SemanticOf(i));
+                var semantic = skeleton.SemanticOf(i);
+                var boneTransform = boneResolver(semantic);
                 if (boneTransform == null)
                 {
+                    if (missing == null)
+                    {
+                        missing = new List<HumanoidJoint>();
+                    }
+
+                    missing.Add(semantic);
                     continue;
                 }
 
@@ -96,15 +123,51 @@ namespace VrmSomaRetarget.Unity
                 boundCount++;
             }
 
-            return new HumanoidBoneBinding(skeleton, bones, restRotations, bound, boundCount);
+            var missingArray = missing != null ? missing.ToArray() : Array.Empty<HumanoidJoint>();
+            var binding = new HumanoidBoneBinding(skeleton, bones, restRotations, bound, boundCount, missingArray);
+            if (diagnostics != null)
+            {
+                binding.ReportMissingBones(diagnostics);
+            }
+
+            return binding;
+        }
+
+        /// <summary>
+        /// Reports every unresolved bone recorded in <see cref="MissingBones"/> once to
+        /// <paramref name="diagnostics"/> under <see cref="DiagnosticCodes.RuntimeMissingBone"/>.
+        /// Returns the number of diagnostics accepted.
+        /// </summary>
+        public int ReportMissingBones(RuntimeDiagnosticsCollector diagnostics)
+        {
+            if (diagnostics == null)
+            {
+                throw new ArgumentNullException(nameof(diagnostics));
+            }
+
+            var reported = 0;
+            for (var i = 0; i < _missingBones.Length; i++)
+            {
+                if (diagnostics.ReportMissingBone(_missingBones[i], "Unity rig"))
+                {
+                    reported++;
+                }
+            }
+
+            return reported;
         }
 
         /// <summary>
         /// Applies a <see cref="RuntimePoseBuffer"/> directly onto the bound Unity transforms
-        /// without allocating memory or reading any <c>.vrma</c> file.
-        /// Returns the number of bone transforms updated.
+        /// without allocating memory or reading any <c>.vrma</c> file. Invalid poses (non-finite or
+        /// degenerate rotations/root) are rejected before mutating any transform and reported to
+        /// <paramref name="diagnostics"/> under <see cref="DiagnosticCodes.RuntimeInvalidPose"/>.
+        /// Returns the number of bone transforms updated (0 if rejected).
         /// </summary>
-        public int Apply(RuntimePoseBuffer buffer, Transform rootReference = null)
+        public int Apply(
+            RuntimePoseBuffer buffer,
+            Transform rootReference = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             if (buffer == null)
             {
@@ -117,6 +180,11 @@ namespace VrmSomaRetarget.Unity
                     "RuntimePoseBuffer joint count (" + buffer.JointCount +
                     ") does not match binding (" + _bones.Length + ").",
                     nameof(buffer));
+            }
+
+            if (!buffer.TryValidate(diagnostics))
+            {
+                return 0;
             }
 
             var rootIndex = _skeleton.RootIndex;

@@ -12,6 +12,25 @@ namespace VrmSomaRetarget.Retarget;
 /// </summary>
 public sealed class CharacterRetargetProfile
 {
+    private static readonly HumanoidJoint[] RequiredHumanoidBones =
+    {
+        HumanoidJoint.Hips,
+        HumanoidJoint.Spine,
+        HumanoidJoint.Head,
+        HumanoidJoint.LeftUpperArm,
+        HumanoidJoint.LeftLowerArm,
+        HumanoidJoint.LeftHand,
+        HumanoidJoint.RightUpperArm,
+        HumanoidJoint.RightLowerArm,
+        HumanoidJoint.RightHand,
+        HumanoidJoint.LeftUpperLeg,
+        HumanoidJoint.LeftLowerLeg,
+        HumanoidJoint.LeftFoot,
+        HumanoidJoint.RightUpperLeg,
+        HumanoidJoint.RightLowerLeg,
+        HumanoidJoint.RightFoot,
+    };
+
     private readonly Vector3[] _restLocalPositions;
     private readonly Quaternion[] _restLocalRotations;
     private readonly Dictionary<string, RuntimeClipPlayer> _clips = new(StringComparer.Ordinal);
@@ -84,6 +103,13 @@ public sealed class CharacterRetargetProfile
     /// <summary>Default per-character retarget configuration applied to clips played on this profile.</summary>
     public CharacterRetargetConfig Config { get; }
 
+    /// <summary>
+    /// Optional runtime diagnostics collector. When set, clip transfer diagnostics from
+    /// <see cref="CreatePlayer(SomaClip, CharacterRetargetConfig?)"/> / <see cref="RegisterClip(string, SomaClip, CharacterRetargetConfig?)"/>
+    /// are forwarded automatically, and <see cref="CreateCrossfader"/> inherits the collector.
+    /// </summary>
+    public RuntimeDiagnosticsCollector? Diagnostics { get; set; }
+
     /// <summary>Cached canonical rest pose computed once at profile creation.</summary>
     public Pose CachedRestPose { get; }
 
@@ -111,11 +137,33 @@ public sealed class CharacterRetargetProfile
     /// <summary>Identifiers of all clips currently registered on this profile's clip registry.</summary>
     public IReadOnlyCollection<string> RegisteredClipIds => _clips.Keys;
 
+    /// <summary>
+    /// Checks this profile's canonical <see cref="Skeleton"/> for missing required humanoid bones
+    /// and reports each missing bone once under <see cref="DiagnosticCodes.RuntimeMissingBone"/>
+    /// to <paramref name="diagnostics"/>. Returns the number of missing-bone diagnostics reported.
+    /// </summary>
+    public int ValidateSkeleton(RuntimeDiagnosticsCollector diagnostics)
+    {
+        Guard.NotNull(diagnostics);
+        var reported = 0;
+        var context = $"character profile '{CharacterId}'";
+        for (var i = 0; i < RequiredHumanoidBones.Length; i++)
+        {
+            var joint = RequiredHumanoidBones[i];
+            if (Skeleton.IndexOf(joint) < 0 && diagnostics.ReportMissingBone(joint, context))
+            {
+                reported++;
+            }
+        }
+
+        return reported;
+    }
+
     /// <summary>Allocates a reusable <see cref="RuntimePoseBuffer"/> sized for this character's skeleton.</summary>
     public RuntimePoseBuffer CreatePoseBuffer() => new(Skeleton);
 
-    /// <summary>Allocates a <see cref="RuntimeClipCrossfader"/> bound to this character's skeleton.</summary>
-    public RuntimeClipCrossfader CreateCrossfader() => new(Skeleton);
+    /// <summary>Allocates a <see cref="RuntimeClipCrossfader"/> bound to this character's skeleton and collector.</summary>
+    public RuntimeClipCrossfader CreateCrossfader() => new(Skeleton) { Diagnostics = Diagnostics };
 
     /// <summary>
     /// Retargets a 30-joint <see cref="SomaClip"/> onto this character using <see cref="Config"/>
@@ -129,7 +177,13 @@ public sealed class CharacterRetargetProfile
         var transfer = cfg.UseSoma77Expansion
             ? TransferClip.TransferExpanded(effectiveClip, Skeleton, cfg.ContactIk)
             : TransferClip.Transfer(effectiveClip, Skeleton, cfg.ContactIk);
-        return RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
+        var player = RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
+        if (Diagnostics is not null)
+        {
+            player.ReportTransferDiagnostics(Diagnostics);
+        }
+
+        return player;
     }
 
     /// <summary>
@@ -141,7 +195,13 @@ public sealed class CharacterRetargetProfile
         Guard.NotNull(clip);
         var cfg = configOverride ?? Config;
         var transfer = TransferClip.Transfer(clip, Skeleton, cfg.ContactIk);
-        return RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
+        var player = RuntimeClipPlayer.FromTransferResult(ApplyRootMotionPolicy(transfer, cfg));
+        if (Diagnostics is not null)
+        {
+            player.ReportTransferDiagnostics(Diagnostics);
+        }
+
+        return player;
     }
 
     /// <summary>Retargets and registers a 30-joint <see cref="SomaClip"/> in this profile's clip registry.</summary>
@@ -167,6 +227,11 @@ public sealed class CharacterRetargetProfile
     {
         ValidateClipId(clipId);
         var player = RuntimeClipPlayer.FromVrmaClip(vrmaClip);
+        if (Diagnostics is not null)
+        {
+            player.ReportTransferDiagnostics(Diagnostics);
+        }
+
         _clips[clipId] = player;
         return player;
     }

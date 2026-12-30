@@ -80,4 +80,9 @@ public static class DiagnosticCodes
 
     // VRMA export.
     public const string VrmaExport = "VRMA_EXPORT";
+
+    // Runtime playback diagnostics.
+    public const string RuntimeMissingBone = "RUNTIME_MISSING_BONE";
+    public const string RuntimeInvalidPose = "RUNTIME_INVALID_POSE";
+    public const string RuntimeContactFailure = "RUNTIME_CONTACT_FAILURE";
 }

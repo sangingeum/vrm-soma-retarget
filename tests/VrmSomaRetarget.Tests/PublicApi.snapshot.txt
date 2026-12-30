@@ -59,6 +59,9 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string NpzInvalidArchive = "NPZ_INVALID_ARCHIVE"
   public const string NpzUnreadableArray = "NPZ_UNREADABLE_ARRAY"
   public const string RestPoseNormalized = "VRM_REST_POSE_NORMALIZED"
+  public const string RuntimeContactFailure = "RUNTIME_CONTACT_FAILURE"
+  public const string RuntimeInvalidPose = "RUNTIME_INVALID_POSE"
+  public const string RuntimeMissingBone = "RUNTIME_MISSING_BONE"
   public const string SomaContactClamped = "SOMA_CONTACT_CLAMPED"
   public const string SomaMotionNonFinite = "SOMA_MOTION_NON_FINITE"
   public const string SomaMotionTrimEmpty = "SOMA_MOTION_TRIM_EMPTY"
@@ -560,6 +563,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
   public IReadOnlyList<Vector3> RestLocalPositions { get; }
   public IReadOnlyList<Vector3> RestWorldPositions { get; }
   public Pose CachedRestPose { get; }
+  public RuntimeDiagnosticsCollector? Diagnostics { get; set; }
   public Skeleton Skeleton { get; }
   public float HeightMetres { get; }
   public float HipHeightMetres { get; }
@@ -574,6 +578,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetProfile
   public RuntimePoseBuffer CreatePoseBuffer()
   public bool RemoveClip(string clipId)
   public bool TryGetClip(string clipId, out RuntimeClipPlayer? player)
+  public int ValidateSkeleton(RuntimeDiagnosticsCollector diagnostics)
   public static CharacterRetargetProfile FromVrmModel(VrmModel model, string? characterId = null, CharacterRetargetConfig? config = null)
   public void ClearClips()
 
@@ -610,8 +615,10 @@ public sealed class VrmSomaRetarget.Retarget.RetargetResult
 
 public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
   public RuntimeClipCrossfader(Skeleton target)
+  public ContactTolerances? ContactTolerances { get; set; }
   public RuntimeClipPlayer? CurrentClip { get; }
   public RuntimeClipPlayer? NextClip { get; }
+  public RuntimeDiagnosticsCollector? Diagnostics { get; set; }
   public Skeleton Target { get; }
   public bool IsCrossfading { get; }
   public float BlendWeight { get; }
@@ -638,6 +645,8 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public float RootScale { get; }
   public int FrameCount { get; }
   public string? ClipName { get; }
+  public bool Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed, RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? contactTolerances = null)
+  public int ReportTransferDiagnostics(RuntimeDiagnosticsCollector diagnostics, bool deduplicate = true)
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, Soma77Clip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
@@ -647,6 +656,25 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed)
   public void SampleNormalized(float normalizedTime, RuntimePoseBuffer destination, bool loop = false)
+
+public sealed class VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector
+  public RuntimeDiagnosticsCollector(DiagnosticSeverity minimumSeverity = DiagnosticSeverity.Warning, Action<Diagnostic>? sink = null, bool recordEntries = true)
+  public Action<Diagnostic>? Sink { get; set; }
+  public DiagnosticSeverity MinimumSeverity { get; set; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public bool HasErrors { get; }
+  public bool HasWarnings { get; }
+  public bool RecordEntries { get; set; }
+  public int Count { get; }
+  public bool Report(Diagnostic diagnostic)
+  public bool Report(string code, DiagnosticSeverity severity, string message, HumanoidJoint? joint = null)
+  public bool ReportMissingBone(HumanoidJoint joint, string? context = null)
+  public bool ReportOnce(Diagnostic diagnostic)
+  public int ReportClipDiagnostics(IReadOnlyList<ClipDiagnostic> clipDiagnostics, bool deduplicate = true)
+  public int ReportRange(IReadOnlyList<Diagnostic> diagnostics, bool deduplicate = true)
+  public static bool IsRequiredHumanoidBone(HumanoidJoint joint)
+  public void Clear()
+  public void Reset()
 
 public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
   public RuntimePoseBuffer(Skeleton skeleton)
@@ -663,6 +691,12 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
   public Quaternion GetWorldDelta(int jointIndex)
   public Quaternion GetWorldRotation(int jointIndex)
   public Vector3 GetWorldPosition(int jointIndex)
+  public bool CheckPlantedContacts(IReadOnlyList<HumanoidJoint>? plantedJoints, RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? tolerances = null)
+  public bool CheckSoleFloorPenetration(RuntimeDiagnosticsCollector? diagnostics, ContactTolerances? tolerances = null)
+  public bool TryValidate(RuntimeDiagnosticsCollector? diagnostics = null)
+  public bool TryWriteFrom(Pose pose, float sampleTime = 0f, RuntimeDiagnosticsCollector? diagnostics = null)
+  public bool TryWriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime, RuntimeDiagnosticsCollector? diagnostics = null)
+  public static bool IsValidPose(Pose pose)
   public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight)
   public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight, float sampleTime)
   public void CopyFrom(RuntimePoseBuffer source)

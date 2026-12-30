@@ -1179,6 +1179,13 @@
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Config">
             <summary>Default per-character retarget configuration applied to clips played on this profile.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Diagnostics">
+            <summary>
+            Optional runtime diagnostics collector. When set, clip transfer diagnostics from
+            <see cref="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreatePlayer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)"/> / <see cref="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RegisterClip(System.String,VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)"/>
+            are forwarded automatically, and <see cref="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreateCrossfader"/> inherits the collector.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CachedRestPose">
             <summary>Cached canonical rest pose computed once at profile creation.</summary>
         </member>
@@ -1206,11 +1213,18 @@
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.RegisteredClipIds">
             <summary>Identifiers of all clips currently registered on this profile's clip registry.</summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.ValidateSkeleton(VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Checks this profile's canonical <see cref="P:VrmSomaRetarget.Retarget.CharacterRetargetProfile.Skeleton"/> for missing required humanoid bones
+            and reports each missing bone once under <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeMissingBone"/>
+            to <paramref name="diagnostics"/>. Returns the number of missing-bone diagnostics reported.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreatePoseBuffer">
             <summary>Allocates a reusable <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> sized for this character's skeleton.</summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreateCrossfader">
-            <summary>Allocates a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipCrossfader"/> bound to this character's skeleton.</summary>
+            <summary>Allocates a <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipCrossfader"/> bound to this character's skeleton and collector.</summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.CharacterRetargetProfile.CreatePlayer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Retarget.CharacterRetargetConfig)">
             <summary>
@@ -1614,6 +1628,20 @@
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.FromProfile(VrmSomaRetarget.Retarget.CharacterRetargetProfile)">
             <summary>Creates a crossfader bound to <paramref name="profile"/>'s cached target skeleton.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Diagnostics">
+            <summary>
+            Optional runtime diagnostics collector. When attached, clip transfer diagnostics are
+            forwarded on <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Play(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Boolean,System.Single,System.Single)"/>/<see cref="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CrossfadeTo(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Single,System.Boolean,System.Single,System.Single)"/>, invalid sampled poses are
+            rejected without mutating the destination buffer, and runtime contact failures are reported
+            with zero heap allocations on healthy frames.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.ContactTolerances">
+            <summary>
+            Optional foot-contact tolerances used when <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Diagnostics"/> is attached. Defaults
+            to <see cref="P:VrmSomaRetarget.Validation.ContactTolerances.Default"/> when <c>null</c>.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.PlayClip(VrmSomaRetarget.Retarget.CharacterRetargetProfile,System.String,System.Boolean,System.Single,System.Single)">
             <summary>Plays a clip registered on <paramref name="profile"/> by its <paramref name="clipId"/>.</summary>
         </member>
@@ -1721,6 +1749,12 @@
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Diagnostics">
             <summary>Clip-level deduplicated diagnostics reported during retargeting.</summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.ReportTransferDiagnostics(VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector,System.Boolean)">
+            <summary>
+            Forwards this clip's transfer/import diagnostics into <paramref name="diagnostics"/>
+            respecting its severity threshold. Returns the number of diagnostics accepted.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSomaClip(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,System.Boolean)">
             <summary>
             Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto <paramref name="target"/> once and returns
@@ -1770,10 +1804,117 @@
             interpolated pose into <paramref name="destination"/> without allocating.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean,System.Single,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector,VrmSomaRetarget.Validation.ContactTolerances)">
+            <summary>
+            Diagnostic-aware sampling: validates inputs and sampled poses (rejecting invalid poses
+            without mutating <paramref name="destination"/> and reporting
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeInvalidPose"/>), then checks planted foot contacts and
+            sole floor penetration (reporting <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeContactFailure"/>).
+            Allocates zero heap memory on healthy frames. Returns <c>true</c> if a valid pose was
+            written to <paramref name="destination"/>; <c>false</c> if rejected.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.SampleNormalized(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)">
             <summary>
             Samples the clip by normalized progress <paramref name="normalizedTime"/> in <c>[0, 1]</c>
             (wrapped modulo 1 when <paramref name="loop"/> is true) without allocating.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector">
+            <summary>
+            Lightweight diagnostics collector for real-time playback (<see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>,
+            <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/>, <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipCrossfader"/>, and
+            <see cref="T:VrmSomaRetarget.Retarget.CharacterRetargetProfile"/>). Reuses <see cref="T:VrmSomaRetarget.Canonical.Diagnostic"/>,
+            <see cref="T:VrmSomaRetarget.Canonical.DiagnosticSeverity"/>, and <see cref="T:VrmSomaRetarget.Canonical.DiagnosticCodes"/> without introducing a
+            separate diagnostics vocabulary.
+            </summary>
+            <remarks>
+            Filtering checks <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.MinimumSeverity"/> before storing or invoking <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Sink"/>,
+            and healthy frames emit nothing so the per-frame sample/apply path allocates zero heap memory.
+            </remarks>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.#ctor(VrmSomaRetarget.Canonical.DiagnosticSeverity,System.Action{VrmSomaRetarget.Canonical.Diagnostic},System.Boolean)">
+            <summary>
+            Creates a collector with the given severity threshold, optional real-time callback
+            <paramref name="sink"/>, and optional in-memory entry recording.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.MinimumSeverity">
+            <summary>Minimum severity required for a diagnostic to be recorded or forwarded to <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Sink"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Sink">
+            <summary>Optional callback invoked synchronously for every accepted diagnostic (for example, a Unity log sink).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.RecordEntries">
+            <summary>When <c>true</c> (default), accepted diagnostics are appended to <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Diagnostics"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Diagnostics">
+            <summary>Recorded diagnostics accepted since construction or the last <see cref="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Clear"/>/<see cref="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Reset"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Count">
+            <summary>Number of recorded diagnostics currently held in <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Diagnostics"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.HasErrors">
+            <summary>True if at least one <see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Error"/> diagnostic was accepted since the last clear.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.HasWarnings">
+            <summary>True if at least one <see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Warning"/> diagnostic was accepted since the last clear.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Clear">
+            <summary>
+            Clears recorded <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Diagnostics"/> and resets <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.HasErrors"/>/<see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.HasWarnings"/>
+            without releasing backing storage or forgetting once-only deduplication keys.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Reset">
+            <summary>
+            Clears recorded <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Diagnostics"/>, resets severity flags, and forgets all
+            <see cref="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.ReportOnce(VrmSomaRetarget.Canonical.Diagnostic)"/> deduplication keys so subsequent bind/clip warnings are emitted again.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Report(VrmSomaRetarget.Canonical.Diagnostic)">
+            <summary>
+            Reports a <see cref="T:VrmSomaRetarget.Canonical.Diagnostic"/> if its severity meets <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.MinimumSeverity"/>.
+            Returns <c>true</c> when accepted, or <c>false</c> when filtered out.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Report(System.String,VrmSomaRetarget.Canonical.DiagnosticSeverity,System.String,System.Nullable{VrmSomaRetarget.Canonical.HumanoidJoint})">
+            <summary>
+            Reports a diagnostic constructed from its components if <paramref name="severity"/> meets
+            <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.MinimumSeverity"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.ReportOnce(VrmSomaRetarget.Canonical.Diagnostic)">
+            <summary>
+            Reports <paramref name="diagnostic"/> at most once per distinct <c>(Code, Joint)</c> pair
+            until <see cref="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.Reset"/> is called. Ideal for bind-time missing bones and clip-level warnings.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.ReportRange(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic},System.Boolean)">
+            <summary>
+            Forwards every entry in <paramref name="diagnostics"/> respecting <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.MinimumSeverity"/>
+            (deduplicated per <c>(Code, Joint)</c> when <paramref name="deduplicate"/> is <c>true</c>).
+            Returns the number of diagnostics accepted.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.ReportClipDiagnostics(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic},System.Boolean)">
+            <summary>
+            Forwards clip-level deduplicated diagnostics (from <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Diagnostics"/>
+            or <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Diagnostics"/>) respecting <see cref="P:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.MinimumSeverity"/>.
+            Returns the number of diagnostics accepted.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.ReportMissingBone(VrmSomaRetarget.Canonical.HumanoidJoint,System.String)">
+            <summary>
+            Reports a missing humanoid bone on a runtime rig once under
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeMissingBone"/>: <see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Error"/> for
+            the 15 required VRM humanoid bones and <see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Warning"/> for optional bones.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector.IsRequiredHumanoidBone(VrmSomaRetarget.Canonical.HumanoidJoint)">
+            <summary>
+            Returns <c>true</c> if <paramref name="joint"/> is one of the 15 required VRM humanoid bones
+            (<c>Hips</c>, <c>Spine</c>, <c>Head</c>, upper/lower arms, hands, upper/lower legs, feet).
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer">
@@ -1826,6 +1967,20 @@
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.GetWorldPosition(System.Int32)">
             <summary>Returns the model-space world position of joint <paramref name="jointIndex"/>, in metres.</summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.IsValidPose(VrmSomaRetarget.Canonical.Pose)">
+            <summary>
+            Returns <c>true</c> if <paramref name="pose"/> has a finite root translation and every local
+            rotation is finite and non-degenerate (<c>LengthSquared &gt;= 1e-12</c>). Allocates zero memory.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.TryValidate(VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Validates the current contents of this buffer (finite sample time, finite root translation,
+            and finite non-degenerate local rotations). Allocates zero memory when valid; emits
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeInvalidPose"/> (<see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Error"/>)
+            to <paramref name="diagnostics"/> when invalid.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.ResetToRest(System.Single)">
             <summary>Resets all joints to <see cref="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Skeleton"/>'s rest pose in place without allocating.</summary>
         </member>
@@ -1835,12 +1990,30 @@
             and rest-normalised world deltas in place without allocating.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.TryWriteFrom(VrmSomaRetarget.Canonical.Pose,System.Single,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Validates <paramref name="pose"/> and <paramref name="sampleTime"/>, and writes into this
+            buffer in place if valid (zero heap allocations). If invalid (null, mismatched length,
+            non-finite root, non-finite sample time, or non-finite/degenerate rotation), leaves this
+            buffer completely unchanged, emits <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeInvalidPose"/> to
+            <paramref name="diagnostics"/>, and returns <c>false</c>.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.WriteInterpolated(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Pose,System.Single,System.Single)">
             <summary>
             Interpolates between <paramref name="poseA"/> and <paramref name="poseB"/> at fraction
             <paramref name="t"/> (clamped to <c>[0, 1]</c>) using shortest-arc quaternion slerp on local
             rotations and linear interpolation on root translation, updating this buffer in place without
             allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.TryWriteInterpolated(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Pose,System.Single,System.Single,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Validates <paramref name="poseA"/>, <paramref name="poseB"/>, <paramref name="t"/>, and
+            <paramref name="sampleTime"/>, and writes the interpolated pose in place if valid (zero
+            heap allocations). On any invalid input, leaves this buffer completely unchanged, emits
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeInvalidPose"/> to <paramref name="diagnostics"/>, and
+            returns <c>false</c>.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.CopyFrom(VrmSomaRetarget.Retarget.RuntimePoseBuffer)">
@@ -1863,6 +2036,24 @@
             Blends <paramref name="poseA"/> and <paramref name="poseB"/> at <paramref name="weight"/>
             (clamped to <c>[0, 1]</c>) and records <paramref name="sampleTime"/> in place without
             allocating. Safe when this buffer aliases <paramref name="poseA"/> or <paramref name="poseB"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.CheckPlantedContacts(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.HumanoidJoint},VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector,VrmSomaRetarget.Validation.ContactTolerances)">
+            <summary>
+            Checks whether every joint in <paramref name="plantedJoints"/> satisfies the vertical contact
+            tolerance band (<c>[-PenetrationTolerance, +HeightTolerance]</c> relative to its rest height).
+            Allocates zero memory when all planted contacts pass; reports
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeContactFailure"/> (<see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Warning"/>)
+            to <paramref name="diagnostics"/> for each unsatisfied planted joint.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.CheckSoleFloorPenetration(VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector,VrmSomaRetarget.Validation.ContactTolerances)">
+            <summary>
+            Checks the target skeleton's foot and toe joints (<c>LeftFoot</c>, <c>RightFoot</c>,
+            <c>LeftToes</c>, <c>RightToes</c>) for floor penetration exceeding
+            <see cref="P:VrmSomaRetarget.Validation.ContactTolerances.PenetrationTolerance"/>. Allocates zero memory when no foot
+            penetrates; reports <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.RuntimeContactFailure"/>
+            (<see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Warning"/>) to <paramref name="diagnostics"/> otherwise.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.ToPose">

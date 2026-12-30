@@ -91,6 +91,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   7 fixtures (`CharacterProfileTests`) and in headless Unity `6000.7.0f1` (`VerifyCharacterProfile`:
   `restCached=True`, `transferParityMaxRotDeg=2.92e-15`, `transferParityMaxPosM=0.00`,
   `switchedByClipId=True`, `vrmaFilesCreated=0`).
+- **Runtime diagnostics (missing bone, invalid pose, retargeting warning, contact failure):** Added
+  `RuntimeDiagnosticsCollector` (severity-filtered collector with callback sink, entry recording,
+  and once-only deduplication reusing `Diagnostic` / `DiagnosticSeverity` / `DiagnosticCodes`) and
+  three additive `DiagnosticCodes` constants (`RUNTIME_MISSING_BONE`, `RUNTIME_INVALID_POSE`,
+  `RUNTIME_CONTACT_FAILURE`, 44 codes total; 81 public types across 10 namespaces; updated
+  `PublicApi.snapshot.txt`, `docs/API.md`, `docs/API-REFERENCE.md`, `docs/TROUBLESHOOTING.md`,
+  and synced UPM plugin). Wired invalid-pose rejection (`TryWriteFrom`, `TryWriteInterpolated`,
+  `TryValidate`) and contact-failure detection (`CheckPlantedContacts`, `CheckSoleFloorPenetration`)
+  into `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, and
+  `CharacterRetargetProfile`, plus Unity `UnityDiagnosticsSink`, `HumanoidBoneBinding.MissingBones`,
+  `UnityCharacterProfile.Diagnostics`, and `SomaClipPlayerBehaviour.Diagnostics`. Verified zero
+  heap allocations on healthy frames (`RuntimeDiagnosticsTests`) and all four cases in headless
+  Unity `6000.7.0f1` (`VerifyRuntimeDiagnostics`) both without UniVRM and with UniVRM `v0.131.4`.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

@@ -1,5 +1,6 @@
 using System.Numerics;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Validation;
 
 namespace VrmSomaRetarget.Retarget;
 
@@ -11,10 +12,21 @@ namespace VrmSomaRetarget.Retarget;
 /// </summary>
 public sealed class RuntimePoseBuffer
 {
+    private const float MinQuaternionLengthSquared = 1e-12f;
+
+    private static readonly HumanoidJoint[] FootJoints =
+    {
+        HumanoidJoint.LeftFoot,
+        HumanoidJoint.RightFoot,
+        HumanoidJoint.LeftToes,
+        HumanoidJoint.RightToes,
+    };
+
     private readonly Quaternion[] _localRotations;
     private readonly Quaternion[] _worldRotations;
     private readonly Quaternion[] _worldDeltas;
     private readonly Vector3[] _worldPositions;
+    private readonly int[] _footJointIndices;
 
     /// <summary>
     /// Allocates the backing joint arrays once for <paramref name="skeleton"/> and initializes
@@ -28,6 +40,12 @@ public sealed class RuntimePoseBuffer
         _worldRotations = new Quaternion[skeleton.Count];
         _worldDeltas = new Quaternion[skeleton.Count];
         _worldPositions = new Vector3[skeleton.Count];
+        _footJointIndices = new int[FootJoints.Length];
+        for (var i = 0; i < FootJoints.Length; i++)
+        {
+            _footJointIndices[i] = skeleton.IndexOf(FootJoints[i]);
+        }
+
         ResetToRest(0f);
     }
 
@@ -66,6 +84,73 @@ public sealed class RuntimePoseBuffer
 
     /// <summary>Returns the model-space world position of joint <paramref name="jointIndex"/>, in metres.</summary>
     public Vector3 GetWorldPosition(int jointIndex) => _worldPositions[jointIndex];
+
+    /// <summary>
+    /// Returns <c>true</c> if <paramref name="pose"/> has a finite root translation and every local
+    /// rotation is finite and non-degenerate (<c>LengthSquared &gt;= 1e-12</c>). Allocates zero memory.
+    /// </summary>
+    public static bool IsValidPose(Pose pose)
+    {
+        if (pose is null || !IsFiniteVector(pose.RootTranslation))
+        {
+            return false;
+        }
+
+        var rotations = pose.LocalRotations;
+        for (var i = 0; i < rotations.Length; i++)
+        {
+            if (!IsValidRotation(rotations[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Validates the current contents of this buffer (finite sample time, finite root translation,
+    /// and finite non-degenerate local rotations). Allocates zero memory when valid; emits
+    /// <see cref="DiagnosticCodes.RuntimeInvalidPose"/> (<see cref="DiagnosticSeverity.Error"/>)
+    /// to <paramref name="diagnostics"/> when invalid.
+    /// </summary>
+    public bool TryValidate(RuntimeDiagnosticsCollector? diagnostics = null)
+    {
+        if (!float.IsFinite(SampleTime))
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Runtime pose buffer has a non-finite sample time; pose rejected.");
+            return false;
+        }
+
+        if (!IsFiniteVector(RootTranslation))
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Runtime pose buffer has a non-finite root translation; pose rejected.",
+                Skeleton.SemanticOf(Skeleton.RootIndex));
+            return false;
+        }
+
+        for (var i = 0; i < _localRotations.Length; i++)
+        {
+            if (!IsValidRotation(_localRotations[i]))
+            {
+                var joint = Skeleton.SemanticOf(i);
+                diagnostics?.Report(
+                    DiagnosticCodes.RuntimeInvalidPose,
+                    DiagnosticSeverity.Error,
+                    $"Runtime pose buffer has a non-finite or degenerate rotation on joint '{joint}'; pose rejected.",
+                    joint);
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Resets all joints to <see cref="Skeleton"/>'s rest pose in place without allocating.</summary>
     public void ResetToRest(float sampleTime = 0f)
@@ -107,6 +192,41 @@ public sealed class RuntimePoseBuffer
         RootTranslation = pose.RootTranslation;
         SampleTime = sampleTime;
         RecomputeKinematics();
+    }
+
+    /// <summary>
+    /// Validates <paramref name="pose"/> and <paramref name="sampleTime"/>, and writes into this
+    /// buffer in place if valid (zero heap allocations). If invalid (null, mismatched length,
+    /// non-finite root, non-finite sample time, or non-finite/degenerate rotation), leaves this
+    /// buffer completely unchanged, emits <see cref="DiagnosticCodes.RuntimeInvalidPose"/> to
+    /// <paramref name="diagnostics"/>, and returns <c>false</c>.
+    /// </summary>
+    public bool TryWriteFrom(Pose pose, float sampleTime = 0f, RuntimeDiagnosticsCollector? diagnostics = null)
+    {
+        if (!float.IsFinite(sampleTime))
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Sample time is non-finite; pose rejected.");
+            return false;
+        }
+
+        if (!ValidatePoseForWrite(pose, diagnostics))
+        {
+            return false;
+        }
+
+        var source = pose.LocalRotations;
+        for (var i = 0; i < _localRotations.Length; i++)
+        {
+            _localRotations[i] = QuaternionMath.Normalize(source[i]);
+        }
+
+        RootTranslation = pose.RootTranslation;
+        SampleTime = sampleTime;
+        RecomputeKinematics();
+        return true;
     }
 
     /// <summary>
@@ -154,6 +274,58 @@ public sealed class RuntimePoseBuffer
         RootTranslation = Vector3.Lerp(poseA.RootTranslation, poseB.RootTranslation, clamped);
         SampleTime = sampleTime;
         RecomputeKinematics();
+    }
+
+    /// <summary>
+    /// Validates <paramref name="poseA"/>, <paramref name="poseB"/>, <paramref name="t"/>, and
+    /// <paramref name="sampleTime"/>, and writes the interpolated pose in place if valid (zero
+    /// heap allocations). On any invalid input, leaves this buffer completely unchanged, emits
+    /// <see cref="DiagnosticCodes.RuntimeInvalidPose"/> to <paramref name="diagnostics"/>, and
+    /// returns <c>false</c>.
+    /// </summary>
+    public bool TryWriteInterpolated(
+        Pose poseA,
+        Pose poseB,
+        float t,
+        float sampleTime,
+        RuntimeDiagnosticsCollector? diagnostics = null)
+    {
+        if (!float.IsFinite(t) || !float.IsFinite(sampleTime))
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Interpolation factor or sample time is non-finite; pose rejected.");
+            return false;
+        }
+
+        var clamped = Math.Clamp(t, 0f, 1f);
+        if (clamped <= 0f)
+        {
+            return TryWriteFrom(poseA, sampleTime, diagnostics);
+        }
+
+        if (clamped >= 1f)
+        {
+            return TryWriteFrom(poseB, sampleTime, diagnostics);
+        }
+
+        if (!ValidatePoseForWrite(poseA, diagnostics) || !ValidatePoseForWrite(poseB, diagnostics))
+        {
+            return false;
+        }
+
+        var rotA = poseA.LocalRotations;
+        var rotB = poseB.LocalRotations;
+        for (var i = 0; i < _localRotations.Length; i++)
+        {
+            _localRotations[i] = QuaternionMath.Slerp(rotA[i], rotB[i], clamped);
+        }
+
+        RootTranslation = Vector3.Lerp(poseA.RootTranslation, poseB.RootTranslation, clamped);
+        SampleTime = sampleTime;
+        RecomputeKinematics();
+        return true;
     }
 
     /// <summary>
@@ -237,6 +409,82 @@ public sealed class RuntimePoseBuffer
         RecomputeKinematics();
     }
 
+    /// <summary>
+    /// Checks whether every joint in <paramref name="plantedJoints"/> satisfies the vertical contact
+    /// tolerance band (<c>[-PenetrationTolerance, +HeightTolerance]</c> relative to its rest height).
+    /// Allocates zero memory when all planted contacts pass; reports
+    /// <see cref="DiagnosticCodes.RuntimeContactFailure"/> (<see cref="DiagnosticSeverity.Warning"/>)
+    /// to <paramref name="diagnostics"/> for each unsatisfied planted joint.
+    /// </summary>
+    public bool CheckPlantedContacts(
+        IReadOnlyList<HumanoidJoint>? plantedJoints,
+        RuntimeDiagnosticsCollector? diagnostics,
+        ContactTolerances? tolerances = null)
+    {
+        if (plantedJoints is null || plantedJoints.Count == 0)
+        {
+            return true;
+        }
+
+        var tol = tolerances ?? ContactTolerances.Default;
+        var allSatisfied = true;
+
+        for (var i = 0; i < plantedJoints.Count; i++)
+        {
+            var joint = plantedJoints[i];
+            var idx = Skeleton.IndexOf(joint);
+            if (idx < 0)
+            {
+                continue;
+            }
+
+            if (!CheckJointContact(idx, joint, checkElevation: true, tol, diagnostics))
+            {
+                allSatisfied = false;
+            }
+        }
+
+        return allSatisfied;
+    }
+
+    /// <summary>
+    /// Checks the target skeleton's foot and toe joints (<c>LeftFoot</c>, <c>RightFoot</c>,
+    /// <c>LeftToes</c>, <c>RightToes</c>) for floor penetration exceeding
+    /// <see cref="ContactTolerances.PenetrationTolerance"/>. Allocates zero memory when no foot
+    /// penetrates; reports <see cref="DiagnosticCodes.RuntimeContactFailure"/>
+    /// (<see cref="DiagnosticSeverity.Warning"/>) to <paramref name="diagnostics"/> otherwise.
+    /// </summary>
+    public bool CheckSoleFloorPenetration(
+        RuntimeDiagnosticsCollector? diagnostics,
+        ContactTolerances? tolerances = null)
+        => CheckPlantedFootMask(0, diagnostics, tolerances);
+
+    internal bool CheckPlantedFootMask(
+        byte plantedMask,
+        RuntimeDiagnosticsCollector? diagnostics,
+        ContactTolerances? tolerances = null)
+    {
+        var tol = tolerances ?? ContactTolerances.Default;
+        var allSatisfied = true;
+
+        for (var k = 0; k < _footJointIndices.Length; k++)
+        {
+            var idx = _footJointIndices[k];
+            if (idx < 0)
+            {
+                continue;
+            }
+
+            var isPlanted = (plantedMask & (1 << k)) != 0;
+            if (!CheckJointContact(idx, FootJoints[k], checkElevation: isPlanted, tol, diagnostics))
+            {
+                allSatisfied = false;
+            }
+        }
+
+        return allSatisfied;
+    }
+
     /// <summary>Creates an immutable <see cref="Pose"/> snapshot copying the current buffer state.</summary>
     public Pose ToPose()
     {
@@ -246,6 +494,103 @@ public sealed class RuntimePoseBuffer
         Array.Copy(_worldPositions, positions, positions.Length);
         return new Pose(rotations, RootTranslation, positions);
     }
+
+    private bool CheckJointContact(
+        int jointIndex,
+        HumanoidJoint joint,
+        bool checkElevation,
+        ContactTolerances tol,
+        RuntimeDiagnosticsCollector? diagnostics)
+    {
+        var gap = Contact.Gap(_worldPositions[jointIndex].Y, Skeleton.RestPosition(jointIndex).Y);
+        if (gap < -tol.PenetrationTolerance)
+        {
+            if (diagnostics is not null && diagnostics.MinimumSeverity <= DiagnosticSeverity.Warning)
+            {
+                diagnostics.Report(
+                    DiagnosticCodes.RuntimeContactFailure,
+                    DiagnosticSeverity.Warning,
+                    $"Foot contact failure on '{joint}': sole penetrated {-gap:F3} m below rest plane (tolerance {tol.PenetrationTolerance:F3} m).",
+                    joint);
+            }
+
+            return false;
+        }
+
+        if (checkElevation && gap > tol.HeightTolerance)
+        {
+            if (diagnostics is not null && diagnostics.MinimumSeverity <= DiagnosticSeverity.Warning)
+            {
+                diagnostics.Report(
+                    DiagnosticCodes.RuntimeContactFailure,
+                    DiagnosticSeverity.Warning,
+                    $"Planted contact failure on '{joint}': joint elevated {gap:F3} m above rest plane (tolerance {tol.HeightTolerance:F3} m).",
+                    joint);
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool ValidatePoseForWrite(Pose pose, RuntimeDiagnosticsCollector? diagnostics)
+    {
+        if (pose is null)
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Pose is null; pose rejected.");
+            return false;
+        }
+
+        if (pose.LocalRotations.Length != _localRotations.Length)
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                $"Pose has {pose.LocalRotations.Length} joints, expected {_localRotations.Length} for skeleton '{Skeleton.Definition.Name}'; pose rejected.");
+            return false;
+        }
+
+        if (!IsFiniteVector(pose.RootTranslation))
+        {
+            diagnostics?.Report(
+                DiagnosticCodes.RuntimeInvalidPose,
+                DiagnosticSeverity.Error,
+                "Pose has a non-finite root translation; pose rejected.",
+                Skeleton.SemanticOf(Skeleton.RootIndex));
+            return false;
+        }
+
+        var rotations = pose.LocalRotations;
+        for (var i = 0; i < rotations.Length; i++)
+        {
+            if (!IsValidRotation(rotations[i]))
+            {
+                var joint = Skeleton.SemanticOf(i);
+                diagnostics?.Report(
+                    DiagnosticCodes.RuntimeInvalidPose,
+                    DiagnosticSeverity.Error,
+                    $"Pose has a non-finite or degenerate rotation on joint '{joint}'; pose rejected.",
+                    joint);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsFiniteVector(Vector3 v)
+        => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+
+    private static bool IsValidRotation(Quaternion q)
+        => float.IsFinite(q.X)
+            && float.IsFinite(q.Y)
+            && float.IsFinite(q.Z)
+            && float.IsFinite(q.W)
+            && q.LengthSquared() >= MinQuaternionLengthSquared;
 
     private void ValidatePoseLength(Pose pose, string paramName)
     {

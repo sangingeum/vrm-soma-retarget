@@ -40,10 +40,10 @@ into four distinct assembly boundaries:
 
 | Assembly / Plugin | Path | Depends on | Purpose |
 | --- | --- | --- | --- |
-| `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, `CharacterRetargetProfile`, `CharacterRetargetConfig`, `FootContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
-| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
+| `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, `RuntimeDiagnosticsCollector`, `CharacterRetargetProfile`, `CharacterRetargetConfig`, `FootContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
+| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
 | `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` (`CreateCharacterProfile`, `CreateBoneBinding`, `ApplyPoseBuffer`, `ApplyRestNormalizedPose`) for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
-| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`). |
+| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`). |
 
 ### Why Precompiled `netstandard2.1` Plugins Are Shipped
 
@@ -162,11 +162,50 @@ player.PlayRegisteredClip("walk");
 player.CrossfadeToRegisteredClip("idle", durationSeconds: 0.30f);
 ```
 
+## Runtime Diagnostics
+
+Attach a `RuntimeDiagnosticsCollector` (or `UnityDiagnosticsSink.CreateUnityLogCollector()`) to
+`UnityCharacterProfile` and `SomaClipPlayerBehaviour` to observe runtime issues using the
+library's own `Diagnostic` / `DiagnosticSeverity` / `DiagnosticCodes` vocabulary with **zero heap
+allocations on healthy frames**:
+
+- **Missing bone (`RUNTIME_MISSING_BONE`):** Reported once per missing humanoid bone when binding
+  a Unity rig (`Error` for required bones, `Warning` for optional bones).
+- **Invalid pose (`RUNTIME_INVALID_POSE`):** Non-finite or zero-length quaternions / root
+  translations are rejected (`Error`) before mutating `RuntimePoseBuffer` or Unity transforms.
+- **Retargeting warning:** Clip transfer warnings (such as `SOMA_TPOSE_CONVENTION_SUSPECTED` or
+  `SOMA_DEGENERATE_6D`) are forwarded automatically on clip registration and playback.
+- **Contact failure (`RUNTIME_CONTACT_FAILURE`):** Planted feet violating `ContactTolerances`
+  (default penetration `< -0.03 m` or elevation `> 0.02 m`) or soles penetrating the floor are
+  reported as `Warning` per sample.
+
+```csharp
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Unity;
+
+// Route Warning+ diagnostics to Unity's Debug console and keep an inspectable list:
+var diagnostics = UnityDiagnosticsSink.CreateUnityLogCollector(DiagnosticSeverity.Warning);
+
+var profile = UnityCharacterProfile.FromVrmFileAndAnimator(
+    "hero", vrmPath, animator, config, diagnostics: diagnostics);
+profile.RegisterClip("walk", walkSomaClip);
+
+var player = avatarGameObject.AddComponent<SomaClipPlayerBehaviour>();
+player.Diagnostics = diagnostics;
+player.BindProfile(profile);
+player.PlayRegisteredClip("walk");
+
+// Inspect or clear per-sample diagnostics without resetting bind-time missing-bone deduplication:
+foreach (var d in diagnostics.Diagnostics)
+    Debug.Log(d.ToString());
+diagnostics.Clear();
+```
+
 ## Headless Verification
 
 To verify the package compiles, loads `VrmSomaRetarget.dll`, plays a `SomaClip` directly,
-crossfades two clips, and runs `UnityCharacterProfile` in Unity 6000.7.0f1 without creating any
-`.vrma` file:
+crossfades two clips, runs `UnityCharacterProfile`, and exercises all four runtime diagnostic
+cases in Unity 6000.7.0f1 without creating any `.vrma` file:
 
 ```bash
 Unity -batchmode -nographics -quit \
@@ -188,6 +227,11 @@ Unity -batchmode -nographics -quit \
   -projectPath /path/to/unity-project \
   -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyCharacterProfile \
   -logFile profile.log
+
+Unity -batchmode -nographics -quit \
+  -projectPath /path/to/unity-project \
+  -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyRuntimeDiagnostics \
+  -logFile diagnostics.log
 ```
 
 A healthy `VerifyCrossfade` run exits `0` and logs `VRM-SOMA-RETARGET CROSSFADE OK:` confirming

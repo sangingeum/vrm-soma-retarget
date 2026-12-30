@@ -23,12 +23,40 @@ namespace VrmSomaRetarget.Unity
         private RuntimePoseBuffer _poseBuffer;
         private HumanoidBoneBinding _boneBinding;
         private UnityCharacterProfile _characterProfile;
+        private RuntimeDiagnosticsCollector _diagnostics;
         private Action<RuntimePoseBuffer> _customApplier;
         private Transform _rootReference;
         private bool _isPlaying;
 
         /// <summary>The bound character profile, or null when bound directly without a profile.</summary>
         public UnityCharacterProfile CharacterProfile => _characterProfile;
+
+        /// <summary>
+        /// Optional runtime diagnostics collector attached to this player. Receives missing-bone,
+        /// invalid-pose, retargeting-warning, and contact-failure diagnostics with zero heap
+        /// allocations on healthy frames.
+        /// </summary>
+        public RuntimeDiagnosticsCollector Diagnostics
+        {
+            get => _diagnostics;
+            set
+            {
+                _diagnostics = value;
+                if (_crossfader != null)
+                {
+                    _crossfader.Diagnostics = value;
+                }
+
+                if (_characterProfile != null && value != null)
+                {
+                    _characterProfile.Diagnostics = value;
+                }
+                else if (_boneBinding != null && value != null)
+                {
+                    _boneBinding.ReportMissingBones(value);
+                }
+            }
+        }
 
         /// <summary>The active primary runtime clip player, or null before a clip is bound.</summary>
         public RuntimeClipPlayer Player => _crossfader != null ? _crossfader.CurrentClip : null;
@@ -139,10 +167,14 @@ namespace VrmSomaRetarget.Unity
             if (binding != null)
             {
                 _boneBinding = binding;
+                if (_diagnostics != null)
+                {
+                    _boneBinding.ReportMissingBones(_diagnostics);
+                }
             }
             else if (targetAnimator != null)
             {
-                _boneBinding = HumanoidBoneBinding.FromAnimator(targetAnimator, player.Target);
+                _boneBinding = HumanoidBoneBinding.FromAnimator(targetAnimator, player.Target, _diagnostics);
             }
             else
             {
@@ -253,6 +285,15 @@ namespace VrmSomaRetarget.Unity
             }
 
             _characterProfile = characterProfile;
+            if (_diagnostics == null && characterProfile.Diagnostics != null)
+            {
+                _diagnostics = characterProfile.Diagnostics;
+            }
+            else if (_diagnostics != null && characterProfile.Diagnostics == null)
+            {
+                characterProfile.Diagnostics = _diagnostics;
+            }
+
             EnsureBuffers(characterProfile.Skeleton);
             _boneBinding = characterProfile.BoneBinding;
             _customApplier = null;
@@ -372,8 +413,15 @@ namespace VrmSomaRetarget.Unity
         {
             if (_crossfader == null || !ReferenceEquals(_crossfader.Target, target))
             {
-                _crossfader = new RuntimeClipCrossfader(target);
+                _crossfader = new RuntimeClipCrossfader(target)
+                {
+                    Diagnostics = _diagnostics,
+                };
                 _poseBuffer = new RuntimePoseBuffer(target);
+            }
+            else
+            {
+                _crossfader.Diagnostics = _diagnostics;
             }
         }
 
@@ -387,11 +435,16 @@ namespace VrmSomaRetarget.Unity
         {
             if (_customApplier != null)
             {
+                if (!_poseBuffer.TryValidate(_diagnostics))
+                {
+                    return 0;
+                }
+
                 _customApplier(_poseBuffer);
                 return 0;
             }
 
-            return _boneBinding != null ? _boneBinding.Apply(_poseBuffer, _rootReference) : 0;
+            return _boneBinding != null ? _boneBinding.Apply(_poseBuffer, _rootReference, _diagnostics) : 0;
         }
     }
 }

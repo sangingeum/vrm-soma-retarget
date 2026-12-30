@@ -141,7 +141,8 @@ namespace VrmSomaRetarget.Unity.UniVrm
         /// </summary>
         public static HumanoidBoneBinding CreateBoneBinding(
             Vrm10Instance instance,
-            Skeleton canonicalSkeleton)
+            Skeleton canonicalSkeleton,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             if (instance == null)
             {
@@ -154,15 +155,18 @@ namespace VrmSomaRetarget.Unity.UniVrm
                 throw new InvalidOperationException("Vrm10Instance has no Humanoid component.");
             }
 
-            return HumanoidBoneBinding.FromResolver(canonicalSkeleton, joint =>
-            {
-                if (!HumanoidBoneMap.TryToUnityBone(joint, out var unityBone))
+            return HumanoidBoneBinding.FromResolver(
+                canonicalSkeleton,
+                joint =>
                 {
-                    return null;
-                }
+                    if (!HumanoidBoneMap.TryToUnityBone(joint, out var unityBone))
+                    {
+                        return null;
+                    }
 
-                return humanoid.GetBoneTransform(unityBone);
-            });
+                    return humanoid.GetBoneTransform(unityBone);
+                },
+                diagnostics);
         }
 
         /// <summary>
@@ -173,11 +177,12 @@ namespace VrmSomaRetarget.Unity.UniVrm
             string characterId,
             Vrm10Instance instance,
             Skeleton canonicalSkeleton,
-            CharacterRetargetConfig config = null)
+            CharacterRetargetConfig config = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
-            var binding = CreateBoneBinding(instance, canonicalSkeleton);
+            var binding = CreateBoneBinding(instance, canonicalSkeleton, diagnostics);
             var profile = new CharacterRetargetProfile(characterId, canonicalSkeleton, config);
-            return new UnityCharacterProfile(profile, binding, instance.transform);
+            return new UnityCharacterProfile(profile, binding, instance.transform, diagnostics);
         }
 
         /// <summary>
@@ -188,7 +193,8 @@ namespace VrmSomaRetarget.Unity.UniVrm
         public static int ApplyPoseBuffer(
             Vrm10Instance instance,
             RuntimePoseBuffer buffer,
-            HumanoidBoneBinding binding)
+            HumanoidBoneBinding binding,
+            RuntimeDiagnosticsCollector diagnostics = null)
         {
             if (instance == null)
             {
@@ -200,7 +206,7 @@ namespace VrmSomaRetarget.Unity.UniVrm
                 throw new ArgumentNullException(nameof(binding));
             }
 
-            return binding.Apply(buffer, instance.transform);
+            return binding.Apply(buffer, instance.transform, diagnostics);
         }
     }
 }
