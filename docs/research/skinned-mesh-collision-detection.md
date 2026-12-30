@@ -14,13 +14,13 @@ for Rapid Collision Detection in Physically Based Modeling* (GraphiCon 2003); El
 Hemayed and Fayek, *Rapid collision detection for deformable objects using inclusion-fields
 applied to cloth simulation* (Journal of Advanced Research, 2012); Muller et al., *Position
 Based Dynamics* (2007); Macklin, Muller and Chentanez, *XPBD* (2016); the installed Obi 7.2
-source (git-ignored `tools/unity-visual-check/Assets/Obi/`); the body-mesh penetration validation record
+source (git-ignored `tools/unity-visual-check/Assets/Obi/`); the validation record
 in [docs/validation/unity-visual.md](../validation/unity-visual.md) and its committed
 `sequence-report.json` files.
 
 ## Answer
 
-**Validation metric now: keep the 24-direction algebraic crossing vote.** The body-mesh penetration
+**Validation metric now: keep the 24-direction algebraic crossing vote.** The
 metric (per-frame `BakeMesh`, world-space BVH, 24 fixed Fibonacci rays, inside when the mean
 algebraic crossing count is above 0.5, depth from the nearest body triangle, exact
 winding number at the worst sample) is the only measured method that stays right across the
@@ -77,7 +77,7 @@ exact winding 1.74 s per 9,900 samples of the same 10,774-triangle mesh.
 
 A BVH over the triangles plus a point query. Three flavours were measured or are in use:
 
-- **algebraic crossing vote** - the body-mesh penetration baseline: for each of 24 fixed Fibonacci-sphere
+- **algebraic crossing vote** - the baseline: for each of 24 fixed Fibonacci-sphere
 directions, sum the algebraic crossings of a ray with the mesh (Möller-Trumbore, no
 back-face culling; +1 when the ray leaves through a front face, -1 when it enters). For a
 closed, consistently oriented mesh the algebraic count of every ray is the winding number;
@@ -87,7 +87,7 @@ sample is inside when the mean is above 0.5.
 the first open edge (the body skin alone has 44 pieces and 1,480 boundary edges before the
 0.1 mm weld).
 - **nearest-surface-normal sign** - closest body triangle, sign of `dot(sample - closest,
-interpolated vertex normal)`. This is the test body-mesh penetration rejected: a skirt sample 0.118 m
+interpolated vertex normal)`. This is the test rejected: a skirt sample 0.118 m
 below the top's hem (open air under the blouse) reads inside, while the exact winding
 number there is 0.13. The prototype reproduces it (section 3.3).
 
@@ -95,7 +95,7 @@ number there is 0.13. The prototype reproduces it (section 3.3).
 
 The exact solid-angle sum over every triangle (van Oosterom and Strackee's `atan2` form: 2
 atan2(a.(b x c), |a||b||c| + (a.b)|c| + (a.c)|b| + (b.c)|a|), summed and divided by 4 pi). It
-is exact for any oriented triangle set, closed or not, and it is the reference the body-mesh penetration
+is exact for any oriented triangle set, closed or not, and it is the reference the
 metric records at the worst sample. It costs one `atan2` per triangle per sample - 10,774
 per sample, 106 M per frame at 9,900 samples - so it is affordable at one sample per frame
 and not at 9,900 (section 4).
@@ -123,7 +123,7 @@ and samples it in the Burst and Compute backends (`BurstDistanceField.cs`, `IJob
 contact generation). It is not a deforming-skinned-mesh collider: the field has to be re-made
 whenever the mesh changes.
 
-The body-mesh penetration lesson stands: the signed nearest-surface test fails at the open hem for both
+The lesson stands: the signed nearest-surface test fails at the open hem for both
 face normals and pseudo-normals, because both answer "which side of the nearest surface"
 and the question a non-watertight mesh cannot answer that way.
 
@@ -157,7 +157,7 @@ per-bone shape cannot reproduce the blended skin: at a joint the surface is a bl
 bones and lies inside neither patch. And a per-bone patch is an open surface by
 construction: the cuts at the joints are boundary edges, which brings the open-surface
 ambiguity of sections 1.2-1.4 back at every joint. The measured evidence for the capsule
-form is in the body-mesh penetration record: 75.1 % of the 2,869 body vertices the 11 capsules proxy at
+form is in the record: 75.1 % of the 2,869 body vertices the 11 capsules proxy at
 rest; the hips capsule is 0.095 m against a measured pelvis width 0.164 m; `parkour` frame
 316's 1,370 body-mesh samples are the pelvis skin the capsule does not cover.
 
@@ -194,7 +194,7 @@ half their skin weight on a bone whose name contains `Skirt`. That gives **10,77
 6,642 vertices** (skin 7,732 / top 1,902 / shoes 760 / hair back 380 triangles). Welding at
 0.1 mm on the used vertices gives **5,507 welded vertices, 20 components, 222 boundary
 edges, 40 non-manifold edges** and an outward face-normal sign - identical to the topology
-the committed body-mesh penetration report records for the Unity `Body` renderer (which removes the same
+the committed report records for the Unity `Body` renderer (which removes the same
 220 skirt triangles).
 
 Rest-pose exact winding numbers at probes, against the recorded numbers:
@@ -220,7 +220,7 @@ winding number as the reference (inside = winding > 0.5):
 
 | kind | n | what it is | winding > 0.5 |
 | --- | --- | --- | --- |
-| 0 | 9,900 | body-mesh penetration skirt lattice: 45 barycentric points on each of the 220 rest skirt triangles (8 subdivisions) | 8 |
+| 0 | 9,900 | skirt lattice: 45 barycentric points on each of the 220 rest skirt triangles (8 subdivisions) | 8 |
 | 1 | 39,600 | the same lattice, four times, each point jittered 0-50 mm in a random direction | 409 |
 | 2 | 19,800 | the lattice, twice, jittered 0-15 mm | 92 |
 | 3 | 40,000 | uniform in the skirt bounding box expanded by 0.2 m (x -0.72..0.72, y 0.23..1.29, z -0.68..0.63) | 1,621 |
@@ -281,7 +281,7 @@ method does with it.
 
 What the bands mean on this mesh: [0.25, 0.50) is the blouse bowl and the air under the hem
 (a skirt sample there sees one wall of the open bowl: winding 0.25-0.50); [0.50, 0.75) is
-the top of the bowl band (winding 0.49-0.58 in motion in the body-mesh penetration record); [0.75, 2.00)
+the top of the bowl band (winding 0.49-0.58 in motion in the record); [0.75, 2.00)
 is inside the body skin and inside both shells (the record: 1.2-1.9).
 
 Read the table by row:
@@ -343,7 +343,7 @@ winding above 0.5; the vote calls all 8 outside. The 26 hem probes all have wind
 
 ### 3.3 The known cases
 
-**The open blouse hem.** The prototype reproduces the body-mesh penetration lesson: straight below the
+**The open blouse hem.** The prototype reproduces the lesson: straight below the
 lowest hem boundary vertex the winding is 0.121 at 0.118 m, and the nearest-normal sign
 test calls the samples from 0.01 to 0.118 m below the hem inside while the 24-ray vote gives
 0.17 (0.01 m), 0.17 (0.03), 0.17 (0.06), 0.08 (0.09), 0.04 (0.118), 0.04 (0.15), 0 (0.20)
@@ -374,7 +374,7 @@ vote is 85.8 % inside: the majority of such samples are counted as body-mesh pen
 even though the exact winding is at the threshold. This is the least well-defined class in
 the metric and the one where the methods disagree most.
 
-### 3.4 What this says about the body-mesh penetration metric
+### 3.4 What this says about the metric
 
 - **Cost stands.** The vote is the right side of the accuracy/cost trade. Exact winding for
 all 9,900 samples would cost 1,735 ms per 9,900 in the prototype - 12x the vote (147 ms) and
@@ -486,7 +486,7 @@ four bone transforms, and the patches cut at the joints. It is the right class o
 simplest form - primitives on the bone axes.
 - **The capsules are already a bone-local representation**, and the measured gap is
 coverage, not shape: 75.1 % of the proxied vertices inside the 11 capsules, the pelvis
-0.164 m wide against a 0.095 m capsule, the torso and the back with no capsule (collision-proxy calibration
+0.164 m wide against a 0.095 m capsule, the torso and the back with no capsule (
 section 2.5). Every clip whose worst depth is in the unambiguous winding band (parkour
 1.887, pose_puppet 1.700, arms_crossing 1.22, hand_on_thigh 1.20) is a coverage gap the
 detector saw correctly.
@@ -513,7 +513,7 @@ this section is implemented here; it is the experiment to run next.
 - per primitive: thickness / contact offset (the existing `ObiCollider.Thickness`);
 - per primitive: the mesh evidence it was fitted from - vertex count, radial p50 / p95 /
   max, and the share of those vertices inside the primitive;
-- a coverage summary: body vertices inside some primitive / all body vertices (the body-mesh penetration
+- a coverage summary: body vertices inside some primitive / all body vertices (the
   recorded baseline: 75.1 % for the 11 capsules, 89.1 % adding the 9 rejected proxies);
 - the mesh the profile was fitted to: fixture name, triangle count, weld cell, and the
   rest-pose mesh hash.
@@ -533,7 +533,7 @@ inside the bowl, and a collider there would fight it.
 **Validation.** The body-mesh metric is the acceptance gate: fit and compare on the same
 eight clips at fixed solver settings - `bodyMeshSurface*` counts, depths, winding and frames
 per clip, with the proxy metric, the drape fractions, the edge stretch and the solve-time
-bar as guards, exactly as the collision-proxy calibration experiment list specifies. Because every primitive is
+bar as guards, exactly as the experiment list specifies. Because every primitive is
 closed and bone-local, a collider can only be too small or too large, never open or
 ambiguous; the winding number at the metric's worst sample says which winding band the
 remaining penetration is in.
@@ -543,7 +543,7 @@ remaining penetration is in.
 1. Fit the profile for humanis-default from the rest mesh; report the per-bone vertex
    coverage against the 11-capsule 75.1 % baseline (target: cover the pelvis and torso
    vertices the current set misses before touching the limbs).
-2. Add only the pelvis and torso primitives first (the collision-proxy calibration experiment 1) and run the
+2. Add only the pelvis and torso primitives first (the experiment 1) and run the
    clips: expect `parkour` frame 312-316 and `pose_puppet` to fall, watch the drape guard.
 3. Replace the whole capsule set with the profile and re-run; compare per clip.
 4. Only if body-mesh penetration remains where the profile's primitives do cover the
@@ -576,7 +576,7 @@ the pseudo-normal sign fails at the open hem as the nearest-normal test does).
   angle-weighted normals, `maxError` 0.01, `maxDepth` 5), `Scripts/Common/Collisions/ObiDistanceField.cs`
   (built from `MeshCollider` vertices and triangles),
   `Scripts/Common/Backends/Burst/Collisions/BurstDistanceField.cs` (job sampling).
-- body-mesh penetration record: [docs/validation/unity-visual.md](../validation/unity-visual.md), section
+- record: [docs/validation/unity-visual.md](../validation/unity-visual.md), section
   "Actual body-mesh penetration and the residual frames", and the committed
   `docs/validation/unity-visual/*.sequence-report.json`.
 - [docs/research/obi-collision-architecture.md](obi-collision-architecture.md),

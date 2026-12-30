@@ -7,7 +7,7 @@ It is a read-only audit: no code, fixture or configuration changed. Every line r
 inspection of the committed source.
 
 It complements, and does not repeat,
-[docs/research/reuse-audit.md](reuse-audit.md) (the engine-independent .NET
+[docs/research/reuse-audit.md](reuse-audit.md) (the engine-independent.NET
 mesh-analysis and collision-profile stack; that note already classifies the Unity profile
 loader as an engine-bound mirror) and
 [docs/research/character-physics-validation-framework.md](character-physics-validation-framework.md)
@@ -80,7 +80,7 @@ Verdict: **G** generalizable in substance, **T** test-rig-specific, **M** mixed.
 | 432-1137 | Fields: particle/pin arrays, per-metric accumulators, debug and diagnostics state | M | Bookkeeping is tied to report fields; particle/pin arrays and accumulators are the state a core metric object would own |
 | 1139-1627 | Constructor: solver and cloth creation, subdivision, pins, colliders, obstacles | M | Solver/cloth/blueprint setup is adapter; subdivision, pin-set derivation, collider construction are generalizable in substance |
 | 1630-1794 | `Create` factory, pin collision-filter helpers, torso collider helpers | T | Obi/Unity wiring and report text |
-| 1796-2145 | Profile adapter: bone resolve, coverage, base overlap, profile collider creation and update, signed distance | M | Bone-key resolution, rest coverage, capsule/box signed distance generalise; Unity `GameObject`/`BoxCollider`/`ObiCollider` construction is adapter. Mirrors `VisualCheckCollisionProfile.cs` (already audited in mesh/profile reuse audit) |
+| 1796-2145 | Profile adapter: bone resolve, coverage, base overlap, profile collider creation and update, signed distance | M | Bone-key resolution, rest coverage, capsule/box signed distance generalise; Unity `GameObject`/`BoxCollider`/`ObiCollider` construction is adapter. Mirrors `VisualCheckCollisionProfile.cs` (already audited) |
 | 2147-2208 | Base capsule builder (`AddCollider`, `AddHandCollider`, hand fallback length) | G | Humanoid-bone capsule construction with head fraction, tail direction and hand fallback; the fallback fraction belongs in config |
 | 2208-2629 | Joint, palm, pelvis proxies; mesh-measured proxy radius; hand probes | G | Span fractions (0.15), pelvis band (0.5), crotch fraction (0.14) are config values; the measurement is rest-mesh + bone-length math |
 | 2631-2725 | Obstacle mirror and activation (`AddObstacle`, `UpdateObstacles`, `SignedDistanceToBox`) | M | Box mirroring is adapter; obstacle window and point-box signed distance are generalizable |
@@ -134,7 +134,7 @@ Rough share: the **G** rows total about 4,560 lines, the **M** rows about 2,490 
    `MeasureMeshSurface` 4745-5404, `SegmentCrossesTriangle` 3815-3846,
    `SignedDistanceToBox`/`SegmentSegmentDistance`/`DistanceToSegment`). It depends only on
    vertex/triangle arrays and point/segment/box primitives; it also serves an offline
-   evaluator (mesh/profile reuse audit item 5).
+   evaluator (item 5).
 2. **Body-mesh inside test** (5600-6327, plus `MeasureBodyMesh` 6327-6795): BVH build,
    24-ray algebraic crossing vote with per-layer split, winding cross-check, nearest
    triangle. No Obi or Unity scene state enters.
@@ -226,7 +226,7 @@ proposal only makes it an interface instead of a comment.
 | Section 2 **G** blocks (about 4,560 lines) | Core library (engine-neutral; section 5.2 services) |
 | Section 2 **M** blocks | Split: measurement half in the core, Unity/Obi half in the adapter |
 | Section 2 **T** blocks (about 2,380 lines), `VisualCheckSkirtCloth.cs` report classes, `VisualCheckSequence.cs`, `VisualCheckClothDebug.cs`, look/shader/stage/props/data files | Stay in the Unity test project |
-| `VisualCheckCollisionProfile.cs` | Stays the reference adapter for the profile; duplicated DTOs/geometry replaced by the core contracts (mesh/profile reuse audit item 7) |
+| `VisualCheckCollisionProfile.cs` | Stays the reference adapter for the profile; duplicated DTOs/geometry replaced by the core contracts (item 7) |
 
 ## 6. Relation to the framework note
 

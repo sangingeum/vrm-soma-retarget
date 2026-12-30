@@ -4,13 +4,13 @@ This note diagnoses where and when the skirt penetrates the **skin layer** of th
 under the current production configuration: the eleven body capsules, `-vcCollisionProfile
 off`, no solver-parameter change and no guard relaxed. No collider was added and no production
 setting was changed; every measurement below is read-only diagnosis. The metric is the skin
-layer of the layer-split body-mesh metric: 9,900 skirt-surface samples per frame (45 per skirt
+layer of the body-mesh metric: 9,900 skirt-surface samples per frame (45 per skirt
 triangle at 8 subdivisions), a sample is in the skin layer when its skin-layer 24-direction
 algebraic crossing vote is above 0.5, and its depth is the distance to the nearest
 skin-layer triangle.
 
 Clips: `pose_puppet`, `parkour`, `moving_chair` (humanis-default, the production setup of
-depenetration/margin sweep-`-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
+`-vcCharacter humanis-default -vcEvery 1000 -vcSkirtCloth obi
 -vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`, with the new read-only
 options `-vcPenetrationDiagnostics on -vcDebugCloth on -vcDiagnosticFrames ...`). Data: the
 `skirtCloth.penetrationDiagnostics` object of the run reports (the local `artifacts/` tree is
@@ -18,7 +18,7 @@ not tracked), the committed per-frame files under [`penetration-diagnostics/`](p
 (`per-frame-pose_puppet.json`, `per-frame-parkour.json`, `per-frame-moving_chair.json`) and the
 deterministic table generator and identity checker
 [`penetration_diagnostics.py`](penetration_diagnostics.py) (the eight diagnostic overlay PNGs
-originally committed under `unity-visual/` were removed in demo media rebuild; the per-frame counts below
+originally committed under `unity-visual/` were removed; the per-frame counts below
 are the retained record).
 
 ## Metric accounting: the two layers are not a partition
@@ -33,7 +33,7 @@ accounting is
 
 `whole = skin + clothing - both + neither - layerOnly`.
 
-The eight layer-split clip counts, re-read from the sweep reports and verified by
+The eight clip counts, re-read from the sweep reports and verified by
 `penetration_diagnostics.py --verify-legacy` (both/neither printed, `layerOnly` is the
 residual `skin + clothing - both + neither - whole`, itself an explicit count of samples
 inside exactly one layer vote with the whole-mesh vote at or below 0.5):
@@ -50,10 +50,10 @@ inside exactly one layer vote with the whole-mesh vote at or below 0.5):
 | stand_up | 1,972 | 7 | 1,972 | 7 | 0 | 0 | PASS |
 
 The eight committed `docs/validation/unity-visual/*.sequence-report.json` reports predate
-the layer split and carry no layer fields; the raw layer-split layer-split reports are the local
+the layer split and carry no layer fields; the raw layer-split reports are the local
 sweep reports whose numbers are the committed table in
 [`collision-profile.md`](collision-profile.md), and the identities above reproduce that table
-exactly. Per frame, the layer-split reports had no both/neither fields, so spatial skin-penetration diagnostic adds
+exactly. Per frame, the reports had no both/neither fields, so adds
 `bodyMeshSurfaceLayerOnlySamples` at clip level and `skinClothBothSamples`,
 `skinClothNeitherSamples`, `layerOnlySamples` to each `bodyMeshSurfaceFrames` entry, plus
 `wholeSamples`, `bothLayers`, `neitherLayer`, `layerOnly` to every diagnostic frame row. The
@@ -97,10 +97,10 @@ humanoid's bones (finger joints included) measured from the sample position;
 ascending, index `ceil(0.95 n) - 1`); `median` is the middle value (mean of the two middle
 values for an even count).
 
-**Baseline reproduction.** The three diagnostic runs reproduce the layer-split base numbers
+**Baseline reproduction.** The three diagnostic runs reproduce the base numbers
 exactly on every existing field, so the diagnostics are inert on the metric and the solver:
 
-| Clip | Skin samples (new / layer-split) | Worst skin depth m (new / old) | Worst frame (new / old) | Skin > 1 cm (new / old) | Skin > 2 cm (new / old) | Whole body-mesh (new / old) |
+| Clip | Skin samples (new /) | Worst skin depth m (new / old) | Worst frame (new / old) | Skin > 1 cm (new / old) | Skin > 2 cm (new / old) | Whole body-mesh (new / old) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | pose_puppet | 137,814 / 137,814 | 0.0456 / 0.0456 | 110 / 110 | 60,802 / 60,802 | 23,060 / 23,060 | 449,968 / 449,968 |
 | parkour | 26,071 / 26,071 | 0.0631 / 0.0631 | 312 / 312 | 11,436 / 11,436 | 3,035 / 3,035 | 56,595 / 56,595 |
@@ -359,7 +359,7 @@ colour swatches. `-vcDiagnosticFrames a,b,c` renders the listed frames in additi
 `-vcEvery` stride.
 
 Rendered diagnostic frames (1920 x 1080; the eight overlay PNGs were removed from the repository
-in demo media rebuild while keeping the measured counts below; the overlay colours were verified by exact
+in while keeping the measured counts below; the overlay colours were verified by exact
 pixel counts on each PNG: legend swatches 140 px per region colour, capsule cyan 3,200-4,510 px,
 skin boundary 180-265 px, clothing boundary plus clothing markers 950-3,244 px, white worst
 triangle/rings 1,100-3,800 px, text/legend band 1,780-2,050 bright px at the top-left):
@@ -380,8 +380,8 @@ triangle/rings 1,100-3,800 px, text/legend band 1,780-2,050 bright px at the top
 Nothing below was implemented: the eleven capsules and `-vcCollisionProfile off` are
 unchanged. Each candidate names the measured cluster, the nearest existing capsule(s), the
 coverage cause and how many samples and how deep the cluster is. Earlier rejected candidates
-(collision-coverage sweep pelvis/torso proxies, collision-profile prototype pelvis boxes and torso boxes, layer-split re-test, and the
-pelvis/hip skin-envelope box pelvis/hip skin-envelope box fitted to the whole pelvis skin cloud; see
+(pelvis/torso proxies pelvis boxes and torso boxes re-test, and the
+pelvis/hip skin-envelope box fitted to the whole pelvis skin cloud; see
 [collision-profile.md](collision-profile.md))
 remain rejected; every candidate here would have to pass the same guards (skin inside / > 2 cm /
 worst depth, parkour proxy > 1 cm and free > 1 cm, arm-end run, stretch, solve <= 50 ms,
@@ -392,15 +392,15 @@ pose_puppet drape lap/floor).
    upper-leg samples; 133,282 of the pelvis samples are outside all capsules, nearest to the
    hips (+8.6 mm mean on pose_puppet, +9.4 mm on parkour), leftUpperLeg (+7.3 mm) and
    rightUpperLeg (+6.6 mm). The existing hips radius (0.095 m) and thigh radii (0.092 m) sit
-   far inside the pelvis skin envelope (the collision-profile prototype fit measured pelvis radial extent median
+   far inside the pelvis skin envelope (the fit measured pelvis radial extent median
    0.114 / p95 0.178 / max 0.211 m; thigh max 0.090 m). A candidate is a pelvis/hip primitive
    fitted to the skin envelope rather than to the bone radius; the known hazard from the
    rejected sweeps is that a larger or extra pelvis volume also swallows the lap/floor wedge
-   and fails the pose_puppet drape guard (the collision-profile prototype pelvis boxes overlapped the hips capsule
+   and fails the pose_puppet drape guard (the pelvis boxes overlapped the hips capsule
    by up to 0.165 m and dropped the floor contact 59.67 -> 56.13-57.74 %). This diagnostic
    shows where the surface is missing (outside the current capsule surface, 6-9 mm at the
    worst samples, up to 4.6-5.2 cm inside the skin) rather than proposing a radius. The
-   pelvis/hip skin-envelope box round fitted and swept one such candidate (a single oriented box over the whole
+ round fitted and swept one such candidate (a single oriented box over the whole
    pelvis skin cloud): it cuts the pose_puppet skin-layer inside count 137,814 -> 11,882 and
    parkour 26,071 -> 18,272 but fails a tiered major guard on walk, moving_chair and
    pose_puppet and drops the pose_puppet drape floor to 54.11 % against the 57 % bar; the
@@ -411,9 +411,9 @@ pose_puppet drape lap/floor).
    5.5-6.5 mm from the worst samples) and abdomen 8,307 (max 2.31 cm, 100 % outside, nearest
    hips/leftUpperLeg). There is no torso capsule in the production eleven; the nearest
    existing capsule is the top of the hips capsule or a thigh capsule. A chest/abdomen
-   primitive on the body-skin surface is the geometric candidate; the collision-profile prototype torso boxes and
+   primitive on the body-skin surface is the geometric candidate; the torso boxes and
    the uniform torso capsule were rejected on the drape lap guard and the open-blouse-bowl
-   contact, and the layer-split re-test showed the torso box lowered parkour skin counts but
+   contact, and the re-test showed the torso box lowered parkour skin counts but
    raised the worst skin depth (0.0711 vs 0.0631 m) and failed the non-body-mesh guards.
 3. **Hand / finger coverage.** 9,022 arm samples (5.4 %, 99.5 % of moving_chair, 10.4 % of
    parkour); 8,500 outside all capsules, nearest to a hand capsule (mean signed distance
@@ -428,7 +428,7 @@ pose_puppet drape lap/floor).
 4. **Lower-leg capsule radius.** 2,841 lower-leg samples (1.7 %; 2,826 on parkour, 10.8 % of
    that clip; max 2.43 cm, 1,264 > 1 cm); 99.4 % outside all capsules with a mean +13.6 mm
    from the right lower-leg capsule surface, rigid weights (dominant weight 1.000). The
-   production lower-leg capsule radius is 0.050 m while the collision-profile prototype rest-pose fit measured
+   production lower-leg capsule radius is 0.050 m while the rest-pose fit measured
    lower-leg radial extent max 0.085 m; a mesh-derived lower-leg radius (the fit's ~0.086 m
    effective) is the candidate, not a weighting change.
 5. **Solver-limited contact-resolution clusters (not a new collider).** 1,363 samples (0.8 %)
@@ -439,7 +439,7 @@ pose_puppet drape lap/floor).
    cloth-edge crossings, and the deepest inside-capsule samples (24.1-25.6 mm inside the
    capsule, 41.8-52.4 mm inside the skin) sit in the frames where the skirt is squeezed between
    the vault box and the thigh. This is a solver/contact-resolution opportunity (iterations,
-   surface collisions, CCD) rather than a collider one; the surface-collision sweep/depenetration/margin sweep sweeps of
+   surface collisions, CCD) rather than a collider one; the sweeps of
    surface collisions, margin and depenetration were rejected on solve cost and guard
    regressions.
 6. **Other/unclassified bucket (0.4 %, 603 samples).** The explicit bucket is small but not
@@ -454,7 +454,7 @@ pose_puppet drape lap/floor).
 - `dotnet test`: 440 tests passing (435 before; 5 new `BodyMeshLayerAccountingTests`).
 - Compile without Obi and with `OBI_PRESENT`: both Unity batch-mode compile checks report no
   `error CS`; no Obi file is committed.
-- Deterministic validation preserved: the three diagnostic runs reproduce the layer-split base
+- Deterministic validation preserved: the three diagnostic runs reproduce the base
   skin and whole-body numbers exactly (table above); the eight committed sequence reports and
   debug images in `docs/validation/unity-visual/` are unchanged.
 - Deliverables: this note; the per-frame machine-readable files in
@@ -464,11 +464,11 @@ pose_puppet drape lap/floor).
   `tests/VrmSomaRetarget.Tests/BodyMeshLayerAccountingTests.cs`; the rig/overlay instrumentation
   in `tools/unity-visual-check/Assets/` and the option/field documentation in
   `tools/unity-visual-check/README.md` (the eight overlay PNGs originally committed in
-  `unity-visual/` were removed in demo media rebuild).
+  `unity-visual/` were removed).
 - No production collider, solver parameter or guard was changed; the prioritised candidates
   above are a read-only diagnosis for a future round.
 
-The targeted-capsule round re-tested the capsule candidates of this note with two new local-rig sweep
+The round re-tested the capsule candidates of this note with two new local-rig sweep
 switches (`-vcLowerLegRadius`, `-vcHandCapsuleExtension`) and the existing `-vcHipsRadius`: the
 lower-leg radius {0.055, 0.065, 0.075, 0.085} m on parkour and moving_chair, the hand capsule
 extension {0.010, 0.020} m on moving_chair and parkour, the hips radius {0.100, 0.105} m on
@@ -498,9 +498,9 @@ while cloth and rigid-body mesh physics stay outside the engine-independent core
 
 | # | Candidate family | Cluster | Ratified tiered-guard sweep result | Effect of recent retargeting passes | Final ruling |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Pelvis / hip skin-envelope** (`hips100`/`105`, 3-box `pelvis`/`hips_box`/`lateral`, `hips_pelvis_envelope_box`) | 133,750 samples (80.0 %), 22,936 > 2 cm, max 52.4 mm | **FAIL across every sweep:** `hips100` 4 FAIL / 1 WARN / 2 PASS (`walk` proxy > 1 cm `0 -> 5`, worst `+10.8 %`; `parkour` arm run `29 -> 31`; `hand_on_thigh` worst `+10.7 %`); `hips105` 3 FAIL; collision-profile prototype/1288 boxes fail `parkour` proxy/free/arm-run and `pose_puppet` drape floor; pelvis/hip skin-envelope box `hips_pelvis_envelope_box` cuts `pose_puppet` skin `-91.4 %` (`137,814 -> 11,882`) and `parkour` `-29.9 %` (WARN) but FAILs `walk` (proxy `9 -> 33`, skin `746 -> 776`), `moving_chair` (> 1 cm `0 -> 2`, skin `3,229 -> 3,300`), and `pose_puppet` (proxy `0 -> 51`, drape floor `59.67 -> 54.11 % < 57 %` bar) due to `-184 mm` overlap with the base hips capsule. | Opt-in kinematic passes do not change Obi cloth-vs-pelvis overlap; `CollisionAwarenessSolver` reuses `CollisionProfileDocument` for body–environment clearance without altering Obi. | **Rejected (closed).** Keep 11 capsules / `-vcCollisionProfile off`; revisit only if the base hips capsule is replaced (not overlapped) in a future host physics track. |
+| 1 | **Pelvis / hip skin-envelope** (`hips100`/`105`, 3-box `pelvis`/`hips_box`/`lateral`, `hips_pelvis_envelope_box`) | 133,750 samples (80.0 %), 22,936 > 2 cm, max 52.4 mm | **FAIL across every sweep:** `hips100` 4 FAIL / 1 WARN / 2 PASS (`walk` proxy > 1 cm `0 -> 5`, worst `+10.8 %`; `parkour` arm run `29 -> 31`; `hand_on_thigh` worst `+10.7 %`); `hips105` 3 FAIL;/1288 boxes fail `parkour` proxy/free/arm-run and `pose_puppet` drape floor; `hips_pelvis_envelope_box` cuts `pose_puppet` skin `-91.4 %` (`137,814 -> 11,882`) and `parkour` `-29.9 %` (WARN) but FAILs `walk` (proxy `9 -> 33`, skin `746 -> 776`), `moving_chair` (> 1 cm `0 -> 2`, skin `3,229 -> 3,300`), and `pose_puppet` (proxy `0 -> 51`, drape floor `59.67 -> 54.11 % < 57 %` bar) due to `-184 mm` overlap with the base hips capsule. | Opt-in kinematic passes do not change Obi cloth-vs-pelvis overlap; `CollisionAwarenessSolver` reuses `CollisionProfileDocument` for body–environment clearance without altering Obi. | **Rejected (closed).** Keep 11 capsules / `-vcCollisionProfile off`; revisit only if the base hips capsule is replaced (not overlapped) in a future host physics track. |
 | 2 | **Torso (chest & abdomen)** (`spine_box`, `chest_box`, `upper_chest_box`, uniform torso capsule) | 16,731 samples (10.0 %): chest 8,424 (max 63.1 mm, parkour) + abdomen 8,307 (max 23.1 mm) | **FAIL (Tier-1 Critical + Major):** even on the skin-only metric, `torso` fails `parkour` `armSweepCrossings` `58 -> 70` (Tier-1 Critical), `proxy > 1 cm` `555 -> 1,026`, `free > 1 cm` `184 -> 727`, skin worst depth `63.1 -> 71.1 mm`, and `pose_puppet` drape lap `37.19 -> 35.92 %`. Pushing cloth off torso skin traps it in the open blouse bowl. | `BodyOrientationCoordinator` reduces spine twist kinematically (`pose_puppet` `4.88° -> 1.66°`) and `CollisionAwarenessSolver` clears torso-vs-environment obstacles, but neither removes the blouse-bowl cloth geometry obstruction. | **Rejected (closed).** Keep no torso collider in the 11 production capsules. |
 | 3 | **Hand / finger extension** (`he010` +10 mm, `he020` +20 mm) | 9,022 samples (5.4 %; 99.5 % of `moving_chair`, max 9.6 mm; `parkour` max 22.9 mm) | **FAIL (Tier-1 Critical + Major):** both `he010` (4 FAIL) and `he020` (3 FAIL) breach Tier-1 arm-end substep tunnelling on `parkour` (`1.363x` and `1.382x > 1.344x` baseline) and fail major guards on `parkour`, `moving_chair`, `sit_on_floor`, and (`he010`) `arms_crossing`. | SOMA-77 relaxed-hand expansion curls all 30 finger bones (`6.34°–34.22°`) and `HandContactSolver` / `TwoHandConstraint` align hands kinematically; extending rigid hand cloth capsules still increases tip substep speed on fast swings. | **Rejected (closed).** Keep current hand capsule length; use SOMA-77 finger curl and opt-in `HandContactSolver`. |
 | 4 | **Lower-leg capsule radius** (`ll055` / `ll065` / `ll075` / `ll085` vs base 0.050 m) | 2,841 samples (1.7 %; 2,826 on `parkour`, max 24.3 mm) | **FAIL across all four radii:** `ll055` (2 FAIL: `parkour` `free > 1 cm` `+201 %`, `moving_chair` skin `+26`), `ll065` (2 FAIL incl. Tier-1 Critical `parkour` sweep crossings `58 -> 62`), `ll075` (3 FAIL / 1 WARN: `moving_chair` skin `+20`, `hand_on_thigh` skin `+10` / worst `+3.79 %`, `sit_on_floor` skin `17 -> 21`), `ll085` (3 FAIL / 2 WARN: `parkour` `> 2 cm` `+112`, `moving_chair` worst `+1.07 %`, `hand_on_thigh` worst `+2.90 %`). | `ContactIkOptions.Stabilized` and `CollisionAwarenessSolver` stabilize foot contact and leg–obstacle clearance without changing `parkour` cloth collision; no single radius passes all clips simultaneously. | **Rejected (closed).** Keep production lower-leg capsule radius `0.050 m`. |
-| 5 | **Solver-limited clusters** (Obi iterations, surface collisions, CCD, behaviour map) | 1,363 samples (0.8 %): `parkour` 947 (vault squeeze), `moving_chair` 416, `pose_puppet` 0 | **FAIL across surface-collision sweep/1286 and seated-skirt floor..1334:** surface collisions/depenetration failed solve-time (> 50 ms Critical) and guard regressions; the cleanest seated behaviour-map point (`-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002`) still failed `drapeLap` (`19.07 % < 35 %`), total `proxy > 1 cm` (`4 -> 11`), and `skinWorst` (`+1.6 mm`). `parkour` frames 282–293 / 318–320 are accepted baseline clip content (tiered-guard disposition; demo uses spring-bone skirt). | Host-supplied prop boxes (e.g. a vault box) can now be avoided upstream at the kinematic level via `EnvironmentObstacle` + `CollisionAwarenessSolver` without altering Obi solver defaults. | **Rejected for production Obi defaults (closed).** Keep Obi solver defaults and behaviour overrides default-off. |
+| 5 | **Solver-limited clusters** (Obi iterations, surface collisions, CCD, behaviour map) | 1,363 samples (0.8 %): `parkour` 947 (vault squeeze), `moving_chair` 416, `pose_puppet` 0 | **FAIL across/1286 and..1334:** surface collisions/depenetration failed solve-time (> 50 ms Critical) and guard regressions; the cleanest seated behaviour-map point (`-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002`) still failed `drapeLap` (`19.07 % < 35 %`), total `proxy > 1 cm` (`4 -> 11`), and `skinWorst` (`+1.6 mm`). `parkour` frames 282–293 / 318–320 are accepted baseline clip content (demo uses spring-bone skirt). | Host-supplied prop boxes (e.g. a vault box) can now be avoided upstream at the kinematic level via `EnvironmentObstacle` + `CollisionAwarenessSolver` without altering Obi solver defaults. | **Rejected for production Obi defaults (closed).** Keep Obi solver defaults and behaviour overrides default-off. |
 | 6 | **Other / unclassified bucket** (ankles/feet/toes and non-humanoid weights) | 603 samples (0.4 %): `pose_puppet` 442 (max 20.2 mm), `parkour` 161 (max 11.9 mm) | **No collider candidate warranted:** 0.4 % of total skin samples at the ankle/foot boundary; adding ankle/foot colliders risks lifting the lying skirt hem off the floor (`pose_puppet` 57 % drape-floor bar). | `--floor-clamp` and `ContactIkOptions.Stabilized` handle ground/foot placement cleanly without adding cloth colliders. | **Rejected / closed as non-target.** Keep explicit accounting in `BodyMeshLayerAccounting` (never dropped). |

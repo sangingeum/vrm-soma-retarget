@@ -77,7 +77,7 @@ namespace UnityVisualCheck.Editor
         /// <summary>The debug geometry of the frame <see cref="OfferDebugFrame"/> just accepted, in world space.</summary>
         SkirtClothDebugFrame DebugFrame { get; }
 
-        /// <summary>the diagnostic debug geometry of the frame just stepped (skin and
+        /// <summary>: the diagnostic debug geometry of the frame just stepped (skin and
         /// clothing penetration markers separately, the worst skin sample's nearest skin triangle
         /// and capsule, the body-mesh layer boundary edges) when -vcPenetrationDiagnostics is on;
         /// null otherwise.</summary>
@@ -111,7 +111,7 @@ namespace UnityVisualCheck.Editor
         public float[] BodyMarkerDepths;
         public bool[] BodyMarkerPinned;
 
-        // spatial skin-penetration diagnostic penetration diagnostics overlay data (null in a run without
+        // penetration diagnostics overlay data (null in a run without
         // -vcPenetrationDiagnostics on, so the existing overlay path is unchanged):
         // skin markers are the samples whose skin-layer vote is above 0.5 (region name and
         // coverage cause per marker), clothing markers the samples whose clothing-layer vote
@@ -141,7 +141,8 @@ namespace UnityVisualCheck.Editor
     }
 
     /// <summary>
-    /// Which body capsules the pinned waistband particles are filtered out of (/// <c>-vcPinCollisionFilter</c>): the pinned particles carry their own Obi collision category
+    /// Which body capsules the pinned waistband particles are filtered out of (
+    /// <c>-vcPinCollisionFilter</c>): the pinned particles carry their own Obi collision category
     /// and the named colliders' masks drop it, so those colliders generate no contacts with the
     /// pin ring. <see cref="Off"/> keeps the compiled-in behaviour (no filter).
     /// </summary>
@@ -205,18 +206,18 @@ namespace UnityVisualCheck.Editor
         /// metres: 0 keeps the rig's default radius.</summary>
         public static float HipsRadiusOverride = 0f;
 
-        /// <summary>Lower-leg capsule radius override for the targeted-capsule sweep (-vcLowerLegRadius),
+        /// <summary>Lower-leg capsule radius override for the sweep (-vcLowerLegRadius),
         /// metres: 0 keeps the rig's default radius (0.050 m). Both lower-leg capsules use it.</summary>
         public static float LowerLegRadiusOverride = 0f;
 
-        /// <summary>Hand capsule extension for the targeted-capsule sweep (-vcHandCapsuleExtension), metres:
+        /// <summary>Hand capsule extension for the sweep (-vcHandCapsuleExtension), metres:
         /// the hand capsule tail moves this far past its current end (the middle-finger proximal
         /// bone, or the fallback length along the forearm); 0 keeps the current end.</summary>
         public static float HandCapsuleExtensionM = 0f;
 
         /// <summary>Pelvis proxy override for the collision-coverage sweep (-vcPelvisProxy): NaN keeps
         /// the rig's default, 0 disables the proxy, a negative value sizes the capsule from the
-        /// mesh-measured p95 radial extent (the skinned-mesh collision pelvis band p95), a positive value is the
+        /// mesh-measured p95 radial extent (the pelvis band p95), a positive value is the
         /// capsule radius in metres. The pelvis capsule runs from the Hips bone down to the crotch.</summary>
         public static float PelvisProxyRadius = float.NaN;
 
@@ -225,34 +226,34 @@ namespace UnityVisualCheck.Editor
         /// the Spine -> Chest capsule.</summary>
         public static float TorsoProxyRadius = float.NaN;
 
-        /// <summary>Waistband pin compliance override for the waistband-pin sweep sweep (-vcWaistbandPinCompliance),
+        /// <summary>Waistband pin compliance override for the sweep (-vcWaistbandPinCompliance),
         /// metres/newton: NaN keeps the rig's compiled-in value (2.0). The pin constraints are the
         /// dynamic ObiPinConstraintsBatch the rig adds on the Hips bone; a larger compliance is a
         /// softer hold (the ring yields further to a collision before the pin pulls it back).</summary>
         public static float WaistbandPinComplianceOverride = float.NaN;
 
-        /// <summary>Pin collision filter for the waistband-pin sweep sweep (-vcPinCollisionFilter): which body
+        /// <summary>Pin collision filter for the sweep (-vcPinCollisionFilter): which body
         /// capsules skip contacts with the pinned waistband particles. The pinned particles get
         /// their own Obi collision category and the named colliders' masks drop it; Off keeps the
         /// compiled-in behaviour (no filter, every pinned particle collides with every capsule).</summary>
         public static PinCollisionFilter PinCollisionFilterMode = PinCollisionFilter.Off;
 
-        /// <summary>Surface-collision switch for the surface-collision sweep sweep (-vcClothSurfaceCollisions
+        /// <summary>Surface-collision switch for the sweep (-vcClothSurfaceCollisions
         /// on|off, off by default): sets ObiActor.surfaceCollisions on the local Obi skirt cloth,
         /// so the solver tests the skirt's 3,520 triangles instead of its 1,848 particle points.
         /// The property marks solver.dirtySimplices; the solver rebuilds its simplex list and
         /// simplexCounts in PushSimplices on the next StartSimulation.</summary>
         public static bool SurfaceCollisions = false;
 
-        /// <summary>Surface-collision solver iterations for the surface-collision sweep sweep
+        /// <summary>Surface-collision solver iterations for the sweep
         /// (-vcClothSurfaceIterations, 1..32, default 8 = Obi's default).</summary>
         public static int SurfaceCollisionIterations = 8;
 
-        /// <summary>Surface-collision solver tolerance for the surface-collision sweep sweep
+        /// <summary>Surface-collision solver tolerance for the sweep
         /// (-vcClothSurfaceTolerance, metres, default 0.005 = Obi's default).</summary>
         public static float SurfaceCollisionTolerance = 0.005f;
 
-        /// <summary>Max depenetration for the depenetration/margin sweep sweep (-vcMaxDepenetration), metres per
+        /// <summary>Max depenetration for the sweep (-vcMaxDepenetration), metres per
         /// second: the solver's velocity cap on one-step depenetration of a particle that starts
         /// a step inside a collider. Obi's default is 10 m/s and the collider path applies it
         /// with the full step time (10 x 1/30 s = 0.333 m/step at the rig's 30 fps); the rig
@@ -261,13 +262,13 @@ namespace UnityVisualCheck.Editor
         /// far below that cap.</summary>
         public static float MaxDepenetration = 10f;
 
-        /// <summary>Collision margin for the depenetration/margin sweep sweep (-vcCollisionMargin), metres: the
+        /// <summary>Collision margin for the sweep (-vcCollisionMargin), metres: the
         /// solver's contact-generation band (broadphase box expansion and narrowphase contact
         /// distance) around each particle sphere. Obi's default is 0.02 m; the rig sets it
         /// explicitly so the reported value and the sweep value come from the same path.</summary>
         public static float CollisionMargin = 0.02f;
 
-        /// <summary>Character collision profile for the collision-profile prototype prototype (-vcCollisionProfile),
+        /// <summary>Character collision profile for the prototype (-vcCollisionProfile),
         /// path to a character-collision-profile/1 JSON file; empty keeps the eleven capsules.
         /// The profile primitives are added on top of the base capsules (never replace them)
         /// and follow their humanoid bones through the local Obi collider adapter.</summary>
@@ -314,18 +315,18 @@ namespace UnityVisualCheck.Editor
         /// default 0.08 m): must be > 0 and <= SkinRadiusM.</summary>
         public static float SkinRadiusRestoreMinM = 0.08f;
 
-        /// <summary>Skin-constraint compliance override for the grounded sit_floor / skin-compliance sweep (-vcSkinCompliance,
+        /// <summary>Skin-constraint compliance override for the sweep (-vcSkinCompliance,
         /// Obi compliance units): NaN keeps the rig's compiled-in SkinCompliance (0.05). The solver
         /// time-scales it by the substep (compliance / dt^2), so a smaller value is a stiffer tie
         /// to the rigid skinned skirt shape and 0 is a hard limit at the radius.</summary>
         public static float SkinComplianceOverride = float.NaN;
 
-        /// <summary>Skin-constraint radius override for the grounded sit_floor / skin-compliance sweep (-vcSkinRadius, metres):
+        /// <summary>Skin-constraint radius override for the sweep (-vcSkinRadius, metres):
         /// 0 keeps the rig's compiled-in SkinRadiusM (0.50 m). A smaller radius confines every
         /// particle closer to its rigid skinned position.</summary>
         public static float SkinRadiusOverride = 0f;
 
-        /// <summary>Cloth collision-material friction override for the cloth-friction and leash sweep
+        /// <summary>Cloth collision-material friction override for the sweep
         /// (-vcClothFriction, Coulomb coefficient >= 0): an Obi collider material assigned to the
         /// cloth actor with this static and dynamic friction. The rig otherwise leaves the cloth
         /// and every collider without a collision material, which is Obi's zero-friction default
@@ -355,7 +356,7 @@ namespace UnityVisualCheck.Editor
         /// from cloth-floor friction. NaN keeps the rig unchanged.</summary>
         public static float BodyFrictionOverride = float.NaN;
 
-        /// <summary>Garment behaviour map mode for the garment behaviour-map experiment (-vcBehaviourMap
+        /// <summary>Garment behaviour map mode for the experiment (-vcBehaviourMap
         /// off|ramp|step, default off): off keeps the single global constraint values; "ramp"
         /// classifies every particle by its rest height into the pinned waistband, the leashed
         /// hip/upper-thigh region and the free lower skirt/hem, and applies a per-particle,
@@ -367,7 +368,7 @@ namespace UnityVisualCheck.Editor
         /// report's behaviourMapMethod text.</summary>
         public static string BehaviourMapMode = "off";
 
-        /// <summary>Region-limited sticking constraint for the garment behaviour-map experiment
+        /// <summary>Region-limited sticking constraint for the experiment
         /// (-vcRegionSticking on|off, default off): a positional pin constraint limited to the
         /// top-facing thigh and knee collar bands, created when a free particle first comes
         /// within the lap-contact band of the sticky region and released when the particle is
@@ -534,7 +535,7 @@ namespace UnityVisualCheck.Editor
         public int skinIterations;
         public int collisionIterations;
 
-        // Collision and constraint configuration (collision-coverage sweep instrumentation; reported, not changed):
+        // Collision and constraint configuration (instrumentation; reported, not changed):
         // the surface-collision switch and simplex counts, the solver's collision parameters, and
         // the evaluation order / iterations of the constraint groups the rig configures.
         public bool surfaceCollisions;
@@ -1336,7 +1337,7 @@ namespace UnityVisualCheck.Editor
         public ConstraintGroupDiagnostics sticking;
     }
 
-    /// <summary>One constraint group's garment behaviour-map diagnostics; see <see cref="ConstraintDiagnosticsReport"/>.</summary>
+    /// <summary>One constraint group's diagnostics; see <see cref="ConstraintDiagnosticsReport"/>.</summary>
     [Serializable]
     public class ConstraintGroupDiagnostics
     {

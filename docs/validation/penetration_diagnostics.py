@@ -95,7 +95,7 @@ def main():
     parser.add_argument("--diag", default="artifacts/unity-visual-t1289/diag")
     parser.add_argument("--out", default="docs/validation/penetration-diagnostics")
     parser.add_argument("--clips", default="pose_puppet,parkour,moving_chair")
-    parser.add_argument("--verify-legacy", default="", help="directory of the layer-split base reports to verify per clip")
+    parser.add_argument("--verify-legacy", default="", help="directory of the base reports to verify per clip")
     args = parser.parse_args()
 
     clips = [clip.strip() for clip in args.clips.split(",") if clip.strip()]
@@ -241,7 +241,7 @@ def main():
     print(f"| total | {total_all} | 100.0 | | | | {sum(e['outsideAllCapsules'] for e in combined.values())} | {sum(e['insideCapsule'] for e in combined.values())} |\n")
 
     if args.verify_legacy:
-        print("### Layer accounting verification from the sweep reports\n")
+        print("### layer accounting verification from the sweep reports\n")
         print("| Sweep report | Whole | Skin | Clothing | Both | Neither | layerOnly (residual) | Identity |")
         print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
         legacy_clips = ["walk", "pose_puppet", "moving_chair", "parkour", "arms_crossing", "hand_on_thigh", "sit_on_floor", "stand_up"]
@@ -260,7 +260,7 @@ def main():
             if not ok:
                 failures.append(f"legacy {clip}: accounting identity failed")
         print()
-        print("The earlier layer-split sweep reports carry no per-frame both/neither/layerOnly fields (added in the spatial diagnostics pass); their per-frame accounting is therefore verified on the spatial diagnostic frames above, where every frame row carries bothLayers, neitherLayer and layerOnly and satisfies the same identity.\n")
+        print("The sweep reports carry no per-frame both/neither/layerOnly fields (the fields were added); their per-frame accounting is therefore verified on the diagnostic frames above, where every frame row carries bothLayers, neitherLayer and layerOnly and satisfies the same identity.\n")
 
     if failures:
         print("ACCOUNTING CHECK FAILURES:")

@@ -1,14 +1,14 @@
-# Acceptance guard tiers: the tiered guard model and the targeted-capsule sweep re-scored under it
+# Acceptance guard tiers: the tiered guard model and the sweep re-scored under it
 
 This note proposes a tiered guard model for the Unity visual-check acceptance numbers and
-re-scores the targeted-capsule capsule-refinement sweep under it: the 58 runs (8 base, 50 candidate
+re-scores the capsule-refinement sweep under it: the 58 runs (8 base, 50 candidate
 cells) whose matrix is the section "Targeted capsule refinements from the skin-penetration
 diagnostics" in [`docs/validation/unity-visual.md`](../validation/unity-visual.md),
 with the reports under `artifacts/unity-visual-t1290/sweep/` (local, not committed).
 
 **Status: ratified by the owner on 2026-12-29.** The model applies to acceptance rounds from
 that date. The ratification changes no production configuration, threshold, guard or report:
-the targeted-capsule decision stands (no candidate passes the model either; the eleven production
+the decision stands (no candidate passes the model either; the eleven production
 capsules and their values are unchanged). The two prerequisites of section 4.1.6 have since
 been met: the sequence report carries the memory fields (section 2.5), and a solve-time outlier
 is repeated on a quiet host before it counts (section 2.5). The two parkour baseline defects
@@ -71,7 +71,7 @@ stand_up's 7 samples and 0.0007 % of pose_puppet's 137,814 - the same "must not 
 different barrier on every clip. The two 61-frame hand scenarios (172 and 198 samples) are
 where the relative question bites: one sample is 0.5-0.6 %, two samples about 1 %.
 
-### 1.2 What the binary guard did to the targeted-capsule sweep
+### 1.2 What the binary guard did to the sweep
 
 Of the 50 candidate cells the binary guard passes 21 and rejects 29. Several rejections are for
 a one-sample or sub-millimetre movement:
@@ -182,10 +182,10 @@ tolerance is recorded (WARN); past it the metric is a major regression and the c
   33.6 ms, inside the 50 ms bar.
 - **Memory** (`workingSetRiseBytes`, from `workingSetStartBytes` and `workingSetEndBytes`; plus
   `peakWorkingSetBytes`, `unityAllocatedBytes`, `unityReservedBytes`, `gcTotalMemoryBytes`):
-  the sequence report carries these per character/clip fields from tiered-guard acceptance on (reports
+  the sequence report carries these per character/clip fields going forward (reports
   committed before it predate the field). The rule: the working set must not rise more than
   5 % over the baseline - a larger rise is a Performance WARN; there is no absolute bar. The
-  targeted-capsule sweep predates the field, so nothing in that sweep measures it.
+ sweep predates the field, so nothing in that sweep measures it.
 
 ### 2.6 Tier 5 - Minor variation (WARN; past the band a major regression)
 
@@ -255,16 +255,16 @@ than 1 cm where there were none is not a relative argument, it is a new defect, 
   `minParticleHeightM`, hand overlap. Several of them move in the sweep (e.g. parkour hips100
   total proxy 1,906 -> 2,049); they are open items, not verdict inputs.
 
-## 3. Re-scoring the targeted-capsule sweep (58 runs)
+## 3. Re-scoring the sweep (58 runs)
 
 ### 3.1 Method
 
 - Corpus: the 58 reports under `artifacts/unity-visual-t1290/sweep` (8 base runs and 50
   candidate cells); every candidate cell is compared with the base run of its own clip.
-- The Old column reproduces the targeted-capsule binary guard (the rules of `analyze.py`); the New
+- The Old column reproduces the binary guard (the rules of `analyze.py`); the New
   column applies section 2. The scorer is `artifacts/unity-visual-t1290/rescore_tiers.py`
   (local, not committed).
-- Scored metrics are the ones the targeted-capsule guard scored (skin inside, > 1 cm, > 2 cm, worst
+- Scored metrics are the ones the guard scored (skin inside, > 1 cm, > 2 cm, worst
   depth, whole-body inside, proxy > 1 cm, free > 1 cm, arm run, stretch, solve, drape lap /
   floor, sweep crossings, failures) plus the new critical predicates of 2.2. Of those, the
   non-finite count, the mesh floor, the measurement validity fields and the failure set hold
@@ -407,7 +407,7 @@ sample, 7 um or a drape fraction. The levers and what they would buy are the tab
    outside the band (the walk proxy > 1 cm 0 -> 5 case).
 4. WARN does not veto a candidate: a candidate whose only violations are WARNs goes to the
    owner with the movements named; any FAIL rejects the cell.
-5. Not retroactive: the targeted-capsule decision stands, and under the tiered model no candidate
+5. Not retroactive: the decision stands, and under the tiered model no candidate
    becomes acceptable anyway (section 4.3).
 6. The two prerequisites before the quality / performance tiers are used in anger are met: the
    sequence report carries the memory fields (section 2.5; per character/clip
@@ -435,7 +435,7 @@ its clips: ll055 and ll065 fail 2 of 6; ll075, ll085, he020 and hips105 fail 3; 
 hips100 fail 4. What changes is the composition of the rejection, not the verdict: e.g. ll075
 moves from 4 FAIL cells to 3 FAIL + 1 WARN, and hips100 from 5 FAIL to 4 FAIL + 1 WARN, but
 their remaining breaches are large (moving_chair skin +20 / whole-body +48 for ll075; walk
-proxy > 1 cm 0 -> 5 and worst depth +10.8 % for hips100). The targeted-capsule decision and the
+proxy > 1 cm 0 -> 5 and worst depth +10.8 % for hips100). The decision and the
 production capsules stay as they are.
 
 ### 4.4 What the owner would be ratifying
@@ -446,14 +446,14 @@ production capsules stay as they are.
 - the base-zero rule and the WARN-does-not-veto rule;
 - the critical arm-end tunnelling rule and the parkour baseline defect it exposes;
 - and explicitly not: any change to the production eleven capsules, any threshold applied in
-  code, or any change to the targeted-capsule decision.
+  code, or any change to the decision.
 
 ## 5. Limits and open items
 
 - One sweep (50 candidate cells, 8 clips, one character, one garment, coarse render stride).
   The thresholds are a policy choice, not a measurement; section 3.6 names the levers.
-- Memory is instrumented from tiered-guard acceptance on (per character/clip working-set and allocation
-  fields, section 2.5); the targeted-capsule sweep predates the field, so its cells carry no memory
+- Memory is instrumented going forward (per character/clip working-set and allocation
+  fields, section 2.5); the sweep predates the field, so its cells carry no memory
   numbers. Visual inspection (a reviewer pass, no number) remains unmeasured by a guard.
 - Not scored (diagnostics only, some of which move): total proxy count, whole-body > 1 cm /
   > 2 cm / worst depth, prop and floor overlap, `minParticleHeightM`, hand overlap.

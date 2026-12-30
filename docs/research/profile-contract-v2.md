@@ -12,7 +12,8 @@ only: no source, fixture or tool changed, and the list of code changes an implem
 would make is in section 6.
 
 It builds on [docs/research/reuse-audit.md](reuse-audit.md) (the v1 field inventory
-and the ten-field gap list) and [docs/research/rig-reuse-audit.md](rig-reuse-audit.md) (the core data contracts, core services, host adapter interfaces and per-frame order, referenced
+and the ten-field gap list) and [docs/research/rig-reuse-audit.md](rig-reuse-audit.md) (
+the core data contracts, core services, host adapter interfaces and per-frame order, referenced
 here and not re-derived).
 
 ## Answer
@@ -42,7 +43,7 @@ here and not re-derived).
   `sourceForwardAxis`, `skeleton`) come from the source asset (`character.source`), and a
   profile-only upgrade fails validation naming the missing skeleton fields instead of
   guessing.
-- **The adapter boundary is the one in rig reuse audit section 5.** The host engine supplies mesh and
+- **The adapter boundary is the one in section 5.** The host engine supplies mesh and
   skeleton, per-frame transforms, a particle-state read, and optional validation inputs; it
   consumes the collider set, the solver configuration and metrics. Obi is one implementation
   of the host interfaces, not the core model.
@@ -80,7 +81,7 @@ Status totals: **2 present, 3 partial, 5 missing**.
 | Collider fitting error | Present | per-primitive `derivation.fitErrorM`, `underCoverMaxM`, `coverRadius`, `coverEffective`, `overCoverMedian`, `overCoverMax`; per-region `coverage.byRegion[].fitErrorM` | `primitives[].derivation` kept; required subset and ranges validated; `thicknessM` must equal `thickness` |
 | Skin coverage | Partial | coverage totals and six regions, but every dominant-bone vertex is counted with no skin filter; no uncovered-region list | `coverage.classification`, `coverage.skinRule`, `coverage.uncoveredRegions` |
 | Clothing configuration | Missing | only `skirtTrianglesRemoved`; the `SKIN` token lives in generator code | Garment layer: `garment-profile/1` (section 2); character profile may list it in `references.garments` |
-| Solver configuration | Missing | no solver settings in profile or fitting report | Garment layer defaults + motion overrides; engine-neutral `SolverConfig` (rig reuse audit section 5.1) |
+| Solver configuration | Missing | no solver settings in profile or fitting report | Garment layer defaults + motion overrides; engine-neutral `SolverConfig` (section 5.1) |
 | Profile generator version | Missing | no generator name, version or options block; no `--version` CLI option | `generator` block (`name`, `version`, `options`) |
 | Validation results | Missing | the proposed `validation` block was dropped in v1; evidence sits in validation notes and sequence reports | `validation` block (`status`, `clips`, `guards`, `report`, `reportSha256`) |
 | Supported animation capability | Missing | rest-pose fit only; no clip or pose-set capability | `capability` block (`fitPoseSet`, `fitClips`, `motionClasses`) |
@@ -106,7 +107,7 @@ thresholds; it records the collider properties the solver consumes (`thickness`,
 surface) and **validation outcomes**, and it may link companion layer files in `references`
 (optional block, section 3.8).
 
-**Solver configuration is engine-neutral.** The field contract is `SolverConfig` from rig reuse audit
+**Solver configuration is engine-neutral.** The field contract is `SolverConfig`
 section 5.1 (step, substeps, contact passes, iterations, gravity, damping, skin and particle
 radii, compliance, backstop, collider thickness, warm-up, margin, depenetration, self-collision).
 Its values come from `garment-profile/1` defaults and `motion-profile/1` overrides, never from
@@ -437,7 +438,7 @@ v1 loader rejects `/2` as an unknown schema (expected for a major version).
 
 ## 5. Adapter interface (profile core and physics host)
 
-The boundary is rig reuse audit section 5: core contracts (5.1), core-provided services (5.2), host
+The boundary is section 5: core contracts (5.1), core-provided services (5.2), host
 adapter interfaces (5.3) and the per-frame order (5.4). This section fixes only the
 profile-facing slice of that boundary and does not re-derive the rest.
 
@@ -446,7 +447,7 @@ profile-facing slice of that boundary and does not re-derive the rest.
 - **Core (engine- and solver-independent):** the `character-collision-profile/2` model,
   validation, the v1 upgrade, fitting and coverage math, closed-primitive signed distance,
   collider resolution `IColliderBuilder.Resolve(ColliderSpec[], PoseFrame)` and the metric
-  services of rig reuse audit section 5.2. No engine type, no solver type, no Obi type.
+  services of section 5.2. No engine type, no solver type, no Obi type.
 - **Host adapter (engine-bound):** loads the profile, maps skeleton keys to engine bones,
   converts the frame convention, creates and updates host colliders, drives the solver and
   reads frames back. Obi is **one** implementation of the host interfaces; another backend or
@@ -454,12 +455,12 @@ profile-facing slice of that boundary and does not re-derive the rest.
 
 ### 5.2 What the host engine supplies
 
-| Supply | Contract (rig reuse audit section 5.1) | When | Core use |
+| Supply | Contract (section 5.1) | When | Core use |
 | --- | --- | --- | --- |
 | Mesh and skeleton: body mesh positions/indices, skin joints and weights, humanoid map, rest node transforms | rest-pose `BodyMeshFrame` and rest `PoseFrame` (or import-time mesh/skeleton data) | fit and import | generator input for the v2 `character.mesh` and `skeleton` blocks; offline evaluation; `IColliderBuilder.BuildFromRest` |
 | Transforms per frame: humanoid key to world position and rotation, rest lengths where the builder needs them | `PoseFrame` | every frame | `IColliderBuilder.Resolve` turns `ColliderSpec[]` into `ColliderFrame[]`; `ISyncVerifier` checks the host read-back against the pose |
 | Particle state read: count, positions, optional velocities, pinned flags, particle radius | `ParticleFrame` | each frame after a solve (validation runs) | `IFrameMetrics` (clearance, overlap, drape, stretch) and the solve-cost recorder |
-| Optional validation inputs: deformed garment mesh and triangles with pin ids (`GarmentFrame`), baked body mesh with per-triangle layer tags (`BodyMeshFrame`), obstacles (`ObstacleFrame`), collider read-back copies (`HostReadback[]`), clip/frame timing, `MetricConfig` | rig reuse audit section 5.1 contracts | validation runs only | `ISurfaceSampler`, `IBodyInsideTester`, `ITunnelTest`, `ISyncVerifier`, `IVerdictEvaluator` |
+| Optional validation inputs: deformed garment mesh and triangles with pin ids (`GarmentFrame`), baked body mesh with per-triangle layer tags (`BodyMeshFrame`), obstacles (`ObstacleFrame`), collider read-back copies (`HostReadback[]`), clip/frame timing, `MetricConfig` | section 5.1 contracts | validation runs only | `ISurfaceSampler`, `IBodyInsideTester`, `ITunnelTest`, `ISyncVerifier`, `IVerdictEvaluator` |
 
 The first two supplies are required for every runtime use; the particle read and the
 validation inputs are needed only when a validation cell runs.
@@ -490,11 +491,11 @@ validation inputs are needed only when a validation cell runs.
 5. **Carry thickness.** Pass `thickness` with every collider; apply the effective surface
    convention of the host solver (Obi adds thickness to the collider surface) through
    `ColliderSpec` / `ColliderFrame`.
-6. **Implement the host interfaces** of rig reuse audit section 5.3: `IPoseSource`, `IColliderWorld`
+6. **Implement the host interfaces** of section 5.3: `IPoseSource`, `IColliderWorld`
    (`Create(ColliderSpec[])`, `Apply(ColliderFrame[])`, `Sync()`, `ReadBack()`),
    `IClothSolverHost` (build with `SolverConfig`, initialise from `ParticleFrame`, step,
    snapshot), `IGarmentBinding`, `IObstacleSource`, `IMetricsSink`.
-7. **Keep the per-frame order.** Follow rig reuse audit section 5.4 - pose supplied, colliders
+7. **Keep the per-frame order.** Follow section 5.4 - pose supplied, colliders
    resolved/applied/synced, sync proof, solver step, measurement, verdict - and make the
    adapter expose the inputs at each of those steps. No new ordering is introduced here.
 8. **Translate `SolverConfig` only inside the adapter.** Build the engine-neutral config from
@@ -529,7 +530,7 @@ No code changed. The files that would change:
 - `tools/unity-visual-check/Assets/Editor/VisualCheckCollisionProfile.cs` and
   `tools/unity-visual-check/Assets/ObiSmoke/Editor/ObiSkirtClothRig.cs`: become reference
   adapters that consume the shared core contract (no mirrored DTOs or signed distance),
-  implement the host interfaces of rig reuse audit section 5.3, support or explicitly reject every
+  implement the host interfaces of section 5.3, support or explicitly reject every
   kind, and implement the upgrade-aware load path.
 - `tests/VrmSomaRetarget.Tests/CollisionProfileTests.cs`: v2 round trip, validation rejections
   (every new rule, NaN thickness, unknown fields), v1 to v2 upgrade on a fixture profile with

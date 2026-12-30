@@ -105,7 +105,7 @@ re-authored) is described under [Proper-keyframe parkour repair](#proper-keyfram
 Captures: start 0, first_transition_mid 24, knees_up 47, sit_floor 104, to_recline 143, lying 200,
 to_recover 247, sit_floor 304, knees_up 327, one_leg 384. The intermediate poses `knees_up` (sitting
 on the floor with the feet flat near the hips) and `recline` (hips -50 deg, hands propping beside the
-hips) were added in smoother pose_puppet to split each transition; see [Smoother pose_puppet keyframes](#smoother-pose_puppet-keyframes).
+hips) were added in to split each transition; see [Smoother pose_puppet keyframes](#smoother-pose_puppet-keyframes).
 
 ## The geometric clip checks (review section 9.3)
 
@@ -192,7 +192,7 @@ The generated clips still miss the foot-contact bars of MATH section 11.8 with t
 planted-foot height error reaches 27 mm on `parkour` (bar 5 mm), leg segment direction change 25.4
 degrees on `pose_puppet` / humanis-default (bar 10; [foot-contact.md](foot-contact.md) `:108`,
 `:118`), added frame-to-frame jump 21.3 degrees on `parkour` / Seed-san (bar 5; the pose_puppet clip's
-own jump is 8.8 degrees after the smoother pose_puppet keyframes) and planted-foot drift 10 mm (bar 5). The four
+own jump is 8.8 degrees after the keyframes) and planted-foot drift 10 mm (bar 5). The four
 bar tests gate the authored walk clip `source-clip-demo.json` only (its numbers still meet them); the
 generated clips stay in the report as information. `docs/validation/foot-contact.md` was regenerated
 for the 385 / 280 / 411-frame clips; its bar counts and worst rows carry the generated clips'
@@ -230,7 +230,7 @@ numbers.
   `RightFoot`); the table above carries the numbers.
 - **Re-render**: one render of the regenerated clips (229 / 280 / 411 frames); the GIFs were then
   `motionbricks-pose-puppet.gif` 4.15 MB, `motionbricks-moving-chair.gif` 5.06 MB (128 colours) and
-  `motionbricks-parkour.gif` 3.38 MB (re-rendered with the spring-bone simulation in spring-bone skirt; the
+  `motionbricks-parkour.gif` 3.38 MB (re-rendered with the spring-bone simulation; the
   current sizes are in that section below). The three sequence runs report `failures` for the mesh
   floor limit only (0.02 m, see unity-visual.md) and 0 magenta pixels; the clips still fail the
   section 9.3 checks that the tables above record.
@@ -257,22 +257,22 @@ built (`-vcSpringGravity`, default 0.3) and leaves `gravityDir` as the model's o
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs). With the override on, the worst skirt
 joint deviation from the rigid pose is 80.56° @ 67 (`pose_puppet`), 46.61° @ 119
 (`moving_chair`) and 79.74° @ 309 (`parkour`), skirt tail displacement up to 0.287 / 0.181 /
-0.248 m (at gravity 0 the spring-bone skirt values were 52.08 / 47.72 / 106.43° and 0.155 / 0.147 /
+0.248 m (at gravity 0 the values were 52.08 / 47.72 / 106.43° and 0.155 / 0.147 /
 0.297 m; `-vcSpringGravity 0` reproduces them). Sleeves, bust and hair move with the same runtime
 (9 springs on Seed-san, 13 on the migrated Sakurada_Fumiriya, hair and wire only). There is no
 cloth solver and no collision beyond the model's own colliders (28 colliders in 12 groups on
 humanis-default; the skirt chains collide only with the two upper-leg collider groups).
 Seed-san's mesh floor dip in `pose_puppet` grows to −0.6279 m @ 98 (moving hair tails); the
-remaining numbers and the D-4 props are unchanged. After the camera pass below the spring-bone skirt GIFs
+remaining numbers and the D-4 props are unchanged. After the camera pass below the GIFs
 were `motionbricks-pose-puppet.gif` 4.73 MB (229 frames), `motionbricks-moving-chair.gif` 4.80 MB
 (186 frames at 20 fps) and `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360);
-the 1080p MP4s were 1.07 / 1.60 / 2.43 MB (the committed media are the initial Obi cloth cloth renders, next
+the 1080p MP4s were 1.07 / 1.60 / 2.43 MB (the committed media are the cloth renders, next
 section). Measured details and the per-character spring table are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
 
 ## Skirt cloth round (local Obi 7.2, not distributed)
 
-*(The numbers in this section are the initial Obi cloth round; the committed media and reports are from the skirt drape and prop-collision round below, which makes the skirt drape and adds every prop and the floor as cloth colliders; the hand-collider and skirt drape and prop-collision sections below record the later rounds.)*
+*(The numbers in this section are the round; the committed media and reports are from the round below, which makes the skirt drape and adds every prop and the floor as cloth colliders; the sections below record the later rounds.)*
 
 The four clips were rendered again with the local (git-ignored) Obi 7.2 package: humanis-default's
 skirt submesh becomes an Obi skinned cloth (132 particles, 32 pinned at the waistband on the Hips
@@ -285,7 +285,7 @@ VRM spring-bone skirt (`-vcSkirtCloth off`, the default) and `obi` exits 2 witho
 Committed media: `motionbricks-pose-puppet.gif` 4.74 MB (229 frames),
 `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps), `motionbricks-parkour.gif` 4.82 MB
 (273 frames at 20 fps, 720 × 360), the three 1080p MotionBricks MP4s (1.07 / 1.56 / 2.35 MB;
-removed in demo media rebuild) and the
+removed) and the
 walk media (`docs/media/demo-walk.gif` 4.78 MB, 960 × 480, 90 frames; `demo-walk-single.gif`
 1.78 MB; `demo-walk.mp4` 0.64 MB). humanis-default's cloth per clip: max particle displacement
 0.285 / 0.259 / 0.294 m (pose_puppet / moving_chair / parkour) against a spring-bone skirt tail
@@ -315,7 +315,7 @@ from the humanoid mesh at rest (forearm radial extent median 0.029 m, hand maxim
 rig also found why no collider had ever acted: in the batch-mode edit-mode session the
 `CapsuleCollider.bounds` read by Obi's shape tracker stayed frozen at the colliders' creation
 pose (centred at the origin), so the broadphase produced no contacts (`colliderContacts` 0 on the
-initial Obi cloth runs). `Physics.SyncTransforms()` before the collider-world update fixes it
+runs). `Physics.SyncTransforms` before the collider-world update fixes it
 (`colliderContacts` 80 / 149 / 79 / 59 on walk / moving_chair / parkour / pose_puppet). The
 simulated cloth's hand-capsule overlaps (particle centre within the 0.042 m hand radius) fall
 from 95 / 141 / 596 / 642 samples in 71 / 43 / 188 / 317 frames (walk / pose_puppet / moving_chair
@@ -331,7 +331,7 @@ unchanged (walk exit 0; moving_chair 2 mesh-floor; parkour 15 = 3 mesh-floor + 1
 pose_puppet 3 mesh-floor). Committed media: `motionbricks-pose-puppet.gif` 4.70 MB (229 frames,
 960 × 480, 30 fps, 64 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps,
 960 × 480, 48 colours), `motionbricks-parkour.gif` 4.82 MB (273 frames at 20 fps, 720 × 360,
-40 colours), three 1080p MotionBricks MP4s (1.09 / 1.59 / 2.39 MB; removed in demo media rebuild), `demo-walk.gif` 4.80 MB
+40 colours), three 1080p MotionBricks MP4s (1.09 / 1.59 / 2.39 MB; removed), `demo-walk.gif` 4.80 MB
 (960 × 480, 90 frames), `demo-walk-single.gif` 1.77 MB, `demo-walk.mp4` 0.66 MB,
 `demo-walk-poster.png` 0.39 MB. Report fields and the full tables are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -362,8 +362,8 @@ cloth in a floor–capsule wedge). Unchanged: stretch compliance 0, drag/lift 0.
 4/2/2/2 iterations, gravity −9.81 m/s², 132 particles (32 pinned).
 
 Drape metric on pose_puppet, humanis-default, the 74 lying frames 80..153 (Hips and Chest bone
-centres below 0.25 m), 7400 free-particle samples; before is the hand-collider material and colliders
-with no floor collider run through the same skirt drape and prop-collision metric code:
+centres below 0.25 m), 7400 free-particle samples; before is the material and colliders
+with no floor collider run through the same metric code:
 
 | Metric | Before (stiff cone) | After |
 | --- | ---: | ---: |
@@ -404,16 +404,16 @@ depth 0.0416 m @ 311). `nonFiniteParticleSamples` is 0 on all four clips and par
 sane (walk 0.62–0.89 m, moving_chair 0.40–0.97 m, parkour 0.31–0.97 m, pose_puppet −0.11–0.89 m,
 the minimum being the pinned waistband point during the fall): no explosion or tunnelling.
 
-Body overlaps are not worse than hand-collider in totals and simulated samples: 268 (260 / 8) vs 569
+Body overlaps are not worse than in totals and simulated samples: 268 (260 / 8) vs 569
 (552 / 17), 1249 (1240 / 9) vs 2600 (2279 / 321), 2108 (2041 / 67) vs 4092 (3805 / 287), 1332
 (1310 / 22) vs 2399 (2282 / 117) on walk / moving_chair / parkour / pose_puppet; simulated worst
 −0.017 / −0.003 / −0.042 / −0.010 m vs −0.026 / −0.026 / −0.039 / −0.019 m (parkour's −0.042 m is the
-vault-box squeeze above). The clip failure lists are identical to the hand-collider round: walk exit 0;
+vault-box squeeze above). The clip failure lists are identical to the round: walk exit 0;
 moving_chair 2 mesh-floor; parkour 15 = 3 mesh-floor + 12 prop margins; pose_puppet 3 mesh-floor.
 Committed media: `motionbricks-pose-puppet.gif` 4.36 MB (228 encoded frames, 960 × 480, 30 fps,
 48 colours), `motionbricks-moving-chair.gif` 4.74 MB (186 frames at 20 fps, 960 × 480, 48
 colours), `motionbricks-parkour.gif` 4.85 MB (273 frames at 20 fps, 720 × 360, 40 colours),
-three 1080p MotionBricks MP4s (1.31 / 1.58 / 2.38 MB; removed in demo media rebuild), `demo-walk.gif` 4.73 MB (960 × 480, 90
+three 1080p MotionBricks MP4s (1.31 / 1.58 / 2.38 MB; removed), `demo-walk.gif` 4.73 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.77 MB, `demo-walk.mp4` 0.67 MB, `demo-walk-poster.png` 0.39 MB.
 Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -422,7 +422,7 @@ not distributed)" section.
 ## Skirt cloth waistband hold, thigh and hand colliders (local Obi 7.2, not distributed)
 
 The owner reported that "the thighs and hands go through the skirt" and that the problem had not
-been solved. The skirt drape and prop-collision diagnosis was that the visible penetration was the 32 pinned waistband
+been solved. The diagnosis was that the visible penetration was the 32 pinned waistband
 particles (inverse mass 0 — a collision cannot move them): 1310 of 1332 body-overlap samples and
 all 406 hand-overlap samples on pose_puppet were pinned, worst pinned clearance −0.057 m; and the
 overlap metric only counted particle centres, so the rendered skirt surface (the triangles
@@ -447,19 +447,19 @@ effective collider (0.094 m). The waistband vertices are at least 0.126 m from t
 at rest (median 0.165 m), and the 12 % head fraction is unchanged, so the seated thigh does not
 swallow the ring. The other limbs were measured the same way: lower leg median 0.032 / p95 0.070 /
 max 0.085 m, upper arm 0.041 / 0.064 / 0.074 m, forearm 0.029 / 0.062 / 0.066 m (the sleeve),
-hand 0.024 / 0.037 / 0.039 m. Their capsule radii stay at the skirt drape and prop-collision values (lower leg 0.050,
+hand 0.024 / 0.037 / 0.039 m. Their capsule radii stay at the values (lower leg 0.050,
 upper arm 0.045, forearm 0.032, hand 0.042) and their contact offsets are raised so the effective
 collision surface covers the visible limb: lower leg 0.006 (0.056 m), upper arm 0.033 (0.078 m),
 forearm 0.036 (0.068 m), hand 0.016 (0.058 m). The offsets also keep the longest skirt edge
 (0.102 m) from spanning a small capsule: the chord of a 0.102 m edge at the particle standoff
 stays within 1 cm of the capsule surface (e.g. hand 0.042 − sqrt(0.062² − 0.051²) = 0.007 m).
 - **The solver holds the edges.** Substeps 4 → **8** (1/240 s), distance iterations 4 → **8**,
-collision iterations 2 → **4**. With the skirt drape and prop-collision settings the hard collision projection stretched
+collision iterations 2 → **4**. With the settings the hard collision projection stretched
 cloth edges 2–3× across a limb (a 0.070 m rest edge measured 0.196 m across the thigh), so the
 rendered surface cut through the limb even with the particles outside; with 8 substeps and 8
 distance iterations the edges hold and the cloth wraps the limb.
-- **Gravity probe fixed.** The skirt drape and prop-collision floor collider sat under the probe's quad at y = 0, so the
-probe rested on the floor instead of falling (the committed skirt drape and prop-collision reports read 0.000 m/s² and
+- **Gravity probe fixed.** The floor collider sat under the probe's quad at y = 0, so the
+probe rested on the floor instead of falling (the committed reports read 0.000 m/s² and
 drop −0.052 m while the prose quoted 9.81 m/s²). The probe now disables collisions and starts at
 y = 1: `gravityProbeMps2` 9.8088 m/s², `gravityProbeDropM` 4.9251 m against the semi-implicit
 Euler expectation `gravityProbeExpectedDropM` 4.9254 m (240 substeps of 1/240 s).
@@ -470,7 +470,7 @@ frame); a sample is inside a body capsule when its distance to the capsule axis 
 capsule radius (depth = radius − distance). A sample is waistband (pinned) when its triangle has
 a waistband vertex (70 of the 220 triangles), else free. The old particle-centre fields are kept.
 
-Before is the skirt drape and prop-collision rig (hard pin, thigh 0.060 m, 4 substeps / 4 distance / 2 collision, 2 mm
+Before is the rig (hard pin, thigh 0.060 m, 4 substeps / 4 distance / 2 collision, 2 mm
 contact offset on every collider) run through the same metric code (`-vcEvery 1000`, measurement
 only); after is this round's full render:
 
@@ -491,7 +491,7 @@ rightLowerLeg 0.008 / leftHand 0.007 / leftUpperLeg 0.005 m. The target (no samp
 2.7 cm where the hand presses the waistband against the body); parkour has 1,984 (worst 7.3 cm at
 frame 322, the vault-box squeeze below).
 
-**Old counters, before → after (skirt drape and prop-collision baseline in brackets):**
+**Old counters, before → after (baseline in brackets):**
 
 | Clip | Body overlap samples (pinned / free) | Worst body clearance | Hand overlap samples (pinned / free) | Worst hand depth | Prop/floor overlap samples (pinned / free) | Worst prop/floor depth |
 | --- | --- | ---: | --- | ---: | --- | ---: |
@@ -502,7 +502,7 @@ frame 322, the vault-box squeeze below).
 
 The remaining body overlap is the parkour vault-box squeeze (the clip's own tucked legs pass
 through the vault box volume; the cloth is squeezed between the right thigh capsule and the box,
-particle −0.075 m @ 322, box depth 0.039 m @ 312 — the skirt drape and prop-collision value was −0.042 m @ 315 and
+particle −0.075 m @ 322, box depth 0.039 m @ 312 — the value was −0.042 m @ 315 and
 0.0416 m @ 311). The waistband is no longer pinned: its particles' displacement from the rigid
 skinned position is max 0.138 / 0.224 / 0.260 / 0.224 m and mean 0.040 / 0.071 / 0.049 / 0.059 m
 (walk / moving_chair / parkour / pose_puppet), and it settles back to the hips when the limb moves
@@ -513,7 +513,7 @@ away (the walk and parkour waistband stays within 0.14 / 0.26 m of the rigid ski
 13.36 % → 37.84 % (2800 / 7400 — the thigh capsule is 0.092 m now); floor contact 52.61 % →
 60.43 % (4472 / 7400). The free floor penetration is 0.013 m (worst free prop/floor depth); the
 0.024 m floor depth is a pinned waistband particle squeezed between the body and the floor at
-frame 89 (the skirt drape and prop-collision value was 0.104 m @ 102).
+frame 89 (the value was 0.104 m @ 102).
 
 **Clip failures are unchanged from the ad3d879 baseline:** walk 0 (SEQUENCE OK: 3 characters);
 moving_chair 2 mesh floor (Sakurada −0.021 m @ 163, humanis-default −0.036 m @ 118); parkour 15 =
@@ -539,7 +539,7 @@ the clean-checkout path stay the VRM spring-bone skirt.
 Committed media: `motionbricks-pose-puppet.gif` 4.38 MB (228 encoded frames, 960 × 480, 30 fps,
 48 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48
 colours), `motionbricks-parkour.gif` 4.85 MB (273 frames at 20 fps, 720 × 360, 40 colours),
-three 1080p MotionBricks MP4s (1.04 / 1.67 / 2.52 MB; removed in demo media rebuild), `demo-walk.gif` 4.71 MB (960 × 480, 90
+three 1080p MotionBricks MP4s (1.04 / 1.67 / 2.52 MB; removed), `demo-walk.gif` 4.71 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.79 MB, `demo-walk.mp4` 0.70 MB, `demo-walk-poster.png` 0.39 MB.
 Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -549,7 +549,7 @@ not distributed)" section.
 
 The owner reported that humanis-default's hand was still inside the skirt and stayed inside it for
 a long time. Measured per frame (the arm-end frames of the four hand and forearm capsules,
-`meshSurfaceArm*` in the report, printed as `SKIRT-CLOTH mesh surface arm ends`): on the waistband-hold
+`meshSurfaceArm*` in the report, printed as `SKIRT-CLOTH mesh surface arm ends`): on the
 rig the sustained overlaps were moving_chair 34 frames in 5 runs (longest run 14 frames, 81..94),
 718 samples, 97 deeper than 1 cm in 8 frames, worst 0.0333 m @ 206 leftHand; parkour 18 frames
 (194..293), 714 samples, 289 deeper than 1 cm in 17 frames, worst 0.0396 m @ 283 rightHand,
@@ -595,7 +595,7 @@ outside both, and the hard collision projection tears the cloth up to 13–14× 
   count the same command lands on two squeeze outcomes; with one worker it reproduced the same
   numbers twice.
 
-**Surface metric (8 subdivisions, 9900 samples/frame), waistband-hold → **
+**Surface metric (8 subdivisions, 9900 samples/frame) →:**
 
 | Clip | Surface overlap samples | >1 cm / >2 cm | Worst depth |
 | --- | ---: | ---: | ---: |
@@ -604,7 +604,7 @@ outside both, and the hard collision projection tears the cloth up to 13–14× 
 | parkour (411 f) | 35,818 → 1,906 | 1,984 / 1,164 → 555 / 194 | 0.0732 @ 322 rightUpperLeg → 0.0370 @ 284 rightHand |
 | pose_puppet (229 f) | 93,498 → 0 | 116 / 0 → 0 / 0 | 0.0119 @ 137 rightUpperLeg → none (min clearance 0.0029 m) |
 
-**Sustained hand/forearm frames (the owner's report), waistband-hold → **
+**Sustained hand/forearm frames (the owner's report) →:**
 
 | Clip | Before: frames / samples | Before: >1 cm | Before worst / longest run | After: frames / samples | After: >1 cm | After worst / longest run |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -630,17 +630,17 @@ particles sit in the inter-thigh and hand-on-thigh pockets). The depth is what d
 worst simulated clearance −0.014 / −0.019 / −0.020 / +0.001 m against −0.017 / −0.010 / −0.075 /
 −0.013 m; free samples deeper than 1 cm 16 / 16 / 65 / 0 against 1 / 0 / 28 / 3; overlap frames
 7 / 52 / 51 / 0 against 3 / 5 / 28 / 22. Prop/floor overlap samples: moving_chair 7 → 119 (both
-chair seats, worst 0.0116 m @ 184; waistband-hold 0.0108 m), parkour 25 → 145 (vault box, worst
-0.0275 m @ 280; waistband-hold 0.0394 m @ 312), pose_puppet 135 → 1,850 (floor, worst 0.0563 m @ 85
+chair seats, worst 0.0116 m @ 184; 0.0108 m), parkour 25 → 145 (vault box, worst
+0.0275 m @ 280; 0.0394 m @ 312), pose_puppet 135 → 1,850 (floor, worst 0.0563 m @ 85
 against 0.0237 m @ 89, minimum particle height −0.052 m against −0.020 m — more particles between
 the lying body and the floor plane), walk 0 → 0; `nonFiniteParticleSamples` 0.
 
 **Drape (pose_puppet, 74 lying frames 80..153, 121,064 free-particle samples — the fractions
-compare, the counts are 14× skirt drape and prop-collision pass's 7,400):** mean height 0.0534 m, max 0.2636 m, min
-−0.0523 m (rigid skinned mean 0.0650 m); lap contact 37.19 % (waistband-hold 37.84 %, skirt drape and prop-collision
-13.36 %), floor contact 59.67 % (waistband-hold 60.43 %, skirt drape and prop-collision 52.61 %). Waistband displacement
+compare, the counts are 14× the 7,400):** mean height 0.0534 m, max 0.2636 m, min
+−0.0523 m (rigid skinned mean 0.0650 m); lap contact 37.19 % (37.84 %
+13.36 %), floor contact 59.67 % (60.43 % 52.61 %). Waistband displacement
 max / mean 0.201 / 0.070, 0.258 / 0.080, 0.388 / 0.091, 0.218 / 0.051 m (walk, moving_chair,
-parkour, pose_puppet). `failures` are unchanged from walk 0 (`SEQUENCE OK: 3
+parkour, pose_puppet). `failures` are unchanged: walk 0 (`SEQUENCE OK: 3
 characters`), moving_chair 2 mesh floor, parkour 15 = 3 mesh floor + 12 prop margin, pose_puppet 3
 mesh floor; solver steps 1812 / 4080 / 5652 / 3468; collider contacts 1,118 / 3,496 / 1,330 / 844.
 
@@ -659,7 +659,7 @@ the repository default and the clean-checkout path stay the VRM spring-bone skir
 Committed media: `motionbricks-pose-puppet.gif` 4.34 MB (228 encoded frames, 960 × 480, 30 fps,
 48 colours), `motionbricks-moving-chair.gif` 4.76 MB (186 frames at 20 fps, 960 × 480, 48
 colours), `motionbricks-parkour.gif` 4.84 MB (273 frames at 20 fps, 720 × 360, 40 colours),
-three 1080p MotionBricks MP4s (1.05 / 1.69 / 2.60 MB; removed in demo media rebuild), `demo-walk.gif` 4.71 MB (960 × 480, 90
+three 1080p MotionBricks MP4s (1.05 / 1.69 / 2.60 MB; removed), `demo-walk.gif` 4.71 MB (960 × 480, 90
 frames), `demo-walk-single.gif` 1.82 MB, `demo-walk.mp4` 0.71 MB, `demo-walk-poster.png` 0.38 MB.
 Report fields, the material table and the full comparison are in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs) and the tool README's "Obi cloth (local,
@@ -667,20 +667,20 @@ not distributed)" section.
 
 ## Joint, palm and pelvis proxies measured and rejected (local Obi 7.2, not distributed)
 
-The review's top priority after fine-mesh cloth was more body-collision proxies: a wrist between hand and
+The review's top priority was more body-collision proxies: a wrist between hand and
 forearm, a palm / back-of-hand capsule, an elbow overlap, a knee overlap and a pelvis capsule
 between the hips and the thighs. The rig measures all nine from the character's own mesh at rest
 (elbow 0.065 m, wrist 0.066 m, palm 0.039 m, knee 0.058 m, pelvis 0.164 m on humanis-default) and
 reports the numbers (`jointProxies` 9 measured, `jointProxyColliders` 0), but **none of them is
-created as a collider**: the probes showed that they break the fine-mesh cloth numbers. The 0.164 m pelvis
+created as a collider**: the probes showed that they break the numbers. The 0.164 m pelvis
 capsule (the measured pelvis depth) engulfs the lap/floor wedge in pose_puppet (drape lap contact
 37.19 → 6.31 %, floor 59.67 → 39.69 %); the wrist / elbow capsules are sleeve radii (0.066 /
-0.065 m) which the fine-mesh cloth forearm already covers with its contact offset (0.032 + 0.036 = 0.068 m
+0.065 m) which the forearm already covers with its contact offset (0.032 + 0.036 = 0.068 m
 effective), so they add no collision coverage but the mesh-surface metric counts the sleeve (all
 nine: moving_chair 1 045 → 9 625 samples, worst 0.0145 → 0.0334; parkour 1 906 → 11 117, worst
 0.0370 → 0.0899; pose_puppet 0 → 2 241, worst 0.0633 rightWrist). Elbows and knees alone gave
 parkour 2 302 / 598 (worst 0.0499 rightElbow); knees alone gave 1 766 / 626 (worst 0.0416
-rightUpperLeg); with none of them the four clips reproduce fine-mesh cloth exactly (walk 245 / 0 / 0.0100,
+rightUpperLeg); with none of them the four clips reproduce exactly (walk 245 / 0 / 0.0100,
 moving_chair 1 045 / 52 / 0.0145, parkour 1 906 / 555 / 0.0370, pose_puppet 0 / lap 37.19 % /
 floor 59.67 %). Rest-pose coverage of the proxied body vertices would have risen 2 155 (75.1 %) →
 2 556 (89.1 %) and the adjacent-pair overlap stayed negative everywhere (worst −0.053 m
@@ -740,7 +740,7 @@ the SOMA step boundary improve slightly (the tuck is no longer extended into the
 dip (2.63 cm `RightFoot` at 119), the Seed-san step-boundary failure and the infinite Sakurada air
 ratio are unchanged: they belong to the run-in and to the character retarget, not to the vault.
 
-**Production rig** (humanis-default, layer-split/targeted-capsule setup: `-vcEvery 1000`, `-vcSkirtCloth obi
+**Production rig** (humanis-default setup: `-vcEvery 1000`, `-vcSkirtCloth obi
 -vcSpringGravity 0.3 -job-worker-count 1 -vcClothSelfCollisions off`):
 
 | Metric | parkour (base) | parkour-repaired |
@@ -776,7 +776,7 @@ Reading:
   moves to -0.117 m at 176 leftForearm/leftUpperLeg, the same spot the committed clip already had
   there (untouched by the repair and outside the vault).
 - **(b) coverage residual unchanged.** The skin-layer and whole-body penetration is the
-  collision-coverage part (layer-split/spatial skin-penetration diagnostic; pelvis, chest, lower-leg and arm clusters): the repaired
+  collision-coverage part (pelvis, chest, lower-leg and arm clusters): the repaired
   clip does not lower it — it raises it (skin-layer 26,071 -> 53,341, whole-body 56,595 -> 106,190,
   > 1 cm 11,436 -> 15,818, > 2 cm 3,035 -> 3,974, worst 0.0631 -> 0.0633 m). The extra samples sit in
   frames 283-310, where the longer, tighter tuck holds the knees against the torso and presses the
@@ -794,7 +794,7 @@ Reading:
 
 ## Floor-clamp pose_puppet and spring-bone parkour re-render
 
-On 2026-12-30 the two demo media were re-rendered with the fixes from initial floor-clamp and skirt hem-fold check (full
+On 2026-12-30 the two demo media were re-rendered with the fixes from and (full
 numbers, commands and the pixel comparison in
 [unity-visual.md](unity-visual.md#floor-clamp-pose_puppet-and-spring-bone-parkour-re-render)):
 
@@ -813,7 +813,7 @@ numbers, commands and the pixel comparison in
   (`-vcSkirtCloth off`, no cloth solver) at the committed 5.1 m camera: 411 frames each, exit 1
   with the same 15 failures (12 prop-margin + 3 mesh-floor), 0 magenta pixels, spring-bone skirt
   max joint angle 79.74° @ 309 and tail displacement 0.248 m @ 180 on humanis-default (the
-  spring-bone skirt spring-bone values). With no cloth the report's body-mesh / skin-layer penetration
+ spring-bone values). With no cloth the report's body-mesh / skin-layer penetration
   counters are 0 (not applicable). **Obi fold vs spring-bone**: the fold is gone (no cloth edges;
   the hem hangs at its rest height after landing, 656–668 px against 658 at rest, where the Obi
   cloth stays at 705–711 px); the thighs do not show through the skirt at the tuck frames 319–325
@@ -828,8 +828,8 @@ numbers, commands and the pixel comparison in
 Committed media after the re-render: `motionbricks-pose-puppet.gif` 4,465,491 bytes (228 encoded
 frames, 960 × 480, 30 fps, 48 colours), `motionbricks-parkour.gif` 4,836,926 bytes (273 frames at
 20 fps, 720 × 360, 40 colours), plus the two 1080p humanis-default MP4s (1.09 MB and 2.42 MB;
-later removed in demo media rebuild); `motionbricks-moving-chair.gif` 4.76 MB
-(186 frames at 20 fps, 960 × 480, 48 colours) and its 1.69 MB MP4 (removed in demo media rebuild) were unchanged from the fine-mesh cloth
+later removed); `motionbricks-moving-chair.gif` 4.76 MB
+(186 frames at 20 fps, 960 × 480, 48 colours) and its 1.69 MB MP4 (removed) were unchanged from the
 render. The sequence reports `motionbricks-pose-puppet.sequence-report.json` and
 `motionbricks-parkour.sequence-report.json` were rewritten with the runs; the walk media are
 unchanged.
@@ -858,7 +858,7 @@ foot's sole plane (full numbers, commands and tables in
 
 Committed media after this re-render: `motionbricks-pose-puppet.gif` 4,380,661 bytes (228 encoded
 frames, 960 × 480, 30 fps, 48 colours) and its 1080p humanis-default MP4 (1,091,065 bytes; later
-removed in demo media rebuild); `motionbricks-pose-puppet.sequence-report.json` was rewritten
+removed); `motionbricks-pose-puppet.sequence-report.json` was rewritten
 with the run. The parkour and moving_chair media are unchanged.
 
 ## Smoother pose_puppet keyframes
@@ -937,16 +937,16 @@ humanis-default, `-vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, 3
 the same 3 mesh-floor failures (Seed-san −0.6301 @ 177 hair tails, humanis-default −0.0870 @ 41,
 Sakurada −0.0592 @ 207), 0 magenta pixels, viewport margin 0.132 / 0.122 / 0.102. Committed media:
 `motionbricks-pose-puppet.gif` 4,948,554 bytes (960 × 480, 20 fps, 48 colours, 256 encoded frames;
-rebuilt at the tip in demo media rebuild as 4,948,549 bytes)
-and its 1080p humanis-default MP4 (1,749,131 bytes; removed in demo media rebuild); the
+rebuilt at the tip in as 4,948,549 bytes)
+and its 1080p humanis-default MP4 (1,749,131 bytes; removed); the
 sequence report was rewritten. Parkour and moving_chair media are unchanged.
 
 ## Grounded `sit_floor` pose_puppet clip
 
-The seated-skirt floor diagnosis measured the clip's seated body sinking 0.0296 m below the floor at
+The diagnosis measured the clip's seated body sinking 0.0296 m below the floor at
 `sit_floor`. As a measured alternative, the `sit_floor` pose in `pose_table()` was raised from
 y −0.872 to −0.842 (+0.03 m) in a scratch copy of `generate.py` and `pose_puppet.json` regenerated
-with the MotionBricks model (`--floor-clamp` clip data for the three characters, as in smoother pose_puppet):
+with the MotionBricks model (`--floor-clamp` clip data for the three characters):
 
 - **Generated clip** — 385 frames, two runs byte-identical (sha256
   `701c47aa5c637b68480d26b8309bfe6ca2d8d74723cd6ba71199924fa7821d06`), keyframe round trip
@@ -1013,12 +1013,12 @@ Unity 6000.7.0f1 sequence harness:
   `a6c340f07f3ad2c77b85570cc020fda3038d4ff41df65bfed812b3a12c721291`),
   and `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` (sha256
   `1f9d60daeda281ab191641ffe2dad710aec900e8c1f7875824473771342f4316`; the 1080p MP4 of that render,
-  `2 423 924` bytes, was removed in demo media rebuild). Full record:
+  `2 423 924` bytes, was removed). Full record:
   [unity-visual.md](unity-visual.md#floor-clamp-parkour-re-render-moving_chair-clamp-check-and-behaviour-map-single-variable-sweeps).
 
 ## Floor-clamp thigh-rotation guard and `pose_puppet` re-render
 
-Visual inspection of the demo media rebuild `pose_puppet` GIF showed two linked defects on `humanis-default`
+Visual inspection of the `pose_puppet` GIF showed two linked defects on `humanis-default`
 during the sit-down (`knees_up`, frames 30–50): her legs drifted backward and the front Obi skirt
 passed through the thighs and clung behind them for the remainder of the clip.
 
@@ -1102,7 +1102,7 @@ at 30 fps, 64 colours (4.73 MB); moving_chair 960 × 480 at 20 fps, 48 colours (
 720 × 360 at 20 fps, 40 colours (4.84 MB). The walk media were re-encoded at crop x = 639:
 demo-walk.gif 4.79 MB (960 × 480, 30 fps), demo-walk-single.gif 1.75 MB (960 × 540),
 demo-walk.mp4 0.66 MB, demo-walk-poster.png 0.39 MB (1440 × 720); the separate 4.4 m
-shader-comparison media were not re-encoded and were later removed in demo media rebuild. Full numbers and margins in
+shader-comparison media were not re-encoded and were later removed. Full numbers and margins in
 [unity-visual.md](unity-visual.md#motionbricks-demo-gifs).
 
 ## Tests updated for the regenerated clips

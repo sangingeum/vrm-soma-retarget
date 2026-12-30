@@ -13,9 +13,9 @@ namespace UnityVisualCheck.Editor
     /// <summary>
     /// Batch-mode entry point that renders every frame of a clip as a PNG sequence:
     ///
-    /// Unity -batchmode -projectPath tools/unity-visual-check \
-    /// -executeMethod UnityVisualCheck.Editor.Sequence.Run \
-    /// -vcData Assets/VisualCheckDataDemo -vcOut /tmp/demo-frames -vcShader standard
+    ///   Unity -batchmode -projectPath tools/unity-visual-check \
+    ///     -executeMethod UnityVisualCheck.Editor.Sequence.Run \
+    ///     -vcData Assets/VisualCheckDataDemo -vcOut /tmp/demo-frames -vcShader standard
     ///
     /// For every <c>&lt;character&gt;.expected.json</c> in the data directory the harness loads the VRM
     /// fixture, applies <c>&lt;character&gt;.vrma</c> frame by frame onto the humanoid bones, snapshots the
@@ -210,7 +210,7 @@ namespace UnityVisualCheck.Editor
 
             SkirtCloth.DebugCloth = debugCloth;
 
-            // spatial skin-penetration diagnostic penetration diagnostics: -vcPenetrationDiagnostics on enables the rig's
+            // penetration diagnostics: -vcPenetrationDiagnostics on enables the rig's
             // skin-penetration spatial/temporal diagnostics (read-only), and -vcDiagnosticFrames
             // lists clip frames rendered in addition to the -vcEvery stride with a diagnostic
             // overlay image (penetration-<clip>-f<frame>.png).
@@ -276,7 +276,7 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.HipsRadiusOverride = hipsRadius;
             }
 
-            // targeted-capsule capsule-refinement sweeps: the lower-leg capsule radius and the hand
+            // capsule-refinement sweeps: the lower-leg capsule radius and the hand
             // capsule extension. Both default to the rig's compiled-in value (0.050 m and 0 m =
             // the current hand capsule end).
             SkirtCloth.LowerLegRadiusOverride = 0f;
@@ -781,7 +781,8 @@ namespace UnityVisualCheck.Editor
                 SkirtCloth.StickMaxFrames = stickMaxFrames;
             }
 
-            // Obstacle (floor and prop) collision-material friction override (// experiment B): separates cloth-floor contacts from cloth-body contacts.
+            // Obstacle (floor and prop) collision-material friction override (
+            // experiment B): separates cloth-floor contacts from cloth-body contacts.
             SkirtCloth.ObstacleFrictionOverride = float.NaN;
             if (options.TryGetValue("-vcObstacleFriction", out var obstacleFrictionOption))
             {
@@ -1234,7 +1235,7 @@ namespace UnityVisualCheck.Editor
                 Console.WriteLine("SEQUENCE FAILURES: " + failures.Count);
                 foreach (var failure in failures)
                 {
-                    Console.WriteLine(" " + failure);
+                    Console.WriteLine("  " + failure);
                 }
 
                 return 1;

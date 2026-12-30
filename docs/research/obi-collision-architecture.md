@@ -122,7 +122,7 @@ end-of-step position onto the contact normal with a non-negative Lagrange multip
 
 ```
 maxProjection = max(-distance - maxDepenetrationDelta, 0)
-dlambda = -(distance + maxProjection) / normalMass
+dlambda       = -(distance + maxProjection) / normalMass
 ```
 
 For collider collisions the delta passed in is `solverParameters.maxDepenetration * stepTime`
@@ -259,11 +259,11 @@ report values in `docs/validation/unity-visual/scenario-*.sequence-report.json`)
 | Particle-collision iterations | `particleCollisionConstraintParameters` (303) | 1, Sequential | 1, Sequential (self-collision off → no contacts) |
 | Self-collisions | `ObiActor.selfCollisions` | false | false (`selfCollisionParticles` 0) |
 | **Surface collisions** | `ObiActor.surfaceCollisions` (`ObiActor.cs` 173) | **false** | **false / never set** |
-| Max depenetration | `parameters.maxDepenetration` (`Oni.cs` 144) | 10 m/s | **10 m/s**, set explicitly (`-vcMaxDepenetration`), reported since collision-coverage sweep |
-| Collision margin | `parameters.collisionMargin` (`Oni.cs` 141) | 0.02 m | **0.02 m**, set explicitly (`-vcCollisionMargin`), reported since collision-coverage sweep |
-| Collider CCD / particle CCD | `parameters.colliderCCD` / `particleCCD` (146–152) | 1 / 0 | defaults 1 / 0 (reported since collision-coverage sweep) |
-| Surface collision iterations | `parameters.surfaceCollisionIterations` (`Oni.cs` 160) | 8 | **8** (set by the rig since surface-collision sweep; unused with surface off) |
-| Surface collision tolerance | `parameters.surfaceCollisionTolerance` (163) | 0.005 | **0.005 m** (set by the rig since surface-collision sweep; unused) |
+| Max depenetration | `parameters.maxDepenetration` (`Oni.cs` 144) | 10 m/s | **10 m/s**, set explicitly (`-vcMaxDepenetration`), reported |
+| Collision margin | `parameters.collisionMargin` (`Oni.cs` 141) | 0.02 m | **0.02 m**, set explicitly (`-vcCollisionMargin`), reported |
+| Collider CCD / particle CCD | `parameters.colliderCCD` / `particleCCD` (146–152) | 1 / 0 | defaults 1 / 0 (reported) |
+| Surface collision iterations | `parameters.surfaceCollisionIterations` (`Oni.cs` 160) | 8 | **8** (set by the rig; unused with surface off) |
+| Surface collision tolerance | `parameters.surfaceCollisionTolerance` (163) | 0.005 | **0.005 m** (set by the rig; unused) |
 | Shock propagation | `parameters.shockPropagation` (156) | 0 | default |
 | Particle radius | `blueprint.principalRadii` | ≈0.023 m on the source mesh | **0.004 m** for every particle |
 | Blueprint weld / min particle size | `ObiSkinnedClothBlueprint.vertexWeldDistance` / `minimumParticleSize` | — | 0.0001 / 0 |
@@ -278,7 +278,7 @@ report values in `docs/validation/unity-visual/scenario-*.sequence-report.json`)
 Shock propagation stays at its default. The rig sets max depenetration, collision margin and
 the two surface-collision parameters explicitly, and the report carries
 all six solver values (`maxDepenetration`, `collisionMargin`, `colliderCCD`, `particleCCD`,
-`surfaceCollisionIterations`, `surfaceCollisionTolerance`, since collision-coverage sweep). The report also
+`surfaceCollisionIterations`, `surfaceCollisionTolerance`,). The report also
 records `substeps`, `collisionIterations`, `distanceIterations`,
 `bendingIterations`, `skinIterations`, `particleCollisionIterations`,
 `particleCollisionRadiusM`, `colliderThicknessM`, `colliderThicknessesM`, `colliders` (11),
@@ -391,12 +391,12 @@ penetration in one step", which matches the current behaviour and avoids leaving
 for later frames. A lower value (e.g. 1 m/s → 33 mm/step, or 0.1 m/s → 3.3 mm/step) would only
 matter if we saw explosive pops from a deep contact; it would delay resolution of a 33 mm
 overlap to several frames, which the body-mesh metric would report. The rig sets
-`maxDepenetration` explicitly since depenetration/margin sweep and reports it (with the other five solver
-values). The depenetration/margin sweep sweep found that 1 and 0.1 m/s are not inert: the cap binds
+`maxDepenetration` explicitly and reports it (with the other five solver
+values). The sweep found that 1 and 0.1 m/s are not inert: the cap binds
 on contacts deeper than 33 mm / 3.3 mm (measured-frame contacts, and on walk and moving_chair
-the 60-step warm-up) and breaks guards, so 10 m/s is kept (section 4, Status depenetration/margin sweep). The
+the 60-step warm-up) and breaks guards, so 10 m/s is kept (section 4). The
 related `collisionMargin` (0.02 m) widens the contact generation band around each particle
-sphere; the depenetration/margin sweep sweep found 0.01 m shrinks the contact band (fewer contacts, deeper
+sphere; the sweep found 0.01 m shrinks the contact band (fewer contacts, deeper
 penetration) and breaks guards, so 0.02 m is kept.
 
 ### 2.4 Can collision constraints conflict with the waistband pin constraints?
@@ -497,8 +497,8 @@ What the proxies cannot do, with the measured witnesses:
 | Contact refresh | once per step; 2 passes on the seated scenarios | 1–4 passes (`-vcClothContactPasses`) | 2 passes fixes the falling hem but regressed pose_puppet and moving_chair stretch/overlaps; not free |
 | Collision iterations | 6 sequential | default 1; 8 tested identical to 6 on `sit_on_floor`; parallel is stabler but slower to converge | 6 kept |
 | Distance iterations | 12 sequential | default 1 | 12 kept (also sets the 12-iteration loop for other groups) |
-| Max depenetration | 10 m/s (set explicitly, reported) | 0.1 m/s gentle … 10 m/s immediate | swept in not inert — 1 and 0.1 m/s bind on contacts deeper than 33 mm / 3.3 mm (including the warm-up) and break guards; 10 kept |
-| Collision margin | 0.02 m (set explicitly, reported) | lower = fewer contacts/less robust | swept in 0.01 m shrinks the contact band (fewer contacts, deeper proxy penetration) and breaks guards; 0.02 kept |
+| Max depenetration | 10 m/s (set explicitly, reported) | 0.1 m/s gentle … 10 m/s immediate | swept: not inert — 1 and 0.1 m/s bind on contacts deeper than 33 mm / 3.3 mm (including the warm-up) and break guards; 10 kept |
+| Collision margin | 0.02 m (set explicitly, reported) | lower = fewer contacts/less robust | swept: 0.01 m shrinks the contact band (fewer contacts, deeper proxy penetration) and breaks guards; 0.02 kept |
 | CCD | collider 1, particle 0 (defaults) | 0 static … 1 full sweep | our colliders are kinematic objects moved between steps, not rigidbodies; margin carries speculation |
 | Surface iterations / tolerance | 8 / 0.005 (set by the rig, reported) | fewer iterations = cheaper; larger tolerance = stabler on flat surfaces | only relevant if surface collisions are enabled |
 | Particle radius | 4 mm | blueprint default ≈23 mm | 4 mm kept for thin cloth; smaller radius also lowers simplex self-intersection |
@@ -534,7 +534,7 @@ simplex counts, `maxDepenetration`, `collisionMargin`, `colliderCCD`, `particleC
 iterations); the values are unchanged. The sweep matrix is in
 [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Collision coverage
 sweep and collision instrumentation". Experiments 4-6 remain open. After the
-surface-collision sweep and depenetration/margin sweep experiments (below) the open list is experiments 5-6.
+experiments (below) the open list is experiments 5-6.
 
 **Status.** Experiment 2 was swept on humanis-default (`-vcEvery 1000`): waistband pin
 compliance 1.0 / 4.0 / 8.0 (against 2.0) and a pin collision category/mask
@@ -577,13 +577,13 @@ copies `deformableTriangles` into `blueprint.triangles` when the switch is on; s
 3,520 triangle simplices (0 point / 0 edge) against 1,848 point simplices. The sweep matrix is
 in [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Surface collision
 sweep with the fine mesh". Experiments 4-6 remain open (experiment 4 is swept in
-the depenetration/margin sweep status below).
+the status below).
 
 **Status.** Experiment 4 (depenetration and collision margin) was swept on
 humanis-default (`-vcEvery 1000`): `maxDepenetration` 10 / 1 / 0.1 m/s x `collisionMargin`
 0.02 / 0.01 m plus the baseline, with two options added at the rig's current values
 (`-vcMaxDepenetration`, `-vcCollisionMargin`; the six solver values are in the report since
-collision-coverage sweep and the rig now sets the first two explicitly). No change was accepted; the rig keeps
+and the rig now sets the first two explicitly). No change was accepted; the rig keeps
 10 m/s and 0.02 m. The sweep is **not** inert: every candidate changes measurable numbers on
 every clip. Margin 0.01 shrinks the contact band (`colliderContacts` walk 1,118 -> 919,
 pose_puppet 844 -> 647) and deepens the proxy penetration (walk worst 0.0100 -> 0.0201 m, 196
@@ -599,7 +599,7 @@ proxy > 1 cm 555 -> 739).
 4,347 / 717; pose_puppet proxy 0 -> 1,575). Mean solve stays 34.5-47.3 ms (bar 50 ms), no
 non-finite sample, no new failure. The base configuration run twice is identical on every
 report field except the wall-clock solve timings (deterministic repeat on all four clips), and
-reproduces the surface-collision sweep baseline on every clip, so the committed reports and debug images are
+reproduces the baseline on every clip, so the committed reports and debug images are
 unchanged. The sweep matrix is in
 [docs/validation/unity-visual.md](../validation/unity-visual.md), section "Depenetration and
 collision margin sweep". Experiments 5-6 remain open (experiment 5, collision

@@ -26,8 +26,8 @@ Brügel and Sorkine-Hornung, *Designing Personalized Garments with Body Movement
 Graphics Forum 42(1), 2023.
 
 The measured numbers are the validation record's: the `pose_puppet` clip on `humanis-default`,
-re-authored in smoother pose_puppet and measured in seated-skirt floor (per-frame lap and floor contact), grounded sit_floor / skin-compliance
-(skin compliance and radius, the grounded `sit_floor` clip) and the cloth-friction and leash sweep below. The
+re-authored in and measured (per-frame lap and floor contact)
+(skin compliance and radius, the grounded `sit_floor` clip) and the sweep below. The
 report fields named in the text are the local Obi rig's (`sequence-report.json`, the `skirtCloth`
 object), documented in the tool README.
 
@@ -48,11 +48,11 @@ The installed 7.2 Burst implementation (`BurstSkinConstraintsBatch.SkinConstrain
 constraint:
 
 ```
-d = |particle − skinned position| // skinPoints[i] is the animated skinned position
+d = |particle − skinned position|            // skinPoints[i] is the animated skinned position
 constraint = max(0, d − radius)
 compliance = skinCompliance[i] / substepTime²
-dlambda = (−constraint − compliance·λ) / (1 + compliance)
-deltas += dlambda · toSkin / d
+dlambda    = (−constraint − compliance·λ) / (1 + compliance)
+deltas    += dlambda · toSkin / d
 ```
 
 and the backstop is a hard limit (`constraint = min(0, b − collisionRadius)`, no compliance).
@@ -122,7 +122,7 @@ on every contact:
 
 ```
 dynamicFrictionCone = normalLambda / dt · dynamicFriction
-staticFrictionCone = normalLambda / dt · staticFriction
+staticFrictionCone  = normalLambda / dt · staticFriction
 if (|newTangentLambda| > staticFrictionCone) clamp to ±dynamicFrictionCone
 ```
 
@@ -231,7 +231,7 @@ swept and rejected on other clips). The floor is a 400 × 0.2 × 400 m box
 with its top face at y = 0; the props are boxes from the clip's prop spec; each is mirrored into
 a world-space box `ObiCollider`.
 
-Per frame (the joint/palm/pelvis proxy synchronisation proof):
+Per frame (the synchronisation proof):
 
 ```mermaid
 flowchart TD
@@ -267,7 +267,7 @@ frames the capsule bottom is at +0.012 m (frame 200) and the floor strip shrinks
 the drape numbers there are close to the intended test.)
 
 **What happens.** The sit-down carries the skirt forward with the legs and it lands around the
-thighs (lap contact 33.1 % at frame 104, the rise in seated-skirt floor); six frames later the same test
+thighs (lap contact 33.1 % at frame 104, the rise); six frames later the same test
 reads 0.4 % (110) and the cloth is flat on the floor, 97 % of it within 1 cm of the floor at
 104. The cloth does not stay near the thighs: it spreads out on the floor around the legs, and
 the hem is at the floor from frame 104 on. Nothing pulls it back:
@@ -298,8 +298,8 @@ and the holding costs: skin-layer inside samples 468 379 against 24 103, edge st
 against 13.6, mesh-surface samples deeper than 1 cm 314 against 0, and the lying-frame floor
 share 23.2 % against the 57 % bar. Static 1.5 with dynamic 0.6 holds the lap further (45.1 /
 51.6 %) at a worse cost (stretch 37.2×, 12 945 mesh samples deeper than 1 cm). On the leash
-side, grounded sit_floor / skin-compliance pass's hard clamp (compliance 0) moves the hem to the skinned height at 4–9× the
-skin penetration and 17–21× the stretch, and the cloth-friction and leash soft leash (radius 0.15, compliance
+side, the hard clamp (compliance 0) moves the hem to the skinned height at 4–9× the
+skin penetration and 17–21× the stretch, and the soft leash (radius 0.15, compliance
 0.0005) is the graded version of the same pull (section 5).
 
 ## 4. Ranked hypotheses
@@ -320,7 +320,7 @@ acceptance guards; as a mechanism it is the leading explanation.
 **2. The animation leash is off — by radius and by a compliance scale.** Radius 0.50 m exceeds
 every particle's distance from its skinned position at the seated pose (0.17–0.34 m), and a
 compliance of 0.05 is 6480 after the solver's 1/dt² scaling (0.015 % correction per
-evaluation); the grounded sit_floor / skin-compliance sweep of 0.02 / 0.01 / 0.005 was still in that inert regime (0.04 % /
+evaluation); the sweep of 0.02 / 0.01 / 0.005 was still in that inert regime (0.04 % /
 0.08 % / 0.15 %). *Evidence:* compliance 0 does act — hem −0.123 m, lap 23.2 / 37.4 % at radius
 0.50; −0.009 m and 19.8 / 33.5 % at radius 0.20 — and every working setting also raises the
 skin-layer inside samples 4–9× and the stretch to 17–21×, because the skinned reference shape
@@ -332,14 +332,15 @@ frame 104 the lap is two overlapping 0.094 m-radius capsules with a rounded top 
 m, no flat shelf, a 4.3 cm crease gap where the upper-leg capsule starts 12 % below the hip
 joint, and no pelvis or torso capsule (the 11 capsules cover 75 % of the rest body vertices).
 *Evidence:* the levers that changed the geometry did not move the drape — hips radius 0.13 m
-(lap 5.8 / 7.3 %), the measured pelvis proxy at p95 (4.9 / 5.2 %) in seated-skirt floor, and the full
-0.164 m pelvis capsule collapsed the drape to 6.3 % in surface-collision sweep. *Reading:* a gap that matters
+(lap 5.8 / 7.3 %), the measured pelvis proxy at p95 (4.9 / 5.2 %), and the full
+0.164 m pelvis capsule collapsed the drape to 6.3 %. *Reading:* a gap that matters
 when the cloth is held against the body (the friction rows above), not the cause of the slide.
 
 **4. The clip sinks the body 0.0296 m and buries the thigh capsule in the floor.** The sit_floor
 pose puts the hips joint at 0.120 m (fingers −0.009 m below the floor); the thigh capsule's
 bottom is −0.012 m at frame 104, so the lower third of the lap is inside the floor and the
-lap-contact test counts a floor strip (section 3). *Evidence:* grounding the pose (+0.03 m) removes the sink (−0.0016 m) and improves the clip numbers (skin inside 17 771,
+lap-contact test counts a floor strip (section 3). *Evidence:* grounding the pose (+0.03 m,
+) removes the sink (−0.0016 m) and improves the clip numbers (skin inside 17 771,
 whole-body 204 453) but lowers the seated lap contact to 0.18 / 0.40 % — the skirt stays beside
 the legs instead of settling over them. *Reading:* a real clip defect to fix on its own merits;
 not the drape cause.
@@ -351,7 +352,7 @@ whatever the parameters, and the only "on the lap" reference is the skinned skir
 bones carry up. *Reading:* a design constraint on what the model can be asked to do, and the
 motivation for the region design of section 6.
 
-**Excluded by seated-skirt floor / ** penetration as the cause (0 skin-layer inside samples at
+**Excluded:** penetration as the cause (0 skin-layer inside samples at
 the sit_floor captures, 104 and 304); a missing collider at the lap (the levers above); contact
 refresh (2 passes does not move the drape); the skin-radius window (tightens the hem radially
 but not its height).
@@ -359,11 +360,11 @@ but not its height).
 ## 5. One-variable experiments
 
 Every row is one `-vcEvery 1000` run of the pose_puppet clip on humanis-default
-(`-vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, the smoother pose_puppet
-clip data, `-vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`), the same flags seated-skirt floor
-and grounded sit_floor / skin-compliance used. Seated numbers are the means over frames 60–140 and 270–340; drape numbers
+(`-vcSkirtCloth obi -vcSpringBones on -vcSpringGravity 0.3 -job-worker-count 1`, the
+clip data, `-vcDirection 0.80,0.10,0.60 -vcDistance 5.6 -vcFollow xz`), the same flags
+and used. Seated numbers are the means over frames 60–140 and 270–340; drape numbers
 the lying frames 152–259; all columns are `skirtCloth` report fields. The baseline row was
-re-run this round with the new switches unset and reproduces the grounded sit_floor / skin-compliance numbers exactly
+re-run this round with the new switches unset and reproduces the numbers exactly
 (lap 4.62 / 2.29 %, floor 89.10 / 90.28 %, drape 9.73 / 84.56 %, skin inside 24 103, stretch
 13.58×, hem −0.174 m). The report carries the effective friction and leash values
 (`clothFriction`, `clothStaticFriction`, `clothDynamicFriction`, `clothStickiness`,
@@ -398,13 +399,13 @@ floor share falls to 23.2 % (the skirt stays on the legs when the character lies
 static-high / dynamic-low pair reaches a higher lap (45.1 / 51.6 %) at 37.16× stretch and
 12 945 mesh samples: it is the static coefficient that grips, and a low dynamic one lets the
 cloth slip again once gripped.
-- **The soft leash is the graded version of the grounded sit_floor / skin-compliance clamp and costs the same way.** With
+- **The soft leash is the graded version of the clamp and costs the same way.** With
 radius 0.15 m and compliance 0.0005 (0.0005 × 129 600 = 64.8, a 1.5 % correction per substep)
 the hem sits at the skinned height (+0.001 m), the seated lap is 28.7 / 32.8 %, but the skin
 inside rises 4.4×, the stretch to 24.67×, the mesh samples to 1 618 and the lying floor share
 falls to 53.4 % (below the 57 % bar). Radius 0.50 m at any compliance tested is
 inert; the 0.005–0.02 compliance values were inert too.
-- **seated-skirt floor/grounded sit_floor / skin-compliance for the same yardstick** (all fail the drape floor bar or raise the skin
+- ** for the same yardstick** (all fail the drape floor bar or raise the skin
 numbers; a pair is the seated lap 60–140 / 270–340, then the drape lap / floor): skin-radius
 window 44–164 (min 0.10) → 5.47 / 1.90 %, drape 11.25 / 84.75 %; contact
 passes 2 → 3.70 / 3.10 %, drape 12.28 / 83.33 % (stretch 4.94×); pelvis proxy at p95 →
@@ -477,7 +478,7 @@ alternatives.
 ## 7. Validation round: behaviour map, separated contact response and region sticking (2026-12-30)
 
 Three small-scope experiments were run separately on the same `pose_puppet` clip
-(`humanis-default`, the smoother pose_puppet clip data), one conceptual variable per row: **A** the
+(`humanis-default`, the clip data), one conceptual variable per row: **A** the
 per-vertex garment behaviour map, **B** the separated static / dynamic / adhesive contact
 response, and **C** a region-limited positional sticking constraint. No experiment combines with
 another, no production default is changed (every new switch defaults off), and the committed
@@ -560,16 +561,16 @@ Reading:
 
 ### 7.3 Experiment B — static friction, dynamic friction and adhesion are three different roles
 
-The cloth-friction and leash switches separate the slopes (`-vcClothStaticFriction` / `-vcClothDynamicFriction`),
+The switches separate the slopes (`-vcClothStaticFriction` / `-vcClothDynamicFriction`),
 the adhesion (`-vcClothStickiness` / `-vcClothStickDistance`), the body capsules
 (`-vcBodyFriction`) and this round adds the floor and prop obstacles alone
-(`-vcObstacleFriction`). One variable per row; the cloth-friction and leash `-vcClothFriction 1.50` row is quoted
+(`-vcObstacleFriction`). One variable per row; the `-vcClothFriction 1.50` row is quoted
 for comparison.
 
 | row | seated lap / floor 60–140 | seated lap / floor 270–340 | retention hold1 / hold2 | hem @104 / @304 | stretch / >2× | skin inside / worst | mesh > 1 cm | drape lap / floor | solve ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | baseline | 4.62 / 89.10 % | 2.29 / 90.28 % | 6 / 4 frames | −0.174 / −0.174 m | 13.58× / 95 | 24 103 / 0.0510 m | 0 | 9.73 / 84.56 % | 48.6 |
-| cloth-friction and leash `-vcClothFriction 1.50` (quoted) | 30.69 / 0.86 % | 41.70 / 26.40 % | >69 / >19 frames | −0.003 / −0.020 m | 18.20× / 214 | 468 379 / 0.0756 m | 314 | 39.71 / 23.17 % | 46.5 |
+| `-vcClothFriction 1.50` (quoted) | 30.69 / 0.86 % | 41.70 / 26.40 % | >69 / >19 frames | −0.003 / −0.020 m | 18.20× / 214 | 468 379 / 0.0756 m | 314 | 39.71 / 23.17 % | 46.5 |
 | dynamic-only (static 0, dynamic 1.5) | 30.69 / 0.86 % | 41.70 / 26.40 % | >69 / >19 frames | −0.003 / −0.020 m | 18.20× / 214 | 468 379 / 0.0756 m | 314 | 39.71 / 23.17 % | 49.8 |
 | static-only (static 1.5, dynamic 0) | 43.62 / 29.90 % | 49.99 / 37.74 % | >38 / >36 frames | −0.033 / −0.062 m | 50.23× / 242 | 118 369 / 0.0757 m | 11 989 | 45.24 / 42.03 % | 51.2 |
 | stickiness 1.0, distance 0.02 m | 0.02 / 0.51 % | 0.32 / 2.22 % | 1 / 1 frames | −0.209 / −0.221 m | 124.36× / 5 174 | 257 635 / 0.0358 m | 332 469 | 0.01 / 5.21 % | 65.6 |
@@ -577,12 +578,12 @@ for comparison.
 | obstacle-only friction 1.5 | 4.20 / 89.42 % | 3.80 / 90.41 % | 31 / 21 frames | −0.177 / −0.176 m | 13.58× / 95 | 16 592 / 0.0510 m | 6 | 7.72 / 84.19 % | 49.5 |
 
 All three contact materials use the same value for static and dynamic friction except the
-separated rows (the cloth-friction and leash static 1.5 / dynamic 0.6 row is quoted in section 5: 45.11 / 51.56 %
+separated rows (the static 1.5 / dynamic 0.6 row is quoted in section 5: 45.11 / 51.56 %
 seated lap, 37.16× stretch, 12 945 mesh samples).
 
 Reading:
 
-- **The cloth-friction and leash friction-1.50 row was pure dynamic friction.** The dynamic-only row reproduces
+- **The friction-1.50 row was pure dynamic friction.** The dynamic-only row reproduces
   it to the printed digits (30.69 / 0.86 %, 41.70 / 26.40 %, 468 379 skin, 18.20×, 314 mesh).
   With static equal to dynamic the static cone equals the dynamic cone, so the row never used
   static grip; with static 0 the result is the same pure dynamic cone. Its cost is the one
@@ -704,18 +705,18 @@ garment; the character's collider profile stays a separate asset):
 
 ```
 GarmentPhysicsProfile
-├── Regions Waistband | Hip | UpperThigh | Hem
-│ per-vertex region label + boundary ramp weight w(v) in [0, 1]
-├── ConstraintProfiles Pin | Skin | Distance | Bend
-│ each with its own weight semantic:
-│ Pin attachment compliance (strong at the waistband, soft below)
-│ Skin leash slack radius (design ease) + spring compliance
-│ Distance rest-length hold: stretch compliance + compression slack
-│ Bend fold stiffness: compliance + allowed bend deviation
-├── ContactProfiles SkinMaterial | ClothingMaterial | EnvironmentMaterial
-│ static friction, dynamic friction, adhesion per surface pair
-│ (body, garment, floor/props) with an explicit combine rule
-└── ValidationProfile Drape | ContactRetention | Penetration | Performance
+├── Regions             Waistband | Hip | UpperThigh | Hem
+│                       per-vertex region label + boundary ramp weight w(v) in [0, 1]
+├── ConstraintProfiles  Pin | Skin | Distance | Bend
+│                       each with its own weight semantic:
+│                         Pin       attachment compliance (strong at the waistband, soft below)
+│                         Skin      leash slack radius (design ease) + spring compliance
+│                         Distance  rest-length hold: stretch compliance + compression slack
+│                         Bend      fold stiffness: compliance + allowed bend deviation
+├── ContactProfiles     SkinMaterial | ClothingMaterial | EnvironmentMaterial
+│                       static friction, dynamic friction, adhesion per surface pair
+│                       (body, garment, floor/props) with an explicit combine rule
+└── ValidationProfile   Drape | ContactRetention | Penetration | Performance
                         plus ConstraintDiagnostics per constraint group
 ```
 

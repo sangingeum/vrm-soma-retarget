@@ -494,7 +494,7 @@ framework step it becomes. It is mesh-driven and copies no number between charac
 
 Step 8 is the expensive step (it needs Unity and the cloth solve). Steps 1-7 are the offline
 part and need no Unity: the calibration note records that they run in a few seconds in a
-compiled language. The rest-pose fitter is committed as `tools/collision-profile` (collision-profile prototype;
+compiled language. The rest-pose fitter is committed as `tools/collision-profile` (
 schema and record in
 [docs/validation/collision-profile.md](../validation/collision-profile.md)): it reads the GLB
 with its own reader (including normalised integer `JOINTS_0`/`WEIGHTS_0` accessors), fits
@@ -626,7 +626,8 @@ code yet.
 **Phase 1 - the profile spine, one character.**
 
 - Commit the offline profile fit as a tool, and the `character-physics-profile/1` for
-  humanis-default. The rest-pose fitter and `character-collision-profile/1` are committed for three fixtures; the posed calibration, the wrapper and the humanis-default
+  humanis-default. The rest-pose fitter and `character-collision-profile/1` are committed
+ for three fixtures; the posed calibration, the wrapper and the humanis-default
   physics profile remain. Regression check: it reproduces the record's fit numbers (11 capsules,
   75.1 % proxy coverage, pelvis p95 0.101 m, torso 16.3 %, the capsule-capsule intersections on
   the recorded frames).
