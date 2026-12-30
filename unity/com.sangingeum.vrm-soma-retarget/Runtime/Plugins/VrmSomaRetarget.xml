@@ -1469,21 +1469,95 @@
             source hips rest height (the VRM Animation guidance, a documented policy choice).
             </summary>
         </member>
-        <member name="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer">
+        <member name="T:VrmSomaRetarget.Retarget.RuntimeClipCrossfader">
             <summary>
-            Plays a retargeted <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> or <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> directly in memory into a
-            reusable <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> at any sample time without writing or reading a
-            <c>.vrma</c> file.
+            Manages smooth, allocation-free crossfade transitions between two playing
+            <see cref="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer"/> instances on a shared target <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>.
             </summary>
             <remarks>
-            The clip is retargeted once on construction via <see cref="T:VrmSomaRetarget.Retarget.TransferClip"/> (including optional
+            Two internal <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> scratch buffers are allocated once in the
+            constructor so per-frame <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Sample(VrmSomaRetarget.Retarget.RuntimePoseBuffer)"/> and <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Advance(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer)"/> calls allocate zero
+            heap memory. At crossfade start (<c>BlendWeight == 0</c>) output matches <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CurrentClip"/>;
+            during the transition output is the weighted slerp/lerp blend; when <c>CrossfadeElapsed &gt;= CrossfadeDuration</c>
+            the transition completes cleanly onto <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.NextClip"/>.
+            </remarks>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.#ctor(VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>Creates a crossfader with pre-allocated scratch buffers for <paramref name="target"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Target">
+            <summary>The target skeleton shared by all clips played through this crossfader.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CurrentClip">
+            <summary>The primary playing clip (source clip while crossfading), or <c>null</c> before <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Play(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Boolean,System.Single,System.Single)"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.NextClip">
+            <summary>The incoming clip while a crossfade is active, or <c>null</c> when idle.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.IsCrossfading">
+            <summary>True while a timed transition from <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CurrentClip"/> to <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.NextClip"/> is in progress.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CurrentTime">
+            <summary>Current playback cursor of <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CurrentClip"/> in seconds.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.NextTime">
+            <summary>Current playback cursor of <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.NextClip"/> in seconds (0 when not crossfading).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CrossfadeDuration">
+            <summary>Total duration of the active crossfade in seconds (0 when not crossfading).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CrossfadeElapsed">
+            <summary>Elapsed time in seconds of the active crossfade (0 when not crossfading).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.BlendWeight">
+            <summary>
+            Current blend weight toward <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.NextClip"/> in <c>[0, 1]</c> (<c>0</c> when not
+            crossfading or at crossfade start).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Play(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Boolean,System.Single,System.Single)">
+            <summary>
+            Immediately switches playback to <paramref name="clip"/>, cancelling any active crossfade.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CrossfadeTo(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Single,System.Boolean,System.Single,System.Single)">
+            <summary>
+            Starts a crossfade from <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.CurrentClip"/> to <paramref name="nextClip"/> over
+            <paramref name="durationSeconds"/>. If <paramref name="durationSeconds"/> is &lt;= 0 or no
+            clip is currently playing, switches immediately to <paramref name="nextClip"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Sample(VrmSomaRetarget.Retarget.RuntimePoseBuffer)">
+            <summary>
+            Samples the current clip or active crossfade blend into <paramref name="destination"/>
+            without advancing playback clocks and without allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipCrossfader.Advance(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer)">
+            <summary>
+            Advances playback clocks by <paramref name="deltaTimeSeconds"/> (must be finite and &gt;= 0),
+            completes the crossfade cleanly when <c>CrossfadeElapsed &gt;= CrossfadeDuration</c>, and
+            writes the resulting pose into <paramref name="destination"/> with zero heap allocations.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer">
+            <summary>
+            Plays a retargeted <see cref="T:VrmSomaRetarget.Soma.SomaClip"/>, <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/>, <see cref="T:VrmSomaRetarget.Retarget.TransferClipResult"/>,
+            or imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> directly in memory into a reusable <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>
+            at any sample time without writing <c>.vrma</c> files during playback.
+            </summary>
+            <remarks>
+            Clips are retargeted once on construction via <see cref="T:VrmSomaRetarget.Retarget.TransferClip"/> (including optional
             SOMA-77 finger expansion, foot-contact IK, or floor clamp) so per-frame <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)"/>
             calls perform frame-rate-independent shortest-arc interpolation into the caller's
             <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> with zero heap allocations.
             </remarks>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.TransferResult">
-            <summary>The underlying clip transfer result produced once at bind time.</summary>
+            <summary>
+            The underlying clip transfer result produced once at bind time, or <c>null</c> when created
+            from an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> via <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)"/>.
+            </summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Target">
             <summary>The target skeleton this player produces poses for.</summary>
@@ -1492,16 +1566,16 @@
             <summary>Optional name of the source clip.</summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Fps">
-            <summary>Source frame rate in frames per second.</summary>
+            <summary>Source frame rate in frames per second (average sample rate for non-uniform VRMA clips).</summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FrameCount">
-            <summary>Number of retargeted keyframes in the clip.</summary>
+            <summary>Number of keyframes in the clip.</summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.DurationSeconds">
             <summary>Clip duration in seconds (<c>(FrameCount - 1) / Fps</c>, or 0 for a single-frame clip).</summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.RootScale">
-            <summary>Target-to-source hip height ratio applied to root displacement.</summary>
+            <summary>Target-to-source hip height ratio applied to root displacement (1 for imported VRMA clips).</summary>
         </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.ContactIkApplied">
             <summary>Whether opt-in foot-contact IK or floor clamping was applied during retargeting.</summary>
@@ -1527,6 +1601,12 @@
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromTransferResult(VrmSomaRetarget.Retarget.TransferClipResult)">
             <summary>Wraps an existing <see cref="T:VrmSomaRetarget.Retarget.TransferClipResult"/> for direct runtime sampling.</summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)">
+            <summary>
+            Wraps an imported <see cref="T:VrmSomaRetarget.Vrm.VrmaClip"/> (from <see cref="T:VrmSomaRetarget.Vrm.VrmaReader"/>) so it can be
+            sampled, blended, and crossfaded through the same <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> pipeline.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)">
             <summary>
             Samples the clip at <paramref name="timeSeconds"/> (frame-rate independent) and writes the
@@ -1535,6 +1615,19 @@
             <param name="timeSeconds">Playback time in seconds.</param>
             <param name="destination">Reusable pose buffer matching <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Target"/>.</param>
             <param name="loop">When true, wraps times modulo <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.DurationSeconds"/>; otherwise clamps to <c>[0, DurationSeconds]</c>.</param>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean,System.Single)">
+            <summary>
+            Samples the clip at <paramref name="timeSeconds"/> scaled by <paramref name="playbackSpeed"/>
+            (supports slow motion, fast forward, or reverse playback when negative) and writes the
+            interpolated pose into <paramref name="destination"/> without allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.SampleNormalized(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)">
+            <summary>
+            Samples the clip by normalized progress <paramref name="normalizedTime"/> in <c>[0, 1]</c>
+            (wrapped modulo 1 when <paramref name="loop"/> is true) without allocating.
+            </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer">
             <summary>
@@ -1601,6 +1694,28 @@
             <paramref name="t"/> (clamped to <c>[0, 1]</c>) using shortest-arc quaternion slerp on local
             rotations and linear interpolation on root translation, updating this buffer in place without
             allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.CopyFrom(VrmSomaRetarget.Retarget.RuntimePoseBuffer)">
+            <summary>
+            Copies all joint rotations, cached kinematics, root translation, and sample time from
+            <paramref name="source"/> into this buffer in place without allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Blend(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Single)">
+            <summary>
+            Blends <paramref name="poseA"/> and <paramref name="poseB"/> at <paramref name="weight"/>
+            (clamped to <c>[0, 1]</c>, where <c>0</c> = <paramref name="poseA"/> and <c>1</c> =
+            <paramref name="poseB"/>) using shortest-arc quaternion slerp on local rotations and linear
+            interpolation on root translation, updating this buffer in place without allocating.
+            Safe when this buffer aliases <paramref name="poseA"/> or <paramref name="poseB"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Blend(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Single,System.Single)">
+            <summary>
+            Blends <paramref name="poseA"/> and <paramref name="poseB"/> at <paramref name="weight"/>
+            (clamped to <c>[0, 1]</c>) and records <paramref name="sampleTime"/> in place without
+            allocating. Safe when this buffer aliases <paramref name="poseA"/> or <paramref name="poseB"/>.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.ToPose">

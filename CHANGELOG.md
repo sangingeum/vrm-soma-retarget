@@ -70,6 +70,15 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   allocated per frame and exact VRMA export/readback parity in both xUnit (`RuntimePoseBufferTests`,
   all 7 fixtures) and headless Unity `6000.7.0f1` (`VerifyRuntimePlayback`: `vrmaFilesCreated=0`,
   `vrmaParityMaxRotDeg=7.95e-16`, `vrmaParityMaxPosM=5.96e-8`).
+- **Animation sampling, pose blending, and timed crossfade:** Extended `RuntimeClipPlayer` with
+  playback-speed scaling, normalized `0..1` sampling (`SampleNormalized`), and imported VRMA clip
+  playback (`FromVrmaClip`); added allocation-free `RuntimePoseBuffer.Blend` and `CopyFrom`; added
+  `RuntimeClipCrossfader` (78 public types across 10 namespaces, updated `PublicApi.snapshot.txt`,
+  `docs/API.md`, `docs/API-REFERENCE.md`, and synced UPM plugin) and wired `CrossfadeTo` /
+  `AdvanceBy` into `SomaClipPlayerBehaviour`. Verified zero per-frame allocations across 200
+  crossfade steps (`RuntimeAnimationBlendingTests`) and exact start/midpoint/end transitions in
+  headless Unity `6000.7.0f1` (`VerifyCrossfade`: `diffADeg=7.67e-16`, `diffBlendDeg=1.28e-15`,
+  `diffBDeg=1.95e-15`, `completed=True`, `vrmaFilesCreated=0`).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

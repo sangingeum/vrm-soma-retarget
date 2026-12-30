@@ -7,9 +7,10 @@ using VrmSomaRetarget.Soma;
 namespace VrmSomaRetarget.Unity
 {
     /// <summary>
-    /// Unity runtime component that plays a <see cref="SomaClip"/> or <see cref="Soma77Clip"/>
-    /// directly in memory via <see cref="RuntimeClipPlayer"/> and a reusable
-    /// <see cref="RuntimePoseBuffer"/>, without creating or reading <c>.vrma</c> files.
+    /// Unity runtime component that plays and crossfades <see cref="SomaClip"/>,
+    /// <see cref="Soma77Clip"/>, or <see cref="RuntimeClipPlayer"/> instances directly in memory
+    /// via <see cref="RuntimeClipCrossfader"/> and a reusable <see cref="RuntimePoseBuffer"/>,
+    /// without creating or reading <c>.vrma</c> files.
     /// </summary>
     public sealed class SomaClipPlayerBehaviour : MonoBehaviour
     {
@@ -18,34 +19,42 @@ namespace VrmSomaRetarget.Unity
         [SerializeField] private float playbackSpeed = 1f;
         [SerializeField] private bool playOnBind = true;
 
-        private RuntimeClipPlayer _player;
+        private RuntimeClipCrossfader _crossfader;
         private RuntimePoseBuffer _poseBuffer;
         private HumanoidBoneBinding _boneBinding;
         private Action<RuntimePoseBuffer> _customApplier;
         private Transform _rootReference;
-        private float _currentTime;
         private bool _isPlaying;
 
-        /// <summary>The active runtime clip player, or null before a clip is bound.</summary>
-        public RuntimeClipPlayer Player => _player;
+        /// <summary>The active primary runtime clip player, or null before a clip is bound.</summary>
+        public RuntimeClipPlayer Player => _crossfader != null ? _crossfader.CurrentClip : null;
+
+        /// <summary>The underlying allocation-free clip crossfader, or null before a clip is bound.</summary>
+        public RuntimeClipCrossfader Crossfader => _crossfader;
 
         /// <summary>The reusable per-frame pose buffer updated on each sample.</summary>
         public RuntimePoseBuffer CurrentBuffer => _poseBuffer;
 
-        /// <summary>Current playback cursor in seconds.</summary>
-        public float CurrentTime => _currentTime;
+        /// <summary>Current playback cursor of the primary clip in seconds.</summary>
+        public float CurrentTime => _crossfader != null ? _crossfader.CurrentTime : 0f;
+
+        /// <summary>Whether a timed crossfade transition to a second clip is currently running.</summary>
+        public bool IsCrossfading => _crossfader != null && _crossfader.IsCrossfading;
+
+        /// <summary>Current crossfade blend weight in <c>[0, 1]</c> (0 when not crossfading).</summary>
+        public float BlendWeight => _crossfader != null ? _crossfader.BlendWeight : 0f;
 
         /// <summary>Whether playback advances automatically in <c>Update</c>.</summary>
         public bool IsPlaying => _isPlaying;
 
-        /// <summary>Whether playback wraps at the end of the clip.</summary>
+        /// <summary>Whether newly bound clips wrap at the end of the clip.</summary>
         public bool Loop
         {
             get => loop;
             set => loop = value;
         }
 
-        /// <summary>Playback rate multiplier (1.0 = normal speed).</summary>
+        /// <summary>Playback rate multiplier for newly bound clips (1.0 = normal speed).</summary>
         public float PlaybackSpeed
         {
             get => playbackSpeed;
@@ -62,15 +71,16 @@ namespace VrmSomaRetarget.Unity
 
         private void Update()
         {
-            if (!_isPlaying || _player == null || _poseBuffer == null)
+            if (!_isPlaying || _crossfader == null || _poseBuffer == null)
             {
                 return;
             }
 
-            _currentTime += Time.deltaTime * playbackSpeed;
-            SampleAt(_currentTime);
+            AdvanceBy(Time.deltaTime);
 
-            if (!loop && _player.DurationSeconds > 0f && _currentTime >= _player.DurationSeconds)
+            var active = _crossfader.CurrentClip;
+            if (!loop && !_crossfader.IsCrossfading && active != null && active.DurationSeconds > 0f &&
+                _crossfader.CurrentTime * Math.Abs(playbackSpeed) >= active.DurationSeconds)
             {
                 _isPlaying = false;
             }
@@ -78,8 +88,7 @@ namespace VrmSomaRetarget.Unity
 
         /// <summary>
         /// Retargets a 30-joint <see cref="SomaClip"/> onto <paramref name="targetSkeleton"/> once
-        /// and binds it to <see cref="targetAnimator"/> (or <paramref name="binding"/>) for direct
-        /// allocation-free runtime playback.
+        /// and binds it for direct allocation-free runtime playback.
         /// </summary>
         public void Bind(
             SomaClip clip,
@@ -119,8 +128,7 @@ namespace VrmSomaRetarget.Unity
                 throw new ArgumentNullException(nameof(player));
             }
 
-            _player = player;
-            _poseBuffer = new RuntimePoseBuffer(player.Target);
+            EnsureBuffers(player.Target);
             _customApplier = null;
             _rootReference = rootReference != null ? rootReference : transform;
 
@@ -137,9 +145,9 @@ namespace VrmSomaRetarget.Unity
                 _boneBinding = null;
             }
 
-            _currentTime = 0f;
+            _crossfader.Play(player, loop, playbackSpeed, 0f);
             _isPlaying = playOnBind;
-            SampleAt(0f);
+            ApplyCurrentSample();
         }
 
         /// <summary>
@@ -158,48 +166,141 @@ namespace VrmSomaRetarget.Unity
                 throw new ArgumentNullException(nameof(applier));
             }
 
-            _player = player;
-            _poseBuffer = new RuntimePoseBuffer(player.Target);
+            EnsureBuffers(player.Target);
             _boneBinding = null;
             _customApplier = applier;
             _rootReference = transform;
-            _currentTime = 0f;
+            _crossfader.Play(player, loop, playbackSpeed, 0f);
             _isPlaying = playOnBind;
-            SampleAt(0f);
+            ApplyCurrentSample();
+        }
+
+        /// <summary>
+        /// Starts a smooth crossfade from the currently playing clip to a new <see cref="SomaClip"/>
+        /// over <paramref name="durationSeconds"/>.
+        /// </summary>
+        public void CrossfadeTo(
+            SomaClip nextClip,
+            float durationSeconds,
+            ContactIkOptions contactIk = null,
+            bool useSoma77Expansion = false,
+            bool nextLoop = true,
+            float nextPlaybackSpeed = 1f)
+        {
+            if (_crossfader == null)
+            {
+                throw new InvalidOperationException("Bind an initial clip before calling CrossfadeTo.");
+            }
+
+            var nextPlayer = RuntimeClipPlayer.FromSomaClip(nextClip, _crossfader.Target, contactIk, useSoma77Expansion);
+            CrossfadeTo(nextPlayer, durationSeconds, nextLoop, nextPlaybackSpeed);
+        }
+
+        /// <summary>
+        /// Starts a smooth crossfade from the currently playing clip to a new <see cref="Soma77Clip"/>
+        /// over <paramref name="durationSeconds"/>.
+        /// </summary>
+        public void CrossfadeTo(
+            Soma77Clip nextClip,
+            float durationSeconds,
+            ContactIkOptions contactIk = null,
+            bool nextLoop = true,
+            float nextPlaybackSpeed = 1f)
+        {
+            if (_crossfader == null)
+            {
+                throw new InvalidOperationException("Bind an initial clip before calling CrossfadeTo.");
+            }
+
+            var nextPlayer = RuntimeClipPlayer.FromSoma77Clip(nextClip, _crossfader.Target, contactIk);
+            CrossfadeTo(nextPlayer, durationSeconds, nextLoop, nextPlaybackSpeed);
+        }
+
+        /// <summary>
+        /// Starts a smooth crossfade from the currently playing clip to <paramref name="nextPlayer"/>
+        /// over <paramref name="durationSeconds"/> with zero per-frame allocations during the transition.
+        /// </summary>
+        public void CrossfadeTo(
+            RuntimeClipPlayer nextPlayer,
+            float durationSeconds,
+            bool nextLoop = true,
+            float nextPlaybackSpeed = 1f,
+            float nextStartTime = 0f)
+        {
+            if (_crossfader == null)
+            {
+                throw new InvalidOperationException("Bind an initial clip before calling CrossfadeTo.");
+            }
+
+            _crossfader.CrossfadeTo(nextPlayer, durationSeconds, nextLoop, nextPlaybackSpeed, nextStartTime);
+            _isPlaying = true;
+            ApplyCurrentSample();
         }
 
         /// <summary>Starts or resumes playback.</summary>
-        public void Play() => _isPlaying = _player != null;
+        public void Play() => _isPlaying = _crossfader != null && _crossfader.CurrentClip != null;
 
         /// <summary>Pauses playback at the current time.</summary>
         public void Pause() => _isPlaying = false;
 
-        /// <summary>Stops playback and resets the cursor to time 0.</summary>
+        /// <summary>Stops playback and resets the primary clip cursor to time 0.</summary>
         public void Stop()
         {
             _isPlaying = false;
-            _currentTime = 0f;
-            if (_player != null && _poseBuffer != null)
+            if (_crossfader != null && _crossfader.CurrentClip != null)
             {
-                SampleAt(0f);
+                _crossfader.Play(_crossfader.CurrentClip, loop, playbackSpeed, 0f);
+                ApplyCurrentSample();
             }
         }
 
         /// <summary>
-        /// Evaluates the bound clip at <paramref name="timeSeconds"/> into <see cref="CurrentBuffer"/>
-        /// and applies it immediately to the bound rig. Returns the number of bone transforms updated
-        /// (or 0 if using a custom applier).
+        /// Advances playback (and any active crossfade) by <paramref name="deltaTimeSeconds"/>,
+        /// writes into <see cref="CurrentBuffer"/>, and applies to the bound rig without allocating.
         /// </summary>
-        public int SampleAt(float timeSeconds)
+        public int AdvanceBy(float deltaTimeSeconds)
         {
-            if (_player == null || _poseBuffer == null)
+            if (_crossfader == null || _poseBuffer == null)
             {
                 throw new InvalidOperationException("No SomaClip or RuntimeClipPlayer is bound.");
             }
 
-            _currentTime = timeSeconds;
-            _player.Sample(timeSeconds, _poseBuffer, loop);
+            _crossfader.Advance(deltaTimeSeconds, _poseBuffer);
+            return ApplyBufferToRig();
+        }
 
+        /// <summary>
+        /// Evaluates the primary bound clip at <paramref name="timeSeconds"/> (cancelling any active
+        /// crossfade) into <see cref="CurrentBuffer"/> and applies it immediately to the bound rig.
+        /// </summary>
+        public int SampleAt(float timeSeconds)
+        {
+            if (_crossfader == null || _crossfader.CurrentClip == null || _poseBuffer == null)
+            {
+                throw new InvalidOperationException("No SomaClip or RuntimeClipPlayer is bound.");
+            }
+
+            _crossfader.Play(_crossfader.CurrentClip, loop, playbackSpeed, timeSeconds);
+            return ApplyCurrentSample();
+        }
+
+        private void EnsureBuffers(Skeleton target)
+        {
+            if (_crossfader == null || !ReferenceEquals(_crossfader.Target, target))
+            {
+                _crossfader = new RuntimeClipCrossfader(target);
+                _poseBuffer = new RuntimePoseBuffer(target);
+            }
+        }
+
+        private int ApplyCurrentSample()
+        {
+            _crossfader.Sample(_poseBuffer);
+            return ApplyBufferToRig();
+        }
+
+        private int ApplyBufferToRig()
+        {
             if (_customApplier != null)
             {
                 _customApplier(_poseBuffer);

@@ -28,7 +28,7 @@ public class RuntimePoseBufferTests
         Assert.Equal(clip.FrameCount, player.FrameCount);
 
         // Export the exact same retargeted clip to VRMA and read it back for parity comparison.
-        var vrmaBytes = VrmaExporter.Export(target, player.TransferResult);
+        var vrmaBytes = VrmaExporter.Export(target, player.TransferResult!);
         var vrma = VrmaReader.Read(vrmaBytes);
         Assert.True(vrma.IsValid, string.Join("; ", vrma.Diagnostics));
         Assert.Equal(clip.FrameCount, vrma.Samples.Count);

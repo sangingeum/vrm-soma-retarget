@@ -218,6 +218,151 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode verification entry point for timed animation crossfading between two
+        /// <see cref="SomaClip"/> instances inside Unity 6000.7.0f1 without creating <c>.vrma</c> files.
+        /// Verifies start == clip A (w=0), midpoint == Blend(A, B, 0.5) (w=0.5), and end == clip B (w=1).
+        /// </summary>
+        public static void VerifyCrossfade()
+        {
+            GameObject rootObj = null;
+            try
+            {
+                var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                var vrmaBefore = Directory.GetFiles(projectRoot, "*.vrma", SearchOption.AllDirectories).Length;
+
+                var soma = SomaAdapter.Skeleton;
+                var miniVrm = BuildMinimalVrmSkeleton();
+                var clipA = BuildAnimatedSomaClip(soma);
+                var clipB = BuildCounterPoseSomaClip(soma);
+                var playerA = RuntimeClipPlayer.FromSomaClip(clipA, miniVrm);
+                var playerB = RuntimeClipPlayer.FromSomaClip(clipB, miniVrm);
+
+                rootObj = new GameObject("SomaCrossfadeSmokeRig");
+                var bones = new Dictionary<HumanoidJoint, Transform>(miniVrm.Count);
+                for (var i = 0; i < miniVrm.Count; i++)
+                {
+                    var semantic = miniVrm.SemanticOf(i);
+                    var go = new GameObject(semantic.ToString());
+                    var parentIndex = miniVrm.ParentOf(i);
+                    go.transform.SetParent(parentIndex < 0 ? rootObj.transform : bones[miniVrm.SemanticOf(parentIndex)], false);
+                    go.transform.localPosition = UnityCoordinateBridge.ToUnityPosition(miniVrm.RestLocalPosition(i));
+                    go.transform.localRotation = UnityCoordinateBridge.ToUnityRotation(miniVrm.RestLocalRotation(i));
+                    bones[semantic] = go.transform;
+                }
+
+                var binding = HumanoidBoneBinding.FromResolver(miniVrm, j => bones.TryGetValue(j, out var tr) ? tr : null);
+                var behaviour = rootObj.AddComponent<SomaClipPlayerBehaviour>();
+                behaviour.Loop = true;
+                behaviour.Bind(playerA, binding, rootObj.transform);
+                behaviour.AdvanceBy(0.30f);
+
+                // Start a 0.40s crossfade from A (at 0.30s) to B (starting at 0.10s).
+                behaviour.CrossfadeTo(playerB, durationSeconds: 0.40f, nextLoop: true, nextPlaybackSpeed: 1f, nextStartTime: 0.10f);
+                var wStart = behaviour.BlendWeight;
+                var refA = new RuntimePoseBuffer(miniVrm);
+                var refB = new RuntimePoseBuffer(miniVrm);
+                var refBlend = new RuntimePoseBuffer(miniVrm);
+
+                playerA.Sample(0.30f, refA, loop: true);
+                var diffStart = MaxRotationDiffDegrees(refA, behaviour.CurrentBuffer);
+
+                // Advance halfway (dt = 0.20s -> w = 0.50; A at 0.50s, B at 0.30s).
+                behaviour.AdvanceBy(0.20f);
+                var wMid = behaviour.BlendWeight;
+                playerA.Sample(0.50f, refA, loop: true);
+                playerB.Sample(0.30f, refB, loop: true);
+                refBlend.Blend(refA, refB, 0.50f);
+                var diffMid = MaxRotationDiffDegrees(refBlend, behaviour.CurrentBuffer);
+
+                // Advance to end (dt = 0.20s -> completed cleanly at B at 0.50s).
+                behaviour.AdvanceBy(0.20f);
+                var completed = !behaviour.IsCrossfading && ReferenceEquals(behaviour.Player, playerB);
+                playerB.Sample(0.50f, refB, loop: true);
+                var diffEnd = MaxRotationDiffDegrees(refB, behaviour.CurrentBuffer);
+
+                var vrmaAfter = Directory.GetFiles(projectRoot, "*.vrma", SearchOption.AllDirectories).Length;
+                var vrmaCreated = vrmaAfter - vrmaBefore;
+
+                if (diffStart > 1e-3 || diffMid > 1e-3 || diffEnd > 1e-3 || !completed || vrmaCreated != 0)
+                {
+                    throw new InvalidOperationException(
+                        "Crossfade verification failed: diffStart=" + diffStart +
+                        ", diffMid=" + diffMid + ", diffEnd=" + diffEnd +
+                        ", completed=" + completed + ", vrmaCreated=" + vrmaCreated);
+                }
+
+                var summary =
+                    "VRM-SOMA-RETARGET CROSSFADE OK: " +
+                    "duration=0.40s" +
+                    " wStart=" + wStart.ToString("F2", CultureInfo.InvariantCulture) +
+                    "(diffADeg=" + diffStart.ToString("E2", CultureInfo.InvariantCulture) + ")" +
+                    " wMid=" + wMid.ToString("F2", CultureInfo.InvariantCulture) +
+                    "(diffBlendDeg=" + diffMid.ToString("E2", CultureInfo.InvariantCulture) + ")" +
+                    " wEnd=1.00(diffBDeg=" + diffEnd.ToString("E2", CultureInfo.InvariantCulture) + ")" +
+                    " completed=" + completed +
+                    " vrmaFilesCreated=" + vrmaCreated +
+                    " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+
+                EmitSummaryAndExit(summary);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET CROSSFADE FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                if (rootObj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(rootObj);
+                }
+            }
+        }
+
+        private static double MaxRotationDiffDegrees(RuntimePoseBuffer expected, RuntimePoseBuffer actual)
+        {
+            double maxDeg = 0.0;
+            for (var i = 0; i < expected.JointCount; i++)
+            {
+                var diff = QuaternionMath.AngleBetweenDegrees(expected.GetLocalRotation(i), actual.GetLocalRotation(i));
+                if (diff > maxDeg)
+                {
+                    maxDeg = diff;
+                }
+            }
+
+            return maxDeg;
+        }
+
+        private static SomaClip BuildCounterPoseSomaClip(Skeleton soma)
+        {
+            const int frameCount = 31;
+            const float fps = 30f;
+            var frames = new SomaPose[frameCount];
+            var restRoot = soma.RestPosition(soma.RootIndex);
+
+            for (var f = 0; f < frameCount; f++)
+            {
+                var phase = f / (float)(frameCount - 1);
+                var wave = (float)Math.Sin(phase * Math.PI);
+                var rotations = new Dictionary<HumanoidJoint, NumQuaternion>
+                {
+                    { HumanoidJoint.Hips, QuaternionMath.FromAxisAngleDegrees(NumVector3.UnitY, -15f * wave) },
+                    { HumanoidJoint.RightUpperArm, QuaternionMath.FromAxisAngleDegrees(NumVector3.UnitZ, 60f * wave) },
+                    { HumanoidJoint.RightLowerArm, QuaternionMath.FromAxisAngleDegrees(NumVector3.UnitY, 35f * wave) },
+                    { HumanoidJoint.LeftUpperLeg, QuaternionMath.FromAxisAngleDegrees(NumVector3.UnitX, -25f * wave) },
+                };
+
+                var root = restRoot + new NumVector3(0.20f * phase, 0f, 0.40f * phase);
+                var canonicalPose = soma.PoseFromNormalizedRotations(rotations, root);
+                frames[f] = SomaAdapter.Encode(canonicalPose);
+            }
+
+            return new SomaClip("upm-crossfade-target", fps, frames);
+        }
+
         private static void EmitSummaryAndExit(string summary)
         {
             Console.WriteLine(summary);

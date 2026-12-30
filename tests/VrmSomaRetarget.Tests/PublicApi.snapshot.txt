@@ -574,10 +574,26 @@ public sealed class VrmSomaRetarget.Retarget.RetargetResult
   public Skeleton Target { get; }
   public float RootScale { get; }
 
+public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
+  public RuntimeClipCrossfader(Skeleton target)
+  public RuntimeClipPlayer? CurrentClip { get; }
+  public RuntimeClipPlayer? NextClip { get; }
+  public Skeleton Target { get; }
+  public bool IsCrossfading { get; }
+  public float BlendWeight { get; }
+  public float CrossfadeDuration { get; }
+  public float CrossfadeElapsed { get; }
+  public float CurrentTime { get; }
+  public float NextTime { get; }
+  public void Advance(float deltaTimeSeconds, RuntimePoseBuffer destination)
+  public void CrossfadeTo(RuntimeClipPlayer nextClip, float durationSeconds, bool loop = true, float playbackSpeed = 1f, float nextStartTime = 0f)
+  public void Play(RuntimeClipPlayer clip, bool loop = true, float playbackSpeed = 1f, float startTime = 0f)
+  public void Sample(RuntimePoseBuffer destination)
+
 public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
   public Skeleton Target { get; }
-  public TransferClipResult TransferResult { get; }
+  public TransferClipResult? TransferResult { get; }
   public bool ContactIkApplied { get; }
   public bool Soma77Applied { get; }
   public float DurationSeconds { get; }
@@ -588,7 +604,10 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
   public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)
+  public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
+  public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed)
+  public void SampleNormalized(float normalizedTime, RuntimePoseBuffer destination, bool loop = false)
 
 public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
   public RuntimePoseBuffer(Skeleton skeleton)
@@ -605,6 +624,9 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
   public Quaternion GetWorldDelta(int jointIndex)
   public Quaternion GetWorldRotation(int jointIndex)
   public Vector3 GetWorldPosition(int jointIndex)
+  public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight)
+  public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight, float sampleTime)
+  public void CopyFrom(RuntimePoseBuffer source)
   public void ResetToRest(float sampleTime = 0f)
   public void WriteFrom(Pose pose, float sampleTime = 0f)
   public void WriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime)

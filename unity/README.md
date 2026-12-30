@@ -40,10 +40,10 @@ into four distinct assembly boundaries:
 
 | Assembly / Plugin | Path | Depends on | Purpose |
 | --- | --- | --- | --- |
-| `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `FootContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
-| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), direct `SomaClip` / `Soma77Clip` playback (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
+| `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, `FootContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
+| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), direct `SomaClip` / `Soma77Clip` playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
 | `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` (`CreateBoneBinding`, `ApplyPoseBuffer`, `ApplyRestNormalizedPose`) for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
-| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`). |
+| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`). |
 
 ### Why Precompiled `netstandard2.1` Plugins Are Shipped
 
@@ -70,12 +70,14 @@ into four distinct assembly boundaries:
 `VrmSomaRetargetRuntimeInfo.PackageVersion` track `<Version>` in [`Directory.Build.props`](../Directory.Build.props).
 `./tools/release-check.sh` verifies all three match on every CI run and before every release.
 
-## Direct Runtime Playback (No VRMA Files)
+## Runtime Animation API (Direct Playback, Sampling, Blending, Crossfade)
 
 `.vrma` remains the storage and interchange format (`VrmaExporter` / `VrmaReader`). For live
-in-game playback, `RuntimeClipPlayer` + `RuntimePoseBuffer` + `SomaClipPlayerBehaviour` retarget
-a `SomaClip` or `Soma77Clip` once in memory and sample/apply frames directly to Unity transforms
-with **zero per-frame heap allocations** and **zero `.vrma` files created**:
+in-game playback, `RuntimeClipPlayer` + `RuntimePoseBuffer` + `RuntimeClipCrossfader` +
+`SomaClipPlayerBehaviour` retarget a `SomaClip` or `Soma77Clip` once in memory (or wrap an imported
+`VrmaClip` via `RuntimeClipPlayer.FromVrmaClip`) and sample, blend, crossfade, and apply frames
+directly to Unity transforms with **zero per-frame heap allocations** and **zero `.vrma` files
+created**:
 
 ```csharp
 using UnityEngine;
@@ -87,18 +89,26 @@ using VrmSomaRetarget.Vrm;
 // 1. Parse target VRM skeleton once (or reuse a cached Skeleton).
 var target = VrmAdapter.ReadFile(vrmPath).Skeleton;
 
-// 2. Bind a SomaClip (or Soma77Clip) directly to a SomaClipPlayerBehaviour on the avatar.
+// 2. Bind a SomaClip (or Soma77Clip / imported VrmaClip) directly to SomaClipPlayerBehaviour.
 var player = avatarGameObject.AddComponent<SomaClipPlayerBehaviour>();
 player.Loop = true;
+player.PlaybackSpeed = 1.0f;
 player.Bind(
-    somaClip,
+    walkClip,
     target,
     contactIk: new ContactIkOptions { Enable = true }, // optional IK / FloorClamp
     useSoma77Expansion: true);                         // optional SOMA-77 finger expansion
 
-// Playback advances in Update() into player.CurrentBuffer with zero per-frame allocations.
-// Or step deterministically at any arbitrary timestamp:
-player.SampleAt(0.517f);
+// 3. Smoothly crossfade to a second clip over 0.35 seconds (zero per-frame allocations):
+player.CrossfadeTo(runClip, durationSeconds: 0.35f, nextLoop: true, nextPlaybackSpeed: 1.0f);
+
+// Or drive sampling and manual weighted blending directly in engine-agnostic code:
+var bufA = new RuntimePoseBuffer(target);
+var bufB = new RuntimePoseBuffer(target);
+var blended = new RuntimePoseBuffer(target);
+clipPlayerA.Sample(timeSeconds, bufA, loop: true, playbackSpeed: 1.25f);
+clipPlayerB.SampleNormalized(0.5f, bufB, loop: true);
+blended.Blend(bufA, bufB, weight: 0.5f); // shortest-arc slerp + root lerp, 0 bytes allocated
 ```
 
 When `com.vrmc.vrm` is installed, the optional `VrmSomaRetarget.Unity.UniVrm` assembly binds a
@@ -108,7 +118,7 @@ When `com.vrmc.vrm` is installed, the optional `VrmSomaRetarget.Unity.UniVrm` as
 using VrmSomaRetarget.Unity.UniVrm;
 
 var binding = UniVrmRetargetBridge.CreateBoneBinding(vrm10Instance, target);
-player.Bind(somaClip, target, binding: binding, rootReference: vrm10Instance.transform);
+player.Bind(walkClip, target, binding: binding, rootReference: vrm10Instance.transform);
 ```
 
 Direct runtime playback matches `VrmaExporter` → `VrmaReader` readback within `< 1e-3 deg`
@@ -117,8 +127,8 @@ rotation and `< 1e-5 m` position (verified in xUnit across all 7 fixtures and in
 
 ## Headless Verification
 
-To verify the package compiles, loads `VrmSomaRetarget.dll`, and plays a `SomaClip` directly in
-Unity 6000.7.0f1 without creating any `.vrma` file:
+To verify the package compiles, loads `VrmSomaRetarget.dll`, plays a `SomaClip` directly, and
+crossfades two clips in Unity 6000.7.0f1 without creating any `.vrma` file:
 
 ```bash
 Unity -batchmode -nographics -quit \
@@ -130,10 +140,16 @@ Unity -batchmode -nographics -quit \
   -projectPath /path/to/unity-project \
   -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyRuntimePlayback \
   -logFile playback.log
+
+Unity -batchmode -nographics -quit \
+  -projectPath /path/to/unity-project \
+  -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyCrossfade \
+  -logFile crossfade.log
 ```
 
-A healthy `VerifyRuntimePlayback` run exits `0` and logs `VRM-SOMA-RETARGET RUNTIME PLAYBACK OK:`
-with `vrmaFilesCreated=0`, `vrmaParityMaxRotDeg <= 1e-3`, and `vrmaParityMaxPosM <= 1e-5`.
+A healthy `VerifyCrossfade` run exits `0` and logs `VRM-SOMA-RETARGET CROSSFADE OK:` confirming
+start == clip A (`wStart=0.00`), midpoint == weighted blend (`wMid=0.50`), clean completion onto
+clip B (`completed=True`), and `vrmaFilesCreated=0`.
 
 ## What Is In vs Out
 

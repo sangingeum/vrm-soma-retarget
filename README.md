@@ -156,7 +156,7 @@ unity/                       com.sangingeum.vrm-soma-retarget UPM package (preco
 | Document | Audience & contents |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Library layers, namespace dependencies, end-to-end data flow, coordinate/rest-pose invariants, and extension points |
-| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (77 types / 10 namespaces), SemVer stability promise, and snapshot update procedure |
+| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (78 types / 10 namespaces), SemVer stability promise, and snapshot update procedure |
 | [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | Generated type-by-type API reference with consumer usage snippets and XML documentation (`tools/generate-api-reference.py`) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 41 `DiagnosticCodes`, common failure remedies, and known 1.0 limits |
 | [docs/RELEASING.md](docs/RELEASING.md) | Single-source SemVer versioning, release checklist, and NuGet packaging / publishing steps |
@@ -198,8 +198,8 @@ directory.
 CI (`.github/workflows/ci.yml`) runs five jobs on every push to `main` and every pull request:
 
 - `build-and-test` — .NET 10.0.x: restore, Release build (`netstandard2.1` + `net10.0`), and the
-  529-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
-  smoke, 7-fixture golden regression dataset, and runtime pose buffer / direct playback tests).
+  534-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
+  smoke, 7-fixture golden regression dataset, and runtime playback / blending / crossfade tests).
 - `validate-exports` — Node 22: the Khronos glTF Validator over every committed `.vrma` file, then
   three-vrm playback of every `.vrma`.
 - `pack-and-nuget-smoke` — .NET 10.0.x: dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`

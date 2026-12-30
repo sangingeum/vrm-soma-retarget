@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (8 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (9 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -1049,9 +1049,34 @@ public sealed class VrmSomaRetarget.Retarget.RetargetResult
 | `public Skeleton Target { get; }` | The target skeleton. |
 | `public float RootScale { get; }` | The scale applied to the root displacement: the target hips rest height divided by the source hips rest height (the VRM Animation guidance, a documented policy choice). |
 
+### `RuntimeClipCrossfader`
+
+Manages smooth, allocation-free crossfade transitions between two playing `RuntimeClipPlayer` instances on a shared target `Skeleton`.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.RuntimeClipCrossfader
+```
+
+| Member | Summary |
+| --- | --- |
+| `public RuntimeClipCrossfader(Skeleton target)` | Creates a crossfader with pre-allocated scratch buffers for `target`. |
+| `public RuntimeClipPlayer? CurrentClip { get; }` | The primary playing clip (source clip while crossfading), or `null` before `RuntimeClipCrossfader.Play(VrmSomaRetarget.Retarget.RuntimeClipPlayer,System.Boolean,System.Single,System.Single)`. |
+| `public RuntimeClipPlayer? NextClip { get; }` | The incoming clip while a crossfade is active, or `null` when idle. |
+| `public Skeleton Target { get; }` | The target skeleton shared by all clips played through this crossfader. |
+| `public bool IsCrossfading { get; }` | True while a timed transition from `RuntimeClipCrossfader.CurrentClip` to `RuntimeClipCrossfader.NextClip` is in progress. |
+| `public float BlendWeight { get; }` | Current blend weight toward `RuntimeClipCrossfader.NextClip` in `[0, 1]` (`0` when not crossfading or at crossfade start). |
+| `public float CrossfadeDuration { get; }` | Total duration of the active crossfade in seconds (0 when not crossfading). |
+| `public float CrossfadeElapsed { get; }` | Elapsed time in seconds of the active crossfade (0 when not crossfading). |
+| `public float CurrentTime { get; }` | Current playback cursor of `RuntimeClipCrossfader.CurrentClip` in seconds. |
+| `public float NextTime { get; }` | Current playback cursor of `RuntimeClipCrossfader.NextClip` in seconds (0 when not crossfading). |
+| `public void Advance(float deltaTimeSeconds, RuntimePoseBuffer destination)` | Advances playback clocks by `deltaTimeSeconds` (must be finite and >= 0), completes the crossfade cleanly when `CrossfadeElapsed >= CrossfadeDuration`, and writes the resulting pose into `destination` with zero heap allocations. |
+| `public void CrossfadeTo(RuntimeClipPlayer nextClip, float durationSeconds, bool loop = true, float playbackSpeed = 1f, float nextStartTime = 0f)` | Starts a crossfade from `RuntimeClipCrossfader.CurrentClip` to `nextClip` over `durationSeconds`. If `durationSeconds` is <= 0 or no clip is currently playing, switches immediately to `nextClip`. |
+| `public void Play(RuntimeClipPlayer clip, bool loop = true, float playbackSpeed = 1f, float startTime = 0f)` | Immediately switches playback to `clip`, cancelling any active crossfade. |
+| `public void Sample(RuntimePoseBuffer destination)` | Samples the current clip or active crossfade blend into `destination` without advancing playback clocks and without allocating. |
+
 ### `RuntimeClipPlayer`
 
-Plays a retargeted `SomaClip` or `Soma77Clip` directly in memory into a reusable `RuntimePoseBuffer` at any sample time without writing or reading a `.vrma` file.
+Plays a retargeted `SomaClip`, `Soma77Clip`, `TransferClipResult`, or imported `VrmaClip` directly in memory into a reusable `RuntimePoseBuffer` at any sample time without writing `.vrma` files during playback.
 
 ```csharp
 public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
@@ -1061,18 +1086,21 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | --- | --- |
 | `public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }` | Clip-level deduplicated diagnostics reported during retargeting. |
 | `public Skeleton Target { get; }` | The target skeleton this player produces poses for. |
-| `public TransferClipResult TransferResult { get; }` | The underlying clip transfer result produced once at bind time. |
+| `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)`. |
 | `public bool ContactIkApplied { get; }` | Whether opt-in foot-contact IK or floor clamping was applied during retargeting. |
 | `public bool Soma77Applied { get; }` | Whether the 77-joint SOMA finger path was used during retargeting. |
 | `public float DurationSeconds { get; }` | Clip duration in seconds (`(FrameCount - 1) / Fps`, or 0 for a single-frame clip). |
-| `public float Fps { get; }` | Source frame rate in frames per second. |
-| `public float RootScale { get; }` | Target-to-source hip height ratio applied to root displacement. |
-| `public int FrameCount { get; }` | Number of retargeted keyframes in the clip. |
+| `public float Fps { get; }` | Source frame rate in frames per second (average sample rate for non-uniform VRMA clips). |
+| `public float RootScale { get; }` | Target-to-source hip height ratio applied to root displacement (1 for imported VRMA clips). |
+| `public int FrameCount { get; }` | Number of keyframes in the clip. |
 | `public string? ClipName { get; }` | Optional name of the source clip. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
+| `public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)` | Wraps an imported `VrmaClip` (from `VrmaReader`) so it can be sampled, blended, and crossfaded through the same `RuntimePoseBuffer` pipeline. |
 | `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` (frame-rate independent) and writes the interpolated pose into `destination` without allocating. |
+| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop, float playbackSpeed)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
+| `public void SampleNormalized(float normalizedTime, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip by normalized progress `normalizedTime` in `[0, 1]` (wrapped modulo 1 when `loop` is true) without allocating. |
 
 ### `RuntimePoseBuffer`
 
@@ -1098,6 +1126,9 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
 | `public Quaternion GetWorldDelta(int jointIndex)` | Returns the rest-normalised world delta of joint `jointIndex`. |
 | `public Quaternion GetWorldRotation(int jointIndex)` | Returns the model-space world rotation of joint `jointIndex`. |
 | `public Vector3 GetWorldPosition(int jointIndex)` | Returns the model-space world position of joint `jointIndex`, in metres. |
+| `public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight)` | Blends `poseA` and `poseB` at `weight` (clamped to `[0, 1]`, where `0` = `poseA` and `1` = `poseB`) using shortest-arc quaternion slerp on local rotations and linear interpolation on root translation, updating this buffer in place without allocating. Safe when this buffer aliases `poseA` or `poseB`. |
+| `public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight, float sampleTime)` | Blends `poseA` and `poseB` at `weight` (clamped to `[0, 1]`) and records `sampleTime` in place without allocating. Safe when this buffer aliases `poseA` or `poseB`. |
+| `public void CopyFrom(RuntimePoseBuffer source)` | Copies all joint rotations, cached kinematics, root translation, and sample time from `source` into this buffer in place without allocating. |
 | `public void ResetToRest(float sampleTime = 0f)` | Resets all joints to `RuntimePoseBuffer.Skeleton`'s rest pose in place without allocating. |
 | `public void WriteFrom(Pose pose, float sampleTime = 0f)` | Copies `pose` into this buffer and recomputes world rotations, positions, and rest-normalised world deltas in place without allocating. |
 | `public void WriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime)` | Interpolates between `poseA` and `poseB` at fraction `t` (clamped to `[0, 1]`) using shortest-arc quaternion slerp on local rotations and linear interpolation on root translation, updating this buffer in place without allocating. |

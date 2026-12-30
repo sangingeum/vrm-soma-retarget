@@ -156,6 +156,87 @@ public sealed class RuntimePoseBuffer
         RecomputeKinematics();
     }
 
+    /// <summary>
+    /// Copies all joint rotations, cached kinematics, root translation, and sample time from
+    /// <paramref name="source"/> into this buffer in place without allocating.
+    /// </summary>
+    public void CopyFrom(RuntimePoseBuffer source)
+    {
+        Guard.NotNull(source);
+        ValidateBufferLength(source, nameof(source));
+        if (ReferenceEquals(this, source))
+        {
+            return;
+        }
+
+        Array.Copy(source._localRotations, _localRotations, _localRotations.Length);
+        Array.Copy(source._worldRotations, _worldRotations, _worldRotations.Length);
+        Array.Copy(source._worldDeltas, _worldDeltas, _worldDeltas.Length);
+        Array.Copy(source._worldPositions, _worldPositions, _worldPositions.Length);
+        RootTranslation = source.RootTranslation;
+        SampleTime = source.SampleTime;
+    }
+
+    /// <summary>
+    /// Blends <paramref name="poseA"/> and <paramref name="poseB"/> at <paramref name="weight"/>
+    /// (clamped to <c>[0, 1]</c>, where <c>0</c> = <paramref name="poseA"/> and <c>1</c> =
+    /// <paramref name="poseB"/>) using shortest-arc quaternion slerp on local rotations and linear
+    /// interpolation on root translation, updating this buffer in place without allocating.
+    /// Safe when this buffer aliases <paramref name="poseA"/> or <paramref name="poseB"/>.
+    /// </summary>
+    public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight)
+    {
+        Blend(poseA, poseB, weight, poseB?.SampleTime ?? 0f);
+    }
+
+    /// <summary>
+    /// Blends <paramref name="poseA"/> and <paramref name="poseB"/> at <paramref name="weight"/>
+    /// (clamped to <c>[0, 1]</c>) and records <paramref name="sampleTime"/> in place without
+    /// allocating. Safe when this buffer aliases <paramref name="poseA"/> or <paramref name="poseB"/>.
+    /// </summary>
+    public void Blend(RuntimePoseBuffer poseA, RuntimePoseBuffer poseB, float weight, float sampleTime)
+    {
+        Guard.NotNull(poseA);
+        Guard.NotNull(poseB);
+        ValidateBufferLength(poseA, nameof(poseA));
+        ValidateBufferLength(poseB, nameof(poseB));
+        if (!float.IsFinite(weight))
+        {
+            throw new ArgumentException("Blend weight must be finite.", nameof(weight));
+        }
+
+        if (!float.IsFinite(sampleTime))
+        {
+            throw new ArgumentException("Sample time must be finite.", nameof(sampleTime));
+        }
+
+        var w = Math.Clamp(weight, 0f, 1f);
+        if (w <= 0f)
+        {
+            CopyFrom(poseA);
+            SampleTime = sampleTime;
+            return;
+        }
+
+        if (w >= 1f)
+        {
+            CopyFrom(poseB);
+            SampleTime = sampleTime;
+            return;
+        }
+
+        var rotA = poseA._localRotations;
+        var rotB = poseB._localRotations;
+        for (var i = 0; i < _localRotations.Length; i++)
+        {
+            _localRotations[i] = QuaternionMath.Slerp(rotA[i], rotB[i], w);
+        }
+
+        RootTranslation = Vector3.Lerp(poseA.RootTranslation, poseB.RootTranslation, w);
+        SampleTime = sampleTime;
+        RecomputeKinematics();
+    }
+
     /// <summary>Creates an immutable <see cref="Pose"/> snapshot copying the current buffer state.</summary>
     public Pose ToPose()
     {
@@ -172,6 +253,16 @@ public sealed class RuntimePoseBuffer
         {
             throw new ArgumentException(
                 $"Pose has {pose.LocalRotations.Length} joints, expected {_localRotations.Length} for skeleton '{Skeleton.Definition.Name}'.",
+                paramName);
+        }
+    }
+
+    private void ValidateBufferLength(RuntimePoseBuffer other, string paramName)
+    {
+        if (other.JointCount != _localRotations.Length)
+        {
+            throw new ArgumentException(
+                $"Buffer has {other.JointCount} joints, expected {_localRotations.Length} for skeleton '{Skeleton.Definition.Name}'.",
                 paramName);
         }
     }
