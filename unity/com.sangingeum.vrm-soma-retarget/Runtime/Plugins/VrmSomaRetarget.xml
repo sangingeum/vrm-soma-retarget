@@ -1544,8 +1544,66 @@
             <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.InPlace"/> is <c>false</c> is rejected.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.MinContactFrames">
+            <summary>
+            Minimum contiguous planted-interval length (in frames) required before a foot interval is
+            anchored (<c>&gt;= 1</c>). Values above 1 filter out spurious 1–2 frame running or landing
+            contact chatter blips that would otherwise cause sudden knee snaps. Default <c>1</c>
+            (preserves every interval).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.MaxGapMergeFrames">
+            <summary>
+            Maximum unplanted gap length (in frames) bridged between two consecutive planted intervals
+            of the same foot (<c>&gt;= 0</c>). Bridging 1–2 frame dropout flickers during heel-to-toe
+            roll or landing bounce keeps one continuous anchor instead of fracturing into conflicting
+            anchors. Applied before <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.MinContactFrames"/>. Default <c>0</c> (no bridging).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.MaxRootReachDropMetres">
+            <summary>
+            Maximum vertical pelvis/root drop (in metres, <c>&gt;= 0</c>) allowed to keep planted feet
+            within leg reach (<see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.MinKneeBendDegrees"/>) during wide running strides, deep
+            landings, or straight-leg stand-ups. The required drop is shaped with a smooth-step ramp
+            envelope over <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.BlendFrames"/> so the pelvis never pops. Default <c>0</c>
+            (disabled; uses only the E32 root-height shift).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.FollowSourceBlendHeight">
+            <summary>
+            When <c>true</c>, blend-in and blend-out frames follow the source foot's ankle height (plus
+            decaying toe offset) instead of holding the flat planted interval's edge height, avoiding
+            resistance against heel lift during toe-off or foot descent before landing. Default
+            <c>false</c> (<see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.InPlace"/> always follows source height on blend frames).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.SmoothBlendRamp">
+            <summary>
+            When <c>true</c>, shapes the <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.BlendFrames"/> onset and release ramps with a cubic
+            Hermite smooth-step curve (<c>3u^2 - 2u^3</c>) instead of a piecewise-linear ramp, removing
+            slope discontinuities at stance entry and exit. Default <c>false</c> (linear ramp).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.AllowFootRoll">
+            <summary>
+            When <c>true</c>, distinguishes heel-strike (foot-only), flat-foot (foot + toes), and
+            toe-off (toes-only) sub-phases inside each planted interval: flat-foot locks to the mean
+            stance orientation, heel-strike lets the foot pitch into the flat anchor around the pinned
+            ankle, and toe-off lets the heel roll up around the pinned ball/toes pivot. Default
+            <c>false</c> (constant mean foot orientation over the interval).
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.Default">
             <summary>The default options (planted solve on, floor clamp off, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.ContactIkOptions.Stabilized">
+            <summary>
+            Locomotion-stabilized preset tuned for walking, running, and landing: enables smooth
+            reach-preserving pelvis drop (up to 60 mm) and source-following blend-in/out height while
+            preserving all planted contact intervals. Combine with <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.MinContactFrames"/>,
+            <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.MaxGapMergeFrames"/>, <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.SmoothBlendRamp"/>, or <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.AllowFootRoll"/>
+            for noisy high-speed running or articulated toe-off clips.
+            </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.ContactIkOptions.WeightFor(VrmSomaRetarget.Canonical.HumanoidJoint)">
             <summary>The IK weight of one foot; 1 when no entry is given, 0 when the entry is 0.</summary>
@@ -1651,10 +1709,13 @@
             IK is blended in and out over the blend frames. Returns new poses; the inputs are not changed.
             </summary>
         </member>
-        <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.BuildFootIntervals(System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyCollection{VrmSomaRetarget.Canonical.HumanoidJoint}},System.Int32)">
+        <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.BuildFootIntervals(System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyCollection{VrmSomaRetarget.Canonical.HumanoidJoint}},System.Int32,System.Int32,System.Int32)">
             <summary>
             Builds the planted intervals per foot from the union of the foot's and the toe's planted
-            frames: a foot is in contact while either of its contact joints is planted.
+            frames: a foot is in contact while either of its contact joints is planted. Optional gap
+            bridging (<paramref name="maxGapMergeFrames"/>) merges brief dropout flickers before
+            minimum-length filtering (<paramref name="minContactFrames"/>) removes spurious running or
+            landing contact blips.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.BuildHeightTargets(VrmSomaRetarget.Canonical.HumanoidJoint,System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyCollection{VrmSomaRetarget.Canonical.HumanoidJoint}},VrmSomaRetarget.Canonical.Skeleton,System.Numerics.Vector3[][],VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.List{VrmSomaRetarget.Retarget.FootContactSolver.FootAnchor},System.Int32,System.Int32,System.Boolean)">
@@ -1681,7 +1742,7 @@
             height target is balanced over the interval).
             </summary>
         </member>
-        <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.AnchorWeight(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.FootContactSolver.FootAnchor},System.Int32,System.Int32,System.Numerics.Vector3,System.Single,System.Single@,System.Single@,System.Numerics.Quaternion@)">
+        <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.AnchorWeight(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.FootContactSolver.FootAnchor},System.Int32,System.Int32,System.Boolean,System.Numerics.Vector3,System.Single,System.Single@,System.Single@,System.Numerics.Quaternion@)">
             <summary>
             The IK weight and the anchor of one foot at a frame. Every interval contributes its ramp
             weight (1 inside the planted interval, a linear ramp over the blend frames before and after
@@ -1692,6 +1753,25 @@
             an interval's anchor travels with the ground: its horizontal position at <paramref name="frame"/>
             is <c>anchor + groundVelocity * (frame - anchor.Start) / fps</c> (the velocity is already in
             the target rig's scale).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.BuildFootRollTargets(VrmSomaRetarget.Canonical.HumanoidJoint,System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyCollection{VrmSomaRetarget.Canonical.HumanoidJoint}},VrmSomaRetarget.Canonical.Skeleton,System.Numerics.Vector3[][],VrmSomaRetarget.Canonical.Skeleton,System.Numerics.Quaternion[][],System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Retarget.FootContactSolver.FootAnchor},System.Single[],System.Numerics.Vector3,System.Single,System.Int32)">
+            <summary>
+            Computes per-frame ankle position and foot world rotation targets when
+            <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.AllowFootRoll"/> is enabled, distinguishing heel-strike
+            (foot-only), flat-foot (foot + toes), and toe-off (toes-only) sub-phases inside each
+            planted interval. On toe-off frames the ball/toes pivot stays anchored at the continuous
+            flat-stance toe position while the heel rolls naturally with the source FK orientation;
+            on heel-strike frames the ankle stays anchored while the foot pitches into flat stance.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.FootContactSolver.ApplyReachRootDrop(VrmSomaRetarget.Canonical.Skeleton,System.Numerics.Vector3[][],System.Collections.Generic.Dictionary{VrmSomaRetarget.Canonical.HumanoidJoint,System.Collections.Generic.List{VrmSomaRetarget.Retarget.FootContactSolver.FootAnchor}},System.Collections.Generic.Dictionary{VrmSomaRetarget.Canonical.HumanoidJoint,System.Single[]},System.Collections.Generic.Dictionary{VrmSomaRetarget.Canonical.HumanoidJoint,VrmSomaRetarget.Retarget.FootContactSolver.FootRollTarget[]},System.Single[],System.Numerics.Vector3,System.Single,VrmSomaRetarget.Retarget.ContactIkOptions)">
+            <summary>
+            Computes a smooth, reach-preserving vertical pelvis drop so active planted legs stay within
+            <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.MinKneeBendDegrees"/> reach during wide running strides, deep
+            landings, or straight-leg stand-ups. Uses a smooth-step dilation envelope over
+            <see cref="P:VrmSomaRetarget.Retarget.ContactIkOptions.BlendFrames"/> so every reach-saturated frame receives its full
+            required drop while neighbouring frames ramp smoothly in and out.
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.FootContactSolver.FootFloorGeometry">

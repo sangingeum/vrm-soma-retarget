@@ -98,8 +98,71 @@ public sealed class ContactIkOptions
     /// </summary>
     public Vector3? GroundVelocity { get; init; }
 
+    /// <summary>
+    /// Minimum contiguous planted-interval length (in frames) required before a foot interval is
+    /// anchored (<c>&gt;= 1</c>). Values above 1 filter out spurious 1–2 frame running or landing
+    /// contact chatter blips that would otherwise cause sudden knee snaps. Default <c>1</c>
+    /// (preserves every interval).
+    /// </summary>
+    public int MinContactFrames { get; init; } = 1;
+
+    /// <summary>
+    /// Maximum unplanted gap length (in frames) bridged between two consecutive planted intervals
+    /// of the same foot (<c>&gt;= 0</c>). Bridging 1–2 frame dropout flickers during heel-to-toe
+    /// roll or landing bounce keeps one continuous anchor instead of fracturing into conflicting
+    /// anchors. Applied before <see cref="MinContactFrames"/>. Default <c>0</c> (no bridging).
+    /// </summary>
+    public int MaxGapMergeFrames { get; init; }
+
+    /// <summary>
+    /// Maximum vertical pelvis/root drop (in metres, <c>&gt;= 0</c>) allowed to keep planted feet
+    /// within leg reach (<see cref="MinKneeBendDegrees"/>) during wide running strides, deep
+    /// landings, or straight-leg stand-ups. The required drop is shaped with a smooth-step ramp
+    /// envelope over <see cref="BlendFrames"/> so the pelvis never pops. Default <c>0</c>
+    /// (disabled; uses only the E32 root-height shift).
+    /// </summary>
+    public float MaxRootReachDropMetres { get; init; }
+
+    /// <summary>
+    /// When <c>true</c>, blend-in and blend-out frames follow the source foot's ankle height (plus
+    /// decaying toe offset) instead of holding the flat planted interval's edge height, avoiding
+    /// resistance against heel lift during toe-off or foot descent before landing. Default
+    /// <c>false</c> (<see cref="InPlace"/> always follows source height on blend frames).
+    /// </summary>
+    public bool FollowSourceBlendHeight { get; init; }
+
+    /// <summary>
+    /// When <c>true</c>, shapes the <see cref="BlendFrames"/> onset and release ramps with a cubic
+    /// Hermite smooth-step curve (<c>3u^2 - 2u^3</c>) instead of a piecewise-linear ramp, removing
+    /// slope discontinuities at stance entry and exit. Default <c>false</c> (linear ramp).
+    /// </summary>
+    public bool SmoothBlendRamp { get; init; }
+
+    /// <summary>
+    /// When <c>true</c>, distinguishes heel-strike (foot-only), flat-foot (foot + toes), and
+    /// toe-off (toes-only) sub-phases inside each planted interval: flat-foot locks to the mean
+    /// stance orientation, heel-strike lets the foot pitch into the flat anchor around the pinned
+    /// ankle, and toe-off lets the heel roll up around the pinned ball/toes pivot. Default
+    /// <c>false</c> (constant mean foot orientation over the interval).
+    /// </summary>
+    public bool AllowFootRoll { get; init; }
+
     /// <summary>The default options (planted solve on, floor clamp off, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis).</summary>
     public static ContactIkOptions Default { get; } = new();
+
+    /// <summary>
+    /// Locomotion-stabilized preset tuned for walking, running, and landing: enables smooth
+    /// reach-preserving pelvis drop (up to 60 mm) and source-following blend-in/out height while
+    /// preserving all planted contact intervals. Combine with <see cref="MinContactFrames"/>,
+    /// <see cref="MaxGapMergeFrames"/>, <see cref="SmoothBlendRamp"/>, or <see cref="AllowFootRoll"/>
+    /// for noisy high-speed running or articulated toe-off clips.
+    /// </summary>
+    public static ContactIkOptions Stabilized { get; } = new()
+    {
+        Enable = true,
+        MaxRootReachDropMetres = 0.06f,
+        FollowSourceBlendHeight = true,
+    };
 
     /// <summary>The IK weight of one foot; 1 when no entry is given, 0 when the entry is 0.</summary>
     public float WeightFor(HumanoidJoint foot)
@@ -137,6 +200,21 @@ public sealed class ContactIkOptions
         if (!float.IsFinite(HysteresisVelocity) || HysteresisVelocity < 0f)
         {
             throw new ArgumentOutOfRangeException(nameof(HysteresisVelocity), HysteresisVelocity, "The velocity hysteresis must be a non-negative finite number.");
+        }
+
+        if (MinContactFrames < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MinContactFrames), MinContactFrames, "MinContactFrames must be at least 1.");
+        }
+
+        if (MaxGapMergeFrames < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MaxGapMergeFrames), MaxGapMergeFrames, "MaxGapMergeFrames must be non-negative.");
+        }
+
+        if (!float.IsFinite(MaxRootReachDropMetres) || MaxRootReachDropMetres < 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MaxRootReachDropMetres), MaxRootReachDropMetres, "MaxRootReachDropMetres must be a non-negative finite number.");
         }
 
         if (GroundVelocity is { } groundVelocity)

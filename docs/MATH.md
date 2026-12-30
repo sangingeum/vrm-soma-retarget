@@ -1760,7 +1760,35 @@ The measured report (28 root-motion rows, IK off as the baseline) is in
 (the committed 46-frame in-place walk fixture and a 60-sample in-place walk, IK off vs on) are
 in the same note, section "In-place (ground-frame) clips".
 
-### 11.9 Hand contact solve and two-bone arm IK [SPEC]
+**Locomotion stabilization (walk, run, landing) [SPEC].** Six opt-in properties on
+`ContactIkOptions` (all default off so `ContactIkOptions.Default` is bit-identical) and the
+curated `ContactIkOptions.Stabilized` preset address the three root-caused failure modes recorded
+in [`docs/validation/foot-contact.md`](validation/foot-contact.md):
+
+1. **Reach-preserving vertical pelvis drop (`MaxRootReachDropMetres`, default `0`, `0.06 m` in
+   `Stabilized`):** After the E32 root-height shift `rootShift[f]`, for each active foot with hip
+   `H = (H_x, H_y + rootShift[f], H_z)`, desired ankle `T`, and maximum reach
+   `r_max = √(L1² + L2² + 2 L1 L2 cos bend)`, let `Δ_xz² = (T_x − H_x)² + (T_z − H_z)²`. When
+   `Δ_xz² < r_max²`, the maximum hip height that avoids reach-clamp foot pull-off is
+   `H_y,max = T_y + √(r_max² − Δ_xz²)`; the required drop is
+   `rawDrop[f] = min(MaxRootReachDropMetres, max_foot(w · max(0, H_y − H_y,max)))`. `rawDrop` is
+   zero-phase low-pass filtered with `RootHeightSmoothing` and subtracted from `rootShift[f]`.
+2. **Source-following blend height (`FollowSourceBlendHeight`, default `false`, `true` in
+   `Stabilized`) and smooth-step ramps (`SmoothBlendRamp`, default `false`):** Blend-in and
+   blend-out frames follow the source foot's ankle gap plus decaying toe offset (matching the
+   in-place blend rule) instead of resisting heel lift at toe-off or foot descent before landing;
+   `SmoothBlendRamp` shapes the `BlendFrames` ramp with `3u² − 2u³`.
+3. **Contact interval stabilization (`MaxGapMergeFrames`, default `0`; `MinContactFrames`, default
+   `1`) and stance foot roll (`AllowFootRoll`, default `false`):** Bridges brief E31 dropout
+   flickers (`<= MaxGapMergeFrames`) before filtering isolated high-speed running chatter blips
+   (`< MinContactFrames`), and when `AllowFootRoll = true`, distinguishes heel-strike (ankle
+   pinned, pitch following FK), flat-foot (mean stance orientation), and toe-off (ball/toes pivot
+   pinned at `P_toe_anchor`, ankle derived as `P_toe_anchor − Rotate(r_toe_local, W_roll)`) with
+   zero-phase sub-phase blending (`α = 0.45`).
+
+Measured before/after evidence (`FootContactStabilizationTests`) is recorded in
+[`docs/validation/foot-contact.md`](validation/foot-contact.md) section "Locomotion stabilization
+(walk, run, landing)".
 
 `src/VrmSomaRetarget/Retarget/HandContactSolver.cs` provides deterministic, opt-in analytic
 two-bone arm IK (`UpperArm -> LowerArm -> Hand`, with optional subtle clavicle reach assistance

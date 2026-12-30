@@ -623,15 +623,22 @@ public sealed class VrmSomaRetarget.Retarget.ContactIkOptions
   public ContactTolerances Tolerances { get; init; }
   public IReadOnlyDictionary<HumanoidJoint, float>? Weights { get; init; }
   public Vector3? GroundVelocity { get; init; }
+  public bool AllowFootRoll { get; init; }
   public bool Enable { get; init; }
   public bool FloorClamp { get; init; }
+  public bool FollowSourceBlendHeight { get; init; }
   public bool InPlace { get; init; }
+  public bool SmoothBlendRamp { get; init; }
   public float HysteresisHeight { get; init; }
   public float HysteresisVelocity { get; init; }
+  public float MaxRootReachDropMetres { get; init; }
   public float MinKneeBendDegrees { get; init; }
   public float RootHeightSmoothing { get; init; }
   public int BlendFrames { get; init; }
+  public int MaxGapMergeFrames { get; init; }
+  public int MinContactFrames { get; init; }
   public static ContactIkOptions Default { get; }
+  public static ContactIkOptions Stabilized { get; }
   public float WeightFor(HumanoidJoint foot)
 
 public static class VrmSomaRetarget.Retarget.FootContactSolver

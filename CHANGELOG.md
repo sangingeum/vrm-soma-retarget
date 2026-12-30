@@ -166,6 +166,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   while holding the `0.30 m` plateau span (`< 1e-4 m`), weight `0 / 0.5 / 1` matches raw / exact
   slerp / solved (`< 1e-5°`), `0` bytes allocated across 1,000 live `BlendBuffer` iterations, and
   bit-identical when disabled.
+- **Foot-contact locomotion stabilization (`ContactIkOptions.Stabilized`):** Added six opt-in
+  stabilization knobs to `ContactIkOptions` (`MaxRootReachDropMetres`, `FollowSourceBlendHeight`,
+  `SmoothBlendRamp`, `MinContactFrames`, `MaxGapMergeFrames`, `AllowFootRoll`) and the
+  `ContactIkOptions.Stabilized` preset while keeping `ContactIkOptions.Default` bit-identical
+  (updated `PublicApi.snapshot.txt`, `docs/MATH.md` §11.8, `docs/validation/foot-contact.md`,
+  `docs/API.md`, `docs/API-REFERENCE.md`, and synced UPM plugin). Verified in .NET xUnit
+  (`FootContactStabilizationTests`, 607 tests passing): `stand_up` flips from 0/3 FAIL
+  (`5.61 / 10.60 / 11.60 mm` drift) to **3/3 PASS all four bars** (`0.70 / 3.48 / 4.24 mm` drift,
+  `0.06 / 0.33 / 0.47 mm` height); `soma_walk_demo` worst added jump drops `4.52° -> 1.10°`
+  (`-75.7%`, `Sakurada_Fumiriya`) and `3.45° -> 1.22°` (`-64.6%`, `humanis-default`) with
+  `0.00 mm` drift; `sit_on_floor` drift drops `1.18 -> 0.00 mm`; and `parkour` (running + vault
+  landing) drops height error `27.12 -> 6.91 mm` (`-74.5%`) and added jump `21.31° -> 12.15°`
+  (`-43.0%`) with chatter filtering and foot roll enabled.
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

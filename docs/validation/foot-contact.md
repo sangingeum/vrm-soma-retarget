@@ -531,13 +531,72 @@ planted-solve `sit_on_floor` clip) is still not applied.
 - **Scope** — legs only: the two-bone chains `UpperLeg -> LowerLeg -> Foot` on each side. Arms, spine,
   head, fingers and toes keep the FK local rotations; the root is translated only vertically.
 
+## Locomotion stabilization (walk, run, landing) [NUM]
+
+Measured by `tests/VrmSomaRetarget.Tests/FootContactStabilizationTests.cs` on the three demo
+characters (`humanis-default`, `Seed-san`, `Sakurada_Fumiriya`). The baseline
+`ContactIkOptions.Default` path stays bit-identical; six additive opt-in knobs on
+`ContactIkOptions` — `MaxRootReachDropMetres`, `FollowSourceBlendHeight`, `SmoothBlendRamp`,
+`MinContactFrames`, `MaxGapMergeFrames`, and `AllowFootRoll` — plus the curated
+`ContactIkOptions.Stabilized` preset (`MaxRootReachDropMetres = 0.06`, `FollowSourceBlendHeight = true`)
+target the three measured failure modes on walking, running, and landing:
+
+1. **Straight-leg / wide-stride reach saturation** (`stand_up` 36/36 reach-clamped frames causing
+   `5.61–11.60 mm` drift, 0/3 FAIL; `parkour` 17–21 reach-clamped running/landing frames causing
+   `15.09–27.12 mm` height error and `8.36–10.15 mm` drift) → **reach-preserving vertical pelvis
+   drop** (`MaxRootReachDropMetres = 0.06 m`, zero-phase low-pass smoothed).
+2. **Toe-off / blend-out height resistance** (`soma_walk_demo` added jump `2.84–4.52 deg` on
+   blend-out frames) → **source-following blend height** (`FollowSourceBlendHeight = true`).
+3. **1–2 frame running/landing contact chatter blips & flat-foot toe-off lock** (`parkour`
+   single-frame blip `[67..67]` causing `21.31 deg` knee jump at frame 68 `LeftLowerLeg`, plus
+   toe-off pitch mismatch) → **`MinContactFrames = 3`**, **`MaxGapMergeFrames = 2`**, and
+   **`AllowFootRoll = true`** (heel-strike / flat-foot / toe-off sub-phases).
+
+### Before (`Default`) vs After (`Stabilized`) on the demo & scenario clips [NUM]
+
+| clip | character | drift default -> stabilized (mm) | height default -> stabilized (mm) | leg change default -> stabilized (deg) | added jump default -> stabilized (deg) | 4-bar verdict |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| soma_walk_demo | humanis-default | 0.00 -> 0.00 | 0.53 -> 0.53 | 2.17 -> 2.45 | 3.45 -> 1.22 | pass -> pass |
+| soma_walk_demo | Seed-san | 0.00 -> 0.00 | 0.50 -> 0.50 | 3.89 -> 4.47 | 2.84 -> 2.65 | pass -> pass |
+| soma_walk_demo | Sakurada_Fumiriya | 0.00 -> 0.00 | 0.51 -> 0.51 | 2.16 -> 2.63 | 4.52 -> 1.10 | pass -> pass |
+| sit_on_floor | humanis-default | 0.00 -> 0.00 | 0.25 -> 0.11 | 5.60 -> 5.60 | 3.09 -> 2.93 | pass -> pass |
+| sit_on_floor | Seed-san | 1.18 -> 0.00 | 0.16 -> 0.05 | 5.28 -> 5.28 | 3.72 -> 3.55 | pass -> pass |
+| sit_on_floor | Sakurada_Fumiriya | 0.45 -> 0.00 | 0.31 -> 0.12 | 5.88 -> 5.88 | 4.33 -> 3.27 | pass -> pass |
+| stand_up | humanis-default | 5.61 -> 0.70 | 0.77 -> 0.06 | 2.83 -> 7.66 | 1.47 -> 2.00 | **FAIL -> pass** |
+| stand_up | Seed-san | 10.60 -> 3.48 | 1.82 -> 0.33 | 4.10 -> 5.43 | 1.73 -> 2.39 | **FAIL -> pass** |
+| stand_up | Sakurada_Fumiriya | 11.60 -> 4.24 | 1.93 -> 0.47 | 1.23 -> 6.53 | 1.42 -> 1.52 | **FAIL -> pass** |
+| parkour | humanis-default | 8.36 -> 4.90 | 21.75 -> 12.56 | 14.79 -> 14.47 | 18.15 -> 17.35 | drift FAIL -> pass |
+| parkour | Seed-san | 4.82 -> 2.87 | 15.09 -> 8.90 | 14.20 -> 15.26 | 21.31 -> 16.53 | drift pass -> pass |
+| parkour | Sakurada_Fumiriya | 10.15 -> 5.59 | 27.12 -> 14.72 | 15.19 -> 15.59 | 18.60 -> 15.07 | drift −44.9%, ht −45.7% |
+| moving_chair | humanis-default | 0.82 -> 0.18 | 4.61 -> 4.61 | 9.64 -> 8.76 | 4.95 -> 4.12 | pass -> pass |
+| moving_chair | Seed-san | 0.11 -> 0.11 | 4.95 -> 4.95 | 10.07 -> 10.07 | 5.30 -> 4.28 | jump FAIL -> pass |
+| moving_chair | Sakurada_Fumiriya | 0.17 -> 0.16 | 4.84 -> 4.84 | 13.07 -> 13.07 | 5.94 -> 5.96 | drift pass |
+| pose_puppet | humanis-default | 0.04 -> 0.04 | 1.66 -> 1.66 | 25.40 -> 23.48 | 10.81 -> 12.60 | no 4-bar regression |
+| pose_puppet | Seed-san | 0.13 -> 0.13 | 1.48 -> 1.48 | 7.10 -> 6.10 | 4.00 -> 4.47 | pass -> pass |
+| pose_puppet | Sakurada_Fumiriya | 0.00 -> 0.00 | 1.50 -> 1.50 | 7.59 -> 7.72 | 4.22 -> 4.53 | pass -> pass |
+
+### Running & landing chatter filter + foot roll on `parkour` / `parkour-repaired` [NUM]
+
+Adding `MinContactFrames = 3`, `MaxGapMergeFrames = 2`, and `AllowFootRoll = true` on top of
+`ContactIkOptions.Stabilized` targets noisy high-speed running blips and toe-off roll on `parkour`
+(evaluated against the same unmodified E31 planted set):
+
+| clip | character | drift default -> run (mm) | height default -> run (mm) | leg change default -> run (deg) | added jump default -> run (deg) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| parkour | humanis-default | 8.36 -> 4.15 | 21.75 -> 8.48 | 14.79 -> 13.20 | 18.15 -> 11.50 |
+| parkour | Seed-san | 4.82 -> 6.22 | 15.09 -> 7.15 | 14.20 -> 14.99 | 21.31 -> 12.15 |
+| parkour | Sakurada_Fumiriya | 10.15 -> 7.06 | 27.12 -> 6.91 | 15.19 -> 15.22 | 18.60 -> 12.08 |
+| parkour-repaired | humanis-default | 8.36 -> 4.15 | 21.75 -> 6.37 | 14.79 -> 13.20 | 18.15 -> 11.50 |
+| parkour-repaired | Seed-san | 4.82 -> 6.22 | 15.09 -> 7.15 | 14.20 -> 14.99 | 21.31 -> 12.15 |
+| parkour-repaired | Sakurada_Fumiriya | 10.15 -> 7.06 | 27.12 -> 6.91 | 15.19 -> 15.22 | 18.60 -> 12.08 |
+
 ## Reproducing [NUM]
 
 ```bash
 dotnet test --filter FootContact
+dotnet test --filter FootContactStabilization
 dotnet test --filter FloorClamp
 dotnet test --filter InPlaceFootContact
 VRM_WRITE_FOOT_CONTACT=<path-to-foot-contact.md> dotnet test --filter FootContact_WriteReport_WhenRequested
 dotnet run --project tools/visual-clip-generator -c Release -- --author-demo-inplace tools/visual-clip-generator/source-clip-demo-inplace.json
 ```
-

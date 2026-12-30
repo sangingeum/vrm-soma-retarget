@@ -342,9 +342,10 @@ public static class FootContactSolver
             rootShift[frame] += smoothing * (rootShift[frame + 1] - rootShift[frame]);
         }
 
-        var intervals = BuildFootIntervals(planted, frameCount);
+        var intervals = BuildFootIntervals(planted, frameCount, options.MinContactFrames, options.MaxGapMergeFrames);
         var anchors = BuildAnchors(intervals, targetPositions, targetWorld, target, frameCount);
         var heightTargets = new Dictionary<HumanoidJoint, float[]>();
+        var holdBlendHeight = !(options.InPlace || options.FollowSourceBlendHeight);
         foreach (var foot in Feet)
         {
             heightTargets[foot] = BuildHeightTargets(
@@ -356,7 +357,42 @@ public static class FootContactSolver
                 anchors[foot],
                 frameCount,
                 options.BlendFrames,
-                holdBlendHeight: !options.InPlace);
+                holdBlendHeight);
+        }
+
+        Dictionary<HumanoidJoint, FootRollTarget[]?>? rollTargets = null;
+        if (options.AllowFootRoll)
+        {
+            rollTargets = new Dictionary<HumanoidJoint, FootRollTarget[]?>();
+            foreach (var foot in Feet)
+            {
+                rollTargets[foot] = BuildFootRollTargets(
+                    foot,
+                    planted,
+                    source,
+                    sourcePositions,
+                    target,
+                    targetWorld,
+                    anchors[foot],
+                    heightTargets[foot],
+                    anchorGroundVelocity,
+                    clip.Fps,
+                    frameCount);
+            }
+        }
+
+        if (options.Enable && options.MaxRootReachDropMetres > 0f)
+        {
+            ApplyReachRootDrop(
+                target,
+                targetPositions,
+                anchors,
+                heightTargets,
+                rollTargets,
+                rootShift,
+                anchorGroundVelocity,
+                clip.Fps,
+                options);
         }
 
         // The floor-contact geometry of each foot (the rest sole points and the thigh's knee hinge
@@ -388,7 +424,6 @@ public static class FootContactSolver
             {
                 var foot = Feet[side];
                 var sourceFoot = source.IndexOf(foot);
-                var toeJoint = ToeOf(foot);
                 var upperIndex = target.IndexOf(UpperLegOf(foot));
                 var lowerIndex = target.IndexOf(LowerLegOf(foot));
                 var footIndex = target.IndexOf(foot);
@@ -407,6 +442,7 @@ public static class FootContactSolver
                     anchors[foot],
                     frame,
                     options.BlendFrames,
+                    options.SmoothBlendRamp,
                     anchorGroundVelocity,
                     clip.Fps,
                     out var anchorX,
@@ -420,9 +456,21 @@ public static class FootContactSolver
 
                 weight = MathF.Min(1f, weight);
 
-                var sourceGap = heightTargets[foot][frame];
+                Vector3 desired;
+                if (rollTargets is not null
+                    && rollTargets[foot] is { } perFrameRoll
+                    && perFrameRoll[frame].HasOverride)
+                {
+                    var roll = perFrameRoll[frame];
+                    desired = roll.DesiredAnkle;
+                    anchorFootWorld = roll.FootWorld;
+                }
+                else
+                {
+                    var sourceGap = heightTargets[foot][frame];
+                    desired = new Vector3(anchorX, target.RestPosition(footIndex).Y + sourceGap, anchorZ);
+                }
 
-                var desired = new Vector3(anchorX, target.RestPosition(footIndex).Y + sourceGap, anchorZ);
                 SolveLeg(
                     target,
                     local,
@@ -444,7 +492,6 @@ public static class FootContactSolver
                 // Independent of the planted classification: lift each foot whose sole points (the
                 // rest floor points under the foot and toe joints, carried by the foot's current
                 // world orientation) are below the floor, so the sole plane touches y = 0 instead of
-                // the standing ankle height. When lifting an ankle purely by leg IK would fold the
                 // thigh backward past MaxFloorClampThighRotationDegrees (e.g. a deep squat or floor
                 // sit on a rig whose rest ankle is high and whose shin is longer than its thigh),
                 // lift the root vertically by the smallest amount that keeps both thighs within the
@@ -518,17 +565,22 @@ public static class FootContactSolver
 
     /// <summary>
     /// Builds the planted intervals per foot from the union of the foot's and the toe's planted
-    /// frames: a foot is in contact while either of its contact joints is planted.
+    /// frames: a foot is in contact while either of its contact joints is planted. Optional gap
+    /// bridging (<paramref name="maxGapMergeFrames"/>) merges brief dropout flickers before
+    /// minimum-length filtering (<paramref name="minContactFrames"/>) removes spurious running or
+    /// landing contact blips.
     /// </summary>
     private static Dictionary<HumanoidJoint, List<(int Start, int End)>> BuildFootIntervals(
         IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> planted,
-        int frameCount)
+        int frameCount,
+        int minContactFrames,
+        int maxGapMergeFrames)
     {
         var intervals = new Dictionary<HumanoidJoint, List<(int Start, int End)>>();
         foreach (var foot in Feet)
         {
             var toe = ToeOf(foot);
-            var list = new List<(int Start, int End)>();
+            var raw = new List<(int Start, int End)>();
             var start = -1;
             for (var frame = 0; frame < frameCount; frame++)
             {
@@ -541,19 +593,61 @@ public static class FootContactSolver
                 if (start >= 0 && (!isPlanted || frame == frameCount - 1))
                 {
                     var end = isPlanted ? frame : frame - 1;
-                    list.Add((start, end));
+                    raw.Add((start, end));
                     start = -1;
                 }
             }
 
-            intervals[foot] = list;
+            // 1. Bridge brief unplanted dropout gaps (<= maxGapMergeFrames) so a continuous stance
+            //    or landing does not fracture into conflicting anchors.
+            List<(int Start, int End)> merged;
+            if (maxGapMergeFrames > 0 && raw.Count > 1)
+            {
+                merged = new List<(int Start, int End)>(raw.Count) { raw[0] };
+                for (var i = 1; i < raw.Count; i++)
+                {
+                    var prev = merged[^1];
+                    var curr = raw[i];
+                    var gap = curr.Start - prev.End - 1;
+                    if (gap <= maxGapMergeFrames)
+                    {
+                        merged[^1] = (prev.Start, curr.End);
+                    }
+                    else
+                    {
+                        merged.Add(curr);
+                    }
+                }
+            }
+            else
+            {
+                merged = raw;
+            }
+
+            // 2. Drop spurious short blips (< minContactFrames) that cause sudden running knee snaps.
+            if (minContactFrames > 1 && merged.Count > 0)
+            {
+                var filtered = new List<(int Start, int End)>(merged.Count);
+                for (var i = 0; i < merged.Count; i++)
+                {
+                    if (merged[i].End - merged[i].Start + 1 >= minContactFrames)
+                    {
+                        filtered.Add(merged[i]);
+                    }
+                }
+
+                intervals[foot] = filtered;
+            }
+            else
+            {
+                intervals[foot] = merged;
+            }
         }
 
         return intervals;
     }
 
     private readonly record struct FootAnchor(int Start, int End, float X, float Z, Quaternion Rotation, float Natural);
-
     /// <summary>
     /// The ankle height target of one foot at every frame, relative to the target's rest foot
     /// height. On a planted frame it is the source's ankle gap plus a toe-to-ankle offset: the foot
@@ -746,6 +840,7 @@ public static class FootContactSolver
         IReadOnlyList<FootAnchor> anchors,
         int frame,
         int blendFrames,
+        bool smoothBlendRamp,
         Vector3 groundVelocity,
         float fps,
         out float anchorX,
@@ -793,6 +888,11 @@ public static class FootContactSolver
                 continue;
             }
 
+            if (smoothBlendRamp)
+            {
+                ramp = ramp * ramp * (3f - (2f * ramp));
+            }
+
             var offset = GroundOffset(groundVelocity, frame - anchor.Start, fps);
             total += ramp;
             weightedX += (anchor.X + offset.X) * ramp;
@@ -813,6 +913,264 @@ public static class FootContactSolver
         return total;
     }
 
+    private readonly record struct FootRollTarget(bool HasOverride, Vector3 DesiredAnkle, Quaternion FootWorld);
+
+    /// <summary>
+    /// Computes per-frame ankle position and foot world rotation targets when
+    /// <see cref="ContactIkOptions.AllowFootRoll"/> is enabled, distinguishing heel-strike
+    /// (foot-only), flat-foot (foot + toes), and toe-off (toes-only) sub-phases inside each
+    /// planted interval. On toe-off frames the ball/toes pivot stays anchored at the continuous
+    /// flat-stance toe position while the heel rolls naturally with the source FK orientation;
+    /// on heel-strike frames the ankle stays anchored while the foot pitches into flat stance.
+    /// </summary>
+    private static FootRollTarget[]? BuildFootRollTargets(
+        HumanoidJoint foot,
+        IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> planted,
+        Skeleton source,
+        Vector3[][] sourcePositions,
+        Skeleton target,
+        Quaternion[][] targetWorld,
+        IReadOnlyList<FootAnchor> anchors,
+        float[] heightTargets,
+        Vector3 anchorGroundVelocity,
+        float fps,
+        int frameCount)
+    {
+        var footIndex = target.IndexOf(foot);
+        var toe = ToeOf(foot);
+        var toeIndex = target.IndexOf(toe);
+        var sourceToe = source.IndexOf(toe);
+        if (footIndex < 0 || toeIndex < 0 || sourceToe < 0 || anchors.Count == 0)
+        {
+            return null;
+        }
+
+        var restFootPos = target.RestPosition(footIndex);
+        var restToePos = target.RestPosition(toeIndex);
+        var restOffset = restToePos - restFootPos;
+        var toeLocalOffset = QuaternionMath.Rotate(restOffset, QuaternionMath.Conjugate(target.RestWorldRotation(footIndex)));
+
+        var result = new FootRollTarget[frameCount];
+        foreach (var anchor in anchors)
+        {
+            var start = anchor.Start;
+            var end = Math.Min(anchor.End, frameCount - 1);
+            var len = end - start + 1;
+            if (len <= 0)
+            {
+                continue;
+            }
+
+            // Classify each frame in the interval: flat (both planted), heel-only, or toe-only.
+            var flatW = new float[len];
+            var toePivotW = new float[len];
+            var hasSubPhaseRoll = false;
+            for (var k = 0; k < len; k++)
+            {
+                var f = start + k;
+                var anklePlanted = Contains(planted[f], foot);
+                var toePlanted = Contains(planted[f], toe);
+                if (anklePlanted && toePlanted)
+                {
+                    flatW[k] = 1f;
+                }
+                else if (toePlanted && !anklePlanted)
+                {
+                    toePivotW[k] = 1f;
+                    hasSubPhaseRoll = true;
+                }
+                else if (anklePlanted && !toePlanted)
+                {
+                    hasSubPhaseRoll = true;
+                }
+                else
+                {
+                    // Bridged gap frame: hold flat-stance lock.
+                    flatW[k] = 1f;
+                }
+            }
+
+            if (!hasSubPhaseRoll)
+            {
+                continue;
+            }
+
+            // Zero-phase smoothing across sub-phase boundaries prevents 1-frame pitch snaps.
+            SmoothInPlaceZeroPhase(flatW, 0.45f);
+            SmoothInPlaceZeroPhase(toePivotW, 0.45f);
+
+            var flatToeOffset = QuaternionMath.Rotate(toeLocalOffset, anchor.Rotation);
+            var anchorToeX = anchor.X + flatToeOffset.X;
+            var anchorToeZ = anchor.Z + flatToeOffset.Z;
+
+            for (var k = 0; k < len; k++)
+            {
+                var f = start + k;
+                var groundOffset = GroundOffset(anchorGroundVelocity, f - start, fps);
+                var fkFootWorld = targetWorld[f][footIndex];
+                var rolledWorld = QuaternionMath.Slerp(fkFootWorld, anchor.Rotation, flatW[k]);
+                var rolledToeOffset = QuaternionMath.Rotate(toeLocalOffset, rolledWorld);
+
+                var anklePinned = new Vector3(
+                    anchor.X + groundOffset.X,
+                    restFootPos.Y + heightTargets[f],
+                    anchor.Z + groundOffset.Z);
+
+                var sourceToeGap = sourcePositions[f][sourceToe].Y - source.RestPosition(sourceToe).Y;
+                var toePinnedAnkle = new Vector3(
+                    anchorToeX + groundOffset.X - rolledToeOffset.X,
+                    restToePos.Y + sourceToeGap - rolledToeOffset.Y,
+                    anchorToeZ + groundOffset.Z - rolledToeOffset.Z);
+
+                var desired = Vector3.Lerp(anklePinned, toePinnedAnkle, toePivotW[k]);
+                result[f] = new FootRollTarget(true, desired, rolledWorld);
+            }
+        }
+
+        return result;
+    }
+
+    private static void SmoothInPlaceZeroPhase(float[] values, float alpha)
+    {
+        for (var i = 1; i < values.Length; i++)
+        {
+            values[i] = values[i - 1] + (alpha * (values[i] - values[i - 1]));
+        }
+
+        for (var i = values.Length - 2; i >= 0; i--)
+        {
+            values[i] += alpha * (values[i + 1] - values[i]);
+        }
+    }
+
+    /// <summary>
+    /// Computes a smooth, reach-preserving vertical pelvis drop so active planted legs stay within
+    /// <see cref="ContactIkOptions.MinKneeBendDegrees"/> reach during wide running strides, deep
+    /// landings, or straight-leg stand-ups. Uses a smooth-step dilation envelope over
+    /// <see cref="ContactIkOptions.BlendFrames"/> so every reach-saturated frame receives its full
+    /// required drop while neighbouring frames ramp smoothly in and out.
+    /// </summary>
+    private static void ApplyReachRootDrop(
+        Skeleton target,
+        Vector3[][] targetPositions,
+        Dictionary<HumanoidJoint, List<FootAnchor>> anchors,
+        Dictionary<HumanoidJoint, float[]> heightTargets,
+        Dictionary<HumanoidJoint, FootRollTarget[]?>? rollTargets,
+        float[] rootShift,
+        Vector3 anchorGroundVelocity,
+        float fps,
+        ContactIkOptions options)
+    {
+        var frameCount = rootShift.Length;
+        if (frameCount == 0)
+        {
+            return;
+        }
+
+        var bend = options.MinKneeBendDegrees * (MathF.PI / 180f);
+        var cosBend = MathF.Cos(bend);
+        var maxDrop = options.MaxRootReachDropMetres;
+        var rawDrop = new float[frameCount];
+
+        for (var side = 0; side < Feet.Length; side++)
+        {
+            var foot = Feet[side];
+            var footWeight = options.WeightFor(foot);
+            if (!(footWeight > 0f))
+            {
+                continue;
+            }
+
+            var upperIndex = target.IndexOf(UpperLegOf(foot));
+            var lowerIndex = target.IndexOf(LowerLegOf(foot));
+            var footIndex = target.IndexOf(foot);
+            if (upperIndex < 0 || lowerIndex < 0 || footIndex < 0)
+            {
+                continue;
+            }
+
+            var l1 = Vector3.Distance(target.RestPosition(upperIndex), target.RestPosition(lowerIndex));
+            var l2 = Vector3.Distance(target.RestPosition(lowerIndex), target.RestPosition(footIndex));
+            if (!(l1 > 1e-5f) || !(l2 > 1e-5f))
+            {
+                continue;
+            }
+
+            var maxReach = MathF.Sqrt((l1 * l1) + (l2 * l2) + (2f * l1 * l2 * cosBend));
+            var maxReachSq = maxReach * maxReach;
+            var footRestY = target.RestPosition(footIndex).Y;
+            var footAnchors = anchors[foot];
+            var footHeights = heightTargets[foot];
+            FootRollTarget[]? footRolls = rollTargets is not null && rollTargets.TryGetValue(foot, out var r) ? r : null;
+
+            for (var f = 0; f < frameCount; f++)
+            {
+                var weight = AnchorWeight(
+                    footAnchors,
+                    f,
+                    options.BlendFrames,
+                    options.SmoothBlendRamp,
+                    anchorGroundVelocity,
+                    fps,
+                    out var anchorX,
+                    out var anchorZ,
+                    out _)
+                    * footWeight;
+                if (!(weight > 0f))
+                {
+                    continue;
+                }
+
+                weight = MathF.Min(1f, weight);
+
+                Vector3 desired;
+                if (footRolls is not null && footRolls[f].HasOverride)
+                {
+                    desired = footRolls[f].DesiredAnkle;
+                }
+                else
+                {
+                    desired = new Vector3(anchorX, footRestY + footHeights[f], anchorZ);
+                }
+
+                var hip = targetPositions[f][upperIndex];
+                var hipY = hip.Y + rootShift[f];
+                var dx = desired.X - hip.X;
+                var dz = desired.Z - hip.Z;
+                var horizSq = (dx * dx) + (dz * dz);
+
+                float needed;
+                if (horizSq < maxReachSq)
+                {
+                    var maxHipY = desired.Y + MathF.Sqrt(maxReachSq - horizSq);
+                    needed = hipY > maxHipY ? (hipY - maxHipY) * weight : 0f;
+                }
+                else
+                {
+                    needed = hipY > desired.Y ? (hipY - desired.Y) * weight : 0f;
+                }
+
+                if (needed > maxDrop)
+                {
+                    needed = maxDrop;
+                }
+
+                if (needed > rawDrop[f])
+                {
+                    rawDrop[f] = needed;
+                }
+            }
+        }
+
+        // Zero-phase low-pass filter (matching the E32 root-height filter) anticipates and
+        // releases the pelvis drop smoothly without V-corners or straight-knee velocity pops.
+        SmoothInPlaceZeroPhase(rawDrop, options.RootHeightSmoothing);
+
+        for (var f = 0; f < frameCount; f++)
+        {
+            rootShift[f] -= rawDrop[f];
+        }
+    }
     /// <summary>
     /// The floor-contact geometry of one foot from the target's rest pose: the foot-local vectors
     /// from the foot joint to the rest floor points under the foot and toe joints (the sole
