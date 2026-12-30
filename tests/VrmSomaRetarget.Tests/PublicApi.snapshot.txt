@@ -322,6 +322,17 @@ public static class VrmSomaRetarget.Canonical.QuaternionSignContinuity
   public static IReadOnlyList<Pose> Apply(IReadOnlyList<Pose> poses)
   public static int CountSignFlips(IReadOnlyList<Pose> poses)
 
+public static class VrmSomaRetarget.Canonical.SimdQuaternionMath
+  public static bool IsHardwareAccelerated { get; }
+  public static int SimdWidth { get; }
+  public static void AlignSignBatch(ReadOnlySpan<Quaternion> source, ReadOnlySpan<Quaternion> reference, Span<Quaternion> destination)
+  public static void DeltaBatch(ReadOnlySpan<Quaternion> world, ReadOnlySpan<Quaternion> restWorld, Span<Quaternion> destination)
+  public static void MultiplyBatch(ReadOnlySpan<Quaternion> a, ReadOnlySpan<Quaternion> b, Span<Quaternion> destination)
+  public static void NormalizeBatch(ReadOnlySpan<Quaternion> source, Span<Quaternion> destination)
+  public static void RelativeBatch(ReadOnlySpan<Quaternion> parentWorld, ReadOnlySpan<Quaternion> childWorld, Span<Quaternion> destination)
+  public static void RotateBatch(ReadOnlySpan<Vector3> vectors, ReadOnlySpan<Quaternion> rotations, Span<Vector3> destination)
+  public static void SlerpBatch(ReadOnlySpan<Quaternion> a, ReadOnlySpan<Quaternion> b, float t, Span<Quaternion> destination)
+
 public sealed class VrmSomaRetarget.Canonical.Skeleton
   public Skeleton(SkeletonDefinition definition)
   public IReadOnlyList<Quaternion> RestWorldRotations { get; }

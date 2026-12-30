@@ -260,6 +260,18 @@ BatchRetargetResult batch = BatchRetargeter.Transfer(
 RuntimeClipPlayer[] players = batch.CreatePlayers();
 ```""",
     ),
+    "VrmSomaRetarget.Canonical.SimdQuaternionMath": (
+        "Portable zero-allocation SIMD batch quaternion and vector kernels (`Vector<float>` 8-wide AVX2 / 4-wide SSE2-NEON for `SlerpBatch`; 128-bit AoS `Quaternion`/`Vector3` intrinsics for `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`, `RelativeBatch`, `RotateBatch`, and `AlignSignBatch`) with automatic scalar fallback.",
+        """```csharp
+using VrmSomaRetarget.Canonical;
+
+Span<Quaternion> blended = stackalloc Quaternion[poseA.JointCount];
+SimdQuaternionMath.SlerpBatch(poseA.LocalRotations, poseB.LocalRotations, 0.37f, blended);
+
+// Inspect portable SIMD capabilities on the current CPU/runtime:
+Console.WriteLine($"SIMD accelerated={SimdQuaternionMath.IsHardwareAccelerated}, width={SimdQuaternionMath.SimdWidth}");
+```""",
+    ),
 }
 
 

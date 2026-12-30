@@ -21,7 +21,7 @@ remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 - **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
   dependencies.
 
-**Parity rule:** Both target frameworks expose the **exact same** public surface: **139 public types
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **140 public types
 across 13 namespaces** with identical signatures, nullability annotations, default parameter values,
 constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
 (`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
@@ -100,7 +100,7 @@ validation/tool contract.
 | Namespace | Types | Role |
 | --- | ---: | --- |
 | `VrmSomaRetarget.Bvh` | 8 | BioVision Hierarchy (`.bvh`) parser, round-trip formatter, intrinsic Euler composer, auto-detecting bone mapping, and canonical clip converter |
-| `VrmSomaRetarget.Canonical` | 12 | Engine-independent humanoid joint vocabulary, skeleton, FK, pose, math, diagnostics |
+| `VrmSomaRetarget.Canonical` | 13 | Engine-independent humanoid joint vocabulary, skeleton, FK, pose, scalar & portable SIMD math, diagnostics |
 | `VrmSomaRetarget.Clips` | 4 | Keyframe JSON source clip format reader |
 | `VrmSomaRetarget.Collision` | 14 | Character collision profile schema (`character-collision-profile/1`), fitter, primitive SDF geometry, and world-space environment obstacles |
 | `VrmSomaRetarget.Custom` | 15 | User-authored custom skeleton mapping (`custom-skeleton-mapping/1` JSON), mapping validation, automatic bone-mapping inference with per-joint confidences (`AutoBoneMapper`), canonical skeleton builder, and pose/clip retarget adapter |
@@ -112,7 +112,7 @@ validation/tool contract.
 | `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
 | `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
 | `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
-| **Total** | **139** | **Identical on `net10.0` and `netstandard2.1`** |
+| **Total** | **140** | **Identical on `net10.0` and `netstandard2.1`** |
 
 The authoritative, complete member-by-member signature list (including every constructor, property,
 method, constant, nullability annotation, default value, and enum numeric value) is pinned in
@@ -129,7 +129,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `sealed class BvhCanonicalClip` — canonical `Skeleton`, sign-continuous `Poses`, mapped/unmapped joint tables, effective unit scale/convention, and diagnostics (internal constructor).
 - `static class BvhReader` — `ReadFile`, `Parse`, `ComposeEulerDegrees`, `ToCanonical`, `ReadCanonicalFile`, and `RetargetTo` (see [`docs/BVH.md`](BVH.md)).
 
-### `VrmSomaRetarget.Canonical` (12 types)
+### `VrmSomaRetarget.Canonical` (13 types)
 
 - `enum HumanoidJoint` — 61 canonical joint semantics (`0..60`: VRM 1.0 vocabulary plus SOMA-only joints).
 - `readonly struct JointDefinition` — per-joint semantic, parent index, local rest position and rotation.
@@ -138,6 +138,7 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `sealed class Pose` — per-frame local rotations, root translation, and optional cached joint positions.
 - `readonly struct Mat3` — 3×3 rotation matrix with quaternion conversion and multiplication.
 - `static class QuaternionMath` — quaternion normalization, slerp/half-slerp, angular distance, world delta, sign alignment.
+- `static class SimdQuaternionMath` — portable zero-allocation SIMD batch quaternion and vector kernels (`IsHardwareAccelerated`, `SimdWidth`, `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`, `RelativeBatch`, `SlerpBatch` via cancellation-free Chebyshev minimax `Vector<float>`, `RotateBatch`, `AlignSignBatch`) with automatic scalar fallback.
 - `static class QuaternionSignContinuity` — cross-frame sign-continuity pass (`Apply`) and counter (`CountSignFlips`).
 - `enum DiagnosticSeverity` — `Info = 0`, `Warning = 1`, `Error = 2`.
 - `readonly struct Diagnostic` — single structured diagnostic (`Code`, `Severity`, `Message`, `Joint`).

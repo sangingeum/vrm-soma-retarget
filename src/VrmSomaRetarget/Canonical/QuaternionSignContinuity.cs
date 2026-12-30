@@ -34,15 +34,22 @@ public static class QuaternionSignContinuity
             }
 
             var local = new Quaternion[source.LocalRotations.Length];
-            for (var joint = 0; joint < local.Length; joint++)
+            var srcRot = source.LocalRotations;
+            if (frame == 0)
             {
-                var q = QuaternionMath.Normalize(source.LocalRotations[joint]);
-                if (frame > 0 && Quaternion.Dot(q, result[frame - 1].LocalRotations[joint]) < 0f)
+                for (var joint = 0; joint < local.Length; joint++)
                 {
-                    q = Quaternion.Negate(q);
+                    local[joint] = QuaternionMath.Normalize(srcRot[joint]);
                 }
-
-                local[joint] = q;
+            }
+            else
+            {
+                var prevRot = result[frame - 1].LocalRotations;
+                for (var joint = 0; joint < local.Length; joint++)
+                {
+                    var q = QuaternionMath.Normalize(srcRot[joint]);
+                    local[joint] = Quaternion.Dot(q, prevRot[joint]) < 0f ? Quaternion.Negate(q) : q;
+                }
             }
 
             var positions = source.JointPositions is null ? null : (Vector3[])source.JointPositions.Clone();

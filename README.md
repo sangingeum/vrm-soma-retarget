@@ -131,6 +131,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - **Unity Humanoid adapter (`VrmSomaRetarget.Unity` UPM Runtime)** — bidirectional `Animator` / `HumanBodyBones` ↔ canonical humanoid adapter (`UnityHumanoidAdapter`, `UnityHumanoidRig`, `UnityHumanoidOptions`) reusing `HumanoidBoneMap` (all 55 `HumanBodyBones` ↔ `HumanoidJoint` ↔ VRM 1.0 bone names), `UnityCoordinateBridge` (left-handed Unity ↔ right-handed glTF), and `HumanoidBoneBinding`, caching per-character rest poses, folding intermediate non-humanoid transforms, retargeting live poses to VRM / SOMA / Unity Humanoid targets, and plugging directly into `UnityCharacterProfile` and `SomaClipPlayerBehaviour` without needing `.vrm` or `.vrma` files ([`unity/README.md`](unity/README.md)).
 - **Custom skeleton mapping, manual override & automatic bone mapping (`VrmSomaRetarget.Custom`, `VrmSomaRetarget.Mapping`)** — user-authored, versioned JSON mapping (`custom-skeleton-mapping/1`) from arbitrary non-VRM bone names to canonical `HumanoidJoint` semantics (`CustomSkeletonMapping`, `CustomSkeletonValidationResult`, `CustomSkeletonAdapter`, `CustomSkeletonRig`, `CustomSkeletonClip`), a versioned manual override layer (`BoneMappingOverride`, `bone-mapping-override/1`) wired across VRM 1.0/0.x, Mixamo, BVH, and custom rigs to replace, add, or mark joints intentionally absent, and confidence-scored automatic bone-mapping inference (`AutoBoneMapper`, `AutoBoneMappingResult`, `InferredBoneMatch`) combining name heuristics with hierarchy/rest-pose cues and honest ambiguity/missing diagnostics ([`docs/CUSTOM-SKELETON-MAPPING.md`](docs/CUSTOM-SKELETON-MAPPING.md)).
 - **Batch retargeting (`VrmSomaRetarget.Retarget.BatchRetargeter`)** — retargets one `SomaClip` or `Soma77Clip` onto N `Skeleton` or `CharacterRetargetProfile` targets in a single call (`BatchRetargeter.Transfer`, `BatchRetargeter.RegisterClipOnProfiles`), decoding each source `(restRef, SOMA-77)` configuration once across the batch, reusing each character's cached rest pose, and supporting optional `Parallel.For` execution with deterministic output ordering bit-identical to single-character `TransferClip`.
+- **Portable SIMD quaternion & vector kernels (`VrmSomaRetarget.Canonical.SimdQuaternionMath`)** — zero-allocation batch operations (`SlerpBatch` via wide `Vector<float>` cancellation-free Chebyshev minimax with max error `1.23e-5 deg` across `0°..180°`, plus 128-bit AoS `Quaternion`/`Vector3` SIMD `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`, `RelativeBatch`, `RotateBatch`, and `AlignSignBatch` with automatic scalar fallback), wired into `RuntimePoseBuffer` alongside cached `RetargetCore` structural plans and rotation-only FK (`netstandard2.1` + `net10.0`, zero extra dependencies, bit-identical golden regression dataset).
 - **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
 
@@ -144,7 +145,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 
 ```
 src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Numerics, no Unity dependency)
-  Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath
+  Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath, SimdQuaternionMath
   Clips/                     SourceClip (the keyframe JSON clip format reader)
   Mapping/                   the VRM 1.0 <-> SOMA mapping table
   Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
@@ -165,7 +166,7 @@ unity/                       com.sangingeum.vrm-soma-retarget UPM package (preco
 | Document | Audience & contents |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Library layers, namespace dependencies, end-to-end data flow, coordinate/rest-pose invariants, and extension points |
-| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (139 types / 13 namespaces), SemVer stability promise, and snapshot update procedure |
+| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (140 types / 13 namespaces), SemVer stability promise, and snapshot update procedure |
 | [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | Generated type-by-type API reference with consumer usage snippets and XML documentation (`tools/generate-api-reference.py`) |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 81 `DiagnosticCodes`, common failure remedies, and known 1.0 limits |
 | [docs/MIXAMO.md](docs/MIXAMO.md) | Mixamo source adapter conventions, 52-bone mapping, coordinate/unit/root-motion handling, and synthetic fixture note |

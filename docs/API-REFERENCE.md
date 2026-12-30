@@ -17,7 +17,7 @@ python3 tools/generate-api-reference.py
 ## Namespaces
 
 - [`VrmSomaRetarget.Bvh`](#vrmsomaretargetbvh) (8 types)
-- [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (12 types)
+- [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (13 types)
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
 - [`VrmSomaRetarget.Custom`](#vrmsomaretargetcustom) (15 types)
@@ -519,6 +519,38 @@ public static class VrmSomaRetarget.Canonical.QuaternionSignContinuity
 | --- | --- |
 | `public static IReadOnlyList<Pose> Apply(IReadOnlyList<Pose> poses)` | Returns a copy of `poses` in which, for every joint and frame `t > 0`, `dot(q_t, q_{t-1}) >= 0`; the first frame keeps its sign. Rotations are normalized. The input poses are not modified. |
 | `public static int CountSignFlips(IReadOnlyList<Pose> poses)` | Counts adjacent frame pairs whose quaternion dot product is negative, over all joints. |
+
+### `SimdQuaternionMath`
+
+Portable SIMD-accelerated batch quaternion and vector operations built on `Vector`1`, `Quaternion`, and `Vector3`/`Vector4` (`netstandard2.1` and `net10.0`, zero extra dependencies, zero heap allocations).
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Canonical;
+
+Span<Quaternion> blended = stackalloc Quaternion[poseA.JointCount];
+SimdQuaternionMath.SlerpBatch(poseA.LocalRotations, poseB.LocalRotations, 0.37f, blended);
+
+// Inspect portable SIMD capabilities on the current CPU/runtime:
+Console.WriteLine($"SIMD accelerated={SimdQuaternionMath.IsHardwareAccelerated}, width={SimdQuaternionMath.SimdWidth}");
+```
+
+```csharp
+public static class VrmSomaRetarget.Canonical.SimdQuaternionMath
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static bool IsHardwareAccelerated { get; }` | Whether `Vector`1` operations are hardware-accelerated on the current CPU/runtime. |
+| `public static int SimdWidth { get; }` | Number of single-precision floats processed per portable `Vector`1` lane. |
+| `public static void AlignSignBatch(ReadOnlySpan<Quaternion> source, ReadOnlySpan<Quaternion> reference, Span<Quaternion> destination)` | Aligns each quaternion in `source` to the hemisphere of `reference` (`dot < 0 ? -q : q`) into `destination` using 128-bit AoS `Quaternion.Dot(System.Numerics.Quaternion,System.Numerics.Quaternion)` SIMD intrinsics. Bit-identical to `QuaternionMath.AlignSign(System.Numerics.Quaternion,System.Numerics.Quaternion)`. |
+| `public static void DeltaBatch(ReadOnlySpan<Quaternion> world, ReadOnlySpan<Quaternion> restWorld, Span<Quaternion> destination)` | Computes the normalized world-space orientation delta `world[i] * conj(restWorld[i])` for each element into `destination` using 128-bit AoS SIMD intrinsics (within 5e-7 component tolerance of double-precision `QuaternionMath.Delta(System.Numerics.Quaternion,System.Numerics.Quaternion)`). |
+| `public static void MultiplyBatch(ReadOnlySpan<Quaternion> a, ReadOnlySpan<Quaternion> b, Span<Quaternion> destination)` | Computes the normalized Hamilton product `a[i] * b[i]` for each element into `destination` using 128-bit AoS `Quaternion.Multiply(System.Numerics.Quaternion,System.Numerics.Quaternion)` SIMD intrinsics (within 5e-7 component tolerance of double-precision `QuaternionMath.Multiply(System.Numerics.Quaternion,System.Numerics.Quaternion)`). |
+| `public static void NormalizeBatch(ReadOnlySpan<Quaternion> source, Span<Quaternion> destination)` | Normalizes every quaternion in `source` into `destination`; any quaternion with squared length below `1e-12` becomes `Quaternion.Identity`. Bit-identical to `QuaternionMath.Normalize(System.Numerics.Quaternion)`. |
+| `public static void RelativeBatch(ReadOnlySpan<Quaternion> parentWorld, ReadOnlySpan<Quaternion> childWorld, Span<Quaternion> destination)` | Computes the normalized relative rotation `conj(parentWorld[i]) * childWorld[i]` for each element into `destination` using 128-bit AoS SIMD intrinsics (within 5e-7 component tolerance of double-precision `QuaternionMath.Multiply(Conjugate(parent), child)`). |
+| `public static void RotateBatch(ReadOnlySpan<Vector3> vectors, ReadOnlySpan<Quaternion> rotations, Span<Vector3> destination)` | Rotates every vector in `vectors` by the matching unit quaternion in `rotations` into `destination` using 128-bit AoS `Vector3.Transform(System.Numerics.Vector3,System.Numerics.Quaternion)` SIMD intrinsics. |
+| `public static void SlerpBatch(ReadOnlySpan<Quaternion> a, ReadOnlySpan<Quaternion> b, float t, Span<Quaternion> destination)` | Computes shortest-arc spherical linear interpolation between `a` and `b` at fraction `t` into `destination`. Uses a cancellation-free `2 * asin(\|a - b\| / 2)` Chebyshev minimax formulation in portable `Vector`1` SIMD (max error < 2e-5 degrees vs double-precision scalar slerp across `[0, 180]` degrees). |
 
 ### `Skeleton`
 

@@ -131,8 +131,5 @@ public static class QuaternionMath
     /// with <paramref name="reference"/>: the same rotation with the reference's sign convention.
     /// </summary>
     public static Quaternion AlignSign(Quaternion q, Quaternion reference)
-    {
-        var dot = q.X * reference.X + q.Y * reference.Y + q.Z * reference.Z + q.W * reference.W;
-        return dot < 0f ? Quaternion.Negate(q) : q;
-    }
+        => Quaternion.Dot(q, reference) < 0f ? Quaternion.Negate(q) : q;
 }

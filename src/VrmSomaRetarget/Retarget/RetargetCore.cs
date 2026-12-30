@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using VrmSomaRetarget.Canonical;
 using VrmSomaRetarget.Mapping;
 
@@ -41,48 +42,82 @@ namespace VrmSomaRetarget.Retarget;
 /// </remarks>
 public static class RetargetCore
 {
-    /// <summary>Transfers <paramref name="sourcePose"/> from <paramref name="source"/> to <paramref name="target"/>.</summary>
-    public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
+    private static readonly ConditionalWeakTable<Skeleton, ConditionalWeakTable<Skeleton, RetargetPlan>> PlanCache = new();
+
+    private readonly struct FingerChainPlan
     {
-        Guard.NotNull(sourcePose);
-        Guard.NotNull(source);
-        Guard.NotNull(target);
+        public readonly int TargetHandIndex;
+        public readonly int SourceEndIndex;
+        public readonly int[] TargetJointIndices;
 
-        var diagnostics = new List<Diagnostic>();
-
-        if (!IsFinite(sourcePose))
+        public FingerChainPlan(int targetHandIndex, int sourceEndIndex, int[] targetJointIndices)
         {
-            diagnostics.Add(new Diagnostic(
-                DiagnosticCodes.NonFinitePose,
-                DiagnosticSeverity.Error,
-                "The source pose contains a non-finite rotation or root translation; the target rest pose is returned."));
-            var rest = target.RestPose();
-            rest = rest.WithJointPositions(target.JointPositions(rest));
-            return new RetargetResult(rest, target, diagnostics, 0f);
+            TargetHandIndex = targetHandIndex;
+            SourceEndIndex = sourceEndIndex;
+            TargetJointIndices = targetJointIndices;
         }
+    }
 
-        // 1. Source forward kinematics and world orientation deltas (E16-E18).
-        var sourceWorld = source.ForwardKinematics(sourcePose, out _);
-        var deltaSource = new Quaternion[source.Count];
-        for (var i = 0; i < source.Count; i++)
+    private sealed class RetargetPlan
+    {
+        public readonly int[] TargetToSourceIndex;
+        public readonly bool SplitNeck;
+        public readonly int SourceHeadIndex;
+        public readonly int SourceHeadParentIndex;
+        public readonly int TargetNeck2Index;
+        public readonly FingerChainPlan[] FingerChains;
+        public readonly Diagnostic[] StaticDiagnostics;
+
+        public RetargetPlan(
+            int[] targetToSourceIndex,
+            bool splitNeck,
+            int sourceHeadIndex,
+            int sourceHeadParentIndex,
+            int targetNeck2Index,
+            FingerChainPlan[] fingerChains,
+            Diagnostic[] staticDiagnostics)
         {
-            deltaSource[i] = QuaternionMath.Delta(sourceWorld[i], source.RestWorldRotation(i));
+            TargetToSourceIndex = targetToSourceIndex;
+            SplitNeck = splitNeck;
+            SourceHeadIndex = sourceHeadIndex;
+            SourceHeadParentIndex = sourceHeadParentIndex;
+            TargetNeck2Index = targetNeck2Index;
+            FingerChains = fingerChains;
+            StaticDiagnostics = staticDiagnostics;
         }
+    }
 
-        // 2. Target world deltas per joint: the mapped deltas are copied, the SOMA Neck2 split is
-        //    computed in rest-normalized space (section 6.2 step 3), everything else stays at rest.
-        var deltaTarget = new Quaternion[target.Count];
+    private static RetargetPlan GetOrBuildPlan(Skeleton source, Skeleton target)
+    {
+        var byTarget = PlanCache.GetOrCreateValue(source);
+        return byTarget.GetValue(target, tgt => BuildPlan(source, tgt));
+    }
+
+    private static RetargetPlan BuildPlan(Skeleton source, Skeleton target)
+    {
+        var targetToSource = new int[target.Count];
         var targetIsSoma = target.Has(HumanoidJoint.Neck2);
         var sourceIsSoma = source.Has(HumanoidJoint.Neck2);
         var headIndex = source.IndexOf(HumanoidJoint.Head);
-        var neckSplitHalf = Quaternion.Identity;
         var splitNeck = targetIsSoma && !sourceIsSoma && headIndex >= 0;
+        var headParent = splitNeck ? source.ParentOf(headIndex) : -1;
+        var targetNeck2Index = splitNeck ? target.IndexOf(HumanoidJoint.Neck2) : -1;
+
+        for (var t = 0; t < target.Count; t++)
+        {
+            var semantic = target.SemanticOf(t);
+            targetToSource[t] = TryFindSourceCounterpart(semantic, source, target, out var sourceSemantic)
+                ? source.IndexOf(sourceSemantic)
+                : -1;
+        }
+
+        var fingerChains = new List<FingerChainPlan>();
+        CollectFingerChainPlans(source, target, HumanoidJoint.LeftHand, LeftFingerChains, fingerChains);
+        CollectFingerChainPlans(source, target, HumanoidJoint.RightHand, RightFingerChains, fingerChains);
+
+        var diagnostics = new List<Diagnostic>();
         if (splitNeck)
         {
-            var headParent = source.ParentOf(headIndex);
-            var deltaParent = headParent >= 0 ? deltaSource[headParent] : Quaternion.Identity;
-            var normalizedHead = QuaternionMath.Multiply(QuaternionMath.Conjugate(deltaParent), deltaSource[headIndex]);
-            neckSplitHalf = QuaternionMath.SlerpHalf(normalizedHead);
             diagnostics.Add(new Diagnostic(
                 DiagnosticCodes.InterpolatedJoint,
                 DiagnosticSeverity.Info,
@@ -90,50 +125,181 @@ public static class RetargetCore
                 HumanoidJoint.Neck2));
         }
 
-        for (var t = 0; t < target.Count; t++)
+        AddSourceDiagnostics(source, target, diagnostics);
+        AddTargetDiagnostics(source, target, diagnostics);
+
+        return new RetargetPlan(
+            targetToSource,
+            splitNeck,
+            headIndex,
+            headParent,
+            targetNeck2Index,
+            fingerChains.ToArray(),
+            diagnostics.ToArray());
+    }
+
+    private static void CollectFingerChainPlans(
+        Skeleton source,
+        Skeleton target,
+        HumanoidJoint hand,
+        (HumanoidJoint[] Joints, HumanoidJoint EndMarker)[] chains,
+        List<FingerChainPlan> output)
+    {
+        var targetHand = target.IndexOf(hand);
+        if (targetHand < 0)
         {
-            var semantic = target.SemanticOf(t);
-            if (TryFindSourceCounterpart(semantic, source, target, out var sourceSemantic))
+            return;
+        }
+
+        foreach (var (joints, endMarker) in chains)
+        {
+            var hasArticulatedChain = false;
+            foreach (var joint in joints)
             {
-                deltaTarget[t] = deltaSource[source.IndexOf(sourceSemantic)];
+                if (source.Has(joint))
+                {
+                    hasArticulatedChain = true;
+                    break;
+                }
             }
-            else if (semantic == HumanoidJoint.Neck2 && splitNeck)
+
+            if (hasArticulatedChain)
             {
-                var parent = target.ParentOf(t);
+                continue;
+            }
+
+            var sourceEnd = source.IndexOf(endMarker);
+            if (sourceEnd < 0 || target.IndexOf(joints[joints.Length - 1]) < 0)
+            {
+                continue;
+            }
+
+            var present = new List<int>(joints.Length);
+            foreach (var joint in joints)
+            {
+                var index = target.IndexOf(joint);
+                if (index >= 0)
+                {
+                    present.Add(index);
+                }
+            }
+
+            if (present.Count > 0)
+            {
+                output.Add(new FingerChainPlan(targetHand, sourceEnd, present.ToArray()));
+            }
+        }
+    }
+
+    /// <summary>Transfers <paramref name="sourcePose"/> from <paramref name="source"/> to <paramref name="target"/>.</summary>
+    public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
+    {
+        Guard.NotNull(sourcePose);
+        Guard.NotNull(source);
+        Guard.NotNull(target);
+
+        if (!IsFinite(sourcePose))
+        {
+            var errorDiagnostics = new List<Diagnostic>(1)
+            {
+                new(
+                    DiagnosticCodes.NonFinitePose,
+                    DiagnosticSeverity.Error,
+                    "The source pose contains a non-finite rotation or root translation; the target rest pose is returned."),
+            };
+            var rest = target.RestPose();
+            rest = rest.WithJointPositions(target.JointPositions(rest));
+            return new RetargetResult(rest, target, errorDiagnostics, 0f);
+        }
+
+        var plan = GetOrBuildPlan(source, target);
+        var sourceCount = source.Count;
+        var targetCount = target.Count;
+
+        // 1. Source forward kinematics (rotations only; no unused positions) and world deltas (E16-E18).
+        Span<Quaternion> sourceWorld = sourceCount <= 128 ? stackalloc Quaternion[sourceCount] : new Quaternion[sourceCount];
+        Span<Quaternion> deltaSource = sourceCount <= 128 ? stackalloc Quaternion[sourceCount] : new Quaternion[sourceCount];
+        source.WorldRotationsInto(sourcePose.LocalRotations, sourceWorld);
+        var sourceRestWorld = source.RestWorldRotationsSpan;
+        for (var i = 0; i < sourceCount; i++)
+        {
+            deltaSource[i] = QuaternionMath.Delta(sourceWorld[i], sourceRestWorld[i]);
+        }
+
+        // 2. Target world deltas per joint: the mapped deltas are copied, the SOMA Neck2 split is
+        //    computed in rest-normalized space (section 6.2 step 3), everything else stays at rest.
+        Span<Quaternion> deltaTarget = targetCount <= 128 ? stackalloc Quaternion[targetCount] : new Quaternion[targetCount];
+        var neckSplitHalf = Quaternion.Identity;
+        if (plan.SplitNeck)
+        {
+            var deltaParent = plan.SourceHeadParentIndex >= 0 ? deltaSource[plan.SourceHeadParentIndex] : Quaternion.Identity;
+            var normalizedHead = QuaternionMath.Multiply(QuaternionMath.Conjugate(deltaParent), deltaSource[plan.SourceHeadIndex]);
+            neckSplitHalf = QuaternionMath.SlerpHalf(normalizedHead);
+        }
+
+        var targetToSource = plan.TargetToSourceIndex;
+        var targetParents = target.ParentIndicesSpan;
+        for (var t = 0; t < targetCount; t++)
+        {
+            var srcIdx = targetToSource[t];
+            if (srcIdx >= 0)
+            {
+                deltaTarget[t] = deltaSource[srcIdx];
+            }
+            else if (t == plan.TargetNeck2Index && plan.SplitNeck)
+            {
+                var parent = targetParents[t];
                 deltaTarget[t] = QuaternionMath.Multiply(deltaTarget[parent], neckSplitHalf);
             }
             else
             {
-                var parent = target.ParentOf(t);
+                var parent = targetParents[t];
                 deltaTarget[t] = parent >= 0 ? deltaTarget[parent] : Quaternion.Identity;
             }
         }
 
         // The SOMA finger end markers carry the whole curl of a finger: spread it over the VRM
         // finger chains so all four fingers bend (MATH section 10.3).
-        DistributeFingerCurl(source, target, deltaSource, deltaTarget);
-
-        // 3. Diagnostics for source joints that the target cannot represent, and for target
-        //    joints that the source does not carry.
-        AddSourceDiagnostics(source, target, diagnostics);
-        AddTargetDiagnostics(source, target, diagnostics);
-
-        // 4. Target world orientations, local rotations and root translation (E11, E12, E19-E21).
-        var worldTarget = new Quaternion[target.Count];
-        var localTarget = new Quaternion[target.Count];
-        for (var t = 0; t < target.Count; t++)
+        var fingerChains = plan.FingerChains;
+        for (var c = 0; c < fingerChains.Length; c++)
         {
-            worldTarget[t] = QuaternionMath.Multiply(deltaTarget[t], target.RestWorldRotation(t));
-            var parent = target.ParentOf(t);
-            localTarget[t] = parent < 0
-                ? worldTarget[t]
-                : QuaternionMath.Multiply(QuaternionMath.Conjugate(worldTarget[parent]), worldTarget[t]);
+            var chain = fingerChains[c];
+            var handDelta = deltaTarget[chain.TargetHandIndex];
+            var curl = QuaternionMath.Multiply(deltaSource[chain.SourceEndIndex], QuaternionMath.Conjugate(handDelta));
+            var indices = chain.TargetJointIndices;
+            for (var k = 0; k < indices.Length; k++)
+            {
+                var share = QuaternionMath.Slerp(Quaternion.Identity, curl, (k + 1) / (float)indices.Length);
+                deltaTarget[indices[k]] = QuaternionMath.Multiply(share, handDelta);
+            }
         }
 
+        // 3. Target world orientations and local rotations (E11, E12).
+        Span<Quaternion> worldTarget = targetCount <= 128 ? stackalloc Quaternion[targetCount] : new Quaternion[targetCount];
+        var localTarget = new Quaternion[targetCount];
+        var targetRestWorld = target.RestWorldRotationsSpan;
+        for (var t = 0; t < targetCount; t++)
+        {
+            worldTarget[t] = QuaternionMath.Multiply(deltaTarget[t], targetRestWorld[t]);
+            var p = targetParents[t];
+            localTarget[t] = p < 0
+                ? worldTarget[t]
+                : QuaternionMath.Multiply(QuaternionMath.Conjugate(worldTarget[p]), worldTarget[t]);
+        }
+
+        // 4. Root translation (E19-E21) and diagnostics.
         var sourceHipHeight = source.HipHeight;
         var targetHipHeight = target.HipHeight;
         var validHipHeights = float.IsFinite(sourceHipHeight) && sourceHipHeight > 0f
             && float.IsFinite(targetHipHeight) && targetHipHeight > 0f;
+
+        var staticDiagnostics = plan.StaticDiagnostics;
+        var diagnostics = new List<Diagnostic>(staticDiagnostics.Length + (validHipHeights ? 0 : 1));
+        for (var i = 0; i < staticDiagnostics.Length; i++)
+        {
+            diagnostics.Add(staticDiagnostics[i]);
+        }
+
         if (!validHipHeights)
         {
             diagnostics.Add(new Diagnostic(
@@ -148,8 +314,11 @@ public static class RetargetCore
                 + (sourcePose.RootTranslation - source.RestPosition(source.RootIndex)) * rootScale
             : target.RestPosition(target.RootIndex);
 
-        var pose = new Pose(localTarget, rootTranslation);
-        pose = pose.WithJointPositions(target.JointPositions(pose));
+        // 5. Compute joint positions via target FK on localTarget (reusing stackalloc worldTarget,
+        //    preserving bit-exact parity with target.JointPositions(pose)).
+        var positions = new Vector3[targetCount];
+        target.ForwardKinematicsInto(localTarget, rootTranslation, worldTarget, positions);
+        var pose = new Pose(localTarget, rootTranslation, positions);
         return new RetargetResult(pose, target, diagnostics, rootScale);
     }
 
@@ -368,83 +537,6 @@ public static class RetargetCore
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// Spreads the curl the SOMA finger end markers carry over the VRM finger chains (MATH
-    /// section 10.3): the end marker's world rotation relative to the hand is divided evenly
-    /// between the joints of its chain, so the distal bone keeps the end-marker world delta
-    /// exactly and the proximal and intermediate bones bend by an equal share. The middle end
-    /// marker drives all four finger chains (index, middle, ring, little); the thumb end marker
-    /// drives the thumb chain. Does nothing when the source has no end marker or the target has
-    /// no finger chain.
-    /// </summary>
-    private static void DistributeFingerCurl(Skeleton source, Skeleton target, Quaternion[] deltaSource, Quaternion[] deltaTarget)
-    {
-        DistributeHandCurl(source, target, deltaSource, deltaTarget, HumanoidJoint.LeftHand, LeftFingerChains);
-        DistributeHandCurl(source, target, deltaSource, deltaTarget, HumanoidJoint.RightHand, RightFingerChains);
-    }
-
-    private static void DistributeHandCurl(
-        Skeleton source,
-        Skeleton target,
-        Quaternion[] deltaSource,
-        Quaternion[] deltaTarget,
-        HumanoidJoint hand,
-        (HumanoidJoint[] Joints, HumanoidJoint EndMarker)[] chains)
-    {
-        var targetHand = target.IndexOf(hand);
-        if (targetHand < 0)
-        {
-            return;
-        }
-
-        var handDelta = deltaTarget[targetHand];
-        foreach (var (joints, endMarker) in chains)
-        {
-            // When the source skeleton carries articulated finger joints directly (for example
-            // SOMA-77 or a VRM source), step 2 has already copied each joint's world delta 1-to-1.
-            var hasArticulatedChain = false;
-            foreach (var joint in joints)
-            {
-                if (source.Has(joint))
-                {
-                    hasArticulatedChain = true;
-                    break;
-                }
-            }
-
-            if (hasArticulatedChain)
-            {
-                continue;
-            }
-
-            var sourceEnd = source.IndexOf(endMarker);
-            if (sourceEnd < 0 || target.IndexOf(joints[joints.Length - 1]) < 0)
-            {
-                // No end marker to read the curl from, or no distal bone to carry it.
-                continue;
-            }
-
-            var present = new List<int>(joints.Length);
-            foreach (var joint in joints)
-            {
-                var index = target.IndexOf(joint);
-                if (index >= 0)
-                {
-                    present.Add(index);
-                }
-            }
-
-            // The fingertip's world rotation relative to a rigid hand: the end marker's world
-            // delta times the hand delta's inverse.
-            var curl = QuaternionMath.Multiply(deltaSource[sourceEnd], QuaternionMath.Conjugate(handDelta));
-            for (var k = 0; k < present.Count; k++)
-            {
-                var share = QuaternionMath.Slerp(Quaternion.Identity, curl, (k + 1) / (float)present.Count);
-                deltaTarget[present[k]] = QuaternionMath.Multiply(share, handDelta);
-            }
-        }
     }
 
     private static string Label(Skeleton skeleton, HumanoidJoint semantic)

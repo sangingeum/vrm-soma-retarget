@@ -194,11 +194,7 @@ public sealed class RuntimePoseBuffer
             throw new ArgumentException("Sample time must be finite.", nameof(sampleTime));
         }
 
-        var source = pose.LocalRotations;
-        for (var i = 0; i < _localRotations.Length; i++)
-        {
-            _localRotations[i] = QuaternionMath.Normalize(source[i]);
-        }
+        SimdQuaternionMath.NormalizeBatch(pose.LocalRotations, _localRotations);
 
         RootTranslation = pose.RootTranslation;
         SampleTime = sampleTime;
@@ -228,11 +224,7 @@ public sealed class RuntimePoseBuffer
             return false;
         }
 
-        var source = pose.LocalRotations;
-        for (var i = 0; i < _localRotations.Length; i++)
-        {
-            _localRotations[i] = QuaternionMath.Normalize(source[i]);
-        }
+        SimdQuaternionMath.NormalizeBatch(pose.LocalRotations, _localRotations);
 
         RootTranslation = pose.RootTranslation;
         SampleTime = sampleTime;
@@ -275,12 +267,7 @@ public sealed class RuntimePoseBuffer
             return;
         }
 
-        var rotA = poseA.LocalRotations;
-        var rotB = poseB.LocalRotations;
-        for (var i = 0; i < _localRotations.Length; i++)
-        {
-            _localRotations[i] = QuaternionMath.Slerp(rotA[i], rotB[i], clamped);
-        }
+        SimdQuaternionMath.SlerpBatch(poseA.LocalRotations, poseB.LocalRotations, clamped, _localRotations);
 
         RootTranslation = Vector3.Lerp(poseA.RootTranslation, poseB.RootTranslation, clamped);
         SampleTime = sampleTime;
@@ -326,12 +313,7 @@ public sealed class RuntimePoseBuffer
             return false;
         }
 
-        var rotA = poseA.LocalRotations;
-        var rotB = poseB.LocalRotations;
-        for (var i = 0; i < _localRotations.Length; i++)
-        {
-            _localRotations[i] = QuaternionMath.Slerp(rotA[i], rotB[i], clamped);
-        }
+        SimdQuaternionMath.SlerpBatch(poseA.LocalRotations, poseB.LocalRotations, clamped, _localRotations);
 
         RootTranslation = Vector3.Lerp(poseA.RootTranslation, poseB.RootTranslation, clamped);
         SampleTime = sampleTime;
@@ -408,12 +390,7 @@ public sealed class RuntimePoseBuffer
             return;
         }
 
-        var rotA = poseA._localRotations;
-        var rotB = poseB._localRotations;
-        for (var i = 0; i < _localRotations.Length; i++)
-        {
-            _localRotations[i] = QuaternionMath.Slerp(rotA[i], rotB[i], w);
-        }
+        SimdQuaternionMath.SlerpBatch(poseA._localRotations, poseB._localRotations, w, _localRotations);
 
         RootTranslation = Vector3.Lerp(poseA.RootTranslation, poseB.RootTranslation, w);
         SampleTime = sampleTime;
@@ -625,24 +602,11 @@ public sealed class RuntimePoseBuffer
 
     private void RecomputeKinematics()
     {
-        for (var i = 0; i < _localRotations.Length; i++)
+        Skeleton.ForwardKinematicsInto(_localRotations, RootTranslation, _worldRotations, _worldPositions);
+        var restWorld = Skeleton.RestWorldRotationsSpan;
+        for (var i = 0; i < _worldRotations.Length; i++)
         {
-            var parent = Skeleton.ParentOf(i);
-            if (parent < 0)
-            {
-                _worldRotations[i] = _localRotations[i];
-                _worldPositions[i] = RootTranslation;
-            }
-            else
-            {
-                _worldRotations[i] = QuaternionMath.Multiply(_worldRotations[parent], _localRotations[i]);
-                _worldPositions[i] = _worldPositions[parent]
-                    + QuaternionMath.Rotate(Skeleton.RestLocalPosition(i), _worldRotations[parent]);
-            }
-
-            _worldDeltas[i] = QuaternionMath.Multiply(
-                _worldRotations[i],
-                QuaternionMath.Conjugate(Skeleton.RestWorldRotation(i)));
+            _worldDeltas[i] = QuaternionMath.Delta(_worldRotations[i], restWorld[i]);
         }
     }
 }

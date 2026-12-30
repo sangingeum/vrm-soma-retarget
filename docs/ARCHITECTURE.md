@@ -29,7 +29,7 @@ flowchart TD
     Bvh["Bvh<br/>BvhReader, BvhDocument, BvhMapping, BvhCanonicalClip"]
     Mapping["Mapping<br/>HumanoidMapping (VRM 1.0 / 0.x &lt;-&gt; SOMA-30)"]
     Collision["Collision<br/>CollisionProfileDocument, Fitter, Geometry, EnvironmentObstacle"]
-    Canonical["Canonical<br/>HumanoidJoint, SkeletonDefinition, Skeleton, Pose, Mat3, QuaternionMath, Diagnostics"]
+    Canonical["Canonical<br/>HumanoidJoint, SkeletonDefinition, Skeleton, Pose, Mat3, QuaternionMath, SimdQuaternionMath, Diagnostics"]
 
     Producers --> Soma
     Producers --> Canonical
@@ -65,7 +65,7 @@ flowchart TD
 
 | Layer / Namespace | Responsibility | Depends on |
 | --- | --- | --- |
-| **`Canonical`** | Engine-independent humanoid vocabulary (`HumanoidJoint`, 61 semantics), immutable `SkeletonDefinition`, forward kinematics (`Skeleton`), per-frame `Pose`, `Mat3`, `QuaternionMath`, `QuaternionSignContinuity`, structured `Diagnostic` / `ClipDiagnostic` / `DiagnosticCodes`. Knows nothing about VRM or SOMA. | `System.Numerics` only |
+| **`Canonical`** | Engine-independent humanoid vocabulary (`HumanoidJoint`, 61 semantics), immutable `SkeletonDefinition`, forward kinematics (`Skeleton`), per-frame `Pose`, `Mat3`, `QuaternionMath`, `SimdQuaternionMath` (portable `Vector<float>` + 128-bit AoS SIMD batch kernels with scalar fallback), `QuaternionSignContinuity`, structured `Diagnostic` / `ClipDiagnostic` / `DiagnosticCodes`. Knows nothing about VRM or SOMA. | `System.Numerics` only |
 | **`Mapping`** | Authoritative VRM 1.0 (`humanBones`) ↔ VRM 0.x (thumb-chain rename) ↔ SOMA-30 mapping table (`HumanoidMapping`) and the versioned manual bone-mapping override layer (`BoneMappingOverride`, `bone-mapping-override/1`) applied across VRM, Mixamo, BVH, and custom adapters. | `Canonical` |
 | **`Vrm`** | Parses `.vrm`/`.glb` directly from glTF 2.0 JSON (`VrmAdapter`) and `.vrma` back into canonical clips (`VrmaReader`). Internal helpers (`GlbFile`, `GltfNodeGraph`, `GltfAccessors`, `RestPoseNormalizer`, `VrmHumanoidSkeletonBuilder`) stay non-public. | `Canonical`, `Mapping` |
 | **`Soma`** | 30-joint SOMA skeleton (`SomaAdapter`, selectable `ProducerTpose` or `SomaXv020` rest reference, `Absolute` or `TposeRelative` convention), 6D rotation conversion (`Rotation6D`), MotionBricks feature frames (`SomaFeatureFrame`), heading alignment (`SomaAlignment`), and 77-joint SOMA expansion (`Soma77Adapter`, `Soma77Pose`, `Soma77Clip`). | `Canonical`, `Mapping` (`Soma77Adapter` also uses `KimodoSkeleton` names/parents) |
@@ -170,7 +170,7 @@ flowchart LR
 - **Engine-independent & deterministic:** Zero Unity dependency; `Deterministic=true`; on
   `net10.0` the library has zero third-party runtime dependencies (`netstandard2.1` references only
   `System.Text.Json`).
-- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 139 public types and
+- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 140 public types and
   signatures, verified in CI by `PublicApiContractTests` and `AssemblyVersionTests`.
 - **Diagnostics over exceptions for untrusted inputs:** Malformed GLB/glTF files, missing bones,
   non-finite poses, bad NPZ shapes, and unsupported VRMA interpolation modes return structured

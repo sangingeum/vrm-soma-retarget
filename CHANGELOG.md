@@ -15,6 +15,30 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Portable SIMD quaternion & vector operations (`VrmSomaRetarget.Canonical.SimdQuaternionMath`):**
+  Added portable, zero-allocation SIMD batch quaternion and vector kernels (`SimdQuaternionMath`:
+  `IsHardwareAccelerated`, `SimdWidth`, `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`,
+  `RelativeBatch`, `SlerpBatch`, `RotateBatch`, `AlignSignBatch`; 140 public types across 13
+  namespaces; updated `PublicApi.snapshot.txt`, `docs/API.md`, `docs/API-REFERENCE.md`,
+  `docs/ARCHITECTURE.md`, `docs/UNITY-COMPATIBILITY.md`, `unity/README.md`, `README.md`, and
+  synced UPM plugin). Works identically on `netstandard2.1` and `net10.0` with zero new
+  dependencies and automatic scalar fallback: `SlerpBatch` uses wide `Vector<float>` SoA SIMD
+  (8-wide AVX2 / 4-wide SSE2-NEON) with a cancellation-free `2 * asin(|a - b| / 2)` Chebyshev
+  minimax formulation (max angular error `1.231e-5 deg` across `0°..180°` vs double-precision
+  scalar `QuaternionMath.Slerp`), while lightweight 4-float operations use 128-bit AoS
+  `Quaternion`/`Vector3` intrinsics. Also eliminated measured CPU hot spots in `RetargetCore`
+  (thread-safe `ConditionalWeakTable` per-rig-pair structural plan cache, `stackalloc` scratch
+  spans, rotation-only `Skeleton.WorldRotationsInto`, in-place `Skeleton.ForwardKinematicsInto`)
+  and wired `SimdQuaternionMath.SlerpBatch` / `NormalizeBatch` into `RuntimePoseBuffer` while
+  preserving 0-ULP bit-exact parity across the entire 7-fixture golden dataset. Verified in `.NET`
+  xUnit (`SimdQuaternionMathTests`, 663 tests total; measured on 12-vCPU VM, AVX2
+  `Vector<float>.Count=8`, `humanis-default` 54 joints, `soma_walk_demo` 91 frames):
+  `TransferClip` (9,100 frames) `173.39 ms -> 83.82 ms` (`2.07x`), `RetargetCore` `137.83 ms ->
+  65.73 ms` (`2.10x`), `RuntimePoseBuffer.WriteInterpolated` (20,000 samples) `100.32 ms ->
+  58.45 ms` (`1.72x`, `2.92 us/sample`), `RuntimePoseBuffer.Blend` `95.23 ms -> 53.85 ms`
+  (`1.77x`, `2.69 us/sample`), `Slerp` (1.08M ops) `53.17 ms -> 16.73 ms` (`3.18x`), `Multiply`
+  `9.10 ms -> 4.50 ms` (`2.02x`), `Delta` `11.78 ms -> 3.86 ms` (`3.05x`), `Normalize`
+  `3.62 ms -> 2.72 ms` (`1.33x`).
 - **Multi-character batch retargeting (`VrmSomaRetarget.Retarget.BatchRetargeter`):** Added
   multi-character batch retargeting (`BatchRetargeter`, `BatchRetargetOptions`,
   `BatchRetargetResult`, `BatchCharacterResult`; 139 public types across 13 namespaces; updated

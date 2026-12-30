@@ -159,6 +159,10 @@ public sealed class Skeleton
         return otherLength <= 0f ? 0f : BoneLength(index) / otherLength;
     }
 
+    internal ReadOnlySpan<Quaternion> RestWorldRotationsSpan => _restWorldRotations;
+    internal ReadOnlySpan<Vector3> LocalPositionsSpan => _localPositions;
+    internal ReadOnlySpan<int> ParentIndicesSpan => _parent;
+
     // ---- Forward kinematics -------------------------------------------------------------
 
     /// <summary>
@@ -177,26 +181,78 @@ public sealed class Skeleton
 
         var world = new Quaternion[Count];
         positions = new Vector3[Count];
-        for (var i = 0; i < Count; i++)
-        {
-            var p = _parent[i];
-            if (p < 0)
-            {
-                world[i] = QuaternionMath.Normalize(pose.LocalRotations[i]);
-                positions[i] = pose.RootTranslation;
-            }
-            else
-            {
-                world[i] = QuaternionMath.Multiply(world[p], pose.LocalRotations[i]);
-                positions[i] = positions[p] + QuaternionMath.Rotate(_localPositions[i], world[p]);
-            }
-        }
-
+        ForwardKinematicsInto(pose.LocalRotations, pose.RootTranslation, world, positions);
         return world;
     }
 
+    internal void ForwardKinematicsInto(
+        ReadOnlySpan<Quaternion> localRotations,
+        Vector3 rootTranslation,
+        Span<Quaternion> worldRotations,
+        Span<Vector3> positions)
+    {
+        var parents = _parent;
+        var localPos = _localPositions;
+        for (var i = 0; i < parents.Length; i++)
+        {
+            var p = parents[i];
+            if (p < 0)
+            {
+                worldRotations[i] = QuaternionMath.Normalize(localRotations[i]);
+                positions[i] = rootTranslation;
+            }
+            else
+            {
+                var pw = worldRotations[p];
+                worldRotations[i] = QuaternionMath.Multiply(pw, localRotations[i]);
+                positions[i] = positions[p] + Vector3.Transform(localPos[i], pw);
+            }
+        }
+    }
+
+    internal void WorldRotationsInto(ReadOnlySpan<Quaternion> localRotations, Span<Quaternion> worldRotations)
+    {
+        var parents = _parent;
+        for (var i = 0; i < parents.Length; i++)
+        {
+            var p = parents[i];
+            worldRotations[i] = p < 0
+                ? QuaternionMath.Normalize(localRotations[i])
+                : QuaternionMath.Multiply(worldRotations[p], localRotations[i]);
+        }
+    }
+
+    internal void PositionsFromWorldRotations(
+        ReadOnlySpan<Quaternion> worldRotations,
+        Vector3 rootTranslation,
+        Span<Vector3> positions)
+    {
+        var parents = _parent;
+        var localPos = _localPositions;
+        for (var i = 0; i < parents.Length; i++)
+        {
+            var p = parents[i];
+            positions[i] = p < 0
+                ? rootTranslation
+                : positions[p] + Vector3.Transform(localPos[i], worldRotations[p]);
+        }
+    }
+
     /// <summary>World orientations <c>W_m</c> of every joint for a pose (E16).</summary>
-    public Quaternion[] WorldRotations(Pose pose) => ForwardKinematics(pose, out _);
+    public Quaternion[] WorldRotations(Pose pose)
+    {
+        Guard.NotNull(pose);
+        if (pose.LocalRotations.Length != Count)
+        {
+            throw new ArgumentException(
+                $"Pose has {pose.LocalRotations.Length} rotations but the skeleton has {Count} joints.",
+                nameof(pose));
+        }
+
+        var world = new Quaternion[Count];
+        WorldRotationsInto(pose.LocalRotations, world);
+        return world;
+    }
 
     /// <summary>Joint positions in model space, metres, for a pose (E17).</summary>
     public Vector3[] JointPositions(Pose pose)
@@ -225,11 +281,20 @@ public sealed class Skeleton
     /// <summary>World-space orientation deltas <c>Delta(b) = W_m(b) O(b)^T</c> of every joint (E18).</summary>
     public Quaternion[] WorldDeltas(Pose pose)
     {
-        var world = ForwardKinematics(pose, out _);
+        Guard.NotNull(pose);
+        if (pose.LocalRotations.Length != Count)
+        {
+            throw new ArgumentException(
+                $"Pose has {pose.LocalRotations.Length} rotations but the skeleton has {Count} joints.",
+                nameof(pose));
+        }
+
+        Span<Quaternion> world = Count <= 128 ? stackalloc Quaternion[Count] : new Quaternion[Count];
+        WorldRotationsInto(pose.LocalRotations, world);
         var deltas = new Quaternion[Count];
         for (var i = 0; i < Count; i++)
         {
-            deltas[i] = QuaternionMath.Multiply(world[i], QuaternionMath.Conjugate(_restWorldRotations[i]));
+            deltas[i] = QuaternionMath.Delta(world[i], _restWorldRotations[i]);
         }
 
         return deltas;
@@ -250,9 +315,10 @@ public sealed class Skeleton
         }
 
         var local = new Quaternion[Count];
-        for (var i = 0; i < Count; i++)
+        var parents = _parent;
+        for (var i = 0; i < parents.Length; i++)
         {
-            var p = _parent[i];
+            var p = parents[i];
             local[i] = p < 0
                 ? QuaternionMath.Normalize(worldRotations[i])
                 : QuaternionMath.Multiply(QuaternionMath.Conjugate(worldRotations[p]), worldRotations[i]);

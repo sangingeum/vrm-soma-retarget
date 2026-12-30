@@ -486,6 +486,102 @@
         <member name="M:VrmSomaRetarget.Canonical.QuaternionSignContinuity.CountSignFlips(System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose})">
             <summary>Counts adjacent frame pairs whose quaternion dot product is negative, over all joints.</summary>
         </member>
+        <member name="T:VrmSomaRetarget.Canonical.SimdQuaternionMath">
+            <summary>
+            Portable SIMD-accelerated batch quaternion and vector operations built on
+            <see cref="T:System.Numerics.Vector`1"/>, <see cref="T:System.Numerics.Quaternion"/>, and
+            <see cref="T:System.Numerics.Vector3"/>/<see cref="T:System.Numerics.Vector4"/>
+            (<c>netstandard2.1</c> and <c>net10.0</c>, zero extra dependencies, zero heap allocations).
+            </summary>
+            <remarks>
+            <para>
+            Two complementary portable SIMD strategies are used based on measured CPU throughput:
+            </para>
+            <list type="bullet">
+            <item>
+            <description>
+            <b>Wide <see cref="T:System.Numerics.Vector`1"/> SoA SIMD (<see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.SlerpBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Single,System.Span{System.Numerics.Quaternion})"/>):</b> When
+            <see cref="P:System.Numerics.Vector.IsHardwareAccelerated"/> is <c>true</c>, processes <see cref="P:VrmSomaRetarget.Canonical.SimdQuaternionMath.SimdWidth"/>
+            quaternions per iteration (8 on AVX2, 4 on SSE2/NEON) using a cancellation-free
+            <c>2 * asin(|a - b| / 2)</c> Chebyshev minimax formulation with zero trig calls and scalar
+            fallback for tail elements or non-accelerated hosts (max error &lt; 2e-5 degrees vs
+            double-precision scalar <see cref="M:VrmSomaRetarget.Canonical.QuaternionMath.Slerp(System.Numerics.Quaternion,System.Numerics.Quaternion,System.Single)"/> across <c>[0, 180]</c> degrees).
+            </description>
+            </item>
+            <item>
+            <description>
+            <b>128-bit AoS SIMD (<see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.NormalizeBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})"/>, <see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.MultiplyBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})"/>,
+            <see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.DeltaBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})"/>, <see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.RelativeBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})"/>, <see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.RotateBatch(System.ReadOnlySpan{System.Numerics.Vector3},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Vector3})"/>,
+            <see cref="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.AlignSignBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})"/>):</b> Operates directly on contiguous <see cref="T:System.Numerics.Quaternion"/>,
+            <see cref="T:System.Numerics.Vector4"/>, and <see cref="T:System.Numerics.Vector3"/> spans via JIT-intrinsic 128-bit SSE/AVX/NEON
+            operations without AoS-to-SoA gather/scatter overhead.
+            </description>
+            </item>
+            </list>
+            <para>
+            Every operation is deterministic and supports in-place aliasing where <c>destination</c>
+            overlaps an input span.
+            </para>
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Canonical.SimdQuaternionMath.IsHardwareAccelerated">
+            <summary>Whether <see cref="T:System.Numerics.Vector`1"/> operations are hardware-accelerated on the current CPU/runtime.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Canonical.SimdQuaternionMath.SimdWidth">
+            <summary>Number of single-precision floats processed per portable <see cref="T:System.Numerics.Vector`1"/> lane.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.NormalizeBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})">
+            <summary>
+            Normalizes every quaternion in <paramref name="source"/> into <paramref name="destination"/>;
+            any quaternion with squared length below <c>1e-12</c> becomes <see cref="P:System.Numerics.Quaternion.Identity"/>.
+            Bit-identical to <see cref="M:VrmSomaRetarget.Canonical.QuaternionMath.Normalize(System.Numerics.Quaternion)"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.MultiplyBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})">
+            <summary>
+            Computes the normalized Hamilton product <c>a[i] * b[i]</c> for each element into
+            <paramref name="destination"/> using 128-bit AoS <see cref="M:System.Numerics.Quaternion.Multiply(System.Numerics.Quaternion,System.Numerics.Quaternion)"/>
+            SIMD intrinsics (within 5e-7 component tolerance of double-precision <see cref="M:VrmSomaRetarget.Canonical.QuaternionMath.Multiply(System.Numerics.Quaternion,System.Numerics.Quaternion)"/>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.DeltaBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})">
+            <summary>
+            Computes the normalized world-space orientation delta <c>world[i] * conj(restWorld[i])</c>
+            for each element into <paramref name="destination"/> using 128-bit AoS SIMD intrinsics
+            (within 5e-7 component tolerance of double-precision <see cref="M:VrmSomaRetarget.Canonical.QuaternionMath.Delta(System.Numerics.Quaternion,System.Numerics.Quaternion)"/>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.RelativeBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})">
+            <summary>
+            Computes the normalized relative rotation <c>conj(parentWorld[i]) * childWorld[i]</c> for
+            each element into <paramref name="destination"/> using 128-bit AoS SIMD intrinsics
+            (within 5e-7 component tolerance of double-precision <c>QuaternionMath.Multiply(Conjugate(parent), child)</c>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.SlerpBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Single,System.Span{System.Numerics.Quaternion})">
+            <summary>
+            Computes shortest-arc spherical linear interpolation between <paramref name="a"/> and
+            <paramref name="b"/> at fraction <paramref name="t"/> into <paramref name="destination"/>.
+            Uses a cancellation-free <c>2 * asin(|a - b| / 2)</c> Chebyshev minimax formulation in
+            portable <see cref="T:System.Numerics.Vector`1"/> SIMD (max error &lt; 2e-5 degrees vs double-precision
+            scalar slerp across <c>[0, 180]</c> degrees).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.RotateBatch(System.ReadOnlySpan{System.Numerics.Vector3},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Vector3})">
+            <summary>
+            Rotates every vector in <paramref name="vectors"/> by the matching unit quaternion in
+            <paramref name="rotations"/> into <paramref name="destination"/> using 128-bit AoS
+            <see cref="M:System.Numerics.Vector3.Transform(System.Numerics.Vector3,System.Numerics.Quaternion)"/> SIMD intrinsics.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Canonical.SimdQuaternionMath.AlignSignBatch(System.ReadOnlySpan{System.Numerics.Quaternion},System.ReadOnlySpan{System.Numerics.Quaternion},System.Span{System.Numerics.Quaternion})">
+            <summary>
+            Aligns each quaternion in <paramref name="source"/> to the hemisphere of
+            <paramref name="reference"/> (<c>dot &lt; 0 ? -q : q</c>) into <paramref name="destination"/>
+            using 128-bit AoS <see cref="M:System.Numerics.Quaternion.Dot(System.Numerics.Quaternion,System.Numerics.Quaternion)"/> SIMD intrinsics.
+            Bit-identical to <see cref="M:VrmSomaRetarget.Canonical.QuaternionMath.AlignSign(System.Numerics.Quaternion,System.Numerics.Quaternion)"/>.
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Canonical.Skeleton">
             <summary>
             A canonical skeleton: a <see cref="T:VrmSomaRetarget.Canonical.SkeletonDefinition"/> plus the forward-kinematics helpers
@@ -3960,17 +4056,6 @@
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RetargetCore.HasMappedDescendant(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton,System.Int32)">
             <summary>Whether any descendant of the source joint has a counterpart on the target.</summary>
-        </member>
-        <member name="M:VrmSomaRetarget.Retarget.RetargetCore.DistributeFingerCurl(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton,System.Numerics.Quaternion[],System.Numerics.Quaternion[])">
-            <summary>
-            Spreads the curl the SOMA finger end markers carry over the VRM finger chains (MATH
-            section 10.3): the end marker's world rotation relative to the hand is divided evenly
-            between the joints of its chain, so the distal bone keeps the end-marker world delta
-            exactly and the proximal and intermediate bones bend by an equal share. The middle end
-            marker drives all four finger chains (index, middle, ring, little); the thumb end marker
-            drives the thumb chain. Does nothing when the source has no end marker or the target has
-            no finger chain.
-            </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.RetargetResult">
             <summary>The outcome of a pose transfer: the target pose, the diagnostics and the root scale used.</summary>
