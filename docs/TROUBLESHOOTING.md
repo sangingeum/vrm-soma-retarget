@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 71 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 77 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -235,6 +235,17 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `CustomInvalidHierarchy` | `CUSTOM_INVALID_HIERARCHY` | Error | Invalid `UnitScale`, `RestPoseThresholdDegrees`, empty/duplicate bone names, missing parent, parent cycle, non-finite rest transform, mapped bone outside the `Hips` subtree, or non-positive rest hip height. |
 | `CustomNonFinitePose` | `CUSTOM_NON_FINITE_POSE` | Error | A `CustomSkeletonPose` contains `NaN`/`±Infinity` or a zero-length quaternion; `CustomSkeletonAdapter.DecodePose` returns the rig's rest pose instead of crashing. |
 | `CustomRestPoseNormalized` | `CUSTOM_REST_POSE_NORMALIZED` | Warning | A custom skeleton limb rested more than `RestPoseThresholdDegrees` (default `10°`) from canonical T-pose and was automatically normalized into T-pose. |
+
+### 2.10 Manual Bone-Mapping Overrides (6 codes)
+
+| Constant | Code string | Typical severity | Meaning and remedy |
+| --- | --- | --- | --- |
+| `MappingOverrideApplied` | `MAPPING_OVERRIDE_APPLIED` | Info | A manual `BoneMappingOverride` entry (`Replace`, `Add`, or `MarkAbsent`) was applied on top of a VRM, Mixamo, BVH, or custom mapping. Expected audit trace for every applied override. |
+| `MappingOverrideBoneNotFound` | `MAPPING_OVERRIDE_BONE_NOT_FOUND` | Error | A bone name listed in `BoneMappingOverride.Overrides` does not exist in the skeleton's bone/node list. Check exact spelling or `CaseSensitive`. |
+| `MappingOverrideConflict` | `MAPPING_OVERRIDE_CONFLICT` | Error | Duplicate override bone key, two override bones targeting the same canonical joint, a joint both overridden and marked absent, or `Hips` listed in `AbsentJoints`. Resolve the conflicting entries. |
+| `MappingOverrideUnknownJoint` | `MAPPING_OVERRIDE_UNKNOWN_JOINT` | Error | A canonical joint name in `overrides` or `absent` is neither a VRM 1.0 bone name nor a valid `HumanoidJoint` enum value. Fix the joint spelling. |
+| `MappingOverrideMalformedJson` | `MAPPING_OVERRIDE_MALFORMED_JSON` | Error | Malformed JSON syntax, missing file, or invalid field types when reading a `BoneMappingOverride` file (`docs/CUSTOM-SKELETON-MAPPING.md` §5). |
+| `MappingOverrideUnsupportedSchemaVersion` | `MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION` | Error | `schemaVersion` is missing or does not equal `"bone-mapping-override/1"`. Update the override JSON to the supported schema version. |
 
 ## 3. Known Limits (1.0 Scope)
 

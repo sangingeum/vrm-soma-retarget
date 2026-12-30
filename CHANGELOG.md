@@ -15,6 +15,18 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Manual bone-mapping override (`VrmSomaRetarget.Mapping.BoneMappingOverride`):** Added a
+  versioned, AOT-safe JSON manual bone-mapping override layer (`"schemaVersion": "bone-mapping-override/1"`,
+  `BoneMappingOverride`, `BoneMappingOverrideAction`, `BoneMappingOverrideApplication`; 6
+  `MAPPING_OVERRIDE_*` diagnostic codes → 77 codes total; 130 public types across 13 namespaces;
+  updated `PublicApi.snapshot.txt`, `docs/API.md`, `docs/API-REFERENCE.md`, `docs/ARCHITECTURE.md`,
+  `docs/TROUBLESHOOTING.md`, `docs/CUSTOM-SKELETON-MAPPING.md` §5, and synced UPM plugin). Wired
+  additively into `VrmAdapter.ReadFile` / `Read`, `MixamoAdapter.BuildRig`,
+  `BvhConvertOptions.MappingOverride`, and `CustomSkeletonMapping.WithOverride` /
+  `CustomSkeletonAdapter.BuildRig` so users can replace wrong automatic mappings, add missing
+  required/optional joints, or mark joints intentionally absent (except `Hips`) with
+  `MAPPING_OVERRIDE_APPLIED` diagnostics. Verified in `.NET` xUnit (`BoneMappingOverrideTests`,
+  638 tests total).
 - **Custom skeleton mapping (`VrmSomaRetarget.Custom`):** Added user-authored custom skeleton
   mapping, validation, versioned AOT-safe JSON serialization (`"schemaVersion": "custom-skeleton-mapping/1"`),
   and source adapter (`CustomSkeletonMapping`, `CustomSkeletonValidationResult`,

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
 
 namespace VrmSomaRetarget.Bvh;
 
@@ -287,6 +288,13 @@ public sealed class BvhConvertOptions
     /// rules) for custom BVH rigs.
     /// </summary>
     public IReadOnlyDictionary<string, HumanoidJoint>? CustomBoneMap { get; init; }
+
+    /// <summary>
+    /// Optional versioned manual <see cref="BoneMappingOverride"/> applied after built-in BVH
+    /// recognition (and <see cref="CustomBoneMap"/>) to replace, add, or mark joints intentionally
+    /// absent with structured <see cref="DiagnosticCodes.MappingOverrideApplied"/> diagnostics.
+    /// </summary>
+    public BoneMappingOverride? MappingOverride { get; init; }
 
     /// <summary>
     /// When <c>true</c> (default), limb segments resting more than <see cref="RestPoseThresholdDegrees"/>

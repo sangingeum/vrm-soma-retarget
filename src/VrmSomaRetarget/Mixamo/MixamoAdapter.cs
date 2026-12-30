@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
 using VrmSomaRetarget.Retarget;
 
 namespace VrmSomaRetarget.Mixamo;
@@ -50,6 +51,14 @@ public static class MixamoAdapter
     /// <see cref="RetargetCore.Transfer"/>.
     /// </summary>
     public static MixamoRig BuildRig(MixamoSkeletonInput input)
+        => BuildRig(input, mappingOverride: null);
+
+    /// <summary>
+    /// Validates a <see cref="MixamoSkeletonInput"/>, applies an optional manual
+    /// <see cref="BoneMappingOverride"/> on top of built-in Mixamo name recognition, converts the
+    /// hierarchy to canonical glTF space and metres, and returns a <see cref="MixamoRig"/>.
+    /// </summary>
+    public static MixamoRig BuildRig(MixamoSkeletonInput input, BoneMappingOverride? mappingOverride)
     {
         Guard.NotNull(input);
 
@@ -188,8 +197,10 @@ public static class MixamoAdapter
         // Map bones to canonical HumanoidJoint semantics.
         var nodeToJoint = new HumanoidJoint?[inputCount];
         var jointToNode = new Dictionary<HumanoidJoint, int>();
+        var nodeIndexByExactName = new Dictionary<string, int>(inputCount, StringComparer.OrdinalIgnoreCase);
         for (var n = 0; n < inputCount; n++)
         {
+            nodeIndexByExactName[names[n]] = n;
             if (MixamoMapping.TryParseBoneName(names[n], out var semantic))
             {
                 if (!jointToNode.TryAdd(semantic, n))
@@ -205,7 +216,56 @@ public static class MixamoAdapter
                 nodeToJoint[n] = semantic;
                 mappedBones[semantic] = names[n];
             }
-            else if (MixamoMapping.IsEndMarkerBone(names[n]))
+        }
+
+        // Apply optional manual bone-mapping overrides on top of built-in Mixamo name recognition.
+        HashSet<HumanoidJoint>? markedAbsent = null;
+        if (mappingOverride is not null && !mappingOverride.IsEmpty)
+        {
+            var resolved = mappingOverride.Apply(mappedBones, names, out var applied, out var overrideDiags);
+            diagnostics.AddRange(overrideDiags);
+            if (overrideDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                return InvalidRig(name, input, mappedBones, ignoredEndMarkers, diagnostics);
+            }
+
+            markedAbsent = new HashSet<HumanoidJoint>();
+            for (var i = 0; i < applied.Count; i++)
+            {
+                if (applied[i].Action == BoneMappingOverrideAction.MarkAbsent)
+                {
+                    markedAbsent.Add(applied[i].Joint);
+                }
+            }
+
+            Array.Clear(nodeToJoint, 0, nodeToJoint.Length);
+            jointToNode.Clear();
+            mappedBones.Clear();
+
+            var overrideComparer = mappingOverride.CaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+            var nodeIndexByOverrideComparer = new Dictionary<string, int>(inputCount, overrideComparer);
+            for (var n = 0; n < inputCount; n++)
+            {
+                nodeIndexByOverrideComparer[names[n]] = n;
+            }
+
+            foreach (var kv in resolved)
+            {
+                var nodeIdx = nodeIndexByOverrideComparer[kv.Value];
+                nodeToJoint[nodeIdx] = kv.Key;
+                jointToNode[kv.Key] = nodeIdx;
+                mappedBones[kv.Key] = names[nodeIdx];
+            }
+        }
+
+        for (var n = 0; n < inputCount; n++)
+        {
+            if (nodeToJoint[n].HasValue)
+            {
+                continue;
+            }
+
+            if (MixamoMapping.IsEndMarkerBone(names[n]))
             {
                 ignoredEndMarkers.Add(names[n]);
             }
@@ -218,11 +278,16 @@ public static class MixamoAdapter
             }
         }
 
-        // Verify all 15 required humanoid bones are present.
+        // Verify all 15 required humanoid bones are present (unless marked absent by override).
         var missingRequired = false;
         for (var i = 0; i < MixamoMapping.RequiredJoints.Count; i++)
         {
             var req = MixamoMapping.RequiredJoints[i];
+            if (markedAbsent is not null && markedAbsent.Contains(req))
+            {
+                continue;
+            }
+
             if (!jointToNode.ContainsKey(req))
             {
                 missingRequired = true;

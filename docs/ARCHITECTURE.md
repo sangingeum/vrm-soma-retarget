@@ -66,7 +66,7 @@ flowchart TD
 | Layer / Namespace | Responsibility | Depends on |
 | --- | --- | --- |
 | **`Canonical`** | Engine-independent humanoid vocabulary (`HumanoidJoint`, 61 semantics), immutable `SkeletonDefinition`, forward kinematics (`Skeleton`), per-frame `Pose`, `Mat3`, `QuaternionMath`, `QuaternionSignContinuity`, structured `Diagnostic` / `ClipDiagnostic` / `DiagnosticCodes`. Knows nothing about VRM or SOMA. | `System.Numerics` only |
-| **`Mapping`** | Authoritative VRM 1.0 (`humanBones`) ↔ VRM 0.x (thumb-chain rename) ↔ SOMA-30 mapping table (`HumanoidMapping`). | `Canonical` |
+| **`Mapping`** | Authoritative VRM 1.0 (`humanBones`) ↔ VRM 0.x (thumb-chain rename) ↔ SOMA-30 mapping table (`HumanoidMapping`) and the versioned manual bone-mapping override layer (`BoneMappingOverride`, `bone-mapping-override/1`) applied across VRM, Mixamo, BVH, and custom adapters. | `Canonical` |
 | **`Vrm`** | Parses `.vrm`/`.glb` directly from glTF 2.0 JSON (`VrmAdapter`) and `.vrma` back into canonical clips (`VrmaReader`). Internal helpers (`GlbFile`, `GltfNodeGraph`, `GltfAccessors`, `RestPoseNormalizer`, `VrmHumanoidSkeletonBuilder`) stay non-public. | `Canonical`, `Mapping` |
 | **`Soma`** | 30-joint SOMA skeleton (`SomaAdapter`, selectable `ProducerTpose` or `SomaXv020` rest reference, `Absolute` or `TposeRelative` convention), 6D rotation conversion (`Rotation6D`), MotionBricks feature frames (`SomaFeatureFrame`), heading alignment (`SomaAlignment`), and 77-joint SOMA expansion (`Soma77Adapter`, `Soma77Pose`, `Soma77Clip`). | `Canonical`, `Mapping` (`Soma77Adapter` also uses `KimodoSkeleton` names/parents) |
 | **`Mixamo`** | Mixamo humanoid source adapter (`MixamoMapping`, `MixamoAdapter`, `MixamoRig`, `MixamoClip`): maps all 52 Mixamo bones (`mixamorig:*` and prefix variants) plus 13 ignored end markers, converts units (cm/m) and coordinate spaces (`+Z`/`-Z`/left-handed), preserves non-identity `+Y`-along-bone rest frames, folds intermediate non-humanoid nodes, normalizes A-pose limbs to T-pose, and supports `HipsAbsolute` / `HipsDeltaFromRest` / `InPlace` root motion ([`docs/MIXAMO.md`](MIXAMO.md)). | `Canonical`, `Retarget` |
@@ -170,7 +170,7 @@ flowchart LR
 - **Engine-independent & deterministic:** Zero Unity dependency; `Deterministic=true`; on
   `net10.0` the library has zero third-party runtime dependencies (`netstandard2.1` references only
   `System.Text.Json`).
-- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 127 public types and
+- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 130 public types and
   signatures, verified in CI by `PublicApiContractTests` and `AssemblyVersionTests`.
 - **Diagnostics over exceptions for untrusted inputs:** Malformed GLB/glTF files, missing bones,
   non-finite poses, bad NPZ shapes, and unsupported VRMA interpolation modes return structured

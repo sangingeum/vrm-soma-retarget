@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
 - [`VrmSomaRetarget.Custom`](#vrmsomaretargetcustom) (10 types)
-- [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
+- [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (4 types)
 - [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
 - [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (29 types)
@@ -82,6 +82,7 @@ public sealed class VrmSomaRetarget.Bvh.BvhConvertOptions
 | Member | Summary |
 | --- | --- |
 | `public BvhConvertOptions()` |  |
+| `public BoneMappingOverride? MappingOverride { get; init; }` | Optional versioned manual `BoneMappingOverride` applied after built-in BVH recognition (and `BvhConvertOptions.CustomBoneMap`) to replace, add, or mark joints intentionally absent with structured `DiagnosticCodes.MappingOverrideApplied` diagnostics. |
 | `public BvhNamingConvention NamingConvention { get; init; }` | Joint-naming convention used for mapping BVH names to `HumanoidJoint`. Defaults to `BvhNamingConvention.Auto`. |
 | `public IReadOnlyDictionary<string, HumanoidJoint>? CustomBoneMap { get; init; }` | Optional caller-supplied bone-name overrides (matched case-insensitively before built-in rules) for custom BVH rigs. |
 | `public bool LockHorizontalRoot { get; init; }` | When `true`, locks horizontal root X/Z translation to rest hips while preserving vertical Y motion. |
@@ -274,6 +275,12 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string KimodoNonFinite = "KIMODO_NON_FINITE"` |  |
 | `public const string KimodoRotationNotOrthonormal = "KIMODO_ROTATION_NOT_ORTHONORMAL"` |  |
 | `public const string MalformedGltf = "GLTF_MALFORMED"` |  |
+| `public const string MappingOverrideApplied = "MAPPING_OVERRIDE_APPLIED"` |  |
+| `public const string MappingOverrideBoneNotFound = "MAPPING_OVERRIDE_BONE_NOT_FOUND"` |  |
+| `public const string MappingOverrideConflict = "MAPPING_OVERRIDE_CONFLICT"` |  |
+| `public const string MappingOverrideMalformedJson = "MAPPING_OVERRIDE_MALFORMED_JSON"` |  |
+| `public const string MappingOverrideUnknownJoint = "MAPPING_OVERRIDE_UNKNOWN_JOINT"` |  |
+| `public const string MappingOverrideUnsupportedSchemaVersion = "MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION"` |  |
 | `public const string MatrixNode = "VRM_MATRIX_NODE"` |  |
 | `public const string MissingOptionalBone = "VRM_MISSING_OPTIONAL_BONE"` |  |
 | `public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE"` |  |
@@ -1024,6 +1031,7 @@ public static class VrmSomaRetarget.Custom.CustomSkeletonAdapter
 | --- | --- |
 | `public static CustomSkeletonInput CreateSyntheticStylizedBiped(out CustomSkeletonMapping mapping, bool omitLeftHand = false)` | Builds a synthetic non-VRM stylized biped skeleton (arbitrary custom bone names, an unmapped intermediate torso node, no toes/fingers/eyes/jaw, and optionally omitting `LeftHand` as an explicitly absent joint) together with its matching `CustomSkeletonMapping` for testing and documentation. |
 | `public static CustomSkeletonRig BuildRig(CustomSkeletonInput skeleton, CustomSkeletonMapping mapping)` | Validates `mapping` against `skeleton`, converts the rest hierarchy into canonical glTF space and metres, folds intervening unmapped bones, optionally normalizes non-T-pose limbs, and returns a `CustomSkeletonRig`. |
+| `public static CustomSkeletonRig BuildRig(CustomSkeletonInput skeleton, CustomSkeletonMapping mapping, BoneMappingOverride? mappingOverride)` | Applies an optional manual `BoneMappingOverride` on top of `mapping`, validates against `skeleton`, builds the canonical `Skeleton`, and returns a `CustomSkeletonRig` carrying all override and validation diagnostics. |
 | `public static CustomSkeletonValidationResult ValidateMapping(CustomSkeletonMapping mapping, CustomSkeletonInput? skeleton = null)` | Validates `mapping` on its own and, when `skeleton` is provided, checks that every mapped source bone exists in the skeleton, no duplicate bone or canonical target exists, and every required canonical joint is either mapped or explicitly declared absent (with `HumanoidJoint.Hips` always required). |
 | `public static IReadOnlyList<Pose> DecodeClip(CustomSkeletonRig rig, CustomSkeletonClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `CustomSkeletonClip` into sign-continuous canonical poses on `CustomSkeletonRig.Skeleton` with clip-deduplicated diagnostics. |
 | `public static IReadOnlyList<Pose> RetargetClip(CustomSkeletonRig rig, CustomSkeletonClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `CustomSkeletonClip` and transfers it onto `target` with cross-frame quaternion sign continuity and clip-deduplicated diagnostics. |
@@ -1088,6 +1096,7 @@ public sealed class VrmSomaRetarget.Custom.CustomSkeletonMapping
 | `public static IReadOnlyList<HumanoidJoint> RequiredJoints { get; }` | The 15 standard required humanoid joints (Hips, Spine, Head, 6 arm joints, 6 leg joints). |
 | `public string Name { get; init; }` | Human-readable name for this custom mapping profile. |
 | `public string SchemaVersion { get; init; }` | Schema version string. Must equal `CustomSkeletonMapping.CurrentSchemaVersion`. |
+| `public CustomSkeletonMapping WithOverride(BoneMappingOverride mappingOverride, out IReadOnlyList<Diagnostic> diagnostics, CustomSkeletonInput? skeleton = null)` | Applies a manual `BoneMappingOverride` on top of this mapping (replacing, adding, or marking joints intentionally absent) and returns a new `CustomSkeletonMapping` together with override diagnostics. When `skeleton` is provided, every overridden bone name is verified against `CustomSkeletonInput.Bones`. |
 | `public CustomSkeletonValidationResult Validate(CustomSkeletonInput? skeleton = null)` | Validates this mapping's settings, duplicate targets, required/absent joint coverage, and (when `skeleton` is supplied) verifies that every mapped source bone exists in the skeleton. |
 | `public static CustomSkeletonMapping? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)` | Parses a versioned `CustomSkeletonMapping` from JSON using AOT-safe `Text.Json.JsonDocument`. Returns `null` and populates `diagnostics` on malformed JSON, unsupported schema version, unknown canonical joint names, or duplicate bone/joint bindings. |
 | `public static CustomSkeletonMapping? ReadFile(string path, out IReadOnlyList<Diagnostic> diagnostics)` | Reads and parses a versioned `CustomSkeletonMapping` JSON file from disk. |
@@ -1152,6 +1161,81 @@ public sealed class VrmSomaRetarget.Custom.CustomSkeletonValidationResult
 
 ## `VrmSomaRetarget.Mapping`
 
+### `BoneMappingOverride`
+
+User-supplied manual bone-mapping override layer applied on top of built-in or automatic mappings across VRM 1.0 / 0.x, Mixamo, BVH, and custom skeletons.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
+using VrmSomaRetarget.Mixamo;
+
+var ov = new BoneMappingOverride
+{
+    Name = "FixRenamedArm",
+    Overrides = new Dictionary<string, HumanoidJoint> { ["Custom_Arm_L"] = HumanoidJoint.LeftUpperArm },
+    AbsentJoints = new[] { HumanoidJoint.LeftHand },
+};
+
+// Apply over Mixamo, BVH (BvhConvertOptions.MappingOverride), VRM (VrmAdapter.ReadFile(path, ov)), or Custom:
+var rig = MixamoAdapter.BuildRig(mixamoSkeleton, ov);
+string json = ov.ToJson(); // schemaVersion: "bone-mapping-override/1"
+```
+
+```csharp
+public sealed class VrmSomaRetarget.Mapping.BoneMappingOverride
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const string CurrentSchemaVersion = "bone-mapping-override/1"` | Current JSON schema version string (`"bone-mapping-override/1"`). |
+| `public BoneMappingOverride()` |  |
+| `public IReadOnlyCollection<HumanoidJoint> AbsentJoints { get; init; }` | Canonical joints explicitly marked intentionally absent on the target skeleton (removes any automatic mapping for those joints). `HumanoidJoint.Hips` cannot be marked absent. |
+| `public IReadOnlyDictionary<string, HumanoidJoint> Overrides { get; init; }` | Map of source skeleton bone names to canonical `HumanoidJoint` targets. Replaces any existing automatic mapping for the target joint, or adds one when previously unmapped. |
+| `public bool CaseSensitive { get; init; }` | Whether source bone names are matched case-sensitively. Default: `false` (case-insensitive). |
+| `public bool IsEmpty { get; }` | True when neither `BoneMappingOverride.Overrides` nor `BoneMappingOverride.AbsentJoints` contains any entries. |
+| `public static BoneMappingOverride Empty { get; }` | Reusable empty override that performs no modifications. |
+| `public string Name { get; init; }` | Optional human-readable label for this override set. |
+| `public string SchemaVersion { get; init; }` | Schema version string. Must equal `BoneMappingOverride.CurrentSchemaVersion`. |
+| `public IReadOnlyDictionary<HumanoidJoint, string> Apply(IReadOnlyDictionary<HumanoidJoint, string> baseMapping, IReadOnlyCollection<string> availableBoneNames, out IReadOnlyList<BoneMappingOverrideApplication> appliedOverrides, out IReadOnlyList<Diagnostic> diagnostics)` | Applies this override set on top of `baseMapping` against a skeleton's `availableBoneNames`, returning the resolved canonical-joint-to-bone-name map, the deterministic list of `appliedOverrides`, and structured `diagnostics` (including `DiagnosticCodes.MappingOverrideApplied` for every applied override and error diagnostics for any conflict, unknown joint, or missing bone). |
+| `public static BoneMappingOverride? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)` | Parses a versioned `BoneMappingOverride` from JSON using AOT-safe `Text.Json.JsonDocument`. Returns `null` and populates `diagnostics` on malformed JSON, unsupported schemaVersion, unknown canonical joint names, or conflicts. |
+| `public static BoneMappingOverride? ReadFile(string path, out IReadOnlyList<Diagnostic> diagnostics)` | Reads and parses a versioned `BoneMappingOverride` JSON file from disk. |
+| `public static bool TryParseJointName(string name, out HumanoidJoint joint)` | Parses a canonical joint name in either VRM 1.0 camelCase (`"leftUpperArm"`, via `HumanoidMapping.TryParseVrmBoneName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)`) or `HumanoidJoint` enum spelling (`"LeftUpperArm"`, case-insensitive). |
+| `public static string FormatJointName(HumanoidJoint joint)` | Formats a `HumanoidJoint` using its VRM 1.0 canonical bone name via `HumanoidMapping.VrmBoneName(VrmSomaRetarget.Canonical.HumanoidJoint)` when in the VRM 1.0 vocabulary, or its enum name otherwise. |
+| `public string ToJson()` | Serializes this override set to deterministic, human-readable versioned JSON (AOT/IL2CPP-safe). |
+| `public void WriteFile(string path)` | Writes this override set as versioned JSON to `path`. |
+
+### `BoneMappingOverrideAction`
+
+Kind of manual correction applied by a `BoneMappingOverride` on top of a skeleton's built-in or automatic bone mapping.
+
+```csharp
+public enum VrmSomaRetarget.Mapping.BoneMappingOverrideAction
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Replace` | `0` | Replaced an existing automatic bone mapping for a canonical joint with a different bone. |
+| `Add` | `1` | Added a bone mapping for a canonical joint that had no automatic mapping. |
+| `MarkAbsent` | `2` | Marked a canonical joint as intentionally absent (removing any automatic mapping for it). |
+
+### `BoneMappingOverrideApplication`
+
+Record of one applied manual override returned by `BoneMappingOverride.Apply(System.Collections.Generic.IReadOnlyDictionary{VrmSomaRetarget.Canonical.HumanoidJoint,System.String},System.Collections.Generic.IReadOnlyCollection{System.String},System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Mapping.BoneMappingOverrideApplication}@,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)`.
+
+```csharp
+public sealed class VrmSomaRetarget.Mapping.BoneMappingOverrideApplication
+```
+
+| Member | Summary |
+| --- | --- |
+| `public BoneMappingOverrideAction Action { get; }` | Whether the override replaced, added, or marked the joint absent. |
+| `public HumanoidJoint Joint { get; }` | The canonical humanoid joint affected by this override. |
+| `public string? BoneName { get; }` | The bone name assigned to `BoneMappingOverrideApplication.Joint`, or `null` for `BoneMappingOverrideAction.MarkAbsent`. |
+| `public string? PreviousBoneName { get; }` | The bone name previously assigned to `BoneMappingOverrideApplication.Joint` before the override, or `null` if previously unmapped. |
+
 ### `HumanoidMapping`
 
 The VRM 1.0 humanoid bone vocabulary, the SOMA 30-joint layout and the mapping table between them, as data.
@@ -1198,6 +1282,7 @@ public static class VrmSomaRetarget.Mixamo.MixamoAdapter
 | `public static IReadOnlyList<Pose> DecodeClip(MixamoRig rig, MixamoClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `MixamoClip` into sign-continuous canonical poses on `MixamoRig.Skeleton` with clip-deduplicated diagnostics. |
 | `public static IReadOnlyList<Pose> RetargetClip(MixamoRig rig, MixamoClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `MixamoClip` and transfers it onto `target` with cross-frame quaternion sign continuity and clip-deduplicated diagnostics. |
 | `public static MixamoRig BuildRig(MixamoSkeletonInput input)` | Validates a `MixamoSkeletonInput`, converts it to canonical glTF space and metres, composes any intervening non-humanoid nodes, optionally normalizes non-T-pose limbs, and returns a `MixamoRig` ready for `MixamoAdapter.DecodePose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)` and `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`. |
+| `public static MixamoRig BuildRig(MixamoSkeletonInput input, BoneMappingOverride? mappingOverride)` | Validates a `MixamoSkeletonInput`, applies an optional manual `BoneMappingOverride` on top of built-in Mixamo name recognition, converts the hierarchy to canonical glTF space and metres, and returns a `MixamoRig`. |
 | `public static MixamoSkeletonInput CreateDefaultSyntheticSkeleton(bool includeFingers = true, float unitScale = 1f, MixamoCoordinateSpace coordinateSpace = MixamoCoordinateSpace.RightHandedYUpZForward)` | Creates a synthetic Mixamo-convention T-pose skeleton (no third-party Mixamo asset data; constructed purely from public bone naming and Mixamo `+Y`-along-bone local-frame conventions) for testing, prototyping, and synthetic fixtures. |
 | `public static Pose DecodePose(MixamoRig rig, MixamoPose pose, out IReadOnlyList<Diagnostic> diagnostics)` | Decodes a single `MixamoPose` into a canonical `Pose` matching `MixamoRig.Skeleton`. Non-finite inputs emit `DiagnosticCodes.MixamoNonFinitePose` and return the rig's rest pose. |
 | `public static RetargetResult RetargetPose(MixamoRig rig, MixamoPose pose, Skeleton target)` | Decodes a `MixamoPose` into canonical space and transfers it onto `target` via `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`. |
@@ -2812,8 +2897,10 @@ public static class VrmSomaRetarget.Vrm.VrmAdapter
 | Member | Summary |
 | --- | --- |
 | `public const float RestPoseThresholdDegrees = 10f` | Rest-pose normalisation threshold in degrees: a limb segment (upper arm, forearm, thigh or shin) whose rest direction deviates from the T-pose direction by more than this angle is re-posed by the skeleton builder and reported with a `DiagnosticCodes.RestPoseNormalized` warning (docs/MATH.md section 5.4). |
-| `public static VrmModel Read(byte[] glbBytes, string? name = null)` | Reads a VRM 0.x or VRM 1.0 file from memory. |
+| `public static VrmModel Read(byte[] glbBytes, BoneMappingOverride? mappingOverride, string? name = null)` | Reads a VRM 0.x or VRM 1.0 file from memory. |
+| `public static VrmModel Read(byte[] glbBytes, string? name = null)` | Reads a VRM 0.x or VRM 1.0 file from memory and applies an optional manual `BoneMappingOverride` on top of the file's humanoid bone map. |
 | `public static VrmModel ReadFile(string path)` | Reads a VRM 0.x or VRM 1.0 file from disk. |
+| `public static VrmModel ReadFile(string path, BoneMappingOverride? mappingOverride)` | Reads a VRM 0.x or VRM 1.0 file from disk and applies an optional manual `BoneMappingOverride` on top of the file's humanoid bone map. |
 
 ### `VrmMetadata`
 

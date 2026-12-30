@@ -21,7 +21,7 @@ remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 - **`net10.0`** — uses the framework's built-in `System.Text.Json` with no third-party package
   dependencies.
 
-**Parity rule:** Both target frameworks expose the **exact same** public surface: **127 public types
+**Parity rule:** Both target frameworks expose the **exact same** public surface: **130 public types
 across 13 namespaces** with identical signatures, nullability annotations, default parameter values,
 constants, and enum numeric values. Compiler polyfills required only on `netstandard2.1`
 (`System.Runtime.CompilerServices.IsExternalInit`, `CallerArgumentExpressionAttribute`) stay
@@ -55,18 +55,20 @@ surface:
   (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`), `BvhChannelType` (`0..5`),
   `BvhNamingConvention` (`Auto = 0`, `Standard = 1`, `Soma = 2`), `CustomCoordinateSpace`
   (`RightHandedYUpZForward = 0`, `RightHandedYUpNegZForward = 1`, `LeftHandedYUpZForward = 2`),
-  `CustomRootMotionMode` (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`), and
+  `CustomRootMotionMode` (`HipsAbsolute = 0`, `HipsDeltaFromRest = 1`, `InPlace = 2`),
+  `BoneMappingOverrideAction` (`Replace = 0`, `Add = 1`, `MarkAbsent = 2`), and
   `VrmVersion` (`Vrm0 = 0`, `Vrm1 = 1`).
 - **Diagnostic code strings:** Every constant in `DiagnosticCodes` (`VRM_*`, `VRM0_*`, `VRMA_*`,
   `GLB_*`, `GLTF_*`, `SOMA_*`, `RETARGET_*`, `KIMODO_*`, `NPZ_*`, `RUNTIME_*`, `MIXAMO_*`, `BVH_*`,
-  `CUSTOM_*`).
+  `CUSTOM_*`, `MAPPING_OVERRIDE_*`).
 - **SOMA tensor and skeleton layouts:** `SomaPose.JointCount = 30`, `Soma77Pose.JointCount = 77`,
   `Soma77Clip.FootContactColumns = 6`, `SomaFeatureFrame` lengths (`267` / `87` / `180` / `5` / `4`),
   `SomaMotionBricksDecoder` frame layout (`FrameLength = 366` and all field offsets/lengths), and
   `KimodoSkeleton` joint ordering (`Somaskel77JointCount = 77`, `Soma30JointCount = 30`).
 - **JSON schemas:** `CollisionProfileSchema.Version = "character-collision-profile/1"` (serialized
-  by `CollisionProfileDocument`) and `CustomSkeletonMapping.CurrentSchemaVersion = "custom-skeleton-mapping/1"`
-  (serialized by `CustomSkeletonMapping`).
+  by `CollisionProfileDocument`), `CustomSkeletonMapping.CurrentSchemaVersion = "custom-skeleton-mapping/1"`
+  (serialized by `CustomSkeletonMapping`), and `BoneMappingOverride.CurrentSchemaVersion = "bone-mapping-override/1"`
+  (serialized by `BoneMappingOverride`).
 
 ### Internal Implementation Boundary
 
@@ -101,7 +103,7 @@ validation/tool contract.
 | `VrmSomaRetarget.Clips` | 4 | Keyframe JSON source clip format reader |
 | `VrmSomaRetarget.Collision` | 14 | Character collision profile schema (`character-collision-profile/1`), fitter, primitive SDF geometry, and world-space environment obstacles |
 | `VrmSomaRetarget.Custom` | 10 | User-authored custom skeleton mapping (`custom-skeleton-mapping/1` JSON), mapping validation, canonical skeleton builder, and pose/clip retarget adapter |
-| `VrmSomaRetarget.Mapping` | 1 | VRM 1.0 / 0.x ↔ SOMA-30 bone mapping table |
+| `VrmSomaRetarget.Mapping` | 4 | VRM 1.0 / 0.x ↔ SOMA-30 bone mapping table and versioned manual bone-mapping override layer (`bone-mapping-override/1`) |
 | `VrmSomaRetarget.Mixamo` | 9 | Mixamo humanoid source adapter (52-bone map, unit/coordinate-space conversion, T-pose normalization, intermediate node folding, root-motion modes, clip JSON round-trip) |
 | `VrmSomaRetarget.Producers` | 9 | MotionBricks tensor decoder, Kimodo NPZ reader, `somaskel77` layout, NumPy `.npz`/`.npy` reader |
 | `VrmSomaRetarget.Retarget` | 29 | Pose retargeting core, clip transfer, real-time pose buffer / sampling / blending / crossfading, character profile / config, runtime diagnostics collector, opt-in body orientation coordination, opt-in foot-contact IK / floor clamp / locomotion stabilization, opt-in hand-contact IK / two-hand constraints, opt-in contact-aware constraint blending, opt-in body–environment collision awareness, opt-in contact-safe motion smoothing, and opt-in anatomical joint limits |
@@ -109,7 +111,7 @@ validation/tool contract.
 | `VrmSomaRetarget.Validation` | 11 | Round-trip and source-relative metrics, pass bars, contact classification, layer accounting |
 | `VrmSomaRetarget.Vrm` | 6 | VRM 1.0 / 0.x reader and `.vrma` reader |
 | `VrmSomaRetarget.Vrma` | 1 | `.vrma` (VRM Animation 1.0) exporter |
-| **Total** | **127** | **Identical on `net10.0` and `netstandard2.1`** |
+| **Total** | **130** | **Identical on `net10.0` and `netstandard2.1`** |
 
 The authoritative, complete member-by-member signature list (including every constructor, property,
 method, constant, nullability annotation, default value, and enum numeric value) is pinned in
@@ -171,9 +173,12 @@ method, constant, nullability annotation, default value, and enum numeric value)
 - `sealed class CustomSkeletonRig` — validated canonical `Skeleton` bound to its `CustomSkeletonMapping` and validation report (internal constructor).
 - `static class CustomSkeletonAdapter` — `ValidateMapping`, `BuildRig`, `DecodePose`, `RetargetPose`, `DecodeClip`, `RetargetClip`, and `CreateSyntheticStylizedBiped` (see [`docs/CUSTOM-SKELETON-MAPPING.md`](CUSTOM-SKELETON-MAPPING.md)).
 
-### `VrmSomaRetarget.Mapping` (1 type)
+### `VrmSomaRetarget.Mapping` (4 types)
 
 - `static class HumanoidMapping` — VRM 1.0 (`TryParseVrmBoneName`, `VrmBoneName`) and VRM 0.x (`TryParseVrm0BoneName`) bone maps, SOMA-30 joint list, and bidirectional counterpart lookup.
+- `enum BoneMappingOverrideAction` — manual override action kind (`Replace = 0`, `Add = 1`, `MarkAbsent = 2`).
+- `sealed class BoneMappingOverrideApplication` — record of one applied manual override (`Joint`, `Action`, `BoneName`, `PreviousBoneName`; internal constructor).
+- `sealed class BoneMappingOverride` — versioned (`bone-mapping-override/1`) manual bone-mapping override layer (`Overrides`, `AbsentJoints`, `CaseSensitive`, `Apply`, `TryParseJointName`, `FormatJointName`, and AOT-safe `ToJson`/`FromJson`/`WriteFile`/`ReadFile`) wired into `VrmAdapter`, `MixamoAdapter`, `BvhReader`, and `CustomSkeletonAdapter`.
 
 ### `VrmSomaRetarget.Mixamo` (9 types)
 

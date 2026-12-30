@@ -70,7 +70,7 @@ public sealed class MixamoSkeletonInput
     /// <summary>Optional rig name (used in the resulting canonical <see cref="SkeletonDefinition.Name"/>).</summary>
     public string Name { get; init; } = "Mixamo";
 
-    /// <summary>All bones in the hierarchy (need not be pre-sorted; <see cref="MixamoAdapter.BuildRig"/> validates and orders topologically).</summary>
+    /// <summary>All bones in the hierarchy (need not be pre-sorted; <see cref="MixamoAdapter.BuildRig(MixamoSkeletonInput)"/> validates and orders topologically).</summary>
     public IReadOnlyList<MixamoBoneDefinition> Bones { get; init; } = Array.Empty<MixamoBoneDefinition>();
 
     /// <summary>
@@ -341,7 +341,7 @@ public sealed class MixamoClip
 }
 
 /// <summary>
-/// Validated Mixamo rig produced by <see cref="MixamoAdapter.BuildRig"/>: holds the canonical
+/// Validated Mixamo rig produced by <see cref="MixamoAdapter.BuildRig(MixamoSkeletonInput)"/>: holds the canonical
 /// <see cref="Skeleton"/>, source metadata, mapped bone table, ignored end markers, and diagnostics.
 /// </summary>
 public sealed class MixamoRig

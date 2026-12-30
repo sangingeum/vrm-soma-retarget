@@ -134,13 +134,27 @@ public static class VrmAdapter
 
     /// <summary>Reads a VRM 0.x or VRM 1.0 file from disk.</summary>
     public static VrmModel ReadFile(string path)
+        => ReadFile(path, mappingOverride: null);
+
+    /// <summary>
+    /// Reads a VRM 0.x or VRM 1.0 file from disk and applies an optional manual
+    /// <see cref="BoneMappingOverride"/> on top of the file's humanoid bone map.
+    /// </summary>
+    public static VrmModel ReadFile(string path, BoneMappingOverride? mappingOverride)
     {
         Guard.NotNullOrEmpty(path);
-        return Read(File.ReadAllBytes(path), Path.GetFileNameWithoutExtension(path));
+        return Read(File.ReadAllBytes(path), mappingOverride, Path.GetFileNameWithoutExtension(path));
     }
 
     /// <summary>Reads a VRM 0.x or VRM 1.0 file from memory.</summary>
     public static VrmModel Read(byte[] glbBytes, string? name = null)
+        => Read(glbBytes, mappingOverride: null, name);
+
+    /// <summary>
+    /// Reads a VRM 0.x or VRM 1.0 file from memory and applies an optional manual
+    /// <see cref="BoneMappingOverride"/> on top of the file's humanoid bone map.
+    /// </summary>
+    public static VrmModel Read(byte[] glbBytes, BoneMappingOverride? mappingOverride, string? name = null)
     {
         Guard.NotNull(glbBytes);
         var diagnostics = new List<Diagnostic>();
@@ -186,7 +200,7 @@ public static class VrmAdapter
             var height = ReadMeshHeight(root, diagnostics);
             var metadata = ReadMetadata(root, version);
             var definition = VrmHumanoidSkeletonBuilder.Build(
-                graph, humanBones, version, name ?? metadata.Name ?? "VRM", height, diagnostics, validateRequiredBones: true);
+                graph, humanBones, version, name ?? metadata.Name ?? "VRM", height, diagnostics, validateRequiredBones: true, mappingOverride);
             return new VrmModel(definition, diagnostics, version, metadata, height);
         }
     }
@@ -472,7 +486,8 @@ internal static class VrmHumanoidSkeletonBuilder
         string name,
         float height,
         List<Diagnostic> diagnostics,
-        bool validateRequiredBones)
+        bool validateRequiredBones,
+        BoneMappingOverride? mappingOverride = null)
     {
         var isVrm0 = version == VrmVersion.Vrm0;
 
@@ -632,10 +647,87 @@ internal static class VrmHumanoidSkeletonBuilder
             }
         }
 
+        HashSet<HumanoidJoint>? markedAbsent = null;
+        if (mappingOverride is not null && !mappingOverride.IsEmpty)
+        {
+            var comparer = mappingOverride.CaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+            var nameToNode = new Dictionary<string, int>(comparer);
+
+            // Prefer existing humanoid bone nodes first if glTF node names collide.
+            foreach (var kv in boneNodes)
+            {
+                var nodeName = graph.Names[kv.Value];
+                if (!string.IsNullOrWhiteSpace(nodeName))
+                {
+                    nameToNode.TryAdd(nodeName.Trim(), kv.Value);
+                }
+            }
+
+            for (var n = 0; n < graph.Count; n++)
+            {
+                var nodeName = graph.Names[n];
+                if (!string.IsNullOrWhiteSpace(nodeName))
+                {
+                    nameToNode.TryAdd(nodeName.Trim(), n);
+                }
+            }
+
+            var baseMapping = new Dictionary<HumanoidJoint, string>(boneNodes.Count);
+            foreach (var kv in boneNodes)
+            {
+                var nodeName = graph.Names[kv.Value];
+                baseMapping[kv.Key] = !string.IsNullOrWhiteSpace(nodeName)
+                    ? nodeName.Trim()
+                    : $"node:{kv.Value}";
+            }
+
+            mappingOverride.Apply(baseMapping, nameToNode.Keys, out var applied, out var overrideDiags);
+            diagnostics.AddRange(overrideDiags);
+            if (overrideDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                return null;
+            }
+
+            markedAbsent = new HashSet<HumanoidJoint>();
+            for (var i = 0; i < applied.Count; i++)
+            {
+                var app = applied[i];
+                if (app.Action == BoneMappingOverrideAction.MarkAbsent)
+                {
+                    markedAbsent.Add(app.Joint);
+                    if (boneNodes.TryGetValue(app.Joint, out var prevNode))
+                    {
+                        boneNodes.Remove(app.Joint);
+                        nodeOwners.Remove(prevNode);
+                    }
+                }
+                else if (app.BoneName is not null && nameToNode.TryGetValue(app.BoneName, out var targetNode))
+                {
+                    if (boneNodes.TryGetValue(app.Joint, out var prevNode))
+                    {
+                        nodeOwners.Remove(prevNode);
+                    }
+
+                    if (nodeOwners.TryGetValue(targetNode, out var priorOwner) && priorOwner != app.Joint)
+                    {
+                        boneNodes.Remove(priorOwner);
+                    }
+
+                    boneNodes[app.Joint] = targetNode;
+                    nodeOwners[targetNode] = app.Joint;
+                }
+            }
+        }
+
         if (validateRequiredBones)
         {
             foreach (var required in RequiredBones)
             {
+                if (markedAbsent is not null && markedAbsent.Contains(required))
+                {
+                    continue;
+                }
+
                 if (!boneNodes.ContainsKey(required))
                 {
                     diagnostics.Add(new Diagnostic(

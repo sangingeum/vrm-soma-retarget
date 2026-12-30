@@ -21,6 +21,7 @@ public enum VrmSomaRetarget.Bvh.BvhChannelType
 
 public sealed class VrmSomaRetarget.Bvh.BvhConvertOptions
   public BvhConvertOptions()
+  public BoneMappingOverride? MappingOverride { get; init; }
   public BvhNamingConvention NamingConvention { get; init; }
   public IReadOnlyDictionary<string, HumanoidJoint>? CustomBoneMap { get; init; }
   public bool LockHorizontalRoot { get; init; }
@@ -139,6 +140,12 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string KimodoNonFinite = "KIMODO_NON_FINITE"
   public const string KimodoRotationNotOrthonormal = "KIMODO_ROTATION_NOT_ORTHONORMAL"
   public const string MalformedGltf = "GLTF_MALFORMED"
+  public const string MappingOverrideApplied = "MAPPING_OVERRIDE_APPLIED"
+  public const string MappingOverrideBoneNotFound = "MAPPING_OVERRIDE_BONE_NOT_FOUND"
+  public const string MappingOverrideConflict = "MAPPING_OVERRIDE_CONFLICT"
+  public const string MappingOverrideMalformedJson = "MAPPING_OVERRIDE_MALFORMED_JSON"
+  public const string MappingOverrideUnknownJoint = "MAPPING_OVERRIDE_UNKNOWN_JOINT"
+  public const string MappingOverrideUnsupportedSchemaVersion = "MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION"
   public const string MatrixNode = "VRM_MATRIX_NODE"
   public const string MissingOptionalBone = "VRM_MISSING_OPTIONAL_BONE"
   public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE"
@@ -572,6 +579,7 @@ public enum VrmSomaRetarget.Custom.CustomRootMotionMode
 public static class VrmSomaRetarget.Custom.CustomSkeletonAdapter
   public static CustomSkeletonInput CreateSyntheticStylizedBiped(out CustomSkeletonMapping mapping, bool omitLeftHand = false)
   public static CustomSkeletonRig BuildRig(CustomSkeletonInput skeleton, CustomSkeletonMapping mapping)
+  public static CustomSkeletonRig BuildRig(CustomSkeletonInput skeleton, CustomSkeletonMapping mapping, BoneMappingOverride? mappingOverride)
   public static CustomSkeletonValidationResult ValidateMapping(CustomSkeletonMapping mapping, CustomSkeletonInput? skeleton = null)
   public static IReadOnlyList<Pose> DecodeClip(CustomSkeletonRig rig, CustomSkeletonClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)
   public static IReadOnlyList<Pose> RetargetClip(CustomSkeletonRig rig, CustomSkeletonClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)
@@ -609,6 +617,7 @@ public sealed class VrmSomaRetarget.Custom.CustomSkeletonMapping
   public static IReadOnlyList<HumanoidJoint> RequiredJoints { get; }
   public string Name { get; init; }
   public string SchemaVersion { get; init; }
+  public CustomSkeletonMapping WithOverride(BoneMappingOverride mappingOverride, out IReadOnlyList<Diagnostic> diagnostics, CustomSkeletonInput? skeleton = null)
   public CustomSkeletonValidationResult Validate(CustomSkeletonInput? skeleton = null)
   public static CustomSkeletonMapping? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)
   public static CustomSkeletonMapping? ReadFile(string path, out IReadOnlyList<Diagnostic> diagnostics)
@@ -644,6 +653,35 @@ public sealed class VrmSomaRetarget.Custom.CustomSkeletonValidationResult
   public IReadOnlyList<string> UnmappedSourceBones { get; }
   public bool IsValid { get; }
 
+public sealed class VrmSomaRetarget.Mapping.BoneMappingOverride
+  public const string CurrentSchemaVersion = "bone-mapping-override/1"
+  public BoneMappingOverride()
+  public IReadOnlyCollection<HumanoidJoint> AbsentJoints { get; init; }
+  public IReadOnlyDictionary<string, HumanoidJoint> Overrides { get; init; }
+  public bool CaseSensitive { get; init; }
+  public bool IsEmpty { get; }
+  public static BoneMappingOverride Empty { get; }
+  public string Name { get; init; }
+  public string SchemaVersion { get; init; }
+  public IReadOnlyDictionary<HumanoidJoint, string> Apply(IReadOnlyDictionary<HumanoidJoint, string> baseMapping, IReadOnlyCollection<string> availableBoneNames, out IReadOnlyList<BoneMappingOverrideApplication> appliedOverrides, out IReadOnlyList<Diagnostic> diagnostics)
+  public static BoneMappingOverride? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)
+  public static BoneMappingOverride? ReadFile(string path, out IReadOnlyList<Diagnostic> diagnostics)
+  public static bool TryParseJointName(string name, out HumanoidJoint joint)
+  public static string FormatJointName(HumanoidJoint joint)
+  public string ToJson()
+  public void WriteFile(string path)
+
+public enum VrmSomaRetarget.Mapping.BoneMappingOverrideAction
+  Replace = 0
+  Add = 1
+  MarkAbsent = 2
+
+public sealed class VrmSomaRetarget.Mapping.BoneMappingOverrideApplication
+  public BoneMappingOverrideAction Action { get; }
+  public HumanoidJoint Joint { get; }
+  public string? BoneName { get; }
+  public string? PreviousBoneName { get; }
+
 public static class VrmSomaRetarget.Mapping.HumanoidMapping
   public const int SomaJointCount = 30
   public const int VrmVocabularyCount = 55
@@ -670,6 +708,7 @@ public static class VrmSomaRetarget.Mixamo.MixamoAdapter
   public static IReadOnlyList<Pose> DecodeClip(MixamoRig rig, MixamoClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)
   public static IReadOnlyList<Pose> RetargetClip(MixamoRig rig, MixamoClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)
   public static MixamoRig BuildRig(MixamoSkeletonInput input)
+  public static MixamoRig BuildRig(MixamoSkeletonInput input, BoneMappingOverride? mappingOverride)
   public static MixamoSkeletonInput CreateDefaultSyntheticSkeleton(bool includeFingers = true, float unitScale = 1f, MixamoCoordinateSpace coordinateSpace = MixamoCoordinateSpace.RightHandedYUpZForward)
   public static Pose DecodePose(MixamoRig rig, MixamoPose pose, out IReadOnlyList<Diagnostic> diagnostics)
   public static RetargetResult RetargetPose(MixamoRig rig, MixamoPose pose, Skeleton target)
@@ -1512,8 +1551,10 @@ public sealed class VrmSomaRetarget.Validation.ValidationReport
 
 public static class VrmSomaRetarget.Vrm.VrmAdapter
   public const float RestPoseThresholdDegrees = 10f
+  public static VrmModel Read(byte[] glbBytes, BoneMappingOverride? mappingOverride, string? name = null)
   public static VrmModel Read(byte[] glbBytes, string? name = null)
   public static VrmModel ReadFile(string path)
+  public static VrmModel ReadFile(string path, BoneMappingOverride? mappingOverride)
 
 public sealed class VrmSomaRetarget.Vrm.VrmMetadata : IEquatable<VrmMetadata>
   public VrmMetadata(string? Name, string? Author, string? LicenseName, string? LicenseUrl)

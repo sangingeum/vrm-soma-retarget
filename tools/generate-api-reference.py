@@ -208,6 +208,25 @@ var vrm = VrmAdapter.ReadFile("avatar.vrm").Skeleton!;
 var poses = CustomSkeletonAdapter.RetargetClip(rig, clip, vrm, out var diagnostics);
 ```""",
     ),
+    "VrmSomaRetarget.Mapping.BoneMappingOverride": (
+        "Versioned manual bone-mapping override layer (`bone-mapping-override/1`) applied on top of built-in VRM, Mixamo, BVH, or custom mappings to replace, add, or mark joints intentionally absent.",
+        """```csharp
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
+using VrmSomaRetarget.Mixamo;
+
+var ov = new BoneMappingOverride
+{
+    Name = "FixRenamedArm",
+    Overrides = new Dictionary<string, HumanoidJoint> { ["Custom_Arm_L"] = HumanoidJoint.LeftUpperArm },
+    AbsentJoints = new[] { HumanoidJoint.LeftHand },
+};
+
+// Apply over Mixamo, BVH (BvhConvertOptions.MappingOverride), VRM (VrmAdapter.ReadFile(path, ov)), or Custom:
+var rig = MixamoAdapter.BuildRig(mixamoSkeleton, ov);
+string json = ov.ToJson(); // schemaVersion: "bone-mapping-override/1"
+```""",
+    ),
 }
 
 

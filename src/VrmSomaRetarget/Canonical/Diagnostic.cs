@@ -118,4 +118,12 @@ public static class DiagnosticCodes
     public const string CustomInvalidHierarchy = "CUSTOM_INVALID_HIERARCHY";
     public const string CustomNonFinitePose = "CUSTOM_NON_FINITE_POSE";
     public const string CustomRestPoseNormalized = "CUSTOM_REST_POSE_NORMALIZED";
+
+    // Manual bone-mapping overrides.
+    public const string MappingOverrideApplied = "MAPPING_OVERRIDE_APPLIED";
+    public const string MappingOverrideBoneNotFound = "MAPPING_OVERRIDE_BONE_NOT_FOUND";
+    public const string MappingOverrideConflict = "MAPPING_OVERRIDE_CONFLICT";
+    public const string MappingOverrideUnknownJoint = "MAPPING_OVERRIDE_UNKNOWN_JOINT";
+    public const string MappingOverrideMalformedJson = "MAPPING_OVERRIDE_MALFORMED_JSON";
+    public const string MappingOverrideUnsupportedSchemaVersion = "MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION";
 }

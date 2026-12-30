@@ -130,6 +130,108 @@ public sealed class CustomSkeletonMapping
     public CustomSkeletonValidationResult Validate(CustomSkeletonInput? skeleton = null)
         => CustomSkeletonAdapter.ValidateMapping(this, skeleton);
 
+    /// <summary>
+    /// Applies a manual <see cref="BoneMappingOverride"/> on top of this mapping (replacing, adding,
+    /// or marking joints intentionally absent) and returns a new <see cref="CustomSkeletonMapping"/>
+    /// together with override diagnostics. When <paramref name="skeleton"/> is provided, every
+    /// overridden bone name is verified against <see cref="CustomSkeletonInput.Bones"/>.
+    /// </summary>
+    public CustomSkeletonMapping WithOverride(
+        BoneMappingOverride mappingOverride,
+        out IReadOnlyList<Diagnostic> diagnostics,
+        CustomSkeletonInput? skeleton = null)
+    {
+        Guard.NotNull(mappingOverride);
+        if (mappingOverride.IsEmpty)
+        {
+            diagnostics = Array.Empty<Diagnostic>();
+            return this;
+        }
+
+        var baseJointToBone = new Dictionary<HumanoidJoint, string>();
+        if (BoneToJoint is not null)
+        {
+            foreach (var kv in BoneToJoint)
+            {
+                if (!string.IsNullOrWhiteSpace(kv.Key))
+                {
+                    baseJointToBone[kv.Value] = kv.Key.Trim();
+                }
+            }
+        }
+
+        var availableBones = new List<string>();
+        if (skeleton is not null && skeleton.Bones is not null)
+        {
+            for (var i = 0; i < skeleton.Bones.Count; i++)
+            {
+                var b = skeleton.Bones[i];
+                if (b is not null && !string.IsNullOrWhiteSpace(b.Name))
+                {
+                    availableBones.Add(b.Name.Trim());
+                }
+            }
+        }
+        else
+        {
+            foreach (var kv in baseJointToBone)
+            {
+                availableBones.Add(kv.Value);
+            }
+
+            if (mappingOverride.Overrides is not null)
+            {
+                foreach (var kv in mappingOverride.Overrides)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key))
+                    {
+                        availableBones.Add(kv.Key.Trim());
+                    }
+                }
+            }
+        }
+
+        var resolved = mappingOverride.Apply(baseJointToBone, availableBones, out var applied, out diagnostics);
+        if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            return this;
+        }
+
+        var comparer = CaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var updatedBoneToJoint = new Dictionary<string, HumanoidJoint>(resolved.Count, comparer);
+        foreach (var kv in resolved)
+        {
+            updatedBoneToJoint[kv.Value] = kv.Key;
+        }
+
+        var updatedAbsent = new HashSet<HumanoidJoint>(ExplicitlyAbsentJoints ?? Array.Empty<HumanoidJoint>());
+        for (var i = 0; i < applied.Count; i++)
+        {
+            var app = applied[i];
+            if (app.Action == BoneMappingOverrideAction.MarkAbsent)
+            {
+                updatedAbsent.Add(app.Joint);
+            }
+            else
+            {
+                updatedAbsent.Remove(app.Joint);
+            }
+        }
+
+        return new CustomSkeletonMapping
+        {
+            SchemaVersion = SchemaVersion,
+            Name = Name,
+            UnitScale = UnitScale,
+            CoordinateSpace = CoordinateSpace,
+            CaseSensitive = CaseSensitive,
+            NormalizeRestPose = NormalizeRestPose,
+            RestPoseThresholdDegrees = RestPoseThresholdDegrees,
+            BoneToJoint = updatedBoneToJoint,
+            ExplicitlyAbsentJoints = updatedAbsent.OrderBy(j => (int)j).ToArray(),
+        };
+    }
+
     /// <summary>Serializes this mapping to deterministic, human-readable versioned JSON (AOT/IL2CPP-safe).</summary>
     public string ToJson()
     {

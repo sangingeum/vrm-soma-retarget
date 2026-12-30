@@ -101,3 +101,37 @@ are 100% synthetic non-VRM fixtures authored in-repo under Apache-2.0 (see
 [`fixtures/custom/README.md`](../fixtures/custom/README.md)). They deliberately include two
 unmapped intermediate nodes (`rig_origin`, `torso_helper`) and omit `LeftHand`, `UpperChest`, and
 toes to exercise partial-humanoid validation and retargeting end to end.
+
+## 5. Manual Bone-Mapping Override (`VrmSomaRetarget.Mapping.BoneMappingOverride`)
+
+When an existing VRM 1.0 / 0.x, Mixamo, BVH, or custom mapping has a renamed bone, a missing
+binding, or an intentionally absent joint (or when recovering from a wrong automatic mapping),
+apply a versioned **`BoneMappingOverride`** (`"schemaVersion": "bone-mapping-override/1"`) on top
+of the built-in adapter without rewriting the source asset:
+
+```json
+{
+  "schemaVersion": "bone-mapping-override/1",
+  "name": "FixRenamedLeftArm",
+  "caseSensitive": false,
+  "overrides": {
+    "Custom_Arm_L": "leftUpperArm",
+    "AddedNeck": "neck"
+  },
+  "absent": [
+    "leftHand"
+  ]
+}
+```
+
+- **Three recovery actions (`BoneMappingOverrideAction`):**
+  - **Replace** — redirects a canonical joint from its automatic bone to a different bone (automatically releasing any wrong automatic claim another joint held on that bone).
+  - **Add** — binds an unmapped required or optional canonical joint to a bone name.
+  - **MarkAbsent** — marks a canonical joint intentionally absent (removes any automatic mapping and allows partial rigs to pass required-joint validation; `Hips` cannot be marked absent).
+- **Diagnostics:** Every applied override emits `MAPPING_OVERRIDE_APPLIED` (`Info`). Nonexistent bones (`MAPPING_OVERRIDE_BONE_NOT_FOUND`), duplicate/conflicting bindings or absent `Hips` (`MAPPING_OVERRIDE_CONFLICT`), unknown canonical joint names (`MAPPING_OVERRIDE_UNKNOWN_JOINT`), bad schema versions (`MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION`), and malformed JSON (`MAPPING_OVERRIDE_MALFORMED_JSON`) are rejected cleanly with `Error` diagnostics.
+- **Adapter entry points:**
+  - **VRM 1.0 / 0.x:** `VrmAdapter.ReadFile(path, override)` / `VrmAdapter.Read(bytes, override, name)`
+  - **Mixamo:** `MixamoAdapter.BuildRig(input, override)`
+  - **BVH:** `BvhReader.ToCanonical(doc, new BvhConvertOptions { MappingOverride = override })`
+  - **Custom:** `CustomSkeletonMapping.WithOverride(override, out diags, skeleton)` / `CustomSkeletonAdapter.BuildRig(skeleton, mapping, override)`
+

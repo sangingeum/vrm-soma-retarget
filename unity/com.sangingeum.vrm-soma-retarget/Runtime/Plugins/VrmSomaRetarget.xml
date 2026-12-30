@@ -210,6 +210,13 @@
             rules) for custom BVH rigs.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.MappingOverride">
+            <summary>
+            Optional versioned manual <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> applied after built-in BVH
+            recognition (and <see cref="P:VrmSomaRetarget.Bvh.BvhConvertOptions.CustomBoneMap"/>) to replace, add, or mark joints intentionally
+            absent with structured <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.MappingOverrideApplied"/> diagnostics.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Bvh.BvhConvertOptions.NormalizeRestPose">
             <summary>
             When <c>true</c> (default), limb segments resting more than <see cref="P:VrmSomaRetarget.Bvh.BvhConvertOptions.RestPoseThresholdDegrees"/>
@@ -981,6 +988,13 @@
             normalizes non-T-pose limbs, and returns a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonRig"/>.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.BuildRig(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.CustomSkeletonMapping,VrmSomaRetarget.Mapping.BoneMappingOverride)">
+            <summary>
+            Applies an optional manual <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of <paramref name="mapping"/>,
+            validates against <paramref name="skeleton"/>, builds the canonical <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>,
+            and returns a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonRig"/> carrying all override and validation diagnostics.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.DecodePose(VrmSomaRetarget.Custom.CustomSkeletonRig,VrmSomaRetarget.Custom.CustomSkeletonPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
             <summary>
             Decodes a single <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonPose"/> into a canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> on
@@ -1090,6 +1104,14 @@
             Validates this mapping's settings, duplicate targets, required/absent joint coverage, and
             (when <paramref name="skeleton"/> is supplied) verifies that every mapped source bone exists
             in the skeleton.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.WithOverride(VrmSomaRetarget.Mapping.BoneMappingOverride,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@,VrmSomaRetarget.Custom.CustomSkeletonInput)">
+            <summary>
+            Applies a manual <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of this mapping (replacing, adding,
+            or marking joints intentionally absent) and returns a new <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/>
+            together with override diagnostics. When <paramref name="skeleton"/> is provided, every
+            overridden bone name is verified against <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonInput.Bones"/>.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.ToJson">
@@ -1278,6 +1300,123 @@
         <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Diagnostics">
             <summary>All diagnostics produced during validation and canonical skeleton construction.</summary>
         </member>
+        <member name="T:VrmSomaRetarget.Mapping.BoneMappingOverrideAction">
+            <summary>
+            Kind of manual correction applied by a <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of a
+            skeleton's built-in or automatic bone mapping.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mapping.BoneMappingOverrideAction.Replace">
+            <summary>Replaced an existing automatic bone mapping for a canonical joint with a different bone.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mapping.BoneMappingOverrideAction.Add">
+            <summary>Added a bone mapping for a canonical joint that had no automatic mapping.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Mapping.BoneMappingOverrideAction.MarkAbsent">
+            <summary>Marked a canonical joint as intentionally absent (removing any automatic mapping for it).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication">
+            <summary>
+            Record of one applied manual override returned by <see cref="M:VrmSomaRetarget.Mapping.BoneMappingOverride.Apply(System.Collections.Generic.IReadOnlyDictionary{VrmSomaRetarget.Canonical.HumanoidJoint,System.String},System.Collections.Generic.IReadOnlyCollection{System.String},System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Mapping.BoneMappingOverrideApplication}@,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication.Joint">
+            <summary>The canonical humanoid joint affected by this override.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication.Action">
+            <summary>Whether the override replaced, added, or marked the joint absent.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication.BoneName">
+            <summary>The bone name assigned to <see cref="P:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication.Joint"/>, or <c>null</c> for <see cref="F:VrmSomaRetarget.Mapping.BoneMappingOverrideAction.MarkAbsent"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication.PreviousBoneName">
+            <summary>The bone name previously assigned to <see cref="P:VrmSomaRetarget.Mapping.BoneMappingOverrideApplication.Joint"/> before the override, or <c>null</c> if previously unmapped.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Mapping.BoneMappingOverride">
+            <summary>
+            User-supplied manual bone-mapping override layer applied on top of built-in or automatic
+            mappings across VRM 1.0 / 0.x, Mixamo, BVH, and custom skeletons.
+            </summary>
+            <remarks>
+            Supports three recovery actions:
+            <list type="bullet">
+            <item><b>Replace:</b> redirect a canonical joint to a different bone name (e.g. a renamed Mixamo/BVH bone or a misassigned VRM node).</item>
+            <item><b>Add:</b> assign a bone name to an unmapped required or optional canonical joint.</item>
+            <item><b>Mark absent:</b> declare a canonical joint intentionally absent (removing any automatic mapping and allowing partial rigs without failing required-joint validation, except <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.Hips"/>).</item>
+            </list>
+            Every applied override emits <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.MappingOverrideApplied"/> (<see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Info"/>).
+            Serializes deterministically with AOT/IL2CPP-safe JSON (<see cref="F:VrmSomaRetarget.Mapping.BoneMappingOverride.CurrentSchemaVersion"/>).
+            </remarks>
+        </member>
+        <member name="F:VrmSomaRetarget.Mapping.BoneMappingOverride.CurrentSchemaVersion">
+            <summary>Current JSON schema version string (<c>"bone-mapping-override/1"</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.Empty">
+            <summary>Reusable empty override that performs no modifications.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.SchemaVersion">
+            <summary>Schema version string. Must equal <see cref="F:VrmSomaRetarget.Mapping.BoneMappingOverride.CurrentSchemaVersion"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.Name">
+            <summary>Optional human-readable label for this override set.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.CaseSensitive">
+            <summary>Whether source bone names are matched case-sensitively. Default: <c>false</c> (case-insensitive).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.Overrides">
+            <summary>
+            Map of source skeleton bone names to canonical <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> targets.
+            Replaces any existing automatic mapping for the target joint, or adds one when previously unmapped.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.AbsentJoints">
+            <summary>
+            Canonical joints explicitly marked intentionally absent on the target skeleton (removes any
+            automatic mapping for those joints). <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.Hips"/> cannot be marked absent.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Mapping.BoneMappingOverride.IsEmpty">
+            <summary>True when neither <see cref="P:VrmSomaRetarget.Mapping.BoneMappingOverride.Overrides"/> nor <see cref="P:VrmSomaRetarget.Mapping.BoneMappingOverride.AbsentJoints"/> contains any entries.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.TryParseJointName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)">
+            <summary>
+            Parses a canonical joint name in either VRM 1.0 camelCase (<c>"leftUpperArm"</c>, via
+            <see cref="M:VrmSomaRetarget.Mapping.HumanoidMapping.TryParseVrmBoneName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)"/>) or <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> enum
+            spelling (<c>"LeftUpperArm"</c>, case-insensitive).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.FormatJointName(VrmSomaRetarget.Canonical.HumanoidJoint)">
+            <summary>
+            Formats a <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> using its VRM 1.0 canonical bone name via
+            <see cref="M:VrmSomaRetarget.Mapping.HumanoidMapping.VrmBoneName(VrmSomaRetarget.Canonical.HumanoidJoint)"/> when in the VRM 1.0 vocabulary, or its enum name
+            otherwise.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.Apply(System.Collections.Generic.IReadOnlyDictionary{VrmSomaRetarget.Canonical.HumanoidJoint,System.String},System.Collections.Generic.IReadOnlyCollection{System.String},System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Mapping.BoneMappingOverrideApplication}@,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Applies this override set on top of <paramref name="baseMapping"/> against a skeleton's
+            <paramref name="availableBoneNames"/>, returning the resolved canonical-joint-to-bone-name map,
+            the deterministic list of <paramref name="appliedOverrides"/>, and structured
+            <paramref name="diagnostics"/> (including <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.MappingOverrideApplied"/>
+            for every applied override and error diagnostics for any conflict, unknown joint, or missing bone).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.ToJson">
+            <summary>Serializes this override set to deterministic, human-readable versioned JSON (AOT/IL2CPP-safe).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.WriteFile(System.String)">
+            <summary>Writes this override set as versioned JSON to <paramref name="path"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.ReadFile(System.String,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>Reads and parses a versioned <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> JSON file from disk.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mapping.BoneMappingOverride.FromJson(System.String,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Parses a versioned <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> from JSON using AOT-safe
+            <see cref="T:System.Text.Json.JsonDocument"/>. Returns <c>null</c> and populates <paramref name="diagnostics"/>
+            on malformed JSON, unsupported schemaVersion, unknown canonical joint names, or conflicts.
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Mapping.HumanoidMapping">
             <summary>
             The VRM 1.0 humanoid bone vocabulary, the SOMA 30-joint layout and the mapping table
@@ -1389,6 +1528,13 @@
             metres, composes any intervening non-humanoid nodes, optionally normalizes non-T-pose
             limbs, and returns a <see cref="T:VrmSomaRetarget.Mixamo.MixamoRig"/> ready for <see cref="M:VrmSomaRetarget.Mixamo.MixamoAdapter.DecodePose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)"/> and
             <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.BuildRig(VrmSomaRetarget.Mixamo.MixamoSkeletonInput,VrmSomaRetarget.Mapping.BoneMappingOverride)">
+            <summary>
+            Validates a <see cref="T:VrmSomaRetarget.Mixamo.MixamoSkeletonInput"/>, applies an optional manual
+            <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of built-in Mixamo name recognition, converts the
+            hierarchy to canonical glTF space and metres, and returns a <see cref="T:VrmSomaRetarget.Mixamo.MixamoRig"/>.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Mixamo.MixamoAdapter.DecodePose(VrmSomaRetarget.Mixamo.MixamoRig,VrmSomaRetarget.Mixamo.MixamoPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
@@ -5679,8 +5825,20 @@
         <member name="M:VrmSomaRetarget.Vrm.VrmAdapter.ReadFile(System.String)">
             <summary>Reads a VRM 0.x or VRM 1.0 file from disk.</summary>
         </member>
+        <member name="M:VrmSomaRetarget.Vrm.VrmAdapter.ReadFile(System.String,VrmSomaRetarget.Mapping.BoneMappingOverride)">
+            <summary>
+            Reads a VRM 0.x or VRM 1.0 file from disk and applies an optional manual
+            <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of the file's humanoid bone map.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Vrm.VrmAdapter.Read(System.Byte[],System.String)">
             <summary>Reads a VRM 0.x or VRM 1.0 file from memory.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Vrm.VrmAdapter.Read(System.Byte[],VrmSomaRetarget.Mapping.BoneMappingOverride,System.String)">
+            <summary>
+            Reads a VRM 0.x or VRM 1.0 file from memory and applies an optional manual
+            <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of the file's humanoid bone map.
+            </summary>
         </member>
         <member name="M:VrmSomaRetarget.Vrm.VrmAdapter.TryGetHumanBones(System.Text.Json.JsonElement,System.Text.Json.JsonElement@,VrmSomaRetarget.Vrm.VrmVersion@)">
             <summary>

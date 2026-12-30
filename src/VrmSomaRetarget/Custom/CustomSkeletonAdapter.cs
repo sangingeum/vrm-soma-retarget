@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
 using VrmSomaRetarget.Retarget;
 
 namespace VrmSomaRetarget.Custom;
@@ -323,6 +324,17 @@ public static class CustomSkeletonAdapter
     public static CustomSkeletonRig BuildRig(
         CustomSkeletonInput skeleton,
         CustomSkeletonMapping mapping)
+        => BuildRig(skeleton, mapping, mappingOverride: null);
+
+    /// <summary>
+    /// Applies an optional manual <see cref="BoneMappingOverride"/> on top of <paramref name="mapping"/>,
+    /// validates against <paramref name="skeleton"/>, builds the canonical <see cref="Skeleton"/>,
+    /// and returns a <see cref="CustomSkeletonRig"/> carrying all override and validation diagnostics.
+    /// </summary>
+    public static CustomSkeletonRig BuildRig(
+        CustomSkeletonInput skeleton,
+        CustomSkeletonMapping mapping,
+        BoneMappingOverride? mappingOverride)
     {
         Guard.NotNull(skeleton);
         Guard.NotNull(mapping);
@@ -331,13 +343,37 @@ public static class CustomSkeletonAdapter
             ? skeleton.Name.Trim()
             : (!string.IsNullOrWhiteSpace(mapping.Name) ? mapping.Name.Trim() : "CustomSkeleton");
 
-        var validation = ValidateMapping(mapping, skeleton);
-        var diagnostics = new List<Diagnostic>(validation.Diagnostics);
+        var effectiveMapping = mapping;
+        IReadOnlyList<Diagnostic> overrideDiags = Array.Empty<Diagnostic>();
+        if (mappingOverride is not null && !mappingOverride.IsEmpty)
+        {
+            effectiveMapping = mapping.WithOverride(mappingOverride, out overrideDiags, skeleton);
+            if (overrideDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                var failedValidation = new CustomSkeletonValidationResult(
+                    false,
+                    overrideDiags,
+                    new Dictionary<HumanoidJoint, string>(),
+                    Array.Empty<HumanoidJoint>(),
+                    Array.Empty<HumanoidJoint>(),
+                    Array.Empty<string>(),
+                    Array.Empty<HumanoidJoint>(),
+                    Array.Empty<string>());
+                return InvalidRig(name, mapping, failedValidation, new List<Diagnostic>(overrideDiags));
+            }
+        }
+
+        var validation = ValidateMapping(effectiveMapping, skeleton);
+        var diagnostics = new List<Diagnostic>(overrideDiags.Count + validation.Diagnostics.Count);
+        diagnostics.AddRange(overrideDiags);
+        diagnostics.AddRange(validation.Diagnostics);
 
         if (!validation.IsValid)
         {
-            return InvalidRig(name, mapping, validation, diagnostics);
+            return InvalidRig(name, effectiveMapping, validation, diagnostics);
         }
+
+        mapping = effectiveMapping;
 
         var comparer = mapping.CaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         var inputCount = skeleton.Bones.Count;

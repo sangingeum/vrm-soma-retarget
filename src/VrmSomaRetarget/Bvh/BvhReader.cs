@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
 using VrmSomaRetarget.Mixamo;
 using VrmSomaRetarget.Retarget;
 
@@ -312,6 +313,7 @@ public static class BvhReader
         var nodeCount = document.Joints.Count;
         var nodeToSemantic = new HumanoidJoint?[nodeCount];
         var semanticToNode = new Dictionary<HumanoidJoint, int>();
+        var availableJointNames = new List<string>(nodeCount);
 
         for (var i = 0; i < nodeCount; i++)
         {
@@ -320,6 +322,8 @@ public static class BvhReader
             {
                 continue;
             }
+
+            availableJointNames.Add(joint.Name);
 
             HumanoidJoint semantic;
             var matched = false;
@@ -343,7 +347,60 @@ public static class BvhReader
                 nodeToSemantic[i] = semantic;
                 mappedJoints[semantic] = joint.Name;
             }
-            else if (!BvhMapping.IsIgnoredEndJoint(joint.Name, convention))
+        }
+
+        // Apply optional manual BoneMappingOverride on top of built-in BVH recognition.
+        HashSet<HumanoidJoint>? markedAbsent = null;
+        if (opts.MappingOverride is not null && !opts.MappingOverride.IsEmpty)
+        {
+            var resolved = opts.MappingOverride.Apply(mappedJoints, availableJointNames, out var applied, out var overrideDiags);
+            diagnostics.AddRange(overrideDiags);
+            if (overrideDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                return InvalidCanonical(document, opts.UnitScale ?? 1f, convention, mappedJoints, unmappedJoints, diagnostics);
+            }
+
+            markedAbsent = new HashSet<HumanoidJoint>();
+            for (var i = 0; i < applied.Count; i++)
+            {
+                if (applied[i].Action == BoneMappingOverrideAction.MarkAbsent)
+                {
+                    markedAbsent.Add(applied[i].Joint);
+                }
+            }
+
+            Array.Clear(nodeToSemantic, 0, nodeToSemantic.Length);
+            semanticToNode.Clear();
+            mappedJoints.Clear();
+
+            var overrideComparer = opts.MappingOverride.CaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+            var bvhNameToNode = new Dictionary<string, int>(nodeCount, overrideComparer);
+            for (var i = 0; i < nodeCount; i++)
+            {
+                if (!document.Joints[i].IsEndSite)
+                {
+                    bvhNameToNode.TryAdd(document.Joints[i].Name, i);
+                }
+            }
+
+            foreach (var kv in resolved)
+            {
+                var nodeIdx = bvhNameToNode[kv.Value];
+                nodeToSemantic[nodeIdx] = kv.Key;
+                semanticToNode[kv.Key] = nodeIdx;
+                mappedJoints[kv.Key] = document.Joints[nodeIdx].Name;
+            }
+        }
+
+        for (var i = 0; i < nodeCount; i++)
+        {
+            var joint = document.Joints[i];
+            if (joint.IsEndSite || nodeToSemantic[i].HasValue)
+            {
+                continue;
+            }
+
+            if (!BvhMapping.IsIgnoredEndJoint(joint.Name, convention))
             {
                 unmappedJoints.Add(joint.Name);
                 diagnostics.Add(new Diagnostic(
@@ -353,11 +410,16 @@ public static class BvhReader
             }
         }
 
-        // Check all 15 required humanoid bones.
+        // Check all 15 required humanoid bones (honoring joints explicitly marked absent by override).
         var missingRequired = false;
         for (var i = 0; i < MixamoMapping.RequiredJoints.Count; i++)
         {
             var req = MixamoMapping.RequiredJoints[i];
+            if (markedAbsent is not null && markedAbsent.Contains(req))
+            {
+                continue;
+            }
+
             if (!semanticToNode.ContainsKey(req))
             {
                 missingRequired = true;
