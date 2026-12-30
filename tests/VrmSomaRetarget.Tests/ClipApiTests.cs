@@ -20,6 +20,7 @@ public class ClipApiTests
         "pose_puppet.json",
         "moving_chair.json",
         "parkour.json",
+        "dynamic.json",
     };
 
     public static IEnumerable<object[]> Clips()

@@ -30,6 +30,7 @@ public class DemoClipPropsTests
         yield return new object[] { "moving_chair" };
         yield return new object[] { "parkour" };
         yield return new object[] { "parkour-repaired" };
+        yield return new object[] { "dynamic" };
     }
 
     [Theory]
@@ -143,6 +144,42 @@ public class DemoClipPropsTests
         Assert.True(vault.GetProperty("size")[0].GetSingle() >= 1.2f, "the vault box must be at least 1.2 m wide");
         Assert.True(FarZ(bar) < NearZ(vault), "the duck bar must come before the vault box");
         Assert.True(NearZ(vault) - FarZ(bar) >= 2.8f, "the run-up from the bar to the box is at least 3 m");
+    }
+
+    [Fact]
+    public void Dynamic_PropsAgreeWithStageAndBenchSeatSitsUnderSeatedRoot()
+    {
+        var clip = SourceClip.Load(DemoFile("dynamic.json"));
+        Assert.Equal(257, clip.FrameCount);
+        using var props = JsonDocument.Parse(File.ReadAllBytes(DemoFile("dynamic.props.json")));
+        var boxes = Boxes(props.RootElement);
+        Assert.Equal(6, boxes.Count);
+        Assert.All(boxes, b =>
+        {
+            Assert.Equal(0, b.GetProperty("visibleFrom").GetInt32());
+            Assert.Equal(clip.FrameCount - 1, b.GetProperty("visibleTo").GetInt32());
+        });
+
+        var hurdle = Box(boxes, "hurdle_block");
+        Assert.Equal(0f, Bottom(hurdle), 4);
+        Assert.Equal(0.36f, Top(hurdle), 3);
+
+        var seat = Box(boxes, "bench_seat");
+        AssertSeatUnderSeatedRoot(clip, seat, "dyn_bench_sit");
+
+        // All four subjects clear the hurdle and bench props with zero centreline intersections.
+        var propSpec = PropSpec.Load(DemoFile("dynamic.props.json"));
+        var subjects = new List<ClipSubject> { ClipSubjects.ForSoma(clip, propSpec, ClipSubjects.DemoClipRestReference) };
+        foreach (var character in CharacterNames)
+        {
+            subjects.Add(ClipSubjects.ForCharacter(character, TestRigs.SkeletonFor(character + ".vrm"), clip, propSpec, ClipSubjects.DemoClipRestReference));
+        }
+
+        foreach (var subject in subjects)
+        {
+            var result = ReviewChecks.Evaluate("dynamic", subject, clip.Captures);
+            Assert.Equal(0, result.Centreline.Frames);
+        }
     }
 
     [Fact]

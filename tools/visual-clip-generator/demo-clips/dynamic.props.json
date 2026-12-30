@@ -1,0 +1,157 @@
+{
+  "clip": "dynamic",
+  "description": "A compact athletic showcase stage: one low jump hurdle (top 0.36 m at z 1.44 m) and one angled stage bench (seat top 0.55 m, yaw +20 deg, centred at x 0.754 m, z 0.387 m). Both props stay visible from frame 0 to the last frame while the character approaches, coils, jumps cleanly over the hurdle, catches balance, spins 180 deg, drops into a low hero kneel, sweeps around the hurdle, and finishes seated on the bench.",
+  "units": "metres, clip model space (glTF right-handed: +Y up, +Z forward); the renderer scales the boxes by each character root scale around the character rest hips and mirrors x into Unity",
+  "props": [
+    {
+      "name": "hurdle_block",
+      "size": [
+        0.92,
+        0.36,
+        0.14
+      ],
+      "position": [
+        0.0,
+        0.18,
+        1.44
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 256,
+      "color": [
+        0.74,
+        0.46,
+        0.34
+      ]
+    },
+    {
+      "name": "bench_seat",
+      "size": [
+        0.56,
+        0.05,
+        0.42
+      ],
+      "position": [
+        0.7542,
+        0.525,
+        0.3869
+      ],
+      "rotation": [
+        0,
+        20.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 256,
+      "color": [
+        0.53,
+        0.57,
+        0.63
+      ]
+    },
+    {
+      "name": "bench_leg_1",
+      "size": [
+        0.04,
+        0.5,
+        0.04
+      ],
+      "position": [
+        1.0251,
+        0.25,
+        0.4586
+      ],
+      "rotation": [
+        0,
+        20.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 256,
+      "color": [
+        0.3,
+        0.32,
+        0.36
+      ]
+    },
+    {
+      "name": "bench_leg_2",
+      "size": [
+        0.04,
+        0.5,
+        0.04
+      ],
+      "position": [
+        0.9156,
+        0.25,
+        0.1579
+      ],
+      "rotation": [
+        0,
+        20.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 256,
+      "color": [
+        0.3,
+        0.32,
+        0.36
+      ]
+    },
+    {
+      "name": "bench_leg_3",
+      "size": [
+        0.04,
+        0.5,
+        0.04
+      ],
+      "position": [
+        0.5928,
+        0.25,
+        0.6159
+      ],
+      "rotation": [
+        0,
+        20.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 256,
+      "color": [
+        0.3,
+        0.32,
+        0.36
+      ]
+    },
+    {
+      "name": "bench_leg_4",
+      "size": [
+        0.04,
+        0.5,
+        0.04
+      ],
+      "position": [
+        0.4834,
+        0.25,
+        0.3152
+      ],
+      "rotation": [
+        0,
+        20.0,
+        0
+      ],
+      "visibleFrom": 0,
+      "visibleTo": 256,
+      "color": [
+        0.3,
+        0.32,
+        0.36
+      ]
+    }
+  ]
+}

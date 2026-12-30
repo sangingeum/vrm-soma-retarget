@@ -116,6 +116,9 @@ PARKOUR_BAR_Z = 2.0  # duck bar under which the character ducks
 PARKOUR_BOX_Z = 5.5  # centre of the vault box the character vaults over
 PARKOUR_LAND_Z = 6.5  # landing after the vault
 PARKOUR_END_Z = 7.0  # where the landing walk stops
+DYNAMIC_HURDLE_Z = 1.42  # low athletic jump hurdle centre (top y = 0.36 m)
+DYNAMIC_BENCH_ANCHOR = (0.85, 0.0, 0.65)  # stage bench sit-frame origin (x, y, z)
+DYNAMIC_BENCH_YAW = 20.0  # degrees (MATH E3)
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SOURCE_CLIP = os.path.join(REPO_ROOT, "tools", "visual-clip-generator", "source-clip-demo.json")
 
@@ -861,6 +864,79 @@ def pose_table():
             "LeftForeArm": forearm_l(32), "RightForeArm": forearm_r(30),
         },
     }
+    table["coil_crouch"] = {
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.015,
+        "labels": "deep athletic pre-jump coil: hips low, torso pitched forward, arms swept back to launch",
+        "spec": {
+            **spine(lean=44, neck=-18, head=-12),
+            **leg("L", hip=86, knee=108, ankle=26, splay=7),
+            **leg("R", hip=78, knee=104, ankle=24, splay=7),
+            "LeftArm": arm_swing_l(down=64, swing=42),
+            "RightArm": arm_swing_r(down=64, swing=38),
+            "LeftForeArm": forearm_l(34), "RightForeArm": forearm_r(34),
+        },
+    }
+    table["hurdle_jump"] = {
+        "xz": (0.0, 0.0), "ground": False, "y": 0.44,
+        "labels": "explosive hurdle tuck jump: hips at 1.45 m, split-tucked knees well above 0.42 m hurdle, arms swept wide-up",
+        "spec": {
+            "Hips": rot_axis((1, 0, 0), 6),
+            **spine(lean=20, neck=-10, head=-8),
+            **leg("L", hip=104, knee=124, ankle=-16, splay=8),
+            **leg("R", hip=92, knee=118, ankle=-18, splay=8),
+            "LeftArm": arm_l(down=24, forward=24),
+            "RightArm": arm_r(down=28, forward=20),
+            "LeftForeArm": forearm_l(34), "RightForeArm": forearm_r(38),
+        },
+    }
+    table["catch_lunge"] = {
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.015,
+        "labels": "athletic diagonal landing and wide balance catch: deep staggered lunge knees, counter-extended arms",
+        "spec": {
+            **spine(lean=30, neck=-14, head=-8, yaw=-16, head_yaw=16),
+            **leg("L", hip=28, knee=68, ankle=16, splay=8),
+            **leg("R", hip=76, knee=88, ankle=18, splay=6),
+            "LeftArm": arm_l(down=34, forward=-10),
+            "RightArm": arm_r(down=44, forward=36),
+            "LeftForeArm": forearm_l(24), "RightForeArm": forearm_r(30),
+        },
+    }
+    table["spin_pivot"] = {
+        "xz": (0.0, 0.0), "ground": True,
+        "labels": "dynamic mid-180 pivot spin: grounded right stance, lifted driving left knee, compact rotational torso and arms",
+        "spec": {
+            **spine(lean=10, neck=-4, head=-4, yaw=20, head_yaw=16),
+            **leg("L", hip=44, knee=76, ankle=-12, splay=10),
+            **leg("R", hip=12, knee=22, ankle=8, splay=6),
+            "LeftArm": arm_swing_l(down=56, swing=-32),
+            "RightArm": arm_swing_r(down=58, swing=22),
+            "LeftForeArm": forearm_l(62), "RightForeArm": forearm_r(54),
+        },
+    }
+    table["hero_kneel"] = {
+        "xz": (0.0, 0.0), "ground": True, "lift": 0.025,
+        "labels": "low martial/parkour hero kneel: deep split crouch-kneel, right hand bracing low, left arm poised back, looking up",
+        "spec": {
+            **spine(lean=34, neck=-18, head=-12, yaw=-10, head_yaw=12),
+            **leg("L", hip=-6, knee=104, ankle=18, splay=6),
+            **leg("R", hip=96, knee=94, ankle=6, splay=8),
+            "LeftArm": arm_l(down=40, forward=-20),
+            "RightArm": arm_swing_r(down=72, swing=-32),
+            "LeftForeArm": forearm_l(36), "RightForeArm": forearm_r(16),
+        },
+    }
+    table["rise_stride"] = {
+        "xz": (0.0, 0.0), "ground": True,
+        "labels": "dynamic rising recovery stride: chest opening upright, strong forward step, sweeping arms",
+        "spec": {
+            **spine(lean=14, neck=-6, head=-4, yaw=10, head_yaw=-8),
+            **leg("L", hip=36, knee=34, ankle=6, splay=5),
+            **leg("R", hip=-12, knee=32, ankle=-6, splay=5),
+            "LeftArm": arm_swing_l(down=64, swing=22),
+            "RightArm": arm_swing_r(down=60, swing=-32),
+            "LeftForeArm": forearm_l(46), "RightForeArm": forearm_r(50),
+        },
+    }
     return table
 
 def ground_shift(rest, pose):
@@ -947,6 +1023,16 @@ def build_poses(rest):
     poses["land_crouch_at"] = transform_pose(poses["land_crouch"], 0.0, (0.0, 0.0, PARKOUR_LAND_Z))
     poses["stand_land"] = poses["land_crouch_at"]
     poses["stand_end"] = transform_pose(poses["stand_finish"], 0.0, (0.0, 0.0, PARKOUR_END_Z))
+    # Dynamic multi-action showcase: hurdle jump, lunge catch, 180 deg pivot spin, hero kneel,
+    # curved recovery rise around the hurdle, and seated rest on the stage bench.
+    poses["dyn_coil"] = transform_pose(poses["coil_crouch"], 0.0, (0.0, 0.0, 0.72))
+    poses["dyn_jump_apex"] = transform_pose(poses["hurdle_jump"], 0.0, (0.0, 0.0, DYNAMIC_HURDLE_Z))
+    poses["dyn_lunge"] = transform_pose(poses["catch_lunge"], -18.0, (0.0, 0.0, 2.02))
+    poses["dyn_kneel"] = transform_pose(poses["hero_kneel"], 180.0, (0.36, 0.0, 1.98))
+    poses["dyn_bench_sit"] = transform_pose(poses["sit_b"], DYNAMIC_BENCH_YAW, DYNAMIC_BENCH_ANCHOR)
+    poses["dyn_lean_bench"] = transform_pose(poses["lean"], DYNAMIC_BENCH_YAW, DYNAMIC_BENCH_ANCHOR)
+    dyn_stand_b_base = transform_pose(poses["stand"], 0.0, (0.0, 0.0, 0.152))
+    poses["dyn_stand_bench"] = transform_pose(dyn_stand_b_base, DYNAMIC_BENCH_YAW, DYNAMIC_BENCH_ANCHOR)
     poses.update(build_targets(rest, poses))
     return poses
 
@@ -1061,6 +1147,23 @@ def build_targets(rest, poses):
         keys = [(0, poses[anchor]), (SIT_DOWN_FRAMES, poses[end])]
         for i, pose in enumerate(sample_key_poses(rest, keys, 0)):
             out[f"{name}_{i}"] = pose
+    # Dynamic showcase pass-through windows: brisk approach, airborne hurdle jump, 180 deg pivot
+    # spin, curved rising sweep around the hurdle, and smooth stand->lean->sit onto the bench.
+    for i, pose in enumerate(place_window(rest, run_stride, 0.0, (0.0, 0.48))):
+        out[f"dyn_approach_{i}"] = pose
+    for i in range(WINDOW):
+        out[f"dyn_jump_{i}"] = translate(poses["dyn_jump_apex"], (0.0, 0.0, -0.06 + i * 0.04))
+    for i in range(WINDOW):
+        out[f"dyn_spin_{i}"] = transform_pose(poses["spin_pivot"], 85.0 + i * 10.0, (0.20 + i * 0.02, 0.0, 2.06 - i * 0.02))
+    for i in range(WINDOW):
+        out[f"dyn_rise_{i}"] = transform_pose(poses["rise_stride"], -155.0 - i * 6.0, (0.90 + i * 0.015, 0.0, 1.32 - i * 0.045))
+    dyn_sit_keys = [(0, poses["dyn_stand_bench"]), (SIT_DOWN_FRAMES, poses["dyn_lean_bench"]),
+                    (2 * SIT_DOWN_FRAMES, poses["dyn_bench_sit"])]
+    dyn_stand_keys = [(0, poses["dyn_stand_bench"]), (7, poses["dyn_lean_bench"]), (14, poses["dyn_bench_sit"])]
+    for i, pose in enumerate(sample_key_poses(rest, dyn_stand_keys, 0)):
+        out[f"dyn_stand_bench_{i}"] = pose
+    for i, pose in enumerate(sample_key_poses(rest, dyn_sit_keys, SIT_DOWN_FRAMES)):
+        out[f"dyn_to_sit_{i}"] = pose
     return out
 
 
@@ -1118,6 +1221,22 @@ def build_clips(poses):
                 {"name": "vault_clear", "context": None, "targets": window("vault_over"), "early": 8, "tokens": (8, 9)},
                 {"name": "land", "context": None, "targets": ["stand_land"], "early": 6},
                 {"name": "stand", "context": None, "targets": ["stand_end"]},
+            ],
+            "phases": [],
+        },
+        "dynamic": {
+            "description": "Dynamic multi-action showcase: ready stand, brisk sprint-lean approach, deep athletic coil crouch, explosive tuck jump over a low hurdle, diagonal lunge balance catch, 180-degree pivot spin, low floor-level hero kneel, curved recovery sweep around the hurdle, and seated rest on the stage bench.",
+            "steps": [
+                {"name": "approach", "context": stand, "targets": window("dyn_approach"), "early": 6},
+                {"name": "coil_crouch", "context": None, "targets": ["dyn_coil"], "early": 12, "tokens": (8, 9, 10)},
+                {"name": "hurdle_jump", "context": None, "targets": window("dyn_jump"), "early": 6, "tokens": (8,)},
+                {"name": "catch_lunge", "context": None, "targets": ["dyn_lunge"], "early": 10, "tokens": (8, 9, 10)},
+                {"name": "pivot_spin", "context": None, "targets": window("dyn_spin"), "early": 6, "tokens": (8, 9, 10)},
+                {"name": "hero_kneel", "context": None, "targets": ["dyn_kneel"], "early": 4, "tokens": (9, 10, 11, 12)},
+                {"name": "rise_sweep", "context": None, "targets": window("dyn_rise"), "early": 6, "tokens": (8, 9, 10)},
+                {"name": "turn_to_bench", "context": None, "targets": window("dyn_stand_bench"), "early": 10},
+                {"name": "to_bench_sit", "context": None, "targets": window("dyn_to_sit"), "early": 10, "tokens": (8, 9)},
+                {"name": "bench_sit", "context": None, "targets": ["dyn_bench_sit"], "early": 0, "tokens": (8, 9)},
             ],
             "phases": [],
         },
@@ -1196,7 +1315,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate the MotionBricks demo clips.")
     parser.add_argument("--model", default=os.environ.get("MOTIONBRICKS_ONNX", ""), help="path to mmm_v6_soma_fp32.onnx")
     parser.add_argument("--out", default=None, help="output directory (default tools/visual-clip-generator/demo-clips)")
-    parser.add_argument("--clip", choices=["pose_puppet", "moving_chair", "parkour", "all"], default="all")
+    parser.add_argument("--clip", choices=["pose_puppet", "moving_chair", "parkour", "dynamic", "all"], default="all")
     parser.add_argument("--tokens", default=None, help="comma-separated allowed token counts (default 8..16)")
     parser.add_argument("--poses", action="store_true", help="print the authored pose table and exit")
     args = parser.parse_args()
@@ -1220,7 +1339,7 @@ def main():
 
     session = ort.InferenceSession(args.model, providers=["CPUExecutionProvider"])
     clips = build_clips(poses)
-    names = [args.clip] if args.clip != "all" else ["pose_puppet", "moving_chair", "parkour"]
+    names = [args.clip] if args.clip != "all" else ["pose_puppet", "moving_chair", "parkour", "dynamic"]
     for name in names:
         spec = clips[name]
         print(f"clip {name}")

@@ -72,8 +72,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "${MODE}" in
-    harness|walk|pose_puppet|moving_chair|parkour) ;;
-    *) echo "ERROR: unsupported --mode '${MODE}' (expected harness|walk|pose_puppet|moving_chair|parkour)" >&2; exit 2 ;;
+    harness|walk|pose_puppet|moving_chair|parkour|dynamic) ;;
+    *) echo "ERROR: unsupported --mode '${MODE}' (expected harness|walk|pose_puppet|moving_chair|parkour|dynamic)" >&2; exit 2 ;;
 esac
 
 case "${CLOTH}" in
@@ -185,6 +185,10 @@ else
         parkour)
             GEN_ARGS=(--clip tools/visual-clip-generator/demo-clips/parkour.json --out "${DATA_DIR}" --floor-clamp --soma77)
             CAM_ARGS=(-vcDirection 1.00,0.10,0.00 -vcDistance 5.1 -vcFollow z -vcStripes off -vcProps "${REPO_ROOT}/tools/visual-clip-generator/demo-clips/parkour.props.json")
+            ;;
+        dynamic)
+            GEN_ARGS=(--clip tools/visual-clip-generator/demo-clips/dynamic.json --out "${DATA_DIR}" --floor-clamp --soma77)
+            CAM_ARGS=(-vcDirection 0.80,0.14,0.59 -vcDistance 6.4 -vcFollow xz -vcStripes off -vcProps "${REPO_ROOT}/tools/visual-clip-generator/demo-clips/dynamic.props.json")
             ;;
     esac
 

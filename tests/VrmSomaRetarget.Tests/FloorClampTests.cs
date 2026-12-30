@@ -869,7 +869,7 @@ public class FloorClampTests
     {
         var clampOnly = new ContactIkOptions { Enable = false, FloorClamp = true };
         var summary = new StringBuilder();
-        foreach (var clipFile in new[] { "pose_puppet.json", "moving_chair.json", "parkour.json" })
+        foreach (var clipFile in new[] { "pose_puppet.json", "moving_chair.json", "parkour.json", "dynamic.json" })
         {
             var clipPath = Path.Combine(AppContext.BaseDirectory, "demo-clips", clipFile);
             var clip = SourceClip.Load(clipPath).ToSomaClip();

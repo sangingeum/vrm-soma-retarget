@@ -115,7 +115,7 @@ if [[ "${WITH_DEMOS}" -eq 1 ]]; then
         --model "${MODEL_PATH}" \
         --out "${DEMO_OUT}"
     echo "Comparing generated demo-clip SHA-256s against committed clips:"
-    for clip in moving_chair.json parkour.json pose_puppet.json; do
+    for clip in moving_chair.json parkour.json pose_puppet.json dynamic.json; do
         gen_sha="$(sha256sum "${DEMO_OUT}/${clip}" | awk '{print $1}')"
         ref_sha="$(sha256sum "tools/visual-clip-generator/demo-clips/${clip}" | awk '{print $1}')"
         if [[ "${gen_sha}" == "${ref_sha}" ]]; then

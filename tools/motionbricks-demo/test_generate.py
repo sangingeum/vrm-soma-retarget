@@ -187,6 +187,11 @@ class PlanTests(GeneratorTestCase):
         self.assertEqual(len(requests), 11)
         self.assertEqual(len(frames), report[-1]["total_frames"])
 
+    def test_dynamic_runs_with_stand_in_generations(self):
+        frames, report, requests = self.run_plan("dynamic", frames=26)
+        self.assertEqual(len(requests), 10)
+        self.assertEqual(len(frames), report[-1]["total_frames"])
+
     def test_default_captures_name_window_steps_after_the_step(self):
         frames, report, _requests = self.run_plan("moving_chair")
         captures = g.default_captures("moving_chair", len(frames), report)
@@ -387,6 +392,32 @@ class PosePuppetPlanTests(GeneratorTestCase):
         # Left hand braces near the floor; right hand rests relaxed near the knee.
         self.assertLess(float(pose.positions[g.JOINT["LeftHand"]][1]), 0.15)
         self.assertGreater(float(pose.positions[g.JOINT["RightHand"]][1]), 0.20)
+
+
+class DynamicPlanTests(GeneratorTestCase):
+    """The dynamic multi-action showcase plan: approach, coil, hurdle jump, lunge, spin, kneel, sweep, bench sit."""
+
+    def test_dynamic_plan_steps_headings_and_levels(self):
+        steps = g.build_clips(self.poses)["dynamic"]["steps"]
+        self.assertEqual([s["name"] for s in steps],
+                         ["approach", "coil_crouch", "hurdle_jump", "catch_lunge",
+                          "pivot_spin", "hero_kneel", "rise_sweep", "turn_to_bench",
+                          "to_bench_sit", "bench_sit"])
+        self.assertEqual(steps[0]["context"], ["stand"] * 4)
+        for step in steps[1:]:
+            self.assertIsNone(step["context"])
+        # Hurdle jump apex clears the 0.36 m hurdle block cleanly on both feet and toes.
+        apex = self.poses["dyn_jump_apex"]
+        self.assertGreater(float(apex.positions[g.JOINT["Hips"]][1]), 1.40)
+        for j in g.FOOT_JOINTS:
+            self.assertGreater(float(apex.positions[j][1]), 0.70)
+        # Hero kneel drops well below standing height and faces -Z (heading ~180 deg).
+        kneel = self.poses["dyn_kneel"]
+        self.assertLess(float(kneel.positions[g.JOINT["Hips"]][1]), 0.60)
+        self.assertGreater(abs(math.degrees(g.heading_rad(kneel.positions))), 150.0)
+        # Bench sit rests cleanly at the stage bench anchor and height.
+        bench_sit = self.poses["dyn_bench_sit"]
+        self.assertAlmostEqual(float(bench_sit.positions[g.JOINT["Hips"]][1]), 0.722, delta=0.01)
 
 
 if __name__ == "__main__":
