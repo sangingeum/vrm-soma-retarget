@@ -70,27 +70,11 @@ in CI (see the CI-covered table below).
 
 ## Outstanding
 
-- **T-001297 - memory field in the sequence report and the quiet-host rule.** Board status:
-backlog (open). The premise holds at the tip: the committed sequence reports carry no memory
-field (the report keys of `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json`
-include `solveMeanMsPerFrame` but no memory or working-set field), and
-`tools/unity-visual-check/Assets/Editor/VisualCheckSequence.cs` has no memory instrumentation.
-The quiet-host rule is stated only in
-[acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md) `:154-156` and `:384-385`,
-not in `README.md`. Both are recorded as open prerequisites in
-[acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md) `:12-13`.
-- **T-001298 - parkour baseline defects.** Board status: backlog (open). The premise holds at
-the tip: the committed parkour report has `armEndSubstepOverParticleRadius` 1.3439878 at
-`docs/validation/unity-visual/motionbricks-parkour.sequence-report.json:9636` and
-`armSweepCrossings` 58 at `:9651` (character entry `characters[2]`, `humanis-default`); the
-same two values are quoted in [unity-visual.md](unity-visual.md) `:2262-2263`,
-[motionbricks-demos.md](motionbricks-demos.md) `:742-743` and
-[acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md) `:126-131`. The committed
-`parkour-repaired.json` already zeroes the crossings (58 -> 0) but raises skin-layer samples
-26,071 -> 53,341 ([unity-visual.md](unity-visual.md) `:2251`,
-[motionbricks-demos.md](motionbricks-demos.md) `:729`); `parkour.json` remains the committed
-demo clip and no media were re-rendered ([motionbricks-demos.md](motionbricks-demos.md)
-`:767-772`). The adopt-or-record decision is open.
+- **T-001297 and T-001298 are closed.** The 2026-12-29 audit recorded both as open; the board
+has them `done`, and the 2026-12-30 reconciliation below records the fix for each: the memory
+fields and the quiet-host rule in `bba2eff` (T-001297), and the parkour baseline recorded as
+accepted in `945e133` (T-001298) with the parkour demo keeping the spring-bone skirt
+(`8a73ff8`, T-001326). No item from that audit remains open.
 - **Planned features not started:** hand contact preservation, automatic and manual bone mapping
 override, a Unity package/adapter, Mixamo/BVH adapters (`README.md:109`), and a NuGet package
 (`README.md:164`).
@@ -110,7 +94,7 @@ note (`character-physics-validation-framework.md`) states the cell matrix and it
 | --- | --- |
 | **Validated and committed** (reproducible from a clean checkout or CI) | The 456-test suite in CI; the 42 cross-rig pairs ([cross-rig.md](cross-rig.md)); the 28 source-relative rows, IK off ([source-metrics.md](source-metrics.md)); the 28 foot-contact rows, IK off vs on ([foot-contact.md](foot-contact.md) `:38-122`); the 12 demo-character four-bar rows (`FootContactTests.cs:164-183`); the 46-frame in-place fixture on `humanis-default` ([foot-contact.md](foot-contact.md) `:240-245`); the six committed `.vrma` files through the Khronos glTF Validator and three-vrm playback (CI `validate-exports`); the committed visual-check clip data re-checked by `UnityVisualCheckDataTests`. |
 | **Previewed only** (measured or rendered, local/out of tree) | The IK-on demo renders and clip data (`artifacts/unity-visual-ik/`); the T-001295 production-rig re-measure of the repaired parkour clip (`artifacts/unity-visual-t1295/`, `unity-visual.md:2247`); the tiered-guard re-score scorer (`artifacts/unity-visual-t1290/rescore_tiers.py`, `acceptance-guard-tiers.md:7`, `:428`); the Obi skirt-cloth renders and scenario runs, which need a paid local Obi 7.2 install (`tools/unity-visual-check/README.md:302-330`). |
-| **Unmeasured** | Memory of the Unity sequence render (T-001297); a visual inspection pass of the cloth frames (no number, `acceptance-guard-tiers.md:146-149`); IK-on mesh penetration and floor minima as a committed measurement (only the out-of-tree preview report covers the IK-on renders); the foot-contact bars on the four scenario clips (`sit_on_floor`, `stand_up`, `arms_crossing`, `hand_on_thigh` are not in `foot-contact.md`); the in-place solve on the other six fixtures, other clips and three characters (fixture is `humanis-default` only; the 60-sample in-place walk is not committed, `foot-contact.md:244-248`); a pelvis/hip proxy candidate under the ratified tiered guard; foot-contact rows for `parkour-repaired.json`. |
+| **Unmeasured** | A visual inspection pass of the cloth frames (no number, `acceptance-guard-tiers.md:146-149`); IK-on mesh penetration and floor minima as a committed measurement (only the out-of-tree preview report covers the IK-on renders); the foot-contact bars on the four scenario clips (`sit_on_floor`, `stand_up`, `arms_crossing`, `hand_on_thigh` are not in `foot-contact.md`); the in-place solve on the other six fixtures, other clips and three characters (fixture is `humanis-default` only; the 60-sample in-place walk is not committed, `foot-contact.md:244-248`); a pelvis/hip proxy candidate under the ratified tiered guard (measured and not adopted, `3efddd2`). |
 
 ### CI-covered vs local-only
 
