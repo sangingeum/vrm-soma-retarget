@@ -63,6 +63,15 @@ public static class FootContactSolver
     private static readonly HumanoidJoint[] Feet = { HumanoidJoint.LeftFoot, HumanoidJoint.RightFoot };
 
     /// <summary>
+    /// Largest 3D thigh-direction rotation (degrees) that the floor-clamp pass absorbs through leg
+    /// IK alone before lifting the root vertically to share the excess sole deficit. Keeps characters
+    /// with high rest ankles or longer shins than thighs from folding their knees backward behind
+    /// their hips during deep squats and floor sits while leaving characters and clips whose leg-only
+    /// clamp stays within this bound unchanged.
+    /// </summary>
+    private const float MaxFloorClampThighRotationDegrees = 6.0f;
+
+    /// <summary>
     /// Resolves the planted contact set of every frame of <paramref name="clip"/>: the producer's label
     /// when the frame carries one (its <see cref="SomaClip.ContactLabelsPerFrame"/> entry, or the planted
     /// set of the phase that covers it), otherwise the E31 classification of the source pose with
@@ -435,8 +444,26 @@ public static class FootContactSolver
                 // Independent of the planted classification: lift each foot whose sole points (the
                 // rest floor points under the foot and toe joints, carried by the foot's current
                 // world orientation) are below the floor, so the sole plane touches y = 0 instead of
-                // the standing ankle height. The forward kinematics is re-run per foot so the second
-                // foot is clamped against the pose the first produced.
+                // the standing ankle height. When lifting an ankle purely by leg IK would fold the
+                // thigh backward past MaxFloorClampThighRotationDegrees (e.g. a deep squat or floor
+                // sit on a rig whose rest ankle is high and whose shin is longer than its thigh),
+                // lift the root vertically by the smallest amount that keeps both thighs within the
+                // bound before solving each leg's remaining sole deficit.
+                var preClampWorld = target.ForwardKinematics(new Pose(local, root), out var preClampPositions);
+                var floorRootLift = ComputeFloorClampRootLift(
+                    target,
+                    preClampWorld,
+                    preClampPositions,
+                    floorGeometry,
+                    options.MinKneeBendDegrees,
+                    MaxFloorClampThighRotationDegrees);
+                if (floorRootLift > 0f)
+                {
+                    root = new Vector3(root.X, root.Y + floorRootLift, root.Z);
+                }
+
+                // The forward kinematics is re-run per foot so the second foot is clamped against
+                // the pose the first produced.
                 for (var side = 0; side < Feet.Length; side++)
                 {
                     var foot = Feet[side];
@@ -450,17 +477,7 @@ public static class FootContactSolver
 
                     var clampWorld = target.ForwardKinematics(new Pose(local, root), out var clampPositions);
                     var geometry = floorGeometry[side];
-                    var footWorld = clampWorld[footIndex];
-                    var lowest = clampPositions[footIndex].Y
-                        + QuaternionMath.Rotate(geometry.HeelLocal, footWorld).Y;
-                    if (geometry.HasToe)
-                    {
-                        lowest = MathF.Min(
-                            lowest,
-                            clampPositions[footIndex].Y + QuaternionMath.Rotate(geometry.BallLocal, footWorld).Y);
-                    }
-
-                    var lift = MathF.Max(0f, -lowest);
+                    var lift = SoleFloorDeficit(clampWorld, clampPositions, footIndex, geometry);
                     if (lift > 0f)
                     {
                         SolveLeg(
@@ -856,37 +873,177 @@ public static class FootContactSolver
         return new FootFloorGeometry(heelLocal, ballLocal, frontLocal, hasToe, hasFront);
     }
 
-    private static void SolveLeg(
+    private static float SoleFloorDeficit(
+        Quaternion[] world,
+        Vector3[] positions,
+        int footIndex,
+        FootFloorGeometry geometry)
+    {
+        var footWorld = world[footIndex];
+        var lowest = positions[footIndex].Y + QuaternionMath.Rotate(geometry.HeelLocal, footWorld).Y;
+        if (geometry.HasToe)
+        {
+            lowest = MathF.Min(
+                lowest,
+                positions[footIndex].Y + QuaternionMath.Rotate(geometry.BallLocal, footWorld).Y);
+        }
+
+        return MathF.Max(0f, -lowest);
+    }
+
+    private static float ComputeFloorClampRootLift(
         Skeleton target,
-        Quaternion[] local,
+        Quaternion[] world,
+        Vector3[] positions,
+        FootFloorGeometry[] floorGeometry,
+        float minKneeBendDegrees,
+        float maxThighRotationDegrees)
+    {
+        var requiredLift = 0f;
+        for (var side = 0; side < Feet.Length; side++)
+        {
+            var foot = Feet[side];
+            var footIndex = target.IndexOf(foot);
+            var upperIndex = target.IndexOf(UpperLegOf(foot));
+            var lowerIndex = target.IndexOf(LowerLegOf(foot));
+            if (footIndex < 0 || upperIndex < 0 || lowerIndex < 0)
+            {
+                continue;
+            }
+
+            var geometry = floorGeometry[side];
+            var lift = SoleFloorDeficit(world, positions, footIndex, geometry);
+            if (!(lift > 0f))
+            {
+                continue;
+            }
+
+            var fullLegAngle = FloorClampThighRotationDegrees(
+                target,
+                world,
+                positions,
+                upperIndex,
+                lowerIndex,
+                footIndex,
+                lift,
+                0f,
+                minKneeBendDegrees,
+                geometry);
+            if (!(fullLegAngle > maxThighRotationDegrees))
+            {
+                continue;
+            }
+
+            var low = 0f;
+            var high = lift;
+            for (var iteration = 0; iteration < 20; iteration++)
+            {
+                var mid = 0.5f * (low + high);
+                var angle = FloorClampThighRotationDegrees(
+                    target,
+                    world,
+                    positions,
+                    upperIndex,
+                    lowerIndex,
+                    footIndex,
+                    lift,
+                    mid,
+                    minKneeBendDegrees,
+                    geometry);
+                if (angle > maxThighRotationDegrees)
+                {
+                    low = mid;
+                }
+                else
+                {
+                    high = mid;
+                }
+            }
+
+            requiredLift = MathF.Max(requiredLift, high);
+        }
+
+        return requiredLift;
+    }
+
+    private static float FloorClampThighRotationDegrees(
+        Skeleton target,
         Quaternion[] world,
         Vector3[] positions,
         int upperIndex,
         int lowerIndex,
         int footIndex,
-        Vector3 desired,
-        Quaternion anchorFootWorld,
-        float weight,
+        float soleLift,
+        float rootLift,
         float minKneeBendDegrees,
-        Vector3 frontLocal,
-        bool hasFront)
+        FootFloorGeometry geometry)
     {
+        var remainingLift = soleLift - rootLift;
+        if (!(remainingLift > 1e-6f))
+        {
+            return 0f;
+        }
+
         var hip = positions[upperIndex];
         var knee = positions[lowerIndex];
         var ankle = positions[footIndex];
+        // Shifting the whole body up by rootLift keeps (knee - hip) and (ankle - hip) unchanged
+        // while reducing the ankle's remaining vertical lift relative to the hip to (soleLift - rootLift).
+        var desired = ankle + new Vector3(0f, remainingLift, 0f);
+        if (!TrySolveKneePosition(
+                target,
+                world[upperIndex],
+                hip,
+                knee,
+                upperIndex,
+                lowerIndex,
+                footIndex,
+                desired,
+                minKneeBendDegrees,
+                geometry.FrontLocal,
+                geometry.HasFront,
+                out var solvedKnee,
+                out _))
+        {
+            return 0f;
+        }
+
+        var upperOld = Vector3.Normalize(knee - hip);
+        var upperNew = Vector3.Normalize(solvedKnee - hip);
+        var dot = Math.Clamp(Vector3.Dot(upperOld, upperNew), -1f, 1f);
+        return MathF.Acos(dot) * (180f / MathF.PI);
+    }
+
+    private static bool TrySolveKneePosition(
+        Skeleton target,
+        Quaternion upperWorld,
+        Vector3 hip,
+        Vector3 knee,
+        int upperIndex,
+        int lowerIndex,
+        int footIndex,
+        Vector3 desired,
+        float minKneeBendDegrees,
+        Vector3 frontLocal,
+        bool hasFront,
+        out Vector3 solvedKnee,
+        out Vector3 solvedAnkle)
+    {
+        solvedKnee = knee;
+        solvedAnkle = desired;
 
         var upperLength = Vector3.Distance(target.RestPosition(upperIndex), target.RestPosition(lowerIndex));
         var lowerLength = Vector3.Distance(target.RestPosition(lowerIndex), target.RestPosition(footIndex));
         if (!(upperLength > 1e-5f) || !(lowerLength > 1e-5f))
         {
-            return;
+            return false;
         }
 
         var toTarget = desired - hip;
         var distance = toTarget.Length();
         if (!(distance > 1e-6f) || !float.IsFinite(distance))
         {
-            return;
+            return false;
         }
 
         var axis = toTarget / distance;
@@ -908,7 +1065,7 @@ public static class FootContactSolver
         Vector3 pole;
         if (hasFront)
         {
-            var posedFront = QuaternionMath.Rotate(frontLocal, world[upperIndex]);
+            var posedFront = QuaternionMath.Rotate(frontLocal, upperWorld);
             var frontPole = posedFront - axis * Vector3.Dot(posedFront, axis);
             var poleThreshold = 0.02f * upperLength;
             if (perpendicular.LengthSquared() > poleThreshold * poleThreshold)
@@ -940,8 +1097,47 @@ public static class FootContactSolver
         var along = (upperLength * upperLength - lowerLength * lowerLength + reach * reach) / (2f * reach);
         var heightSquared = MathF.Max(0f, upperLength * upperLength - along * along);
         var height = MathF.Sqrt(heightSquared);
-        var solvedKnee = hip + axis * along + pole * height;
-        var solvedAnkle = hip + axis * reach;
+        solvedKnee = hip + axis * along + pole * height;
+        solvedAnkle = hip + axis * reach;
+        return true;
+    }
+
+    private static void SolveLeg(
+        Skeleton target,
+        Quaternion[] local,
+        Quaternion[] world,
+        Vector3[] positions,
+        int upperIndex,
+        int lowerIndex,
+        int footIndex,
+        Vector3 desired,
+        Quaternion anchorFootWorld,
+        float weight,
+        float minKneeBendDegrees,
+        Vector3 frontLocal,
+        bool hasFront)
+    {
+        var hip = positions[upperIndex];
+        var knee = positions[lowerIndex];
+        var ankle = positions[footIndex];
+
+        if (!TrySolveKneePosition(
+                target,
+                world[upperIndex],
+                hip,
+                knee,
+                upperIndex,
+                lowerIndex,
+                footIndex,
+                desired,
+                minKneeBendDegrees,
+                frontLocal,
+                hasFront,
+                out var solvedKnee,
+                out var solvedAnkle))
+        {
+            return;
+        }
 
         var upperOld = Vector3.Normalize(knee - hip);
         var upperNew = Vector3.Normalize(solvedKnee - hip);

@@ -226,12 +226,23 @@ public class FloorClampTests
             }
         }
 
-        // The clamp alone leaves the root height at the IK-off value and puts every sole point on
-        // or above the floor on every frame.
+        // The clamp alone keeps horizontal root translation at the IK-off value, raises root Y only
+        // on frames where leg-only clamping would fold a thigh beyond the 6 deg guard (leaving
+        // standing and lying frames untouched), and puts every sole point on or above the floor on
+        // every frame.
         var sole = FootSoleGeometry(target);
         for (var frame = 0; frame < clip.FrameCount; frame++)
         {
-            Assert.Equal(off.Poses[frame].RootTranslation, clampOnly.Poses[frame].RootTranslation);
+            Assert.Equal(off.Poses[frame].RootTranslation.X, clampOnly.Poses[frame].RootTranslation.X);
+            Assert.Equal(off.Poses[frame].RootTranslation.Z, clampOnly.Poses[frame].RootTranslation.Z);
+            Assert.True(
+                clampOnly.Poses[frame].RootTranslation.Y >= off.Poses[frame].RootTranslation.Y - 1e-6f,
+                $"frame {frame}: clamp-alone lowered root Y from {off.Poses[frame].RootTranslation.Y} to {clampOnly.Poses[frame].RootTranslation.Y}");
+            if (frame >= LyingFirstFrame && frame <= LyingLastFrame)
+            {
+                Assert.Equal(off.Poses[frame].RootTranslation.Y, clampOnly.Poses[frame].RootTranslation.Y);
+            }
+
             var depth = SoleDepth(target, clampOnly.Poses[frame], frame, sole);
             Assert.True(
                 depth.Depth <= 0.0005,
@@ -252,6 +263,52 @@ public class FloorClampTests
         }
 
         Assert.True(moved, "the clamp alone did not move any leg rotation");
+    }
+
+    [Fact]
+    public void FloorClamp_OnPosePuppetSitDown_DoesNotFoldHumanisLegsBackward()
+    {
+        var clip = LoadClip("pose_puppet.json").ToSomaClip();
+        var target = TestRigs.SkeletonFor("humanis-default.vrm");
+        var off = TransferClip.Transfer(clip, target);
+        var clamped = TransferClip.Transfer(clip, target, new ContactIkOptions { Enable = false, FloorClamp = true });
+        var sole = FootSoleGeometry(target);
+
+        var leftUpper = target.IndexOf(HumanoidJoint.LeftUpperLeg);
+        var leftLower = target.IndexOf(HumanoidJoint.LeftLowerLeg);
+        var rightUpper = target.IndexOf(HumanoidJoint.RightUpperLeg);
+        var rightLower = target.IndexOf(HumanoidJoint.RightLowerLeg);
+
+        for (var frame = 0; frame < clip.FrameCount; frame++)
+        {
+            var depth = SoleDepth(target, clamped.Poses[frame], frame, sole);
+            Assert.True(
+                depth.Depth <= 0.0005,
+                $"frame {frame} {depth.Where}: sole depth {Mm(depth.Depth)} mm exceeds 0.5 mm");
+
+            var errors = SourceRelativeMetrics.SegmentDirectionErrors(target, off.Poses[frame], target, clamped.Poses[frame]);
+            foreach (var thighSegment in new[]
+                     {
+                         new LimbSegment(HumanoidJoint.LeftUpperLeg, HumanoidJoint.LeftLowerLeg),
+                         new LimbSegment(HumanoidJoint.RightUpperLeg, HumanoidJoint.RightLowerLeg),
+                     })
+            {
+                Assert.True(
+                    errors[thighSegment] <= 6.5,
+                    $"frame {frame} {thighSegment}: floor clamp rotated thigh {F(errors[thighSegment])} deg away from the source pose (bar 6.5 deg)");
+            }
+
+            if (frame >= 30 && frame <= 60)
+            {
+                var positions = target.JointPositions(clamped.Poses[frame]);
+                Assert.True(
+                    positions[leftLower].Z - positions[leftUpper].Z >= 0.12f,
+                    $"frame {frame}: left knee drifted backward (knee.Z - hip.Z = {positions[leftLower].Z - positions[leftUpper].Z:F4} m)");
+                Assert.True(
+                    positions[rightLower].Z - positions[rightUpper].Z >= 0.12f,
+                    $"frame {frame}: right knee drifted backward (knee.Z - hip.Z = {positions[rightLower].Z - positions[rightUpper].Z:F4} m)");
+            }
+        }
     }
 
     [Fact]
@@ -894,7 +951,11 @@ public class FloorClampTests
         builder.AppendLine("the pose is stored (`docs/MATH.md` section 11.8): every foot whose sole points (the rest floor");
         builder.AppendLine("points under the foot and toe joints, carried by the foot's current world orientation) lie below");
         builder.AppendLine("the floor is lifted until the lowest sole point reaches `y = 0`, with the leg solved at full");
-        builder.AppendLine("weight and the foot world orientation kept. The knee pole stays on the FK knee's side of the");
+        builder.AppendLine("weight and the foot world orientation kept. Before solving the legs, when leg-only vertical");
+        builder.AppendLine("clamping would rotate either thigh more than `6°` from its pre-clamp direction (as in deep");
+        builder.AppendLine("seated poses on rigs with a tall rest ankle and longer shin than thigh), the pass applies the");
+        builder.AppendLine("smallest vertical root lift that keeps both thighs within `6°` and solves any remaining sole");
+        builder.AppendLine("deficit on the legs. The knee pole stays on the FK knee's side of the");
         builder.AppendLine("hip-to-target line, with the thigh's front projected off that line when the FK knee is");
         builder.AppendLine("near-straight (a pole under 2% of the thigh length). The pass is independent of the");
         builder.AppendLine("planted-contact classification and of `Enable`: `Enable = false, FloorClamp = true` runs the");

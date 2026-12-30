@@ -180,7 +180,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  480-test suite.
+  481-test suite.
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 

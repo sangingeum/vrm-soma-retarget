@@ -1699,8 +1699,15 @@ frame): the planted-foot drift of the source is measured with `g` and that of th
 
 **Floor-clamp pass [SPEC].** `ContactIkOptions.FloorClamp` (default `false`) adds a pass after the
 planted-foot IK loop and before the pose is stored; it is independent of the planted-contact
-classification. With the frame's local rotations `local` and root `root` after the planted solve,
-for each foot `f` in `{LeftFoot, RightFoot}` (a foot whose chain `u = UpperLegOf(f)`,
+classification. With the frame's local rotations `local` and root `root` after the planted solve, the pass first
+checks whether leg-only vertical clamping of either foot's sole deficit would rotate the upper leg
+more than `MaxFloorClampThighRotationDegrees = 6°` from its pre-clamp direction (which otherwise
+happens on deep seated poses where the hip sits close to the floor and a tall rest ankle forces the
+solved hip-to-ankle distance below the shin-minus-thigh gap, folding the thigh backward). When
+either thigh would exceed that cap, the pass bisects the smallest vertical root lift `Δy` (between
+0 and the larger foot's sole deficit) that keeps both legs within the 6° cap and adds `(0, Δy, 0)`
+to `root` before solving the legs — leaving `root.x`, `root.z`, and frames within the 6° cap
+untouched. Then, for each foot `f` in `{LeftFoot, RightFoot}` (a foot whose chain `u = UpperLegOf(f)`,
 `l = LowerLegOf(f)`, `b = f` is missing on the target is skipped) the pass runs forward kinematics
 on the current pose, `(W, P) = FK(local, root)`, and builds the foot's sole geometry from the rest
 pose: the foot-local heel point `h = R_b^{-1}(0, -y_b, 0)` and, when the toe joint `t` exists, the

@@ -416,7 +416,11 @@ the original code path.
 the pose is stored (`docs/MATH.md` section 11.8): every foot whose sole points (the rest floor
 points under the foot and toe joints, carried by the foot's current world orientation) lie below
 the floor is lifted until the lowest sole point reaches `y = 0`, with the leg solved at full
-weight and the foot world orientation kept. The knee pole stays on the FK knee's side of the
+weight and the foot world orientation kept. Before solving the legs, when leg-only vertical
+clamping would rotate either thigh more than `6°` from its pre-clamp direction (as in deep
+seated poses on rigs with a tall rest ankle and longer shin than thigh), the pass applies the
+smallest vertical root lift that keeps both thighs within `6°` and solves any remaining sole
+deficit on the legs. The knee pole stays on the FK knee's side of the
 hip-to-target line, with the thigh's front projected off that line when the FK knee is
 near-straight (a pole under 2% of the thigh length). The pass is independent of the
 planted-contact classification and of `Enable`: `Enable = false, FloorClamp = true` runs the
@@ -460,13 +464,13 @@ hyperextended), in the stand-up and sit-floor regions:
 
 | character | lying ankle height min–max (m) | standing ankle rest (m) | lying joint change (deg) | max joint rotation vs on (deg) | knee flexion negative frames stand-up / sit-floor | sit-floor flexion min |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| humanis-default | 0.0557–0.1810 | 0.1352 | 0.0000 | 45.6 (RightUpperLeg @ frame 45) | 0 / 0 | 0.099 |
-| Seed-san | 0.0654–0.2206 | 0.0758 | 0.0000 | 12.7 (LeftLowerLeg @ frame 380) | 0 / 0 | 0.114 |
-| Sakurada_Fumiriya | 0.0685–0.2280 | 0.1213 | 0.0000 | 14.4 (LeftLowerLeg @ frame 380) | 0 / 0 | 0.090 |
+| humanis-default | 0.0557–0.1810 | 0.1352 | 0.0000 | 11.4 (LeftLowerLeg @ frame 378) | 0 / 0 | 0.099 |
+| Seed-san | 0.0654–0.2206 | 0.0758 | 0.0000 | 11.3 (LeftLowerLeg @ frame 382) | 0 / 0 | 0.114 |
+| Sakurada_Fumiriya | 0.0685–0.2280 | 0.1213 | 0.0000 | 13.0 (LeftLowerLeg @ frame 379) | 0 / 0 | 0.090 |
 
 | character | stand-up leg segment jump on (deg) | stand-up leg segment jump on + clamp (deg) | stand-up leg local jump on (deg) | stand-up leg local jump on + clamp (deg) |
 | --- | ---: | ---: | ---: | ---: |
-| humanis-default | 4.991 | 6.670 | 8.782 | 10.224 |
+| humanis-default | 4.991 | 5.650 | 8.782 | 10.224 |
 | Seed-san | 4.978 | 5.613 | 8.782 | 10.355 |
 | Sakurada_Fumiriya | 4.980 | 5.719 | 8.782 | 11.306 |
 
