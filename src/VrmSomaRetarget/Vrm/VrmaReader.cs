@@ -67,7 +67,7 @@ public sealed class VrmaClip
 
 /// <summary>
 /// Reads a VRM Animation 1.0 file (<c>.vrma</c>) into poses on a canonical skeleton. It is the
-/// inverse of <see cref="Vrm.VrmaExporter"/>: the humanoid node TRS is the clip's rest pose
+/// inverse of <see cref="Vrma.VrmaExporter"/>: the humanoid node TRS is the clip's rest pose
 /// (the VRM T-pose), <c>VRMC_vrm_animation.humanoid.humanBones</c> binds bones to node indices
 /// and <c>animations[0]</c> carries the rotation channels and the single hips translation
 /// channel.

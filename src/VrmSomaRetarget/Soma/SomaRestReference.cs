@@ -28,7 +28,7 @@ public enum SomaRestReference
 /// <summary>
 /// How the 30 global rotation matrices of a SOMA pose are interpreted by
 /// <see cref="SomaAdapter.Decode(SomaPose,SomaRotationConvention,SomaRestReference)"/> (and
-/// written by the matching <see cref="SomaAdapter.Encode(SomaPose,SomaRotationConvention,SomaRestReference)"/>).
+/// written by the matching <see cref="SomaAdapter.Encode(Canonical.Pose,SomaRotationConvention,SomaRestReference)"/>).
 /// </summary>
 public enum SomaRotationConvention
 {

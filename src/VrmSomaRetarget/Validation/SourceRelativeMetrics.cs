@@ -297,7 +297,7 @@ public static class SourceRelativeMetrics
     /// <summary>
     /// The largest distance between the source and target body-relative hand vectors, in arm
     /// lengths: <c>max_h || q_source(h) - q_target(h) ||</c> where <c>q</c> is
-    /// <see cref="HandPositionRelativeToBody"/>.
+    /// <see cref="HandPositionRelativeToBody(Skeleton, Pose)"/>.
     /// </summary>
     public static double HandPositionErrorArmLengths(
         Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)
@@ -385,13 +385,15 @@ public static class SourceRelativeMetrics
     /// (<paramref name="plantedJointsPerFrame"/>), falling back to the E31 classification of the
     /// source pose on frames without a label.
     /// </summary>
+    /// <param name="sourceRig">Source canonical skeleton.</param>
+    /// <param name="targetRig">Target canonical skeleton.</param>
+    /// <param name="sourcePoses">Per-frame poses on <paramref name="sourceRig"/>.</param>
+    /// <param name="targetPoses">Corresponding per-frame transferred poses on <paramref name="targetRig"/>.</param>
     /// <param name="plantedJointsPerFrame">Per-frame planted joint sets, or null entries / a null list for E31.</param>
     /// <param name="fps">Clip sampling rate used for the E31 speed test and the frame step, Hz.</param>
     /// <param name="groundVelocity">
     /// The horizontal velocity of the ground in the source rig's model frame, m/s, for an
     /// in-place clip: planted-foot drift is measured in the ground frame (the source position
-    /// shifted by <c>−groundVelocity * frame / fps</c>, the target position by the same velocity
-    /// scaled by the target-to-source hip-height ratio) and the E31 fallback speed subtracts it.
     /// The default zero keeps the root-motion model-space measurement.
     /// </param>
     public static SourceRelativeReport Evaluate(

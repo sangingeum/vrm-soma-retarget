@@ -23,7 +23,7 @@ namespace VrmSomaRetarget.Producers;
 /// feature, not rigid forward kinematics: the decoder does not use it.</description></item>
 /// <item><description><c>92..271</c> 30 global 6D rotations (joint <c>j</c> at <c>92 + 6 * j</c>),
 /// the first two columns of the joint's absolute model-space rotation <c>W_m</c> — the same
-/// convention as <see cref="SomaAdapter.DecodeLocalPoses"/>.</description></item>
+/// convention as <see cref="SomaAdapter.DecodeLocalPoses(System.ReadOnlySpan{float}, System.Numerics.Vector3, out System.Collections.Generic.IReadOnlyList{Diagnostic})"/>.</description></item>
 /// <item><description><c>272..361</c> 30 joint velocities (not used by the decoder).</description></item>
 /// <item><description><c>362..365</c> four foot-contact confidences in the order
 /// <c>LeftFoot, LeftToeBase, RightFoot, RightToeBase</c>; continuous values, not booleans, and
@@ -226,7 +226,7 @@ public sealed class SomaMotionBricksDecodeResult
 /// <remarks>
 /// <para>
 /// One frame decodes like the MotionBricks SOMA engine's decode kernel (and
-/// <see cref="SomaAdapter.DecodeLocalPoses"/>): the root position is the root feature <c>[x, y,
+/// <see cref="SomaAdapter.DecodeLocalPoses(System.ReadOnlySpan{float}, System.Numerics.Vector3, out System.Collections.Generic.IReadOnlyList{Diagnostic})"/>): the root position is the root feature <c>[x, y,
 /// z]</c>, the 30 rotations are the 6D pairs interpreted as absolute model-space joint
 /// orientations <c>W_m</c>, and the joint positions are forward kinematics on the SOMA rest
 /// offsets of the chosen <see cref="SomaRestReference"/>. The 87-position block and the

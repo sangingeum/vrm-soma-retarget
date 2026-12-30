@@ -7,7 +7,10 @@
 
 This document defines the frozen public API and data contracts of the `VrmSomaRetarget` library,
 the Semantic Versioning (SemVer) stability promise, how the surface is tested against accidental
-breaks, and the required procedure for making an intentional API change.
+breaks, and the required procedure for making an intentional API change. For consumer usage
+snippets and member-by-member XML documentation, see [`docs/API-REFERENCE.md`](API-REFERENCE.md);
+for architecture and data flow, see [`docs/ARCHITECTURE.md`](ARCHITECTURE.md); for diagnostic code
+remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 
 ## 1. Target Frameworks and Parity
 
@@ -231,8 +234,11 @@ Every intentional change to the public surface must follow this procedure:
 
 This API freeze, the SemVer release procedure ([`docs/RELEASING.md`](RELEASING.md), `T-001346`),
 dual-TFM NuGet packaging with the external-project smoke test (`tools/nuget-smoke.sh`, `T-001347`),
-and the extended five-job CI pipeline (`.github/workflows/ci.yml`, `T-001349`) are the foundation
-for the remaining release-hardening milestone:
+the extended five-job CI pipeline (`.github/workflows/ci.yml`, `T-001349`), and the consumer-facing
+release documentation ([`docs/ARCHITECTURE.md`](ARCHITECTURE.md),
+[`docs/API-REFERENCE.md`](API-REFERENCE.md), [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md),
+`T-001350`) complete Phase 0 release hardening. Next production-readiness milestones:
 
-- **Release documentation (`T-001350`)** — consumer-facing release notes, upgrade/migration guide,
-  and distribution instructions referencing this frozen 1.0 contract.
+- **Licence audit (`T-001351`)** — third-party fixture, dependency, and upstream provenance audit.
+- **Unity compatibility matrix (`T-001352`)** — consumer Unity version / backend compatibility notes.
+- **Golden dataset (`T-001353`)** — pinned regression reference corpus.

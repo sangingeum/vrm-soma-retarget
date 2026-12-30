@@ -142,10 +142,11 @@ Let `X.Y.Z` be the target release version (for example `1.0.0` or `1.1.0-rc.1`).
       --source https://api.nuget.org/v3/index.json
     ```
 
-## 4. Follow-Up Automation
+## 4. Related Release Documents
 
-Subsequent release-hardening milestones will extend this procedure without changing the single
-source of truth, SemVer rules, `.nupkg` layout (`T-001347`), or the five-job CI pipeline
-(`.github/workflows/ci.yml`, `T-001349`):
-
-- **Release documentation (`T-001350`):** consumer upgrade guide and distribution notes.
+- **Frozen API contract & SemVer policy:** [`docs/API.md`](API.md)
+- **Generated API reference:** [`docs/API-REFERENCE.md`](API-REFERENCE.md) (regenerate with
+  `python3 tools/generate-api-reference.py`)
+- **Architecture & troubleshooting:** [`docs/ARCHITECTURE.md`](ARCHITECTURE.md),
+  [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md)
+- **Local Unity & ONNX validation runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)

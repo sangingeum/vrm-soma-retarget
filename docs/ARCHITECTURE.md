@@ -1,0 +1,184 @@
+# Architecture
+
+`VrmSomaRetarget` is an engine-independent C# library (`netstandard2.1` + `net10.0`, `System.Numerics`,
+zero Unity dependency) that converts humanoid skeletons, poses, and animation clips bidirectionally
+between **VRM** (1.0 and 0.x) avatars and **NVIDIA SOMA** (30-joint and 77-joint) motion
+representations, and exports VRM Animation 1.0 (`.vrma`) files.
+
+This document describes the runtime architecture, module dependency graph, end-to-end data flow,
+coordinate and rest-pose invariants, and extension points. For the mathematical derivations and
+measured evidence, see [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](MATH-EVIDENCE.md);
+for the frozen 1.0 surface and SemVer contract, see [`docs/API.md`](API.md) and
+[`docs/API-REFERENCE.md`](API-REFERENCE.md).
+
+## 1. Layered Module Architecture
+
+The library is organized into 10 public namespaces inside one assembly (`VrmSomaRetarget`), with
+one-way dependencies flowing downward toward `Canonical`:
+
+```mermaid
+flowchart TD
+    Producers["Producers<br/>SomaMotionBricksDecoder, KimodoNpzReader, NpzArchive"]
+    Clips["Clips<br/>SourceClip (keyframe JSON)"]
+    Vrma["Vrma<br/>VrmaExporter (.vrma GLB writer)"]
+    Retarget["Retarget<br/>RetargetCore, TransferClip, FootContactSolver"]
+    Validation["Validation<br/>ValidationMetrics, SourceRelativeMetrics, Contact"]
+    Vrm["Vrm<br/>VrmAdapter (1.0 / 0.x), VrmaReader"]
+    Soma["Soma<br/>SomaAdapter (30), Soma77Adapter (77), Rotation6D, SomaAlignment"]
+    Mapping["Mapping<br/>HumanoidMapping (VRM 1.0 / 0.x &lt;-&gt; SOMA-30)"]
+    Collision["Collision<br/>CollisionProfileDocument, Fitter, Geometry"]
+    Canonical["Canonical<br/>HumanoidJoint, SkeletonDefinition, Skeleton, Pose, Mat3, QuaternionMath, Diagnostics"]
+
+    Producers --> Soma
+    Producers --> Canonical
+    Clips --> Soma
+    Clips --> Mapping
+    Clips --> Canonical
+    Vrma --> Retarget
+    Vrma --> Vrm
+    Vrma --> Mapping
+    Vrma --> Canonical
+    Retarget --> Soma
+    Retarget --> Validation
+    Retarget --> Mapping
+    Retarget --> Canonical
+    Validation --> Canonical
+    Vrm --> Mapping
+    Vrm --> Canonical
+    Soma --> Mapping
+    Soma --> Canonical
+    Mapping --> Canonical
+```
+
+| Layer / Namespace | Responsibility | Depends on |
+| --- | --- | --- |
+| **`Canonical`** | Engine-independent humanoid vocabulary (`HumanoidJoint`, 61 semantics), immutable `SkeletonDefinition`, forward kinematics (`Skeleton`), per-frame `Pose`, `Mat3`, `QuaternionMath`, `QuaternionSignContinuity`, structured `Diagnostic` / `ClipDiagnostic` / `DiagnosticCodes`. Knows nothing about VRM or SOMA. | `System.Numerics` only |
+| **`Mapping`** | Authoritative VRM 1.0 (`humanBones`) ↔ VRM 0.x (thumb-chain rename) ↔ SOMA-30 mapping table (`HumanoidMapping`). | `Canonical` |
+| **`Vrm`** | Parses `.vrm`/`.glb` directly from glTF 2.0 JSON (`VrmAdapter`) and `.vrma` back into canonical clips (`VrmaReader`). Internal helpers (`GlbFile`, `GltfNodeGraph`, `GltfAccessors`, `RestPoseNormalizer`, `VrmHumanoidSkeletonBuilder`) stay non-public. | `Canonical`, `Mapping` |
+| **`Soma`** | 30-joint SOMA skeleton (`SomaAdapter`, selectable `ProducerTpose` or `SomaXv020` rest reference, `Absolute` or `TposeRelative` convention), 6D rotation conversion (`Rotation6D`), MotionBricks feature frames (`SomaFeatureFrame`), heading alignment (`SomaAlignment`), and 77-joint SOMA expansion (`Soma77Adapter`, `Soma77Pose`, `Soma77Clip`). | `Canonical`, `Mapping` (`Soma77Adapter` also uses `KimodoSkeleton` names/parents) |
+| **`Producers`** | Zero-dependency `.npz`/`.npy` reader (`NpzArchive`, `NpyArray`), MotionBricks 366-float tensor decoder (`SomaMotionBricksDecoder`), and Kimodo `somaskel77` / 30-joint NPZ reader (`KimodoNpzReader`, `KimodoSkeleton`). | `Canonical`, `Soma`, `Mapping` |
+| **`Clips`** | Keyframe JSON clip loader (`SourceClip`) producing `SomaClip` with phases, planted contact labels, and captures. | `Canonical`, `Mapping`, `Soma` |
+| **`Validation`** | Within-rig round-trip regression metrics (`ValidationMetrics`, `ValidationReport`), cross-rig source-relative metrics (`SourceRelativeMetrics`, `SourceRelativeReport`), E31/E32 contact classification (`Contact`), and two-layer mesh penetration accounting (`BodyMeshLayerAccounting`). | `Canonical` |
+| **`Retarget`** | Single-pose rest-normalized rotation transfer + hip-height-scaled root motion (`RetargetCore`), clip-level sign-continuous transfer with deduplicated diagnostics (`TransferClip`), and opt-in analytic two-bone leg IK / floor-clamp post-pass (`FootContactSolver`, `ContactIkOptions`). | `Canonical`, `Mapping`, `Soma`, `Validation` |
+| **`Vrma`** | Minimal VRM Animation 1.0 GLB exporter (`VrmaExporter`) writing node hierarchy, rotation channels, hips translation channel, and `VRMC_vrm_animation` extension with sign-continuity repair on export. | `Canonical`, `Mapping`, `Retarget`, `Vrm` |
+| **`Collision`** | Standalone bone-local character collision profile schema (`character-collision-profile/1`), vertex-cloud fitter (capsules, oriented boxes, convex hulls), closed-primitive SDF geometry, and glTF-to-Unity coordinate conversion. | `System.Numerics`, `System.Text.Json` |
+
+## 2. End-to-End Data Flow
+
+A typical SOMA-to-VRM animation pipeline flows through five stages:
+
+```mermaid
+flowchart LR
+    Src["Producer / Clip<br/>MotionBricks NPZ | Kimodo NPZ | SourceClip JSON | Raw 6D"]
+    SomaClip["SomaClip / Soma77Clip<br/>(30 or 77 joints, fps, contacts, convention, rest ref)"]
+    VrmFile["VRM 1.0 / 0.x File<br/>VrmAdapter.ReadFile"]
+    Canonical["Canonical Skeletons + Poses<br/>Source (SOMA) & Target (VRM)"]
+    Transfer["TransferClip / RetargetCore<br/>world-delta rotation transfer + root scale<br/>+ sign continuity + optional ContactIkOptions"]
+    Export["VrmaExporter.Export<br/>VRM Animation 1.0 (.vrma)"]
+    Check["VrmaReader + ValidationMetrics<br/>/ SourceRelativeMetrics"]
+
+    Src --> SomaClip --> Canonical
+    VrmFile --> Canonical
+    Canonical --> Transfer --> Export --> Check
+```
+
+1. **Avatar ingest (`VrmAdapter.ReadFile` / `Read`):**
+   - Reads the GLB container (`GlbFile`), detects `VRMC_vrm` (VRM 1.0) or `VRM` (VRM 0.x), and
+     builds the node graph iteratively (guarding against self-links, multi-parents, and cycles).
+   - Migrates VRM 0.x thumb-chain names and rotates world rest transforms by `Ry(180°)` so both
+     VRM versions share the canonical `+Z` forward frame.
+   - Normalizes non-T-pose limbs (`RestPoseNormalizer`) whenever upper arm, forearm, thigh, or shin
+     rests more than `10°` (`VrmAdapter.RestPoseThresholdDegrees`) from canonical T-pose, emitting
+     a `VRM_REST_POSE_NORMALIZED` warning.
+   - Validates required bones, positive scale, right-handedness (determinant `+1`), and `+Z`
+     forward axis (toes ahead of ankles).
+2. **Motion ingest (`SomaMotionBricksDecoder`, `KimodoNpzReader`, `SourceClip`, or `SomaAdapter`):**
+   - MotionBricks tensors drop 3 boundary rows per end, clamp contact confidences to `[0, 1]`,
+     reconstruct frames from root XYZ + 30 absolute 6D rotations via FK on the chosen rest
+     reference, and emit `SomaClip` (`SomaRotationConvention.Absolute`).
+   - Kimodo NPZ files select the 30 SOMA joints by name from `somaskel77` (composing local
+     rotations on the collapsed 30-joint tree) into `Clip` (`SomaRotationConvention.TposeRelative`)
+     and preserve all 77 joints natively in `Clip77`.
+   - Optionally, `Soma77Adapter.ExpandClip` (or `TransferClip.TransferExpanded`) expands a
+     SOMA-30 clip onto the 77-joint skeleton using Kimodo's Apache-2.0
+     `relaxed_hands_rest_pose.npy` template so all 30 VRM finger bones articulate cleanly.
+3. **Retargeting (`RetargetCore.Transfer` / `TransferClip.Transfer`):**
+   - Computes world orientation deltas on the source: `Δ_s(b) = W_m,s(b) · O_s(b)ᵀ` (or reads
+     `Δ_s` directly for `TposeRelative`), copies `Δ_t(b) = Δ_s(b)`, and recovers target locals
+     `A_t(b) = O_t(p)ᵀ · Δ_s(p)⁻¹ · Δ_s(b) · O_t(b)`.
+   - Handles structural mismatches cleanly:
+     - **Missing `upperChest`:** VRM `chest` carries SOMA `Chest` and folds SOMA `Spine2` into its
+       local rotation (`RETARGET_FOLDED_JOINT`).
+     - **SOMA `Neck2`:** SOMA → VRM composes `Neck2 · Head` into `head`; VRM → SOMA splits head
+       rotation via `QuaternionMath.SlerpHalf` (`RETARGET_INTERPOLATED_JOINT`).
+     - **Fingers:** SOMA-30 distributes thumb/middle end-marker curl evenly across the VRM finger
+       chains; SOMA-77 sources drive all 30 VRM finger bones directly and skip end-marker
+       distribution.
+     - **Root motion:** `Hips` translation scales by `target.HipHeight / source.HipHeight`; limb
+       positions are always recomputed via target FK (target bone lengths are never altered).
+   - `TransferClip` enforces per-joint cross-frame quaternion sign continuity
+     (`dot(q_t, q_{t-1}) >= 0`), deduplicates per-frame diagnostics into `ClipDiagnostic` records
+     with `FirstFrame` and `OccurrenceCount`, and runs `FootContactSolver.Solve` when
+     `ContactIkOptions` is supplied (`Enable` and/or `FloorClamp`).
+4. **VRMA export (`VrmaExporter.Export` / `WriteFile`):**
+   - Writes a minimal mesh-free glTF 2.0 binary carrying the VRM humanoid T-pose hierarchy (omitting
+     eye bones per the `VRMC_vrm_animation` 1.0 specification), rotation channels for every mapped
+     bone, a single translation channel on `hips`, and sign-continuous normalized quaternions.
+5. **Verification (`VrmaReader`, `ValidationMetrics`, `SourceRelativeMetrics`):**
+   - `VrmaReader.Read` parses `.vrma` files through full node chains (supporting `LINEAR`, `STEP`,
+     and `CUBICSPLINE` on a unified sorted time base) so exports can be round-tripped and
+     quantified against `ValidationBars` and `SourceRelativeBars`.
+
+## 3. Coordinate and Rest-Pose Conventions
+
+| Aspect | Canonical invariant |
+| --- | --- |
+| Coordinate system | Right-handed, `+Y` up, `+Z` forward, metres (glTF 2.0 / VRM 1.0 / SOMA motion convention). |
+| Quaternion order | `System.Numerics.Quaternion` `(x, y, z, w)`, unit length. |
+| Rotation transfer | World-space rest-normalized delta `Δ = W_m Oᵀ` (MATH §5.2 E10–E12). A rest pose always transfers to the target's rest pose. |
+| VRM 0.x migration | Handled inside `VrmAdapter`: thumb chain renamed (`Proximal/Intermediate/Distal` → `Metacarpal/Proximal/Distal`) and world rest transforms rotated `180°` about `+Y`. |
+| SOMA rest reference | Selectable via `SomaRestReference`: default `ProducerTpose` (Kimodo standard T-pose, hips `1.00000 m`), or `SomaXv020` (`1.01282 m`). |
+| SOMA rotation convention | Selectable via `SomaRotationConvention`: default `Absolute` (`W_m`, MotionBricks / SOMA-X), or `TposeRelative` (`Δ`, Kimodo NPZ `global_rot_mats`). |
+
+## 4. Design Guarantees and Invariants
+
+- **Engine-independent & deterministic:** Zero Unity dependency; `Deterministic=true`; on
+  `net10.0` the library has zero third-party runtime dependencies (`netstandard2.1` references only
+  `System.Text.Json`).
+- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 75 public types and
+  signatures, verified in CI by `PublicApiContractTests` and `AssemblyVersionTests`.
+- **Diagnostics over exceptions for untrusted inputs:** Malformed GLB/glTF files, missing bones,
+  non-finite poses, bad NPZ shapes, and unsupported VRMA interpolation modes return structured
+  `Diagnostic` entries (`IsValid == false`) rather than crashing with unhandled exceptions
+  (programming errors such as `null` arguments or non-finite samples passed to `VrmaExporter`
+  still throw `ArgumentNullException` / `ArgumentException`).
+- **No silent mirroring or infinite scaling:** Handedness (`det = +1`), forward-axis (`toes.z > ankle.z`),
+  and positive finite hip height are explicitly validated; invalid hip heights yield `RootScale = 0`
+  and `RETARGET_NON_POSITIVE_HIP_HEIGHT`.
+- **Opt-in foot-contact IK:** `TransferClip.Transfer(clip, target)` without `ContactIkOptions`
+  performs pure FK retargeting; foot-contact IK (`Enable`) and floor clamping (`FloorClamp`) are
+  strictly opt-in.
+
+## 5. Extension Points
+
+- **New motion producers:** Implement a reader/decoder that emits a `SomaClip` (30-joint) or
+  `Soma77Clip` (77-joint) with explicit `SomaRotationConvention` and `SomaRestReference`. All
+  downstream transfer (`TransferClip`), IK (`FootContactSolver`), validation
+  (`SourceRelativeMetrics`), and export (`VrmaExporter`) paths work unchanged.
+- **New skeleton adapters (e.g., BVH, Mixamo, Unity Humanoid):** Construct a `SkeletonDefinition`
+  using `HumanoidJoint` semantics in parent-before-child order (right-handed, `+Y` up, `+Z`
+  forward, metres, T-pose rest) and wrap it in `new Skeleton(definition)`. Because `RetargetCore`
+  depends only on `Skeleton` and `HumanoidMapping`, any canonical rig can retarget to or from VRM
+  and SOMA.
+- **Custom validation bars or contact options:** Construct `ValidationBars`, `SourceRelativeBars`,
+  `ContactTolerances`, or `ContactIkOptions` with `init`-only overrides without modifying library
+  defaults.
+
+## 6. Where to Go Next
+
+- **Frozen 1.0 API surface & SemVer policy:** [`docs/API.md`](API.md)
+- **Full type-by-type API reference with snippets:** [`docs/API-REFERENCE.md`](API-REFERENCE.md)
+- **Diagnostic codes & failure remedies:** [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md)
+- **Design rationale & VRM ↔ SOMA mapping table:** [`docs/DESIGN.md`](DESIGN.md)
+- **Normative equations & pass bars:** [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](MATH-EVIDENCE.md)
+- **Local Unity / ONNX reproduction runbook:** [`docs/REPRODUCIBLE-VALIDATION.md`](REPRODUCIBLE-VALIDATION.md)

@@ -2,7 +2,9 @@
 
 > Status: design document for v0.1. This is the document an implementation builds from; it is
 > meant to be read top to bottom before writing code, and to be edited when the code teaches us
-> something the document got wrong.
+> something the document got wrong. For the current consumer-facing release documentation, see
+> [`docs/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/API.md`](API.md),
+> [`docs/API-REFERENCE.md`](API-REFERENCE.md), and [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 >
 > Implementation status: Phase 1 and Phase 2 (section 5.1-5.2) are implemented in
 > `src/VrmSomaRetarget` and tested in `tests/VrmSomaRetarget.Tests`. One point of this document

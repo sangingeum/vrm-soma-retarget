@@ -1,0 +1,1817 @@
+# API Reference
+
+> Generated from [`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`](../tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt)
+> and the library's XML documentation (`VrmSomaRetarget.xml`) by
+> [`tools/generate-api-reference.py`](../tools/generate-api-reference.py).
+> For the SemVer stability promise and snapshot update procedure, see [`docs/API.md`](API.md).
+> For architecture and data flow, see [`docs/ARCHITECTURE.md`](ARCHITECTURE.md);
+> for diagnostic codes and failure remedies, see [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
+
+To regenerate after an intentional public API or XML-doc update:
+
+```bash
+dotnet build src/VrmSomaRetarget -c Release
+python3 tools/generate-api-reference.py
+```
+
+## Namespaces
+
+- [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (12 types)
+- [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
+- [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
+- [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
+- [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (6 types)
+- [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
+- [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
+- [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
+- [`VrmSomaRetarget.Vrma`](#vrmsomaretargetvrma) (1 type)
+
+## `VrmSomaRetarget.Canonical`
+
+### `ClipDiagnostic`
+
+One diagnostic aggregated over a clip: the same finding raised on several frames of a transfer is reported once, with the first frame it occurred on and how many frames carried it. Entries are keyed by `ClipDiagnostic.Code` and `ClipDiagnostic.Joint`.
+
+```csharp
+public readonly struct VrmSomaRetarget.Canonical.ClipDiagnostic : IEquatable<ClipDiagnostic>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ClipDiagnostic(string Code, DiagnosticSeverity Severity, string Message, HumanoidJoint? Joint, int FirstFrame, int OccurrenceCount)` | One diagnostic aggregated over a clip: the same finding raised on several frames of a transfer is reported once, with the first frame it occurred on and how many frames carried it. Entries are keyed by `ClipDiagnostic.Code` and `ClipDiagnostic.Joint`. |
+| `public Diagnostic Diagnostic { get; }` | The single-frame diagnostic this entry stands for. |
+| `public DiagnosticSeverity Severity { get; init; }` |  |
+| `public HumanoidJoint? Joint { get; init; }` |  |
+| `public int FirstFrame { get; init; }` |  |
+| `public int OccurrenceCount { get; init; }` |  |
+| `public string Code { get; init; }` |  |
+| `public string Message { get; init; }` |  |
+| `public bool Equals(ClipDiagnostic other)` |  |
+| `public override bool Equals(object obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static ClipDiagnostic FromDiagnostic(Diagnostic diagnostic, int frame)` | Creates a clip diagnostic from a single-frame diagnostic first seen on `frame`. |
+| `public static bool op_Equality(ClipDiagnostic left, ClipDiagnostic right)` |  |
+| `public static bool op_Inequality(ClipDiagnostic left, ClipDiagnostic right)` |  |
+| `public void Deconstruct(out string Code, out DiagnosticSeverity Severity, out string Message, out HumanoidJoint? Joint, out int FirstFrame, out int OccurrenceCount)` |  |
+
+### `Diagnostic`
+
+A named, non-fatal diagnostic produced while reading a rig or transferring a pose. Adapters and the retarget core report missing optional joints, folded or interpolated joints and invalid rig data as diagnostics instead of throwing.
+
+```csharp
+public readonly struct VrmSomaRetarget.Canonical.Diagnostic : IEquatable<Diagnostic>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public Diagnostic(string Code, DiagnosticSeverity Severity, string Message, HumanoidJoint? Joint = null)` | A named, non-fatal diagnostic produced while reading a rig or transferring a pose. Adapters and the retarget core report missing optional joints, folded or interpolated joints and invalid rig data as diagnostics instead of throwing. |
+| `public DiagnosticSeverity Severity { get; init; }` | Severity of the finding. |
+| `public HumanoidJoint? Joint { get; init; }` | The joint the diagnostic refers to, when it refers to one. |
+| `public string Code { get; init; }` | Stable machine-readable code, see `DiagnosticCodes`. |
+| `public string Message { get; init; }` | Human-readable description. |
+| `public bool Equals(Diagnostic other)` |  |
+| `public override bool Equals(object obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(Diagnostic left, Diagnostic right)` |  |
+| `public static bool op_Inequality(Diagnostic left, Diagnostic right)` |  |
+| `public void Deconstruct(out string Code, out DiagnosticSeverity Severity, out string Message, out HumanoidJoint? Joint)` |  |
+
+### `DiagnosticCodes`
+
+Stable diagnostic codes used by the adapters, the mapping and the retarget core.
+
+```csharp
+public static class VrmSomaRetarget.Canonical.DiagnosticCodes
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"` |  |
+| `public const string Degenerate6D = "SOMA_DEGENERATE_6D"` |  |
+| `public const string DroppedJoint = "RETARGET_DROPPED_JOINT"` |  |
+| `public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"` |  |
+| `public const string FoldedJoint = "RETARGET_FOLDED_JOINT"` |  |
+| `public const string ForwardAxis = "VRM_FORWARD_AXIS"` |  |
+| `public const string Handedness = "VRM_HANDEDNESS"` |  |
+| `public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT"` |  |
+| `public const string InvalidGlb = "GLB_INVALID_CONTAINER"` |  |
+| `public const string KimodoArrayShape = "KIMODO_ARRAY_SHAPE"` |  |
+| `public const string KimodoContactsUnsupported = "KIMODO_CONTACTS_UNSUPPORTED"` |  |
+| `public const string KimodoJointLayout = "KIMODO_JOINT_LAYOUT"` |  |
+| `public const string KimodoMissingArray = "KIMODO_MISSING_ARRAY"` |  |
+| `public const string KimodoNonFinite = "KIMODO_NON_FINITE"` |  |
+| `public const string KimodoRotationNotOrthonormal = "KIMODO_ROTATION_NOT_ORTHONORMAL"` |  |
+| `public const string MalformedGltf = "GLTF_MALFORMED"` |  |
+| `public const string MatrixNode = "VRM_MATRIX_NODE"` |  |
+| `public const string MissingOptionalBone = "VRM_MISSING_OPTIONAL_BONE"` |  |
+| `public const string MissingRequiredBone = "VRM_MISSING_REQUIRED_BONE"` |  |
+| `public const string MissingVrmExtension = "VRM_MISSING_EXTENSION"` |  |
+| `public const string MissingVrmaExtension = "VRMA_MISSING_EXTENSION"` |  |
+| `public const string NonFinitePose = "RETARGET_NON_FINITE_POSE"` |  |
+| `public const string NonPositiveHipHeight = "RETARGET_NON_POSITIVE_HIP_HEIGHT"` |  |
+| `public const string NonPositiveScale = "VRM_NON_POSITIVE_SCALE"` |  |
+| `public const string NonUniformScale = "VRM_NON_UNIFORM_SCALE"` |  |
+| `public const string NpzInvalidArchive = "NPZ_INVALID_ARCHIVE"` |  |
+| `public const string NpzUnreadableArray = "NPZ_UNREADABLE_ARRAY"` |  |
+| `public const string RestPoseNormalized = "VRM_REST_POSE_NORMALIZED"` |  |
+| `public const string SomaContactClamped = "SOMA_CONTACT_CLAMPED"` |  |
+| `public const string SomaMotionNonFinite = "SOMA_MOTION_NON_FINITE"` |  |
+| `public const string SomaMotionTrimEmpty = "SOMA_MOTION_TRIM_EMPTY"` |  |
+| `public const string SomaNonFinitePose = "SOMA_NON_FINITE_POSE"` |  |
+| `public const string TargetOnlyJointAtRest = "RETARGET_TARGET_ONLY_JOINT_AT_REST"` |  |
+| `public const string TposeConventionSuspected = "SOMA_TPOSE_CONVENTION_SUSPECTED"` |  |
+| `public const string UnknownBoneName = "VRM_UNKNOWN_BONE_NAME"` |  |
+| `public const string Vrm0LocalRotation = "VRM0_LOCAL_ROTATION"` |  |
+| `public const string Vrm0LocalScale = "VRM0_LOCAL_SCALE"` |  |
+| `public const string VrmaChannelIgnored = "VRMA_CHANNEL_IGNORED"` |  |
+| `public const string VrmaExport = "VRMA_EXPORT"` |  |
+| `public const string VrmaEyeBone = "VRMA_EYE_BONE"` |  |
+| `public const string VrmaUnsupportedInterpolation = "VRMA_UNSUPPORTED_INTERPOLATION"` |  |
+
+### `DiagnosticSeverity`
+
+Severity of a `Diagnostic`.
+
+```csharp
+public enum VrmSomaRetarget.Canonical.DiagnosticSeverity
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Info` | `0` |  |
+| `Warning` | `1` |  |
+| `Error` | `2` |  |
+
+### `HumanoidJoint`
+
+The union of the VRM 1.0 humanoid bone vocabulary and the SOMA 30-joint semantics.
+
+```csharp
+public enum VrmSomaRetarget.Canonical.HumanoidJoint
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Hips` | `0` |  |
+| `Spine` | `1` |  |
+| `Chest` | `2` |  |
+| `UpperChest` | `3` |  |
+| `Neck` | `4` |  |
+| `Head` | `5` |  |
+| `Jaw` | `6` |  |
+| `LeftEye` | `7` |  |
+| `RightEye` | `8` |  |
+| `LeftShoulder` | `9` |  |
+| `LeftUpperArm` | `10` |  |
+| `LeftLowerArm` | `11` |  |
+| `LeftHand` | `12` |  |
+| `RightShoulder` | `13` |  |
+| `RightUpperArm` | `14` |  |
+| `RightLowerArm` | `15` |  |
+| `RightHand` | `16` |  |
+| `LeftUpperLeg` | `17` |  |
+| `LeftLowerLeg` | `18` |  |
+| `LeftFoot` | `19` |  |
+| `LeftToes` | `20` |  |
+| `RightUpperLeg` | `21` |  |
+| `RightLowerLeg` | `22` |  |
+| `RightFoot` | `23` |  |
+| `RightToes` | `24` |  |
+| `LeftThumbMetacarpal` | `25` |  |
+| `LeftThumbProximal` | `26` |  |
+| `LeftThumbDistal` | `27` |  |
+| `LeftIndexProximal` | `28` |  |
+| `LeftIndexIntermediate` | `29` |  |
+| `LeftIndexDistal` | `30` |  |
+| `LeftMiddleProximal` | `31` |  |
+| `LeftMiddleIntermediate` | `32` |  |
+| `LeftMiddleDistal` | `33` |  |
+| `LeftRingProximal` | `34` |  |
+| `LeftRingIntermediate` | `35` |  |
+| `LeftRingDistal` | `36` |  |
+| `LeftLittleProximal` | `37` |  |
+| `LeftLittleIntermediate` | `38` |  |
+| `LeftLittleDistal` | `39` |  |
+| `RightThumbMetacarpal` | `40` |  |
+| `RightThumbProximal` | `41` |  |
+| `RightThumbDistal` | `42` |  |
+| `RightIndexProximal` | `43` |  |
+| `RightIndexIntermediate` | `44` |  |
+| `RightIndexDistal` | `45` |  |
+| `RightMiddleProximal` | `46` |  |
+| `RightMiddleIntermediate` | `47` |  |
+| `RightMiddleDistal` | `48` |  |
+| `RightRingProximal` | `49` |  |
+| `RightRingIntermediate` | `50` |  |
+| `RightRingDistal` | `51` |  |
+| `RightLittleProximal` | `52` |  |
+| `RightLittleIntermediate` | `53` |  |
+| `RightLittleDistal` | `54` |  |
+| `Neck1` | `55` |  |
+| `Neck2` | `56` |  |
+| `LeftHandThumbEnd` | `57` |  |
+| `LeftHandMiddleEnd` | `58` |  |
+| `RightHandThumbEnd` | `59` |  |
+| `RightHandMiddleEnd` | `60` |  |
+
+### `JointDefinition`
+
+One joint of a canonical skeleton: its semantic, its parent, and its rest transform relative to the parent's rest frame.
+
+```csharp
+public readonly struct VrmSomaRetarget.Canonical.JointDefinition : IEquatable<JointDefinition>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public JointDefinition(HumanoidJoint Semantic, int ParentIndex, Vector3 RestPosition, Quaternion RestRotation)` | One joint of a canonical skeleton: its semantic, its parent, and its rest transform relative to the parent's rest frame. |
+| `public HumanoidJoint Semantic { get; init; }` | The canonical semantics of the joint. |
+| `public Quaternion RestRotation { get; init; }` | Rest rotation local to the parent, unit quaternion (x, y, z, w). |
+| `public Vector3 RestPosition { get; init; }` | Rest translation local to the parent, metres. |
+| `public int ParentIndex { get; init; }` | Index of the parent joint, or -1 for the root (Hips). |
+| `public bool Equals(JointDefinition other)` |  |
+| `public override bool Equals(object obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(JointDefinition left, JointDefinition right)` |  |
+| `public static bool op_Inequality(JointDefinition left, JointDefinition right)` |  |
+| `public void Deconstruct(out HumanoidJoint Semantic, out int ParentIndex, out Vector3 RestPosition, out Quaternion RestRotation)` |  |
+
+### `Mat3`
+
+A 3x3 rotation matrix in column-vector convention (`v' = R v`), stored row-major: `Mij` is row `i`, column `j`.
+
+```csharp
+public readonly struct VrmSomaRetarget.Canonical.Mat3 : IEquatable<Mat3>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public readonly float M00` |  |
+| `public readonly float M01` |  |
+| `public readonly float M02` |  |
+| `public readonly float M10` |  |
+| `public readonly float M11` |  |
+| `public readonly float M12` |  |
+| `public readonly float M20` |  |
+| `public readonly float M21` |  |
+| `public readonly float M22` |  |
+| `public Mat3(float m00, float m01, float m02, float m10, float m11, float m12, float m20, float m21, float m22)` |  |
+| `public Vector3 Column0 { get; }` | Column 0 of the matrix (the image of the x axis). |
+| `public Vector3 Column1 { get; }` | Column 1 of the matrix (the image of the y axis). |
+| `public Vector3 Column2 { get; }` | Column 2 of the matrix (the image of the z axis). |
+| `public float Determinant { get; }` |  |
+| `public static Mat3 Identity { get; }` |  |
+| `public Mat3 Transpose()` |  |
+| `public Quaternion ToQuaternion()` | The quaternion of this rotation matrix, using the largest-diagonal (Shepperd) branch. The result is normalized with `w >= 0`. |
+| `public Vector3 Multiply(Vector3 v)` |  |
+| `public bool Equals(Mat3 other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public static Mat3 FromQuaternion(Quaternion q)` | The rotation matrix `R(q)` of a unit quaternion. |
+| `public static Mat3 op_Multiply(Mat3 a, Mat3 b)` |  |
+| `public static bool op_Equality(Mat3 left, Mat3 right)` |  |
+| `public static bool op_Inequality(Mat3 left, Mat3 right)` |  |
+
+### `Pose`
+
+The per-frame data of a skeleton: a local rotation per joint, the root translation and optionally the joint positions.
+
+```csharp
+public sealed class VrmSomaRetarget.Canonical.Pose
+```
+
+| Member | Summary |
+| --- | --- |
+| `public Pose(Quaternion[] localRotations, Vector3 rootTranslation, Vector3[]? jointPositions = null)` |  |
+| `public Quaternion[] LocalRotations { get; }` |  |
+| `public Vector3 RootTranslation { get; }` | Root position in model space, metres (the hips position, `P(hips)`). |
+| `public Vector3[]? JointPositions { get; }` |  |
+| `public int JointCount { get; }` | Number of joints in the pose. |
+| `public Pose Clone()` | Returns a deep copy of the pose. |
+| `public Pose WithJointPositions(Vector3[]? jointPositions)` | Returns a copy with the given joint positions attached. The returned pose owns its own arrays: editing them, or editing `jointPositions` afterwards, does not change this pose or the array the caller passed in. |
+
+### `QuaternionMath`
+
+Quaternion helpers used across the library: the Hamilton product in the `R(a * b) = R(a) R(b)` convention, normalization, shortest-arc interpolation, the half-angle split and the sign-invariant angle metric.
+
+```csharp
+public static class VrmSomaRetarget.Canonical.QuaternionMath
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static Quaternion Identity { get; }` | Wraps `Quaternion.Identity`. |
+| `public static Quaternion AlignSign(Quaternion q, Quaternion reference)` | Returns `q` or its negation, whichever has a non-negative dot product with `reference`: the same rotation with the reference's sign convention. |
+| `public static Quaternion Conjugate(Quaternion q)` | The conjugate of a unit quaternion, i.e. its inverse rotation. |
+| `public static Quaternion Delta(Quaternion world, Quaternion restWorld)` | The rotation whose matrix is `R(source) * R(rest)^T`: the world-space orientation delta. |
+| `public static Quaternion FromAxisAngleDegrees(Vector3 axis, float degrees)` | Builds a rotation from an axis and an angle in degrees. |
+| `public static Quaternion Multiply(Quaternion a, Quaternion b)` | The Hamilton product `a b`, normalized: the rotation `R(a) R(b)`, i.e. apply `b` first, then `a`. |
+| `public static Quaternion Normalize(Quaternion q)` | Normalizes a quaternion; a zero-length quaternion becomes the identity. |
+| `public static Quaternion Slerp(Quaternion a, Quaternion b, float t)` | Shortest-arc spherical linear interpolation between two unit quaternions. |
+| `public static Quaternion SlerpHalf(Quaternion q)` | The half-angle rotation `slerp(I, q, 0.5)` in closed form: `normalize(1 + q)` with the sign of `q` chosen so that `w >= 0`. Exact and branch-free; a 180 degree rotation gives `(q.xyz, 1) / sqrt(2)`, whose square is `q` either way. |
+| `public static Vector3 Rotate(Vector3 v, Quaternion q)` | Rotates a vector by a unit quaternion. |
+| `public static double AngleBetweenDegrees(Quaternion a, Quaternion b)` | The rotation angle between two orientations in degrees, sign-invariant. Computed from the relative quaternion as `2 atan2(\|v\|, \|w\|)` in double precision, which is well conditioned near zero (unlike `acos` of the dot product). |
+| `public static double AngleBetweenRadians(Quaternion a, Quaternion b)` | The sign-invariant angle between two orientations in radians. |
+
+### `QuaternionSignContinuity`
+
+Makes the local rotations of a pose sequence sign-continuous: for every joint, consecutive frames are compared and the later quaternion is negated when its dot product with the predecessor is negative. The first frame's sign is kept. `q` and `-q` are the same rotation, but consecutive frames must take the shorter arc for per-component interpolation and naive players (MATH sections 2.3 and 8.2).
+
+```csharp
+public static class VrmSomaRetarget.Canonical.QuaternionSignContinuity
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyList<Pose> Apply(IReadOnlyList<Pose> poses)` | Returns a copy of `poses` in which, for every joint and frame `t > 0`, `dot(q_t, q_{t-1}) >= 0`; the first frame keeps its sign. Rotations are normalized. The input poses are not modified. |
+| `public static int CountSignFlips(IReadOnlyList<Pose> poses)` | Counts adjacent frame pairs whose quaternion dot product is negative, over all joints. |
+
+### `Skeleton`
+
+A canonical skeleton: a `SkeletonDefinition` plus the forward-kinematics helpers that turn a `Pose` into world joint transforms and joint positions.
+
+```csharp
+public sealed class VrmSomaRetarget.Canonical.Skeleton
+```
+
+| Member | Summary |
+| --- | --- |
+| `public Skeleton(SkeletonDefinition definition)` |  |
+| `public IReadOnlyList<Quaternion> RestWorldRotations { get; }` | Rest world orientation `O` of every joint, in model space. |
+| `public IReadOnlyList<Vector3> RestPositions { get; }` | Rest world position `P_rest` of every joint, in model space, metres. |
+| `public SkeletonDefinition Definition { get; }` | The immutable definition this skeleton was built from. |
+| `public float HipHeight { get; }` | Rest height of the hips above the ground plane, metres (the root's rest Y). |
+| `public int Count { get; }` | Number of joints. |
+| `public int RootIndex { get; }` | Index of the root joint (Hips). |
+| `public HumanoidJoint SemanticOf(int joint)` | The semantic of a joint by index. |
+| `public IReadOnlyList<int> AncestorsOf(int joint)` | The ancestor chain of a joint, nearest ancestor first, excluding the joint itself. |
+| `public Matrix4x4[] WorldTransforms(Pose pose)` | World transforms (rotation + translation, no scale) of every joint for a pose. |
+| `public Pose LocalFromWorld(Quaternion[] worldRotations, Vector3 rootTranslation)` | The local rotations of a pose from its world orientations: `A(b) = W_m(p)^T W_m(b)` (root: `A(root) = W_m(root)`, equation E25). |
+| `public Pose PoseFromNormalizedRotations(IReadOnlyDictionary<HumanoidJoint, Quaternion> normalizedRotations, Vector3? rootTranslation = null)` | Builds a pose from rest-normalized local rotations `N` (equation E8): each joint's rotation relative to its own rest orientation is `normalizedRotations`, and the local rotation is `A(b) = O(p)^T N(b) O(b)`. Joints absent from the map are held at rest (`N = I`). A convenient way to author a test pose without touching each rig's rest orientations. |
+| `public Pose RestPose()` | The rest pose: rest local rotations and the rest root position. |
+| `public Quaternion RestLocalRotation(int joint)` | Rest rotation of a joint local to its parent's rest frame. |
+| `public Quaternion RestWorldRotation(int joint)` | Rest world orientation of a joint. |
+| `public Quaternion[] ForwardKinematics(Pose pose, out Vector3[] positions)` | Evaluates the pose: world orientations `W_m` (E16) and joint positions `P` (E17) in model space. |
+| `public Quaternion[] WorldDeltas(Pose pose)` | World-space orientation deltas `Delta(b) = W_m(b) O(b)^T` of every joint (E18). |
+| `public Quaternion[] WorldRotations(Pose pose)` | World orientations `W_m` of every joint for a pose (E16). |
+| `public Vector3 RestLocalPosition(int joint)` | Rest translation of a joint local to its parent's rest frame, metres. |
+| `public Vector3 RestPosition(int joint)` | Rest world position of a joint, metres. |
+| `public Vector3[] JointPositions(Pose pose)` | Joint positions in model space, metres, for a pose (E17). |
+| `public bool Has(HumanoidJoint joint)` | Whether the skeleton has a joint with the given semantics. |
+| `public float BoneLength(int joint)` | Rest distance in metres between a parent joint and a child joint. |
+| `public float BoneLength(int parent, int child)` | Rest distance in metres between a joint and its parent (0 for the root). |
+| `public float LimbLengthRatio(Skeleton other, HumanoidJoint joint)` | The ratio of this rig's parent-to-joint rest bone length to the same joint's rest bone length on `other` (target length / other length). Exposed for per-limb proportion compensation; the v0.1 retarget core uses only the hip-height ratio. |
+| `public float LimbLengthRatio(Skeleton other, int joint)` | Limb length ratio by joint semantics. |
+| `public int IndexOf(HumanoidJoint joint)` | The index of a joint by semantics, or -1 when the skeleton has no such joint. |
+| `public int ParentOf(HumanoidJoint joint)` | The parent index of a joint, or -1 for the root. |
+| `public int ParentOf(int joint)` | The index of a joint's parent by semantic, or -1 for the root or an absent parent. |
+
+### `SkeletonDefinition`
+
+The immutable description of a canonical skeleton: joint semantics, parent indices and rest transforms. It is a description of a rig, not the rig's runtime state (see `Pose`).
+
+```csharp
+public sealed class VrmSomaRetarget.Canonical.SkeletonDefinition
+```
+
+| Member | Summary |
+| --- | --- |
+| `public SkeletonDefinition(string name, IReadOnlyList<JointDefinition> joints, int rootIndex, float height)` |  |
+| `public IReadOnlyList<JointDefinition> Joints { get; }` | The joints, ordered parents-before-children. |
+| `public float Height { get; }` | Rest-pose height in metres (informative). |
+| `public int RootIndex { get; }` | Index of the root joint (Hips). |
+| `public string Name { get; }` | Informative name of the rig, e.g. `humanis-default` or `SOMA-30`. |
+
+## `VrmSomaRetarget.Clips`
+
+### `ClipCapture`
+
+A frame to render and inspect.
+
+```csharp
+public sealed class VrmSomaRetarget.Clips.ClipCapture : IEquatable<ClipCapture>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ClipCapture(string Name, int Frame)` | A frame to render and inspect. |
+| `public int Frame { get; init; }` |  |
+| `public string Name { get; init; }` |  |
+| `public bool Equals(ClipCapture? other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(ClipCapture? left, ClipCapture? right)` |  |
+| `public static bool op_Inequality(ClipCapture? left, ClipCapture? right)` |  |
+| `public void Deconstruct(out string Name, out int Frame)` |  |
+
+### `ClipKeyframe`
+
+One keyframe of the source clip: a full rest-normalised rotation set plus a root offset.
+
+```csharp
+public sealed class VrmSomaRetarget.Clips.ClipKeyframe : IEquatable<ClipKeyframe>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ClipKeyframe(int Frame, IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations, Vector3 RootOffset)` | One keyframe of the source clip: a full rest-normalised rotation set plus a root offset. |
+| `public IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations { get; init; }` |  |
+| `public Vector3 RootOffset { get; init; }` |  |
+| `public int Frame { get; init; }` |  |
+| `public bool Equals(ClipKeyframe? other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(ClipKeyframe? left, ClipKeyframe? right)` |  |
+| `public static bool op_Inequality(ClipKeyframe? left, ClipKeyframe? right)` |  |
+| `public void Deconstruct(out int Frame, out IReadOnlyDictionary<HumanoidJoint, Quaternion> Rotations, out Vector3 RootOffset)` |  |
+
+### `ClipPhase`
+
+A named frame range of the clip and the contact joints the source intends to keep planted in it.
+
+```csharp
+public sealed class VrmSomaRetarget.Clips.ClipPhase : IEquatable<ClipPhase>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ClipPhase(string Name, int FirstFrame, int LastFrame, IReadOnlyList<string> Planted)` | A named frame range of the clip and the contact joints the source intends to keep planted in it. |
+| `public IReadOnlyList<string> Planted { get; init; }` |  |
+| `public int FirstFrame { get; init; }` |  |
+| `public int LastFrame { get; init; }` |  |
+| `public string Name { get; init; }` |  |
+| `public bool Equals(ClipPhase? other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(ClipPhase? left, ClipPhase? right)` |  |
+| `public static bool op_Inequality(ClipPhase? left, ClipPhase? right)` |  |
+| `public void Deconstruct(out string Name, out int FirstFrame, out int LastFrame, out IReadOnlyList<string> Planted)` |  |
+
+### `SourceClip`
+
+The synthetic source clip, read from a JSON description: keyframes of rest-normalised rotations on SOMA joints plus a root offset, linearly interpolated in time (slerp for rotations).
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Clips;
+
+SourceClip source = SourceClip.Load("source-clip-demo.json");
+SomaClip clip = source.ToSomaClip();
+```
+
+```csharp
+public sealed class VrmSomaRetarget.Clips.SourceClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<ClipCapture> Captures { get; }` |  |
+| `public IReadOnlyList<ClipKeyframe> Keyframes { get; }` |  |
+| `public IReadOnlyList<ClipPhase> Phases { get; }` |  |
+| `public double DurationSeconds { get; }` |  |
+| `public float Fps { get; }` |  |
+| `public int FrameCount { get; }` |  |
+| `public string Name { get; }` |  |
+| `public Pose Sample(int frame, Skeleton soma, Vector3 somaRootRest)` | The SOMA-space pose of `frame`: interpolated rotations plus the root offset. |
+| `public SomaClip ToSomaClip()` | Builds the library clip for this source clip: every frame is sampled onto the SOMA skeleton and encoded as a `SomaPose`; the phases and captures become the clip's `SomaClipPhase` and `SomaClipCapture` lists, and the phases' planted joints become per-frame contact labels. |
+| `public static SourceClip Load(string path)` |  |
+
+## `VrmSomaRetarget.Collision`
+
+### `CollisionFitOptions`
+
+Fitting parameters of one profile generation run.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionFitOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionFitOptions()` |  |
+| `public double BoxPercentile { get; set; }` | Quantile of the projected extent bounded by an oriented box on each principal axis. |
+| `public double CapsulePercentile { get; set; }` | Quantile of the radial extent used for a capsule's effective radius (1 = rest-pose maximum). |
+| `public float CapsuleMarginM { get; set; }` | Margin added to a capsule's effective (radius + thickness) surface, metres. |
+| `public float MinimumHalfExtentM { get; set; }` | Minimum half extent of a fitted box, metres (guards degenerately thin regions). |
+| `public float ThicknessM { get; set; }` | Contact offset / thickness recorded on fitted primitives, metres. |
+| `public int HullPointCount { get; set; }` | Extreme-point count of an optional convex hull primitive. |
+
+### `CollisionPrimitiveDerivation`
+
+The fit evidence of one primitive: the numbers that make its size auditable.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionPrimitiveDerivation
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionPrimitiveDerivation()` |  |
+| `public float CoverEffective { get; set; }` |  |
+| `public float CoverRadius { get; set; }` |  |
+| `public float FalseCollisionShare { get; set; }` |  |
+| `public float FitErrorM { get; set; }` |  |
+| `public float MarginM { get; set; }` |  |
+| `public float OverCoverMax { get; set; }` |  |
+| `public float OverCoverMedian { get; set; }` |  |
+| `public float Percentile { get; set; }` |  |
+| `public float RadialMax { get; set; }` |  |
+| `public float RadialP50 { get; set; }` |  |
+| `public float RadialP95 { get; set; }` |  |
+| `public float ThicknessM { get; set; }` |  |
+| `public float UnderCoverMaxM { get; set; }` |  |
+| `public float[] TBinsWorst { get; set; }` |  |
+| `public int DominantVertices { get; set; }` |  |
+| `public int FalseCollisionVertices { get; set; }` |  |
+| `public string? Note { get; set; }` |  |
+
+### `CollisionPrimitiveGeometry`
+
+Distance and containment math for the collision primitives. Every primitive is closed: a point is inside or outside, so the signed distance is negative inside and positive outside.
+
+```csharp
+public static class VrmSomaRetarget.Collision.CollisionPrimitiveGeometry
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static Quaternion ToQuaternion(float[]? values)` | Converts a 4-number array (x, y, z, w) to a quaternion. |
+| `public static Vector3 InverseRotate(Quaternion rotation, Vector3 point)` | Rotates a point by the inverse of a unit quaternion. |
+| `public static Vector3 ToVector3(IReadOnlyList<float> values, int index)` | Converts a 3-number array to a vector. |
+| `public static Vector3 ToVector3(float[]? values)` | Converts one index row of a 3-number array to a vector. |
+| `public static float BoxSignedDistance(Vector3 point, Vector3 halfExtents)` | Signed distance to a box centred at the origin with the given half extents (negative inside). |
+| `public static float CapsuleSignedDistance(Vector3 point, Vector3 head, Vector3 tail, float radius, out float t)` | Signed distance to a capsule in its own space: distance to the axis minus the radius (negative inside). |
+| `public static float ConvexHullSignedDistance(IReadOnlyList<float[]> vertices, Vector3 point)` | Signed distance to the convex hull of a point set: outside distance is the smallest distance to a supporting plane, negative when the point is inside every supporting plane. Only the supporting planes (every triple with all points on one side) are needed to test containment of a convex hull. |
+| `public static float PointSegmentDistance(Vector3 point, Vector3 a, Vector3 b, out float t)` | Distance from a point to the segment a-b, plus the clamped parameter t along it. |
+| `public static float Quantile(IReadOnlyList<float> sorted, double quantile)` | Returns the sorted value at `quantile` (0..1) of a list, linear interpolation. |
+| `public static float SignedDistance(CollisionProfilePrimitive primitive, Vector3 point, bool effective)` | Signed distance to a primitive, evaluated in the bone-local frame the primitive is expressed in. `effective` adds the collider thickness to the surface (the surface the cloth solver collides against). |
+| `public static void CapsuleEndpoints(CollisionProfilePrimitive primitive, out Vector3 head, out Vector3 tail)` | Applies the capsule head fraction: the effective head is lerp(head, tail, headFraction). |
+
+### `CollisionProfileCharacter`
+
+Identity of the character the profile belongs to.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionProfileCharacter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionProfileCharacter()` |  |
+| `public CollisionProfileMesh Mesh { get; set; }` |  |
+| `public string Fixture { get; set; }` |  |
+| `public string Source { get; set; }` |  |
+
+### `CollisionProfileCoordinates`
+
+The glTF (VRM model space, right-handed) to Unity (left-handed, x -> -x) coordinate convention for a bone-local collision primitive: a position converts with (-x, y, z) and a rotation quaternion (x, y, z, w) with (x, -y, -z, w) - conjugation by the mirror diag(-1, 1, 1). The Unity editor loader mirrors these two formulas without referencing this library, and the tests check that a converted rotation maps a converted vector to the converted result (the reflection cancels in a bone-local frame).
+
+```csharp
+public static class VrmSomaRetarget.Collision.CollisionProfileCoordinates
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static Quaternion ToUnityRotation(Quaternion gltf)` | Converts a glTF quaternion to the Unity quaternion of the same rotation. |
+| `public static Vector3 ToUnityPosition(Vector3 gltf)` | Converts a glTF model-space or bone-local position to Unity space. |
+
+### `CollisionProfileCoverage`
+
+Summary of rest-pose vertex coverage by the profile.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionProfileCoverage
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionProfileCoverage()` |  |
+| `public List<CollisionRegionCoverage> ByRegion { get; set; }` |  |
+| `public int InsideEffective { get; set; }` |  |
+| `public int InsideRadius { get; set; }` |  |
+| `public int ProxiedVertices { get; set; }` |  |
+
+### `CollisionProfileDocument`
+
+One character collision profile document (schema `CollisionProfileSchema.Version`).
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Collision;
+
+CollisionProfileDocument profile = CollisionProfileDocument.Load("humanis-default.profile.json");
+CollisionProfilePrimitive? thigh = profile.FindPrimitive("leftUpperLeg");
+```
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionProfileDocument
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionProfileDocument()` |  |
+| `public CollisionProfileCharacter Character { get; set; }` |  |
+| `public CollisionProfileCoverage Coverage { get; set; }` |  |
+| `public List<CollisionProfilePrimitive> Primitives { get; set; }` |  |
+| `public string Frame { get; set; }` |  |
+| `public string Humanoid { get; set; }` |  |
+| `public string Schema { get; set; }` |  |
+| `public string Units { get; set; }` |  |
+| `public CollisionProfilePrimitive? FindPrimitive(string id)` | Returns the first primitive whose id or region matches the token, or null. |
+| `public bool IsSelected(CollisionProfilePrimitive primitive, string selection)` | True when the primitive id is selected by a comma-separated selection (id, region or "all"). |
+| `public static CollisionProfileDocument FromJson(string json)` | Reads and validates a profile JSON string. |
+| `public static CollisionProfileDocument Load(string path)` | Reads and validates a profile file. |
+| `public string ToJson()` | Serialises the profile to indented JSON. |
+| `public void Save(string path)` | Writes the profile JSON to a file with a trailing newline. |
+| `public void Validate()` | Throws `InvalidOperationException` when the document breaks the schema. |
+
+### `CollisionProfileFitter`
+
+Rest-pose vertex-cloud fitting: capsules, oriented boxes and optional convex hulls.
+
+```csharp
+public static class VrmSomaRetarget.Collision.CollisionProfileFitter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static CollisionProfilePrimitive FitBox(string id, string region, string bone, IReadOnlyList<Vector3> verticesLocal, CollisionFitOptions options, string? note = null)` | Fits an oriented box to a vertex cloud in the bone's local rest frame: the orientation is the principal-axis frame of the cloud, the centre is the midpoint of each axis' bounded projection, and the half extents bound `CollisionFitOptions.BoxPercentile` of the cloud per axis. The box is symmetric about its centre; thickness expands the collision surface without changing the geometric half extents. |
+| `public static CollisionProfilePrimitive FitCapsule(string id, string region, string bone, string? tailBone, IReadOnlyList<Vector3> verticesLocal, Vector3 headLocal, Vector3 tailLocal, float headFraction, CollisionFitOptions options)` | Fits a capsule on the bone segment `headLocal` -> `tailLocal` (both in the bone's local rest frame) from the dominant-weight vertices of that bone. The effective surface (radius + thickness) covers `CollisionFitOptions.CapsulePercentile` of the vertices' radial extent plus the margin; radial statistics are recorded against the full bone segment so they compare with the rig's limb mesh extents. |
+| `public static CollisionProfilePrimitive FitConvexHull(string id, string region, string bone, IReadOnlyList<Vector3> verticesLocal, CollisionFitOptions options, string? note = null)` | Optional convex hull primitive: the farthest-point sample of the cloud (extreme points), stored as hull vertices. Containment uses the supporting planes of the hull. |
+| `public static void EvaluateCoverage(CollisionProfilePrimitive primitive, IReadOnlyList<Vector3> verticesLocal, out float coverRadius, out float coverEffective, out float overCoverMedian, out float overCoverMax, out float fitError)` | Coverage and fitting error of one primitive over a bone-local vertex cloud. |
+
+### `CollisionProfileMesh`
+
+The mesh the profile was fitted to, recorded so a change to the mesh is visible.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionProfileMesh
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionProfileMesh()` |  |
+| `public float WeldCellM { get; set; }` |  |
+| `public int SkirtTrianglesRemoved { get; set; }` |  |
+| `public int Triangles { get; set; }` |  |
+| `public int Vertices { get; set; }` |  |
+| `public string Sha256 { get; set; }` |  |
+
+### `CollisionProfilePrimitive`
+
+One closed collision primitive expressed in the local rest frame of its humanoid bone.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionProfilePrimitive
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionProfilePrimitive()` |  |
+| `public CollisionPrimitiveDerivation Derivation { get; set; }` |  |
+| `public List<float[]>? ConvexHullVertices { get; set; }` |  |
+| `public float HeadFraction { get; set; }` |  |
+| `public float Radius { get; set; }` |  |
+| `public float Thickness { get; set; }` |  |
+| `public float[]? Head { get; set; }` |  |
+| `public float[]? LocalCenter { get; set; }` |  |
+| `public float[]? LocalHalfExtents { get; set; }` |  |
+| `public float[]? LocalRotation { get; set; }` |  |
+| `public float[]? Tail { get; set; }` |  |
+| `public string Bone { get; set; }` |  |
+| `public string Id { get; set; }` |  |
+| `public string Kind { get; set; }` |  |
+| `public string Region { get; set; }` |  |
+| `public string? TailBone { get; set; }` |  |
+
+### `CollisionProfileSchema`
+
+Constants of the character collision profile format (schema version 1).
+
+```csharp
+public static class VrmSomaRetarget.Collision.CollisionProfileSchema
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const string BoxKind = "box"` |  |
+| `public const string CapsuleKind = "capsule"` |  |
+| `public const string ConvexHullKind = "convexHull"` |  |
+| `public const string Frame = "bone-local rest; glTF right-handed, +Y up, +Z forward"` |  |
+| `public const string HumanoidConvention = "VRMC_vrm humanBones keys (hips, spine, chest, upperChest, leftUpperArm, leftLowerArm, leftUpperLeg, leftLowerLeg, ...)"` |  |
+| `public const string Units = "m"` |  |
+| `public const string Version = "character-collision-profile/1"` |  |
+
+### `CollisionRegionCoverage`
+
+Coverage of one body region by the profile primitives.
+
+```csharp
+public sealed class VrmSomaRetarget.Collision.CollisionRegionCoverage
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CollisionRegionCoverage()` |  |
+| `public float FitErrorM { get; set; }` |  |
+| `public int InsideEffective { get; set; }` |  |
+| `public int InsideRadius { get; set; }` |  |
+| `public int Vertices { get; set; }` |  |
+| `public string Region { get; set; }` |  |
+
+## `VrmSomaRetarget.Mapping`
+
+### `HumanoidMapping`
+
+The VRM 1.0 humanoid bone vocabulary, the SOMA 30-joint layout and the mapping table between them, as data.
+
+```csharp
+public static class VrmSomaRetarget.Mapping.HumanoidMapping
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int SomaJointCount = 30` | Number of joints in the SOMA motion layout. |
+| `public const int VrmVocabularyCount = 55` | Number of bones in the VRM 1.0 humanoid vocabulary. |
+| `public static HumanoidJoint InterpolatedSomaJoint { get; }` | The SOMA joint interpolated on the VRM side: `Neck2`. |
+| `public static IReadOnlyDictionary<HumanoidJoint, HumanoidJoint> SomaToVrm { get; }` | SOMA joint semantic to its VRM humanoid bone counterpart (29 pairs; excludes `Neck2`). |
+| `public static IReadOnlyDictionary<HumanoidJoint, HumanoidJoint> VrmToSoma { get; }` | VRM humanoid bone semantic to its SOMA counterpart (29 pairs; `Neck2` is interpolated). |
+| `public static IReadOnlyList<HumanoidJoint> SomaJointSemantics { get; }` | The canonical semantics of the 30 SOMA joints, in model order. |
+| `public static IReadOnlyList<HumanoidJoint> SomaOnlyJoints { get; }` | SOMA joints with no VRM bone of their own. |
+| `public static IReadOnlyList<HumanoidJoint> VrmOnlyBones { get; }` | VRM humanoid bones with no SOMA counterpart (the 26 finger bones that are not the mapped distals). |
+| `public static IReadOnlyList<HumanoidJoint> VrmVocabulary { get; }` | The 55 VRM 1.0 humanoid bones in canonical vocabulary order. |
+| `public static IReadOnlyList<string> SomaJointNames { get; }` | The SOMA 30-joint names in model order (the order is part of the SOMA format). |
+| `public static bool IsSomaJoint(HumanoidJoint semantic)` | Whether the semantic is one of the 30 SOMA joint semantics. |
+| `public static bool IsVrmVocabulary(HumanoidJoint semantic)` | Whether the semantic is one of the 55 VRM 1.0 humanoid bones. |
+| `public static bool TryGetSomaCounterpart(HumanoidJoint vrmSemantic, out HumanoidJoint somaSemantic)` | VRM semantic to SOMA semantic; false for VRM-only bones. |
+| `public static bool TryGetVrmCounterpart(HumanoidJoint somaJointSemantic, out HumanoidJoint vrmSemantic)` | SOMA semantic to VRM semantic; false for `Neck2`. |
+| `public static bool TryParseVrm0BoneName(string name, out HumanoidJoint semantic)` | Parses a VRM 0.x humanoid bone name (`extensions.VRM.humanoid.humanBones[].bone`) into its canonical VRM 1.0 semantic. |
+| `public static bool TryParseVrmBoneName(string name, out HumanoidJoint semantic)` | Parses a VRM 1.0 humanoid bone name (e.g. `leftUpperArm`) into its semantic. |
+| `public static string SomaJointName(HumanoidJoint somaJointSemantic)` | The SOMA layout name of a SOMA joint semantic, e.g. `Chest` for `HumanoidJoint.UpperChest`. |
+| `public static string VrmBoneName(HumanoidJoint semantic)` | The VRM 1.0 humanoid bone name of a semantic, e.g. `leftUpperArm`. |
+
+## `VrmSomaRetarget.Producers`
+
+### `KimodoNpzReader`
+
+Reads a Kimodo SOMA motion NPZ file into a `SomaClip`: the 30-joint SOMA subset of the 77-joint `somaskel77` export layout taken by joint name (or, for an older 30-joint file, the model order), the root position from `posed_joints`, the joint positions from forward kinematics, and the `foot_contacts` labels.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Producers;
+using VrmSomaRetarget.Retarget;
+
+KimodoNpzResult kimodo = KimodoNpzReader.ReadFile("kimodo-somaskel77.npz");
+// 30-joint transfer:
+TransferClipResult r30 = TransferClip.Transfer(kimodo.Clip!, vrmSkeleton);
+// Native 77-joint transfer (drives all 30 VRM finger bones directly):
+TransferClipResult r77 = TransferClip.Transfer(kimodo.Clip77!, vrmSkeleton);
+```
+
+```csharp
+public static class VrmSomaRetarget.Producers.KimodoNpzReader
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float DefaultFrameRate = 30f` | The SOMA frame rate, Hz: Kimodo SOMA motions are sampled at 30 Hz. |
+| `public const string FootContactsArray = "foot_contacts"` | The foot-contact label array read. |
+| `public const string GlobalRotationsArray = "global_rot_mats"` | The rotation array read: T-pose-relative global rotation matrices. |
+| `public const string LocalRotationsArray = "local_rot_mats"` | The local rotation array of the format (present in a Kimodo file; not read). |
+| `public const string PosedJointsArray = "posed_joints"` | The posed joint positions array read: `[t, 0]` is the root position. |
+| `public const string RootPositionsArray = "root_positions"` | The root trajectory array read when `KimodoNpzReader.PosedJointsArray` is absent. |
+| `public static KimodoNpzResult Read(byte[] npzBytes, string? name = null, float fps = 30f)` | Reads a Kimodo NPZ from its bytes. Never throws on file content. |
+| `public static KimodoNpzResult ReadFile(string path, float fps = 30f)` | Reads a Kimodo NPZ file from disk; the clip name is the file name without extension. |
+
+### `KimodoNpzResult`
+
+The outcome of reading a Kimodo NPZ file: the `SomaClip` (null when an error diagnostic was raised), the diagnostics and the layout facts of the file.
+
+```csharp
+public sealed class VrmSomaRetarget.Producers.KimodoNpzResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Diagnostics raised while reading the file. |
+| `public Soma77Clip? Clip77 { get; }` | The full 77-joint SOMA clip when the file carried a 77-joint `somaskel77` layout and no error diagnostic was raised, or null for an older 30-joint file or an invalid read. |
+| `public SomaClip? Clip { get; }` | The clip at the requested frame rate with the T-pose-relative rotation convention and the producer T-pose rest reference, or null when an error diagnostic was raised. |
+| `public bool HasContacts { get; }` | Whether the file carried foot-contact labels that became `ContactLabelsPerFrame`. |
+| `public bool IsValid { get; }` | True when a clip was produced and no error diagnostic was raised. |
+| `public int FrameCount { get; }` | Frames in the file (0 when invalid). |
+| `public int MappedJointCount { get; }` | SOMA model joints the file provided: 30 when valid. |
+| `public int SourceJointCount { get; }` | Joints in the file's skeleton layout: 77 (`somaskel77`) or 30 (the older model order). |
+
+### `KimodoSkeleton`
+
+The Kimodo SOMA skeleton layouts: the full 77-joint `somaskel77` bone order — the layout of a Kimodo SOMA NPZ export — and the 30-joint SOMA subset of `SomaAdapter` mapped into it by joint name.
+
+```csharp
+public static class VrmSomaRetarget.Producers.KimodoSkeleton
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int Soma30JointCount = 30` | Number of joints in the SOMA motion layout (the model order of `SomaAdapter`). |
+| `public const int Somaskel77JointCount = 77` | Number of joints in the Kimodo SOMA export skeleton. |
+| `public static IReadOnlyList<int> Somaskel30Indices { get; }` | For each SOMA model joint `j` (`SomaAdapter.JointNames` order) the index of the same-named joint in `KimodoSkeleton.Somaskel77JointNames`. |
+| `public static IReadOnlyList<int> Somaskel77ParentIndices { get; }` | Parent index of every joint in `KimodoSkeleton.Somaskel77JointNames` (-1 for Hips), from the same Kimodo skeleton definition. The 77-joint tree puts the finger joints between the hand and the two hand end markers and the toe ends after the toe bases. |
+| `public static IReadOnlyList<string> MissingFromSomaskel77 { get; }` | SOMA model joints that the `somaskel77` layout does not contain (empty for the 30-joint subset). |
+| `public static IReadOnlyList<string> Somaskel77JointNames { get; }` | The 77 `somaskel77` joint names in bone order (Kimodo's NPZ layout). |
+
+### `NpyArray`
+
+One array read from a NumPy `.npy` entry of an `.npz` archive: its name, dtype string, shape and little-endian data. Converters return copies as `Single`, `Int32` or `Boolean` arrays.
+
+```csharp
+public sealed class VrmSomaRetarget.Producers.NpyArray
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int MaxElements = 16777216` | Largest number of elements one entry may hold (a guard against a zip bomb). |
+| `public bool IsBool { get; }` | Whether the array is a NumPy bool (`\|b1`). |
+| `public bool IsFloat32 { get; }` | Whether the array is little-endian 32-bit float. |
+| `public bool IsInt32 { get; }` | Whether the array is little-endian 32-bit signed integer. |
+| `public int Length { get; }` | Number of elements (the product of `NpyArray.Shape`). |
+| `public int[] Shape { get; }` |  |
+| `public string Dtype { get; }` | The NumPy dtype string, e.g. `<f4` (little-endian float32) or `\|b1` (bool). |
+| `public string Name { get; }` | Entry name without the `.npy` suffix. |
+| `public bool[] AsBool()` | Returns the elements as `Boolean` values (bool input; numeric input is true when non-zero). |
+| `public float[] AsFloat32()` | Returns the elements as `Single` values (float32, float64, int32, int64, bool or uint8 input). |
+| `public int[] AsInt32()` | Returns the elements as `Int32` values (int32, int64, float or bool input, truncated toward zero). |
+
+### `NpzArchive`
+
+A read-only view of a NumPy `.npz` archive (a zip of `.npy` entries). Reading is total: a malformed archive or entry is reported as an error `Diagnostic` and never throws. Only little-endian, C-ordered numeric arrays and booleans are supported.
+
+```csharp
+public sealed class VrmSomaRetarget.Producers.NpzArchive
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Diagnostics raised while reading the archive. |
+| `public IReadOnlyList<string> Names { get; }` | The array names in archive order (without the `.npy` suffix). |
+| `public bool IsValid { get; }` | True when the zip container and every `.npy` entry parsed without an error. |
+| `public string? Name { get; }` | Optional name of the archive (a file name or a label), used in diagnostic messages. |
+| `public bool TryGet(string name, out NpyArray array)` | Looks up one array by name (without the `.npy` suffix). |
+| `public static NpzArchive Read(byte[] npzBytes, string? name = null)` | Reads the archive from its bytes. A malformed archive yields an invalid result with an error diagnostic. |
+| `public static NpzArchive ReadFile(string path)` | Reads the archive from a file on disk. |
+
+### `SomaMotionBricksDecodeOptions`
+
+Options for `SomaMotionBricksDecoder.Decode(VrmSomaRetarget.Producers.SomaMotionBricksTensor,VrmSomaRetarget.Producers.SomaMotionBricksDecodeOptions)`.
+
+```csharp
+public sealed class VrmSomaRetarget.Producers.SomaMotionBricksDecodeOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float DefaultContactThreshold = 0.5f` | Default contact confidence at or above which a foot joint counts as planted. |
+| `public SomaMotionBricksDecodeOptions()` |  |
+| `public SomaPose? EndGuide { get; init; }` | The first target pose the generation aimed at; see `SomaMotionBricksDecodeOptions.StartGuide`. |
+| `public SomaPose? StartGuide { get; init; }` | Optional endpoint correction (MotionBricks' `apply_endpoint_deltas`): the last context pose the generation started from, in the same aligned SOMA model space as the tensor and with absolute rotations. When both `SomaMotionBricksDecodeOptions.StartGuide` and `SomaMotionBricksDecodeOptions.EndGuide` are given the corrected motion starts exactly at the start guide and ends exactly at the end guide. |
+| `public SomaRestReference RestReference { get; init; }` | The SOMA rest reference the decoded poses are expressed against. |
+| `public float ContactThreshold { get; init; }` | Clamped contact confidence at or above which the contact joint is a planted label in the clip's `SomaClip.ContactLabelsPerFrame`. |
+| `public int BoundaryFrames { get; init; }` | Frames to drop at each end of the generated motion: 3 by default, the MotionBricks engine boundary trim. 0 decodes the raw rows. |
+| `public string? Name { get; init; }` | Optional clip name. |
+
+### `SomaMotionBricksDecodeResult`
+
+The outcome of decoding a `SomaMotionBricksTensor`: the clip (null when an error diagnostic was raised), the diagnostics, the frame counts and the clamped contact confidences.
+
+```csharp
+public sealed class VrmSomaRetarget.Producers.SomaMotionBricksDecodeResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Diagnostics raised while decoding. |
+| `public IReadOnlyList<float> ContactConfidences { get; }` | The foot-contact confidences of the decoded frames, clamped to `[0, 1]` as the MotionBricks engine does, `ValidFrameCount * 4` values: frame `k`, column `c` at `k * 4 + c`, columns `LeftFoot, LeftToeBase, RightFoot, RightToeBase`. Empty when invalid. |
+| `public SomaClip? Clip { get; }` | The decoded clip at 30 Hz with absolute rotations, or null when decoding failed. |
+| `public bool IsValid { get; }` | True when a clip was produced and no error diagnostic was raised. |
+| `public int RawFrameCount { get; }` | Generated rows in the tensor: `4 * pred_num_tokens`. |
+| `public int TrimmedEnd { get; }` | Boundary rows dropped from the end. |
+| `public int TrimmedStart { get; }` | Boundary rows dropped from the start. |
+| `public int ValidFrameCount { get; }` | Frames in `SomaMotionBricksDecodeResult.Clip` (0 when invalid). |
+| `public float ContactConfidence(int frame, int contact)` | One clamped contact confidence by decoded frame and contact column (0..3). |
+
+### `SomaMotionBricksDecoder`
+
+Decodes a MotionBricks SOMA `pred_global_motions` tensor into a `SomaClip`: the engine's boundary trim, the 30 absolute global rotations of each frame, the root position, and the four foot-contact confidences clamped to `[0, 1]` and thresholded into contact labels.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Producers;
+
+NpzArchive npz = NpzArchive.ReadFile("motionbricks-pred-global-motions.npz");
+npz.TryGet("pred_global_motions", out var motions);
+npz.TryGet("pred_num_tokens", out var tokens);
+
+var tensor = new SomaMotionBricksTensor(motions.AsFloat32(), motions.Shape[^2], tokens.AsInt32()[0]);
+SomaMotionBricksDecodeResult decoded = SomaMotionBricksDecoder.Decode(tensor);
+SomaClip clip = decoded.Clip!;
+```
+
+```csharp
+public static class VrmSomaRetarget.Producers.SomaMotionBricksDecoder
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int ContactLength = 4` | Length of the contact block: `LeftFoot, LeftToeBase, RightFoot, RightToeBase`. |
+| `public const int ContactOffset = 362` | Offset of the four foot-contact confidences. |
+| `public const int FrameLength = 366` | Values per `pred_global_motions` row. |
+| `public const int PositionLength = 87` | Length of the position block (29 joints times 3). |
+| `public const int PositionOffset = 5` | Offset of the 29 joint positions (joint `j = 1..29` at `5 + 3 (j - 1)`). |
+| `public const int RootLength = 5` | Length of the root feature. |
+| `public const int RootOffset = 0` | Offset of the root feature `[x, y, z, cos θ, sin θ]`. |
+| `public const int RotationLength = 180` | Length of the rotation block (30 joints times 6). |
+| `public const int RotationOffset = 92` | Offset of the 30 6D rotations (joint `j` at `92 + 6 j`). |
+| `public const int VelocityLength = 90` | Length of the velocity block (30 joints times 3). |
+| `public const int VelocityOffset = 272` | Offset of the 30 joint velocities (not used by the decoder). |
+| `public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }` | The four foot-contact joints in column order. |
+| `public static SomaMotionBricksDecodeResult Decode(SomaMotionBricksTensor tensor, SomaMotionBricksDecodeOptions? options = null)` | Decodes `tensor` into a `SomaClip` at 30 Hz with the absolute rotation convention and the configured rest reference. Never throws on tensor content: an unusable tensor yields an invalid result with an error diagnostic. |
+
+### `SomaMotionBricksTensor`
+
+A MotionBricks SOMA output tensor: `pred_global_motions` as `rowCount` rows of 366 values plus the predicted token count `pred_num_tokens`. The model emits one padded tensor per request (`[N, 64, 366]`); the leading `4 * pred_num_tokens` rows are the generated motion and the rest of the buffer is unused. The constructor accepts the used rows (or the full buffer) as long as `4 * pred_num_tokens` rows are present.
+
+```csharp
+public sealed class VrmSomaRetarget.Producers.SomaMotionBricksTensor
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int BoundaryFrames = 3` | Boundary frames the engine removes at each end of the generated motion. |
+| `public const int FrameLength = 366` | Number of values in one `pred_global_motions` row. |
+| `public const int MaxTokenCount = 16` | Most tokens the model generates. |
+| `public const int MinTokenCount = 6` | Fewest tokens the model generates. |
+| `public const int PaddedRowCount = 64` | Rows in the engine's padded output tensor (`[N, 64, 366]`). |
+| `public const int PosesPerToken = 4` | Poses per token (30 Hz frames): the model generates four frames per token. |
+| `public SomaMotionBricksTensor(ReadOnlySpan<float> values, int rowCount, int predNumTokens)` | Wraps `values` (`rowCount * 366` values, row-major) and the predicted token count. `rowCount` is the number of rows the tensor carries — the padded 64-row buffer or just the `4 * pred_num_tokens` used rows. |
+| `public int PredNumTokens { get; }` | The predicted token count, `pred_num_tokens`. |
+| `public int RawFrameCount { get; }` | Number of generated rows: `4 * pred_num_tokens`. |
+| `public int RowCount { get; }` | Number of rows the tensor carries. |
+| `public ReadOnlySpan<float> Row(int rawFrame)` | One raw row (366 values) by raw frame index. |
+| `public float[] ToArray()` | Returns a copy of the tensor values. |
+
+## `VrmSomaRetarget.Retarget`
+
+### `ContactIkOptions`
+
+Options for the optional foot-contact solve: the two-bone leg IK (hip-knee-ankle), the planted-foot anchor, the E32 root-height correction (low-pass filtered) and the blend in and out.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.ContactIkOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ContactIkOptions()` |  |
+| `public ContactTolerances Tolerances { get; init; }` | Contact tolerances of the E31 fallback (defaults: 0.02 m / 0.03 m / 0.15 m/s). |
+| `public IReadOnlyDictionary<HumanoidJoint, float>? Weights { get; init; }` | Per-foot IK weights for `HumanoidJoint.LeftFoot` and `HumanoidJoint.RightFoot`, each in `[0, 1]`. A missing entry is 1; 0 plants no foot on that side. Any other key is rejected. |
+| `public Vector3? GroundVelocity { get; init; }` | The horizontal velocity of the ground relative to the model's fixed horizontal frame, metres per second, used when `ContactIkOptions.InPlace` is `true`: for a walk advancing along +Z the ground moves along −Z, so the value is `(0, 0, −speed)`. It must be finite and horizontal (Y = 0). `null` (the default) derives it from the clip as the stance-foot consensus of the height-band contact joint-frames (`FootContactSolver.ResolveGroundVelocity(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Retarget.ContactIkOptions)`). A value set while `ContactIkOptions.InPlace` is `false` is rejected. |
+| `public bool Enable { get; init; }` | Master switch of the planted-contact solve; `false` leaves the poses on the IK-off transfer path unless `ContactIkOptions.FloorClamp` is also `true`. |
+| `public bool FloorClamp { get; init; }` | The floor-clamp pass: after the planted-foot solve, each foot whose sole points (the rest floor points under the foot and toe joints, carried by the foot's current world orientation) lie below the floor is lifted until the lowest sole point reaches `y = 0` (the leg is solved at full weight with the foot world orientation kept, the knee kept on the FK knee's side of the hip-to-target line and the thigh's front used when the FK knee is near-straight). The pass is independent of the planted-contact classification, so it also lifts feet that are below the floor while swinging or while the source motion itself is below the floor; it can be combined with the planted solve or used alone (`Enable = false, FloorClamp = true`). Default `false`: the poses are unchanged. |
+| `public bool InPlace { get; init; }` | Whether the clip is in place (the root is fixed horizontally and the ground moves backwards under the character) instead of a root-motion clip. When `true` the planted-contact rule is evaluated in the ground frame — the contact-joint speed subtracts `ContactIkOptions.GroundVelocity` — and the planted-foot anchors are held in that frame, moving with the ground. When `false` (the default) the solve keeps its root-motion behaviour: speeds and anchors are measured in the fixed model-space frame. In this mode the blend frames follow the source foot's ankle height rather than holding the planted interval's height (the root-motion path still holds it), so a blend-out does not pull a nearly straight leg toward a held low ankle while the source heel lifts. |
+| `public float HysteresisHeight { get; init; }` | Height hysteresis margin for the E31 fallback, metres: a joint that is already planted stays planted this far outside the E31 band. |
+| `public float HysteresisVelocity { get; init; }` | Speed hysteresis margin for the E31 fallback, metres per second: a joint that is already planted stays planted up to this much faster than the E31 velocity tolerance. |
+| `public float MinKneeBendDegrees { get; init; }` | Smallest knee bend kept by the extension clamp, in degrees: the reach is clamped so the knee never straightens past this bend and does not pop. Default 4; 0 disables the clamp and allows a fully straight leg. |
+| `public float RootHeightSmoothing { get; init; }` | First-order low-pass coefficient for the E32 root-height correction, in `(0, 1]`: `shift[f] = shift[f-1] + alpha * (raw[f] - shift[f-1])`, run forward then backward so the filter is zero-phase. 1 applies the correction unfiltered; the default 0.6 smooths it. |
+| `public int BlendFrames { get; init; }` | Frames over which the IK weight ramps from 0 to 1 before a planted interval and back to 0 after it. 3 to 5 frames are the recommended values; the default is 5. |
+| `public static ContactIkOptions Default { get; }` | The default options (planted solve on, floor clamp off, 5 blend frames, 0.6 root smoothing, 4 degree minimum knee bend, 1 mm / 0.005 m/s hysteresis). |
+| `public float WeightFor(HumanoidJoint foot)` | The IK weight of one foot; 1 when no entry is given, 0 when the entry is 0. |
+
+### `FootContactSolver`
+
+The foot-contact solve: contact classification with the E31 hysteresis fallback, per-foot planted intervals with the planted-foot anchor, the E32 root-height correction (low-pass filtered) and an analytic two-bone hip-knee-ankle IK with the knee direction taken from the FK pose, a near-full- extension clamp, the landed foot orientation kept and a linear blend in and out.
+
+```csharp
+public static class VrmSomaRetarget.Retarget.FootContactSolver
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }` | The four SOMA contact joints, in the order the E31 rule and the metrics use. |
+| `public static IReadOnlyList<IReadOnlyCollection<HumanoidJoint>> ResolvePlantedContacts(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)` | Resolves the planted contact set of every frame of `clip`: the producer's label when the frame carries one (its `SomaClip.ContactLabelsPerFrame` entry, or the planted set of the phase that covers it), otherwise the E31 classification of the source pose with hysteresis. A joint that is already planted stays planted while its gap lies within the E31 height band widened by `ContactIkOptions.HysteresisHeight` and its speed is at most the E31 velocity tolerance plus `ContactIkOptions.HysteresisVelocity`. |
+| `public static IReadOnlyList<Pose> Solve(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, Skeleton target, IReadOnlyList<Pose> targetPoses, ContactIkOptions? options = null)` | Solves the foot contacts on `targetPoses`: every planted leg is driven by a two-bone IK to its anchored foot target, the root height carries the filtered E32 shift and the IK is blended in and out over the blend frames. Returns new poses; the inputs are not changed. |
+| `public static Vector3 ResolveGroundVelocity(SomaClip clip, Skeleton source, IReadOnlyList<Pose> sourcePoses, ContactIkOptions? options = null)` | Returns the horizontal ground velocity the solve uses, in metres per second: zero when `ContactIkOptions.InPlace` is `false`; the explicit `ContactIkOptions.GroundVelocity` when one is given; otherwise derived from the clip. |
+
+### `RetargetCore`
+
+Transfers a pose between two canonical skeletons: VRM 1.0 to SOMA, SOMA to VRM, or any two humanoid rigs described in the canonical model.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Retarget;
+using VrmSomaRetarget.Soma;
+
+RetargetResult result = RetargetCore.Transfer(somaPose, SomaAdapter.Skeleton, vrmSkeleton);
+Pose targetPose = result.Pose;
+// Inspect result.Diagnostics for folded/interpolated/dropped joints.
+```
+
+```csharp
+public static class VrmSomaRetarget.Retarget.RetargetCore
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)` | Transfers `sourcePose` from `source` to `target`. |
+
+### `RetargetResult`
+
+The outcome of a pose transfer: the target pose, the diagnostics and the root scale used.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.RetargetResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Named diagnostics: dropped joints, folded chain joints, interpolated joints and bones at rest. |
+| `public Pose Pose { get; }` | The transferred pose on the target skeleton, with joint positions from forward kinematics. |
+| `public Skeleton Target { get; }` | The target skeleton. |
+| `public float RootScale { get; }` | The scale applied to the root displacement: the target hips rest height divided by the source hips rest height (the VRM Animation guidance, a documented policy choice). |
+
+### `TransferClip`
+
+Transfers a whole `SomaClip` or `Soma77Clip` onto a target skeleton: each frame goes through the single-pose `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)` (kept unchanged), the resulting target poses are made sign-continuous, and the diagnostics are reported once per clip instead of once per frame.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Retarget;
+
+// Default (FK transfer, IK off):
+TransferClipResult fkResult = TransferClip.Transfer(somaClip, vrmSkeleton);
+
+// Opt-in foot-contact IK (planted-foot anchors, E32 root height, two-bone leg IK):
+TransferClipResult ikResult = TransferClip.Transfer(somaClip, vrmSkeleton, new ContactIkOptions());
+
+// Sole-plane floor clamp alone (without planted-foot anchors):
+TransferClipResult clamped = TransferClip.Transfer(
+    somaClip, vrmSkeleton, new ContactIkOptions { Enable = false, FloorClamp = true });
+
+// SOMA-30 -> SOMA-77 relaxed-hands expansion (drives all 30 VRM finger bones):
+TransferClipResult withFingers = TransferClip.TransferExpanded(somaClip, vrmSkeleton);
+```
+
+```csharp
+public static class VrmSomaRetarget.Retarget.TransferClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Transfers every frame of `clip` onto `target` without the foot-contact solve; the result is identical to the transfer without a contact step. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` and, when `contactIk` is given with `ContactIkOptions.Enable` or `ContactIkOptions.FloorClamp` set, applies the opt-in foot-contact solve of `FootContactSolver` to the transferred poses before the sign continuity pass. Without options (or with `Enable = false` and `FloorClamp = false`) the poses are unchanged. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` using the canonical 77-tree T-pose rest skeleton (`Soma77Adapter.Skeleton`), driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional foot-contact IK or floor clamping. |
+| `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton via `Soma77Adapter.ExpandClip(VrmSomaRetarget.Soma.SomaClip)` (relaxed-hands template + 30-joint overwrite + 77-tree FK) and transfers every frame onto `target`, driving all 30 canonical finger bones directly. |
+
+### `TransferClipResult`
+
+The outcome of a clip transfer: the sign-continuous target poses, the diagnostics aggregated over the clip, the target skeleton and the root scale used.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.TransferClipResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }` | The per-clip diagnostics: one entry per distinct (code, joint) raised while decoding and transferring the frames, with the first frame it occurred on and how many frames carried it. |
+| `public IReadOnlyList<Pose> Poses { get; }` | Per-frame target poses in frame order, with joint positions from forward kinematics and local rotations whose sign is continuous across frames (see `QuaternionSignContinuity`). |
+| `public Skeleton Target { get; }` | The target skeleton. |
+| `public Soma77Clip? ExpandedClip { get; }` | The 77-joint SOMA clip when transferred on the SOMA-77 path, or null on the 30-joint path. |
+| `public SomaClip Clip { get; }` | The source clip that was transferred. |
+| `public bool ContactIkApplied { get; }` | Whether the optional foot-contact solve was applied to `TransferClipResult.Poses`. |
+| `public bool Soma77Applied { get; }` | Whether the transfer ran through the 77-joint SOMA skeleton (driving the articulated finger chains). |
+| `public float Fps { get; }` | Frame rate of the source clip, Hz. |
+| `public float RootScale { get; }` | The target-to-source hip height ratio used to scale the root displacement. |
+| `public int FrameCount { get; }` | Number of frames in the clip. |
+| `public string? Name { get; }` | Optional name of the source clip. |
+
+## `VrmSomaRetarget.Soma`
+
+### `Rotation6D`
+
+The SOMA 6D rotation convention: six values are the first two columns of the joint's rotation matrix in SOMA model space, `(R00, R10, R20, R01, R11, R21)` (column 0 then column 1). The inverse is Gram-Schmidt orthonormalization of the two columns followed by a matrix-to-quaternion conversion.
+
+```csharp
+public static class VrmSomaRetarget.Soma.Rotation6D
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float DegenerateThreshold = 1E-08f` | Below this length of `x x y_raw` the 6D input is degenerate. |
+| `public const int Size = 6` | Number of values per joint. |
+| `public static Mat3 ToMatrix(ReadOnlySpan<float> d)` | Reconstructs the rotation matrix from six values (E24). `degenerate` is set when any value is not finite (NaN or infinity; the result is then `Mat3.Identity`), when the first column `x_raw` has zero length, or when the cross-product guard trips (parallel columns or a zero second column); the last two cases choose the third column from a deterministic perpendicular. The result is always a proper rotation (determinant +1) and never contains NaN. |
+| `public static Mat3 ToMatrix(ReadOnlySpan<float> d, out bool degenerate)` | Reconstructs the rotation matrix from six values. |
+| `public static Quaternion ToQuaternion(ReadOnlySpan<float> d)` | Reconstructs the rotation quaternion from six values. |
+| `public static Quaternion ToQuaternion(ReadOnlySpan<float> d, out bool degenerate)` | Reconstructs the rotation quaternion from six values. |
+| `public static float[] FromMatrix(Mat3 r)` | Writes the first two columns of a rotation matrix as six values. |
+| `public static float[] FromQuaternion(Quaternion q)` | Writes the 6D values of a rotation quaternion. |
+| `public static void FromMatrix(Mat3 r, Span<float> destination)` | Returns the 6D values of a rotation matrix. |
+| `public static void FromQuaternion(Quaternion q, Span<float> destination)` | Returns the 6D values of a rotation quaternion. |
+
+### `Soma77Adapter`
+
+The SOMA 77-joint (`somaskel77`) adapter and SOMA-30 to SOMA-77 expansion layer: expands a SOMA-30 pose into a full 77-joint pose by Kimodo's template-fill rule (`SOMASkeleton30.to_SOMASkeleton77`), collapses a 77-joint pose back to SOMA-30 by Kimodo's `from_SOMASkeleton77` rule, and exposes the canonical 56-joint SOMA-77 skeleton (26 body joints plus the 30 canonical finger joints) for direct retargeting onto VRM avatars.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Soma;
+
+Soma77Clip expanded = Soma77Adapter.ExpandClip(soma30Clip);
+// Or pass soma30Clip directly to TransferClip.TransferExpanded(soma30Clip, vrm).
+```
+
+```csharp
+public static class VrmSomaRetarget.Soma.Soma77Adapter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int JointCount = 77` | Number of joints in the full SOMA 77-joint skeleton. |
+| `public const string RelaxedHandsTemplateSha256 = "64a3828e0d1ef1f1de8228c74eba8040c0810d898169f1892d8997a213b2b64c"` | SHA-256 of the upstream Kimodo `relaxed_hands_rest_pose.npy` asset (commit `e1c219c`, Apache-2.0). |
+| `public const string SkeletonName = "SOMA-77"` | Informative name of the SOMA 77-joint canonical skeleton. |
+| `public const string StandardTposeBvhSha256 = "3e8cdaf72d2b12a25450ff1af7da261175a830e186c1e07ff094f99ef604d85b"` | SHA-256 of the upstream Kimodo `somaskel77_standard_tpose.bvh` asset (commit `e1c219c`, Apache-2.0). |
+| `public const string UpstreamCommit = "e1c219c"` | Upstream Kimodo commit pinning both skeleton assets. |
+| `public static IReadOnlyList<Quaternion> RelaxedHandsTemplate { get; }` | The 77 T-pose-relative local rotations of Kimodo's `relaxed_hands_rest_pose.npy` template (38 finger curls, 39 identity joints). |
+| `public static IReadOnlyList<ValueTuple<int, HumanoidJoint>> CanonicalJointMapping { get; }` | All 56 canonical SOMA-77 joint mappings (26 body joints + 30 finger joints). |
+| `public static IReadOnlyList<ValueTuple<int, HumanoidJoint>> FingerJointMapping { get; }` | The 30 articulated SOMA-77 finger joint indices mapped to canonical `HumanoidJoint` values. |
+| `public static IReadOnlyList<Vector3> RestLocalOffsets { get; }` | The 77 rest local offsets in metres from the Kimodo standard T-pose BVH. |
+| `public static IReadOnlyList<Vector3> RestPositions { get; }` | The 77 rest world positions in metres from the Kimodo standard T-pose BVH. |
+| `public static IReadOnlyList<int> ParentIndices { get; }` | Parent index of each joint in `Soma77Adapter.JointNames` (-1 for Hips). |
+| `public static IReadOnlyList<string> JointNames { get; }` | The 77 `somaskel77` joint names in Kimodo bone order. |
+| `public static Skeleton Skeleton { get; }` | The canonical 56-joint SOMA-77 skeleton (standard 77-tree T-pose rest). |
+| `public static SkeletonDefinition Definition { get; }` | The canonical 56-joint SOMA-77 skeleton definition (standard 77-tree T-pose rest). |
+| `public static Pose Decode(Soma77Pose pose77)` | Decodes a `Soma77Pose` into a canonical `Pose` on `Soma77Adapter.Skeleton` (56 joints: 26 body joints + 30 canonical finger joints). |
+| `public static Pose Decode(Soma77Pose pose77, out IReadOnlyList<Diagnostic> diagnostics)` | Decodes a `Soma77Pose` into a canonical `Pose` on `Soma77Adapter.Skeleton` (56 joints: 26 body joints + 30 canonical finger joints). A non-finite input reports `DiagnosticCodes.SomaNonFinitePose` and returns the canonical rest pose. |
+| `public static Soma77Clip ExpandClip(SomaClip clip)` | Expands a whole 30-joint `SomaClip` into a `Soma77Clip` by expanding every frame with `Soma77Adapter.Expand(VrmSomaRetarget.Soma.SomaPose,VrmSomaRetarget.Soma.SomaRotationConvention,VrmSomaRetarget.Soma.SomaRestReference)` and expanding any 4-joint contact labels into 6-column SOMA-77 foot contacts (toe-end copies toe-base). |
+| `public static Soma77Pose Expand(Pose canonicalSoma30Pose, SomaRestReference restReference = SomaRestReference.ProducerTpose)` | Expands a SOMA-30 pose into a full 77-joint pose by Kimodo's `SOMASkeleton30.to_SOMASkeleton77` rule: starts from `Soma77Adapter.RelaxedHandsTemplate`, overwrites the 30 named joint slots with the pose's T-pose-relative local rotations on the 30-joint tree, and runs forward kinematics on the 77-joint tree. |
+| `public static Soma77Pose Expand(SomaPose somaPose, IReadOnlyList<Quaternion> templateLocalRotations, SomaRotationConvention convention = SomaRotationConvention.Absolute, SomaRestReference restReference = SomaRestReference.ProducerTpose)` | Expands a SOMA-30 pose using an explicit 77-joint template of T-pose-relative local rotations (defaults to `Soma77Adapter.RelaxedHandsTemplate` in the single-template overload). |
+| `public static Soma77Pose Expand(SomaPose somaPose, SomaRotationConvention convention = SomaRotationConvention.Absolute, SomaRestReference restReference = SomaRestReference.ProducerTpose)` | Expands a canonical SOMA-30 `Pose` (on `SomaAdapter.GetSkeleton(VrmSomaRetarget.Soma.SomaRestReference)`) into a full 77-joint pose using `Soma77Adapter.RelaxedHandsTemplate`. |
+| `public static Soma77Pose ForwardKinematics(Quaternion[] localRotations, Vector3 rootPosition)` | Computes 77-tree forward kinematics (global T-pose-relative rotations and model-space positions) from 77 T-pose-relative local rotations and a root position. |
+| `public static SomaPose CollapseToSoma30(Soma77Pose pose77, SomaRotationConvention convention = SomaRotationConvention.TposeRelative, SomaRestReference restReference = SomaRestReference.ProducerTpose)` | Collapses a 77-joint pose back to a 30-joint `SomaPose` by Kimodo's `from_SOMASkeleton77` rule: takes each of the 30 named joints' local rotations from the 77-joint tree, composes them on the 30-joint tree, and computes 30-tree forward kinematics. This is the exact inverse of `Soma77Adapter.Expand(VrmSomaRetarget.Soma.SomaPose,VrmSomaRetarget.Soma.SomaRotationConvention,VrmSomaRetarget.Soma.SomaRestReference)`. |
+| `public static bool[] ExpandFootContacts(IReadOnlyCollection<HumanoidJoint> planted)` | Expands 4-column SOMA-30 foot contacts (`[LeftFoot, LeftToeBase, RightFoot, RightToeBase]`) into 6-column SOMA-77 foot contacts (`[LeftFoot, LeftToeBase, LeftToeEnd, RightFoot, RightToeBase, RightToeEnd]`) by Kimodo's `output_to_SOMASkeleton77` rule: each toe end copies its toe base. |
+| `public static bool[] ExpandFootContacts(ReadOnlySpan<bool> fourContacts)` | Expands a frame's planted canonical contact joints into 6-column SOMA-77 foot contacts (toe-end copies toe-base). |
+
+### `Soma77Clip`
+
+A SOMA 77-joint animation clip: an ordered list of `Soma77Pose` frames at a frame rate, together with optional 4-joint canonical contact labels, 6-column SOMA-77 foot contacts (`[LeftFoot, LeftToeBase, LeftToeEnd, RightFoot, RightToeBase, RightToeEnd]`), named phases and captures.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.Soma77Clip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int FootContactColumns = 6` | Number of foot-contact columns in the 77-joint export layout. |
+| `public Soma77Clip(string? name, float fps, IReadOnlyList<Soma77Pose> frames, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? contactLabelsPerFrame = null, IReadOnlyList<bool[]?>? footContacts6PerFrame = null, IReadOnlyList<SomaClipPhase>? phases = null, IReadOnlyList<SomaClipCapture>? captures = null, SomaRestReference restReference = SomaRestReference.ProducerTpose, SomaClip? sourceClip = null)` |  |
+| `public IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? ContactLabelsPerFrame { get; }` | Optional 4-joint canonical contact labels aligned with `Soma77Clip.Frames`. |
+| `public IReadOnlyList<Soma77Pose> Frames { get; }` | The 77-joint frames in playback order. |
+| `public IReadOnlyList<SomaClipCapture> Captures { get; }` | Named frames captured for inspection or rendering. |
+| `public IReadOnlyList<SomaClipPhase> Phases { get; }` | Named phases of the clip and the contact joints each phase keeps planted. |
+| `public IReadOnlyList<bool[]?>? FootContacts6PerFrame { get; }` |  |
+| `public SomaClip? SourceClip { get; }` | The originating 30-joint clip when expanded from one, or null. |
+| `public SomaRestReference RestReference { get; }` | The SOMA rest reference associated with the source clip. |
+| `public double DurationSeconds { get; }` | Duration of the clip at `Soma77Clip.Fps`: `(frames - 1) / fps`. |
+| `public float Fps { get; }` | Frame rate of the clip, Hz. |
+| `public int FrameCount { get; }` | Number of frames in the clip. |
+| `public string? Name { get; }` | Optional display name of the clip. |
+| `public Soma77Clip Clone()` | Returns a deep copy of the clip. |
+| `public SomaClip ToSoma30Clip()` | Returns the 30-joint `SomaClip` view of this clip: `Soma77Clip.SourceClip` when present, otherwise collapsed frame by frame with `Soma77Adapter.CollapseToSoma30(VrmSomaRetarget.Soma.Soma77Pose,VrmSomaRetarget.Soma.SomaRotationConvention,VrmSomaRetarget.Soma.SomaRestReference)`. |
+
+### `Soma77Pose`
+
+A SOMA 77-joint pose (`somaskel77`): model-space joint positions, T-pose-relative local rotations and T-pose-relative global rotations on the 77-joint skeleton tree (26 body joints, 38 finger joints, 10 finger end markers, `HeadEnd`, `LeftToeEnd` and `RightToeEnd`), in Kimodo's `somaskel77` bone order.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.Soma77Pose
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int JointCount = 77` | Number of joints in the SOMA 77-joint layout. |
+| `public Soma77Pose(Vector3[] positions, Quaternion[] localRotations, Quaternion[] globalRotations)` |  |
+| `public Quaternion[] GlobalRotations { get; }` |  |
+| `public Quaternion[] LocalRotations { get; }` |  |
+| `public Vector3[] Positions { get; }` |  |
+| `public Soma77Pose Clone()` | Returns a deep copy of the pose. |
+
+### `SomaAdapter`
+
+The SOMA 30-joint adapter: the canonical SOMA skeleton, the pose representation (joint positions plus 6D rotations in SOMA model space), and the SOMA motion feature frame.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Soma;
+
+SomaPose somaPose = SomaAdapter.FromRotation6D(rot6d, positions, out var diagnostics);
+Pose canonical = SomaAdapter.Decode(
+    somaPose,
+    SomaRotationConvention.Absolute,
+    SomaRestReference.ProducerTpose);
+```
+
+```csharp
+public static class VrmSomaRetarget.Soma.SomaAdapter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const SomaRestReference DefaultRestReference = SomaRestReference.ProducerTpose` | The default rest reference: the producer's own (Kimodo standard) T-pose. |
+| `public const SomaRotationConvention DefaultRotationConvention = SomaRotationConvention.Absolute` | The default rotation convention: absolute model-space joint orientations (today's behaviour). Kimodo NPZ input is T-pose-relative and must select `SomaRotationConvention.TposeRelative`. |
+| `public const float ReferenceHeight = 1.75894f` | Height of the default rest reference (the producer's standard T-pose) to `HeadEnd`, metres. Informative only: the 30-joint layout has no head-end joint and no math uses this value (root motion uses the hips rest height, `Skeleton.HipHeight`). |
+| `public const float SampleRateHz = 30f` | The SOMA motion sampling rate, Hz. |
+| `public const string SkeletonName = "SOMA-30"` | Informative name of the SOMA canonical skeleton. |
+| `public const float SomaXv020ReferenceHeight = 1.7717f` | Height of the SOMA-X v0.2.0 rest reference to `HeadEnd`, metres (informative). |
+| `public static IReadOnlyList<int> ContactJointIndices { get; }` | The four SOMA foot-contact joints (output columns 0..3): LeftFoot, LeftToeBase, RightFoot, RightToeBase. |
+| `public static IReadOnlyList<string> JointNames { get; }` | The SOMA joint names in model order. |
+| `public static Skeleton Skeleton { get; }` | The default SOMA 30-joint skeleton (producer T-pose). |
+| `public static SkeletonDefinition Definition { get; }` | The default SOMA 30-joint skeleton definition (producer T-pose). |
+| `public static Pose Decode(SomaPose somaPose)` | Decodes a `SomaPose` into a canonical pose on the default SOMA skeleton (producer T-pose) using the default rotation convention (absolute global rotations). |
+| `public static Pose Decode(SomaPose somaPose, SomaRotationConvention convention, SomaRestReference restReference = SomaRestReference.ProducerTpose)` | Decodes a `SomaPose` into a canonical pose on the SOMA skeleton of `restReference`. |
+| `public static Pose Decode(SomaPose somaPose, SomaRotationConvention convention, SomaRestReference restReference, out IReadOnlyList<Diagnostic> diagnostics)` | Decodes a `SomaPose` into a canonical pose on the SOMA skeleton of `restReference`: local rotations from the global orientations and the hips position as the root translation; joint positions are recomputed by forward kinematics on the rest offsets. `convention` interprets the input global rotations as absolute `W_m` or as T-pose-relative `Delta = W_m O^T`; under `SomaRotationConvention.TposeRelative` all-identity input returns the rest / T-pose. A non-finite input is reported as an error diagnostic and returns the rest pose. |
+| `public static Skeleton GetSkeleton(SomaRestReference restReference)` | The SOMA 30-joint skeleton for `restReference`. |
+| `public static SkeletonDefinition GetDefinition(SomaRestReference restReference)` | The SOMA 30-joint skeleton definition for `restReference`. |
+| `public static SomaFeatureFrame EncodeFrame(Pose somaPose, Pose? nextPose = null)` | Encodes one SOMA feature frame (E26-E30): the 29 positions relative to the root ground position, the 30 6D rotations, the global root feature and the local root feature. When `nextPose` is given its root displacement and heading change give the local root velocities; otherwise the velocities are zero (the last-frame rule). This is the model-space encoding; use `SomaAdapter.EncodeFrame(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Soma.SomaAlignment,VrmSomaRetarget.Canonical.Pose)` to encode a sequence in the aligned frame the MotionBricks model expects. |
+| `public static SomaFeatureFrame EncodeFrame(Pose somaPose, SomaAlignment alignment, Pose? nextPose = null)` | Encodes one SOMA feature frame after applying `alignment` to both poses: the aligned frame has the reference pose's ground position removed and its heading turned to +X (MATH sections 3.3 and 9.2). This is the frame the MotionBricks model expects — the last context pose at the origin, facing +X — and its predicted frames are mapped back with `SomaAlignment.Undo(VrmSomaRetarget.Canonical.Pose)`. |
+| `public static SomaPose DecodeLocalPoses(ReadOnlySpan<float> localPoses, Vector3 hipsPosition, out IReadOnlyList<Diagnostic> diagnostics)` | Decodes the rotation block of a SOMA feature frame, as the SOMA engine does: the global rotations come from the 30 6D values and the joint positions from forward kinematics on the SOMA rest offsets rooted at `hipsPosition`. The 87 stored position values are features and are not used to reconstruct the pose. |
+| `public static SomaPose DecodeLocalPoses(ReadOnlySpan<float> localPoses, Vector3 hipsPosition, out IReadOnlyList<Diagnostic> diagnostics, SomaRestReference restReference)` | Decodes the rotation block of a SOMA feature frame on the SOMA skeleton of `restReference` (the 30 6D values are absolute model-space rotations). |
+| `public static SomaPose Encode(Pose somaPose)` | Encodes a canonical pose on the default SOMA skeleton as a `SomaPose` using the default rotation convention (absolute global rotations). |
+| `public static SomaPose Encode(Pose somaPose, SomaRestReference restReference)` | Encodes a canonical pose on the SOMA skeleton of `restReference` as a `SomaPose` using the default rotation convention (absolute global rotations). |
+| `public static SomaPose Encode(Pose somaPose, SomaRotationConvention convention, SomaRestReference restReference = SomaRestReference.ProducerTpose)` | Encodes a canonical pose on the SOMA skeleton of `restReference` as a `SomaPose`: model-space joint positions from forward kinematics, and the 30 global rotations written as absolute orientations `W_m` (`SomaRotationConvention.Absolute`) or as T-pose-relative deltas `Delta = W_m O^T` (`SomaRotationConvention.TposeRelative`). |
+| `public static SomaPose FromRotation6D(ReadOnlySpan<float> rotation6D, Vector3[] positions, out IReadOnlyList<Diagnostic> diagnostics)` | Builds a `SomaPose` from the 180 rotation values and 30 joint positions, orthonormalizing each 6D rotation. The rotations are stored as given; `SomaAdapter.Decode(VrmSomaRetarget.Soma.SomaPose,VrmSomaRetarget.Soma.SomaRotationConvention,VrmSomaRetarget.Soma.SomaRestReference)` interprets them through the chosen rotation convention. A degenerate 6D input (zero-length first column, parallel columns or a non-finite value) is reported as a diagnostic and reconstructed deterministically: non-finite values return the identity rotation, the other cases use a deterministic perpendicular. |
+| `public static float HeadingFromLegs(Vector3 leftLegPosition, Vector3 rightLegPosition)` | The heading of a SOMA pose in radians from the leg joints (E3): the ground-plane direction perpendicular to the vector from the left leg to the right leg. Facing +Z gives 0. |
+| `public static float[] ToRotation6D(SomaPose pose)` | The 180 rotation values (30 joints times 6) of a `SomaPose`. |
+
+### `SomaAlignment`
+
+The placement alignment MotionBricks applies to a SOMA sequence before encoding (MATH sections 3.3 and 9.2): the ground position of the last context pose is removed, its heading is turned to the configured ground direction (default +X) and the root height is kept.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.SomaAlignment
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float FacingPositiveX = 1.5707964f` | The heading of a pose facing +X under E3, radians (π/2); the default desired heading. |
+| `public Quaternion Rotation { get; }` | The rotation about +Y that `SomaAlignment.Apply(VrmSomaRetarget.Canonical.Pose)` multiplies onto the world orientations. |
+| `public Vector3 GroundPosition { get; }` | The removed ground position of the reference pose, `(x, 0, z)` in model space, metres. |
+| `public float Angle { get; }` | The rotation about +Y that `SomaAlignment.Apply(VrmSomaRetarget.Canonical.Pose)` multiplies onto the world orientations, radians. |
+| `public float DesiredHeading { get; }` | The heading the aligned reference pose faces, radians. |
+| `public float Heading { get; }` | The heading of the reference pose, radians (E3). |
+| `public float RootHeight { get; }` | The root height of the reference pose, metres (kept by the alignment). |
+| `public Pose Apply(Pose pose)` | Maps a pose of the sequence into the model's frame: `W' = R W` and `P' = R (P − g)` for every joint, with `R` the rotation about +Y by `SomaAlignment.Angle` and `g` the `SomaAlignment.GroundPosition`. The reference pose lands at the origin, at `SomaAlignment.RootHeight`, facing `SomaAlignment.DesiredHeading`. |
+| `public Pose Undo(Pose pose)` | The inverse of `SomaAlignment.Apply(VrmSomaRetarget.Canonical.Pose)`: restores the placement of a pose in the aligned frame (for example a decoded model frame): `W = R⁻¹ W'` and `P = R⁻¹ P' + g`. |
+| `public static SomaAlignment FromPose(Pose referencePose, float desiredHeading = 1.5707964f)` | The alignment whose reference pose is `referencePose` — the last context pose of the sequence: its ground position is removed, its heading is turned to `desiredHeading` (default `SomaAlignment.FacingPositiveX`), and its root height is kept. |
+
+### `SomaClip`
+
+A first-class SOMA clip: an ordered list of SOMA poses, the frame rate, the rotation convention and rest reference its frames are interpreted with, and the optional source contact labels, named phases and captures.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.SomaClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public SomaClip(string? name, float fps, IReadOnlyList<SomaPose> frames, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? contactLabelsPerFrame = null, IReadOnlyList<SomaClipPhase>? phases = null, IReadOnlyList<SomaClipCapture>? captures = null, SomaRotationConvention rotationConvention = SomaRotationConvention.Absolute, SomaRestReference restReference = SomaRestReference.ProducerTpose)` |  |
+| `public IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? ContactLabelsPerFrame { get; }` | Optional source contact labels aligned with `SomaClip.Frames`: per frame, the joints the source marks as planted, or null when the frame carries no label. The property is null when the source has no contact labels at all. |
+| `public IReadOnlyList<SomaClipCapture> Captures { get; }` | Named frames captured for inspection or rendering. |
+| `public IReadOnlyList<SomaClipPhase> Phases { get; }` | Named phases of the clip and the contact joints each phase keeps planted. |
+| `public IReadOnlyList<SomaPose> Frames { get; }` | The frames of the clip, in playback order. |
+| `public SomaRestReference RestReference { get; }` | The SOMA rest reference `SomaClip.Frames` are expressed against. |
+| `public SomaRotationConvention RotationConvention { get; }` | The convention `SomaClip.Frames`' global rotations are interpreted with. |
+| `public double DurationSeconds { get; }` | Duration of the clip at `SomaClip.Fps`: `(frames - 1) / fps`. |
+| `public float Fps { get; }` | Frame rate of the clip, Hz. |
+| `public int FrameCount { get; }` | Number of frames in the clip. |
+| `public string? Name { get; }` | Optional display name of the clip. |
+| `public SomaClip Clone()` | Returns a deep copy of the clip. |
+
+### `SomaClipCapture`
+
+A named frame of a SOMA clip captured for inspection or rendering.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.SomaClipCapture : IEquatable<SomaClipCapture>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public SomaClipCapture(string Name, int Frame)` | A named frame of a SOMA clip captured for inspection or rendering. |
+| `public int Frame { get; init; }` |  |
+| `public string Name { get; init; }` |  |
+| `public bool Equals(SomaClipCapture? other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(SomaClipCapture? left, SomaClipCapture? right)` |  |
+| `public static bool op_Inequality(SomaClipCapture? left, SomaClipCapture? right)` |  |
+| `public void Deconstruct(out string Name, out int Frame)` |  |
+
+### `SomaClipPhase`
+
+A named frame range of a SOMA clip and the contact joints its source marks as planted in it.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.SomaClipPhase : IEquatable<SomaClipPhase>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public SomaClipPhase(string Name, int FirstFrame, int LastFrame, IReadOnlyList<HumanoidJoint> Planted)` | A named frame range of a SOMA clip and the contact joints its source marks as planted in it. |
+| `public IReadOnlyList<HumanoidJoint> Planted { get; init; }` |  |
+| `public int FirstFrame { get; init; }` |  |
+| `public int LastFrame { get; init; }` |  |
+| `public string Name { get; init; }` |  |
+| `public bool Equals(SomaClipPhase? other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(SomaClipPhase? left, SomaClipPhase? right)` |  |
+| `public static bool op_Inequality(SomaClipPhase? left, SomaClipPhase? right)` |  |
+| `public void Deconstruct(out string Name, out int FirstFrame, out int LastFrame, out IReadOnlyList<HumanoidJoint> Planted)` |  |
+
+### `SomaFeatureFrame`
+
+One frame of the SOMA motion feature tensor: the 87 joint positions relative to the root's ground position and the 180 rotation values packed as `local_poses`, plus the global root feature (position + heading) and the local root feature (velocities + root height).
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.SomaFeatureFrame
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int GlobalRootLength = 5` | Length of the global root feature. |
+| `public const int LocalPosesLength = 267` | Length of `local_poses` (87 + 180). |
+| `public const int LocalRootLength = 4` | Length of the local root feature. |
+| `public const int PositionLength = 87` | Number of values in the position block (29 joints times 3). |
+| `public const int Rotation6DLength = 180` | Number of values in the rotation block (30 joints times 6). |
+| `public SomaFeatureFrame(float[] localPoses, float[] globalRootValues, float[] localRootValues)` |  |
+| `public float[] GlobalRootValues { get; }` |  |
+| `public float[] LocalPoses { get; }` |  |
+| `public float[] LocalRootValues { get; }` |  |
+
+### `SomaPose`
+
+A SOMA 30-joint pose in the motion representation: model-space joint positions and model-space global joint rotations, in SOMA model order.
+
+```csharp
+public sealed class VrmSomaRetarget.Soma.SomaPose
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const int JointCount = 30` | Number of joints in the SOMA motion layout. |
+| `public SomaPose(Vector3[] positions, Quaternion[] globalRotations)` |  |
+| `public Quaternion[] GlobalRotations { get; }` |  |
+| `public Vector3[] Positions { get; }` |  |
+| `public SomaPose Clone()` | Returns a deep copy of the pose. |
+
+### `SomaRestReference`
+
+The SOMA rest reference: the rest pose of the 30-joint canonical SOMA skeleton (its rest offsets and rest world orientations `O`) used to separate a pose's orientation delta `Delta = W_m O^T` from its absolute global rotations `W_m`.
+
+```csharp
+public enum VrmSomaRetarget.Soma.SomaRestReference
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `ProducerTpose` | `0` | The producer's own T-pose: Kimodo's standard T-pose (the skeleton MotionBricks and Kimodo use). Rest offsets and rest world orientations come from the Apache-2.0 Kimodo assets `kimodo/assets/skeletons/somaskel77/somaskel77_standard_tpose.bvh` and `standard_t_pose_global_offsets_rots.p`: hips at y = 1.0 m, shin tilted 4.72 degrees back (ankle 43.7 mm behind the SOMA-X v0.2.0 position), thigh tilted 1.06 degrees back. This is the default. |
+| `SomaXv020` | `1` | SOMA-X v0.2.0: the `t_pose_world__v0.2.0` world orientations with the SOMA-X 30-joint rest offsets. Vertical shins (0 degrees), hips at y = 1.01282 m. Kept for data authored against the older reference. |
+
+### `SomaRotationConvention`
+
+How the 30 global rotation matrices of a SOMA pose are interpreted by `SomaAdapter.Decode(VrmSomaRetarget.Soma.SomaPose,VrmSomaRetarget.Soma.SomaRotationConvention,VrmSomaRetarget.Soma.SomaRestReference)` (and written by the matching `SomaAdapter.Encode(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Soma.SomaRotationConvention,VrmSomaRetarget.Soma.SomaRestReference)`).
+
+```csharp
+public enum VrmSomaRetarget.Soma.SomaRotationConvention
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Absolute` | `0` | Absolute model-space joint orientations `W_m` (the SOMA-X and MotionBricks convention): the pose's orientation delta is `Delta(b) = W_m(b) O(b)^T`. This is today's behaviour and the default. |
+| `TposeRelative` | `1` | T-pose-relative global rotations `Delta` (the Kimodo NPZ `global_rot_mats` convention: rest = identity matrices): the pose's absolute orientation is `W_m(b) = Delta(b) O(b)`. All identity rotations therefore decode to the canonical rest / T-pose. |
+
+## `VrmSomaRetarget.Validation`
+
+### `BodyMeshLayerAccounting`
+
+Accounting for the two-layer body-mesh penetration metric (the body skin layer and the clothing layer). The two layers are NOT a partition of the inside test: a skirt surface sample's algebraic ray-crossing vote is counted over each layer separately and the whole-mesh vote is the sum of the two. A sample can therefore be inside both layer votes, inside neither layer vote while the summed whole-mesh vote is above the threshold, or inside exactly one layer vote while the summed whole-mesh vote is not (the other layer's vote is negative, as with the open blouse bowl seen from outside). The exact identity is `whole = skin + clothing - both + neither - layerOnly`, where `layerOnly` is the count of samples inside exactly one layer vote whose summed whole-mesh vote is not above the threshold. The helper also exposes the residual form `skin + clothing - both + neither - whole`, which must equal the explicit `layerOnly` count.
+
+```csharp
+public static class VrmSomaRetarget.Validation.BodyMeshLayerAccounting
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static bool IsConsistent(long whole, long skin, long clothing, long both, long neither, long layerOnly)` | True when the counts satisfy the two-layer accounting identity exactly. |
+| `public static long ExpectedWhole(long skin, long clothing, long both, long neither, long layerOnly)` | The whole-mesh count implied by the layer counts and the explicit layer-only count. |
+| `public static long LayerOnlyResidual(long whole, long skin, long clothing, long both, long neither)` | The residual layer-only count implied by the reported clip or frame counts. |
+
+### `Contact`
+
+The geometric contact rule of MATH section 11.2 and the ground alignment policies of section 11.3. These are validation and Phase 3 helpers: the v0.1 retarget core measures contact but does not enforce it and does not shift the ground.
+
+```csharp
+public static class VrmSomaRetarget.Validation.Contact
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static ContactState Classify(float gap, float speed, ContactTolerances? tolerances = null)` | Classifies a contact joint from its signed gap and its speed (metres, metres per second). Precedence: penetration, elevation, motion, planted; the band edges are inclusive. |
+| `public static float Gap(float jointHeight, float restHeight)` | The signed gap of a joint: its height above the rig's own contact reference, metres. |
+| `public static float MinGapShift(IReadOnlyList<float> gaps)` | The min-gap ground shift of E32: `delta = -min(gaps)` over the planted joints, 0 when the set is empty. After the shift no joint of the set is below its reference and at least one touches it; it is the smallest shift with that property. |
+| `public static float WeightedLeastSquaresShift(IReadOnlyList<float> gaps, IReadOnlyList<float>? weights = null)` | The equal-weight or weighted least-squares shift of E32b: `delta = -sum(w g) / sum(w)`. Minimises the weighted squared gaps; individual residuals may be positive or negative. |
+
+### `ContactState`
+
+The four-state contact classification of E31a-E31d.
+
+```csharp
+public enum VrmSomaRetarget.Validation.ContactState
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Planted` | `0` | Inside the tolerance band and slow: the joint is on the ground. |
+| `Penetrated` | `1` | Below the band: the joint has sunk below its contact reference by more than the penetration allowance. |
+| `Elevated` | `2` | Above the band: the joint is off the ground. |
+| `Moving` | `3` | Inside the band but moving faster than the velocity tolerance. |
+
+### `ContactTolerances`
+
+The contact tolerances of E31: `h_tol`, `p_tol` and `v_tol`. Proposed defaults.
+
+```csharp
+public sealed class VrmSomaRetarget.Validation.ContactTolerances
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ContactTolerances()` |  |
+| `public float HeightTolerance { get; init; }` | Allowed height above the contact reference, metres (`h_tol`). |
+| `public float PenetrationTolerance { get; init; }` | Allowed compression below the contact reference, metres (`p_tol`). |
+| `public float VelocityTolerance { get; init; }` | Maximum speed of a planted joint, metres per second (`v_tol`). |
+| `public static ContactTolerances Default { get; }` | The proposed defaults: 0.02 m, 0.03 m, 0.15 m/s. |
+
+### `LimbSegment`
+
+One limb segment: the world-space vector from a parent joint to its child (upper arm to lower arm, lower arm to hand, upper leg to lower leg, lower leg to foot).
+
+```csharp
+public readonly struct VrmSomaRetarget.Validation.LimbSegment : IEquatable<LimbSegment>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public LimbSegment(HumanoidJoint Parent, HumanoidJoint Child)` | One limb segment: the world-space vector from a parent joint to its child (upper arm to lower arm, lower arm to hand, upper leg to lower leg, lower leg to foot). |
+| `public HumanoidJoint Child { get; init; }` |  |
+| `public HumanoidJoint Parent { get; init; }` |  |
+| `public bool Equals(LimbSegment other)` |  |
+| `public override bool Equals(object obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(LimbSegment left, LimbSegment right)` |  |
+| `public static bool op_Inequality(LimbSegment left, LimbSegment right)` |  |
+| `public void Deconstruct(out HumanoidJoint Parent, out HumanoidJoint Child)` |  |
+
+### `SourceRelativeBars`
+
+Pass bars for the source-relative metrics of MATH section 11.7. A null bar is measured and reported but not enforced; the default enforces only the 6 degree segment-direction bar.
+
+```csharp
+public sealed class VrmSomaRetarget.Validation.SourceRelativeBars
+```
+
+| Member | Summary |
+| --- | --- |
+| `public SourceRelativeBars()` |  |
+| `public double? HandPositionArmLengths { get; init; }` | Maximum hand-position error relative to the body, in arm lengths. Null = reported only. |
+| `public double? LowestSoleGapMetres { get; init; }` | Maximum allowed magnitude of the lowest sole gap (penetration or float), metres. Null = reported only. |
+| `public double? PlantedFootDriftMetres { get; init; }` | Maximum planted-foot horizontal drift over a planted interval, metres. Null = reported only. |
+| `public double? PlantedFootHeightMetres { get; init; }` | Maximum planted-foot height error (contact-gap change), metres. Null = reported only. |
+| `public double? SegmentDirectionDegrees { get; init; }` | Maximum angle between the source and target direction of every arm and leg segment, degrees. |
+| `public static SourceRelativeBars Default { get; }` | The default bars: 6 degrees segment-direction error, everything else reported. |
+
+### `SourceRelativeMetrics`
+
+Source-relative validation metrics (MATH section 11.7): the target pose is compared with the source pose across rigs, not with its own round trip. Every metric is scale-free or rest-normalised so rigs of different proportions are comparable.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Validation;
+
+SourceRelativeReport report = SourceRelativeMetrics.Evaluate(
+    SomaAdapter.GetSkeleton(clip.RestReference),
+    vrmSkeleton,
+    sourcePoses,
+    transferResult.Poses,
+    clip.ContactLabelsPerFrame,
+    clip.Fps);
+Console.WriteLine(report.Describe());
+```
+
+```csharp
+public static class VrmSomaRetarget.Validation.SourceRelativeMetrics
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const double DefaultSegmentDirectionBarDegrees = 6d` | The default segment-direction bar, degrees. |
+| `public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }` | The four SOMA contact joints measured by the planted-foot and sole metrics. |
+| `public static IReadOnlyList<LimbSegment> LimbSegments { get; }` | The eight arm and leg segments measured by segment-direction error. |
+| `public static IReadOnlyList<ValueTuple<HumanoidJoint, HumanoidJoint>> HandAnchors { get; }` | The hand anchor pairs: each hand relative to its shoulder. |
+| `public static IReadOnlyDictionary<HumanoidJoint, Vector3> HandPositionRelativeToBody(Skeleton rig, Pose pose)` | The hand position relative to the body: for each hand, the world vector from its shoulder joint to the hand joint divided by the rig's rest shoulder-to-hand distance (its arm length). At rest the vector is the arm's unit direction; it is therefore comparable across rigs of different proportions (for example a hand-on-hip pose). |
+| `public static IReadOnlyDictionary<LimbSegment, double> SegmentDirectionErrors(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)` | The angle in degrees between the source and target world direction of every limb segment present on both rigs. The direction of a segment is `normalize(P(child) - P(parent))` from forward kinematics of each rig's own pose. |
+| `public static SourceRelativeReport Evaluate(Skeleton sourceRig, Skeleton targetRig, IReadOnlyList<Pose> sourcePoses, IReadOnlyList<Pose> targetPoses, IReadOnlyList<IReadOnlyCollection<HumanoidJoint>?>? plantedJointsPerFrame = null, float fps = 30f, Vector3 groundVelocity = default)` | Evaluates a pose sequence: every source pose is paired with the target pose the retarget produced. Segment directions, the lowest sole gap and the hand position are measured per frame; planted-foot height error and drift are measured on the source's contact labels (`plantedJointsPerFrame`), falling back to the E31 classification of the source pose on frames without a label. |
+| `public static double HandPositionErrorArmLengths(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)` | The largest distance between the source and target body-relative hand vectors, in arm lengths: `max_h \|\| q_source(h) - q_target(h) \|\|` where `q` is `SourceRelativeMetrics.HandPositionRelativeToBody(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose)`. |
+| `public static double LowestSoleGap(Skeleton rig, Pose pose)` | The lowest sole gap of a pose: the minimum over the four contact joints of `y - rest_y`, i.e. the height of the lowest contact joint above its own rest contact height. Zero at the rest pose; negative is below the ground reference. NaN when the rig has none of the contact joints. |
+| `public static double MaxSegmentDirectionErrorDegrees(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)` | The largest segment-direction error over every segment present on both rigs, degrees. |
+
+### `SourceRelativeReport`
+
+The source-relative validation report: every metric compares the target pose with the source pose across rigs, so a uniformly wrong retarget (for example an A-pose rig whose arms are 45 degrees off) fails even though a within-rig round trip would pass.
+
+```csharp
+public sealed class VrmSomaRetarget.Validation.SourceRelativeReport
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyDictionary<LimbSegment, double> MaxSegmentDirectionErrorPerSegmentDegrees { get; }` | Largest segment-direction error of each measured limb segment over all frames, degrees. |
+| `public LimbSegment? WorstSegment { get; }` | The segment with the largest error, or null when no segment could be measured. |
+| `public double HandPositionErrorArmLengths { get; }` | Largest distance between the source and target body-relative hand positions, in arm lengths. |
+| `public double LowestSoleGapMaxMetres { get; }` | Largest over frames of the target's lowest contact-joint gap, metres (positive = the whole sole floats). |
+| `public double LowestSoleGapMinMetres { get; }` | Smallest over frames of the target's lowest contact-joint gap, metres (negative = below rest height). |
+| `public double MaxSegmentDirectionErrorDegrees { get; }` | Largest segment-direction error over every limb segment and frame, degrees. |
+| `public double PlantedFootDriftMetres { get; }` | Largest horizontal drift of a planted target joint from its interval's first frame, metres (in the ground frame when a ground velocity is given). |
+| `public double PlantedFootHeightErrorMetres { get; }` | Largest \|target contact gap - source contact gap\| over the planted joint-frames, metres. |
+| `public double SourceLowestSoleGapMaxMetres { get; }` | Largest over frames of the source's lowest contact-joint gap, metres. |
+| `public double SourceLowestSoleGapMinMetres { get; }` | Smallest over frames of the source's lowest contact-joint gap, metres. |
+| `public double SourcePlantedFootDriftMetres { get; }` | The same drift measured on the source joint, metres (reference for comparison). |
+| `public int FrameCount { get; }` | Number of frames evaluated. |
+| `public int LowestSoleFrame { get; }` | The frame of `SourceRelativeReport.LowestSoleGapMinMetres`, or -1. |
+| `public int PlantedIntervalCount { get; }` | Number of planted intervals over all contact joints. |
+| `public int PlantedJointFrameCount { get; }` | Number of (frame, joint) pairs classified as planted (from the labels, or E31 when absent). |
+| `public int WorstHandFrame { get; }` | The frame of `SourceRelativeReport.HandPositionErrorArmLengths`, or -1. |
+| `public int WorstSegmentFrame { get; }` | The frame of `SourceRelativeReport.WorstSegment`, or -1. |
+| `public bool Passes(SourceRelativeBars? bars = null)` | Whether the report meets every non-null bar. Comparison is written so a non-finite metric fails instead of being skipped. |
+| `public string Describe()` | A one-line summary that names the worst segment and the headline metrics. |
+
+### `ValidationBars`
+
+The v0.1 pass bars of DESIGN section 4.5 / MATH section 11.4, in metres, degrees and ratios.
+
+```csharp
+public sealed class VrmSomaRetarget.Validation.ValidationBars
+```
+
+| Member | Summary |
+| --- | --- |
+| `public ValidationBars()` |  |
+| `public double BoneLengthRatio { get; init; }` | Bone length preservation bar, relative change. |
+| `public double ContactMetres { get; init; }` | Contact height change bar, metres (measured and reported in v0.1, enforced in Phase 3). |
+| `public double PositionMetres { get; init; }` | Joint position error bar within a rig, metres. |
+| `public double RestIdentityDegrees { get; init; }` | Rest-pose identity bar, degrees. |
+| `public double RotationDegrees { get; init; }` | Pose reconstruction error bar, degrees. |
+| `public static ValidationBars Default { get; }` | The default v0.1 bars. |
+
+### `ValidationMetrics`
+
+The within-rig validation metrics of DESIGN section 4.5 / MATH section 11.4: pose reconstruction error, joint position error, bone length preservation, contact preservation and round-trip consistency. They are regression tests for invertibility and consistency, not retarget accuracy: see `SourceRelativeMetrics` and MATH section 11.7 for the metrics that compare the target against the source across rigs. Every metric is a number in metres or degrees, reported per joint and as a maximum; tests assert the bars of `ValidationBars`.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Validation;
+
+ValidationReport report = ValidationMetrics.Compare(vrmSkeleton, referencePose, roundTripPose);
+if (!report.Passes())
+{
+    Console.WriteLine(report.Describe());
+}
+```
+
+```csharp
+public static class VrmSomaRetarget.Validation.ValidationMetrics
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyList<HumanoidJoint> ContactJoints { get; }` | The four SOMA contact joints: left foot, left toes, right foot, right toes. |
+| `public static IReadOnlyDictionary<HumanoidJoint, double> ContactHeightChanges(Skeleton sourceRig, Pose sourcePose, Skeleton targetRig, Pose targetPose)` | Contact preservation: for each SOMA contact joint (foot, toe) present on both rigs, the change of the joint's height relative to its own rest height between the source and the target pose — target gap minus source gap, where `gap = y - rest_y` is the signed height above the rig's own contact reference (MATH section 11.1). Measured and reported in v0.1; the bar is enforced in Phase 3. |
+| `public static ValidationReport Compare(Skeleton rig, Pose reference, Pose actual, IReadOnlyCollection<HumanoidJoint>? joints = null)` | Compares a reference pose and an actual pose on the same rig: world orientation error and joint position error per joint, and the bone length preservation of the actual pose. `joints` restricts the comparison (default: every joint of the rig). Cross-rig positions are not comparable (MATH section 7.5); compare within one rig. |
+| `public static double MaxBoneLengthDeviation(Skeleton rig, Pose actual)` | The largest relative change of any parent-to-child bone length of `actual`, compared with the rig's rest bone lengths: `\| \|P(child) - P(parent)\| / L_rest - 1 \|`. |
+
+### `ValidationReport`
+
+The result of validating a pose or a round trip: per-joint rotation and position errors, bone length preservation, contact height changes and their maxima.
+
+```csharp
+public sealed class VrmSomaRetarget.Validation.ValidationReport
+```
+
+| Member | Summary |
+| --- | --- |
+| `public HumanoidJoint? WorstBoneLengthJoint { get; }` | The joint whose parent-to-child bone length changed most. |
+| `public HumanoidJoint? WorstPositionJoint { get; }` | The joint with the largest position error. |
+| `public HumanoidJoint? WorstRotationJoint { get; }` | The joint with the largest rotation error. |
+| `public IReadOnlyDictionary<HumanoidJoint, double> ContactHeightChangeMetres { get; }` | Contact height change per SOMA contact joint, metres (target gap minus source gap). Empty unless attached. |
+| `public IReadOnlyDictionary<HumanoidJoint, double> PositionErrorMetres { get; }` | Joint position error per compared joint, metres, within one rig. |
+| `public IReadOnlyDictionary<HumanoidJoint, double> RotationErrorDegrees { get; }` | World orientation error per compared joint, degrees (sign-invariant). |
+| `public double MaxBoneLengthDeviation { get; }` | Largest relative change of any parent-to-child bone length between rest and the validated pose. |
+| `public double MaxContactHeightChangeMetres { get; }` | Largest contact height change over the contact joints, metres (0 when none were measured). |
+| `public double MaxPositionErrorMetres { get; }` | Largest joint position error over the compared joints, metres. |
+| `public double MaxRotationErrorDegrees { get; }` | Largest rotation error over the compared joints, degrees. |
+| `public ValidationReport WithContact(IReadOnlyDictionary<HumanoidJoint, double> contactChanges)` | Attaches measured contact height changes to this report. |
+| `public bool Passes(ValidationBars? bars = null)` | Whether the report meets the rotation, position and bone length bars. Contact is measured and reported but not enforced in v0.1 (DESIGN section 4.5). |
+| `public string Describe()` | A one-line summary that names the worst joint of each metric. |
+
+## `VrmSomaRetarget.Vrm`
+
+### `VrmAdapter`
+
+Reads a VRM file — VRM 0.x (`extensions.VRM`) or VRM 1.0 (`extensions.VRMC_vrm`) — into the canonical skeleton: the GLB container, the humanoid bone map, the node TRS chain and the rest pose.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Vrm;
+
+VrmModel model = VrmAdapter.ReadFile("avatar.vrm");
+if (!model.IsValid)
+{
+    foreach (var d in model.Diagnostics)
+        Console.Error.WriteLine(d);
+    return;
+}
+
+Skeleton vrm = model.Skeleton!;
+// model.Version is VrmVersion.Vrm0 or VrmVersion.Vrm1; VRM 0.x is migrated to +Z forward automatically.
+```
+
+```csharp
+public static class VrmSomaRetarget.Vrm.VrmAdapter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float RestPoseThresholdDegrees = 10f` | Rest-pose normalisation threshold in degrees: a limb segment (upper arm, forearm, thigh or shin) whose rest direction deviates from the T-pose direction by more than this angle is re-posed by the skeleton builder and reported with a `DiagnosticCodes.RestPoseNormalized` warning (docs/MATH.md section 5.4). |
+| `public static VrmModel Read(byte[] glbBytes, string? name = null)` | Reads a VRM 0.x or VRM 1.0 file from memory. |
+| `public static VrmModel ReadFile(string path)` | Reads a VRM 0.x or VRM 1.0 file from disk. |
+
+### `VrmMetadata`
+
+The model metadata the adapter exposes, in one shape for VRM 0.x and VRM 1.0. VRM 0.x reads `meta.title`, `meta.author`, `meta.licenseName` and `meta.otherLicenseUrl`; VRM 1.0 reads `meta.name`, `meta.authors` (joined with ", ") and `meta.licenseUrl` (it has no license-name field, so `VrmMetadata.LicenseName` is null there).
+
+```csharp
+public sealed class VrmSomaRetarget.Vrm.VrmMetadata : IEquatable<VrmMetadata>
+```
+
+| Member | Summary |
+| --- | --- |
+| `public VrmMetadata(string? Name, string? Author, string? LicenseName, string? LicenseUrl)` | The model metadata the adapter exposes, in one shape for VRM 0.x and VRM 1.0. VRM 0.x reads `meta.title`, `meta.author`, `meta.licenseName` and `meta.otherLicenseUrl`; VRM 1.0 reads `meta.name`, `meta.authors` (joined with ", ") and `meta.licenseUrl` (it has no license-name field, so `VrmMetadata.LicenseName` is null there). |
+| `public static VrmMetadata Empty { get; }` | Metadata of a file with no meta block. |
+| `public string? Author { get; init; }` |  |
+| `public string? LicenseName { get; init; }` |  |
+| `public string? LicenseUrl { get; init; }` |  |
+| `public string? Name { get; init; }` |  |
+| `public bool Equals(VrmMetadata? other)` |  |
+| `public override bool Equals(object? obj)` |  |
+| `public override int GetHashCode()` |  |
+| `public override string ToString()` |  |
+| `public static bool op_Equality(VrmMetadata? left, VrmMetadata? right)` |  |
+| `public static bool op_Inequality(VrmMetadata? left, VrmMetadata? right)` |  |
+| `public void Deconstruct(out string? Name, out string? Author, out string? LicenseName, out string? LicenseUrl)` |  |
+
+### `VrmModel`
+
+The result of reading a VRM file (0.x or 1.0): the canonical skeleton built from the humanoid bone map and the rest pose, plus the diagnostics raised while reading it.
+
+```csharp
+public sealed class VrmSomaRetarget.Vrm.VrmModel
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Named diagnostics raised while reading: missing optional bones, scale, handedness, forward axis. |
+| `public Skeleton? Skeleton { get; }` | The canonical skeleton, or null when the file could not be read as a VRM. |
+| `public SkeletonDefinition? Definition { get; }` | The canonical skeleton definition, or null when the file could not be read as a VRM. |
+| `public VrmMetadata Metadata { get; }` | The canonical metadata read from the file's VRM meta block. |
+| `public VrmVersion? Version { get; }` | The VRM specification the file follows, or null when the file is not a readable VRM. |
+| `public bool HasErrors { get; }` | True when any diagnostic has error severity. |
+| `public bool IsValid { get; }` | True when a skeleton was built and no diagnostic is an error. |
+| `public float Height { get; }` | Mesh height in metres: the union of the POSITION accessor bounds of every mesh primitive. |
+| `public string? MetaName { get; }` | The VRM meta name (VRM 0.x `title`, VRM 1.0 `name`) when the file carries one. |
+
+### `VrmVersion`
+
+Which VRM specification a file follows.
+
+```csharp
+public enum VrmSomaRetarget.Vrm.VrmVersion
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `Vrm0` | `0` | VRM 0.x (`extensions.VRM`): faces -Z, humanoid bones in an array. |
+| `Vrm1` | `1` | VRM 1.0 (`extensions.VRMC_vrm`): faces +Z, humanoid bones in an object map. |
+
+### `VrmaClip`
+
+A VRM Animation clip read from a `.vrma` file: the T-pose skeleton built from the humanoid node hierarchy and the sampled poses.
+
+```csharp
+public sealed class VrmSomaRetarget.Vrm.VrmaClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyDictionary<HumanoidJoint, int> HumanBoneNodes { get; }` | Humanoid bone semantic to the glTF node index the file binds it to. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Named diagnostics raised while reading the clip. |
+| `public IReadOnlyList<Pose> Samples { get; }` | One `VrmaClip.Pose` per sample. A file without an animation yields a single rest pose. |
+| `public Pose? Pose { get; }` | The first sample (the static pose of a single-sample clip), or null on a fatal read error. |
+| `public Skeleton? Skeleton { get; }` | The canonical skeleton of the clip's rest hierarchy, or null on a fatal read error. |
+| `public SkeletonDefinition? Definition { get; }` | The canonical skeleton definition of the clip's rest hierarchy, or null on a fatal read error. |
+| `public bool IsValid { get; }` | True when a skeleton was built and no diagnostic is an error. |
+| `public float[] SampleTimes { get; }` |  |
+| `public int RotationChannelCount { get; }` | Number of rotation channels read for humanoid bones. |
+| `public int TranslationChannelCount { get; }` | Number of hips translation channels read. |
+
+### `VrmaReader`
+
+Reads a VRM Animation 1.0 file (`.vrma`) into poses on a canonical skeleton. It is the inverse of `VrmaExporter`: the humanoid node TRS is the clip's rest pose (the VRM T-pose), `VRMC_vrm_animation.humanoid.humanBones` binds bones to node indices and `animations[0]` carries the rotation channels and the single hips translation channel.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Vrm;
+
+VrmaClip clip = VrmaReader.Read(vrmaBytes);
+if (clip.IsValid)
+{
+    Console.WriteLine($"Read {clip.Samples.Count} frames, {clip.RotationChannelCount} rotation channels.");
+}
+```
+
+```csharp
+public static class VrmSomaRetarget.Vrm.VrmaReader
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static VrmaClip Read(byte[] glbBytes, string? name = null)` | Reads a `.vrma` file from memory. |
+| `public static VrmaClip ReadFile(string path)` | Reads a `.vrma` file from disk. |
+
+## `VrmSomaRetarget.Vrma`
+
+### `VrmaExporter`
+
+Writes a canonical pose (or a clip of poses) on a VRM skeleton as a VRM Animation 1.0 (`.vrma`) file: a glTF 2.0 binary with no mesh, one node per humanoid bone in the VRM T-pose hierarchy, `animations[0]` with rotation channels for every humanoid bone and a single translation channel for `hips`, and the root-level `VRMC_vrm_animation` extension with `specVersion "1.0"` and the `humanBones` node map.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Vrma;
+
+byte[] vrmaBytes = VrmaExporter.Export(vrmSkeleton, transferResult);
+VrmaExporter.WriteFile("output.vrma", vrmSkeleton, transferResult);
+```
+
+```csharp
+public static class VrmSomaRetarget.Vrma.VrmaExporter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const float DefaultSampleRateHz = 30f` | Recommended sampling rate of a VRMA clip, Hz. |
+| `public const string Generator = "vrm-soma-retarget"` | Value of `asset.generator`. |
+| `public const string SpecVersion = "1.0"` | The `VRMC_vrm_animation` spec version written to the file. |
+| `public static byte[] Export(Skeleton vrmSkeleton, IReadOnlyList<Pose> samples, float sampleRateHz = 30f)` | Exports a single static pose as a one-sample clip. |
+| `public static byte[] Export(Skeleton vrmSkeleton, Pose pose)` | Exports a transferred clip at its own frame rate: each frame is a target pose already made sign-continuous by `TransferClip`; the exporter re-applies the same sign continuity to the normalized values it writes. |
+| `public static byte[] Export(Skeleton vrmSkeleton, TransferClipResult clip)` | Exports a clip of poses sampled at `sampleRateHz`. |
+| `public static void WriteFile(string path, Skeleton vrmSkeleton, Pose pose)` | Exports a single pose and writes it to `path`. |
+| `public static void WriteFile(string path, Skeleton vrmSkeleton, TransferClipResult clip)` | Exports a transferred clip and writes it to `path`. |

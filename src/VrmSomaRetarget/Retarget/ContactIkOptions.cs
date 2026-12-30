@@ -9,9 +9,9 @@ namespace VrmSomaRetarget.Retarget;
 /// anchor, the E32 root-height correction (low-pass filtered) and the blend in and out.
 /// </summary>
 /// <remarks>
-/// The solve is opt-in. <see cref="TransferClip.Transfer(SomaClip, Skeleton)"/> without options returns
+/// The solve is opt-in. <see cref="TransferClip.Transfer(Soma.SomaClip, Skeleton)"/> without options returns
 /// the same poses it did before the solver existed; pass this options object to
-/// <see cref="TransferClip.Transfer(SomaClip, Skeleton, ContactIkOptions?)"/> (or call
+/// <see cref="TransferClip.Transfer(Soma.SomaClip, Skeleton, ContactIkOptions?)"/> (or call
 /// <see cref="FootContactSolver.Solve"/> directly) to enable it. The defaults are the values the
 /// validation note <c>docs/validation/foot-contact.md</c> measures: 5 blend frames, a 0.6
 /// low-pass factor, a 4 degree knee bend at the extension clamp and the E31 tolerances with a

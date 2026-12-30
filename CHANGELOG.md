@@ -29,6 +29,12 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   (`pack-and-nuget-smoke`, `python-tool-tests`, and `docs-and-release-hygiene`) plus the
   zero-dependency Markdown link/anchor checker [`tools/check-markdown-links.py`](tools/check-markdown-links.py)
   while keeping the ONNX model, Unity, and paid Obi layers local-only.
+- **Release documentation & XML docs:** Enabled XML documentation generation
+  (`GenerateDocumentationFile=true`, packing `VrmSomaRetarget.xml` for both TFMs in the `.nupkg`),
+  added [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+  [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) (all 41 `DiagnosticCodes`),
+  [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md), and the reproducible generator
+  [`tools/generate-api-reference.py`](tools/generate-api-reference.py).
 
 ## [0.1.0] - 2026-12-30
 
