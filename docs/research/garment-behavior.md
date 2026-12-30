@@ -738,7 +738,7 @@ Regions/ConstraintProfiles split; it is not part of the base profile yet.
 ### 7.7 Single-variable tuning of the behaviour map, bend scaling and sticking release (2026-12-30)
 
 Following section 7.6, ten single-variable override switches (all defaulting to `NaN`, leaving the
-rig's compiled-in values and `7ff82d8` behaviour untouched when unset) were added to
+rig's compiled-in values and `c0e0c9c` behaviour untouched when unset) were added to
 `tools/unity-visual-check` (`-vcMaxBending`, `-vcBendCompliance`, `-vcBehaviourLeashRadius`,
 `-vcBehaviourLeashCompliance`, `-vcBehaviourLeashBottom`, `-vcBehaviourLeashTop`,
 `-vcBehaviourPinBottom`, `-vcBehaviourDistanceMinSlack`, `-vcBehaviourMaxBending`,

@@ -243,7 +243,7 @@ framework note does) and does not re-audit the profile schema (the reuse audit d
   is this note.
 - **Line counts measured** with `wc -l` over the C# files (17,843 lines under
   `tools/unity-visual-check/Assets`); field, constant and option counts with `rg` counts on
-  the committed files. Line ranges are current at commit `31a01e85`.
+  the committed files. Line ranges are current at commit `9dd4f59c`.
 - **Plain English, repo-neutral.** No local paths, agent names or internal project names.
 - **No Unity run.** The classification is by inspection of the committed source; the Obi rig
   compiles only with `OBI_PRESENT` and a local licensed Obi install, so it is not built in

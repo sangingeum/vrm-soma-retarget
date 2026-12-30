@@ -312,7 +312,7 @@ simulated cloth's hand-capsule overlaps (particle centre within the 0.042 m hand
 from 95 / 141 / 596 / 642 samples in 71 / 43 / 188 / 317 frames (walk / pose_puppet / moving_chair
 / parkour) to 6 / 0 / 4 / 10 samples in 6 / 0 / 4 / 9 frames, and its worst hand penetration from
 0.030 / 0.032 / 0.041 / 0.038 m to 0.003 / 0 / 0.003 / 0.016 m; the remaining hand overlaps are
-the pinned waistband ring (inverse mass 0). Overlap totals against the 2b152cb baseline (walk 0;
+the pinned waistband ring (inverse mass 0). Overlap totals against the adc8379 baseline (walk 0;
 moving_chair 1363; parkour 1315; pose_puppet 1569) rise with active collision — 569 / 2600 /
 4092 / 2399 (pinned / simulated: 552/17, 2279/321, 3805/287, 2282/117) — because the colliders
 now count and push the cloth, and the simulated cloth's worst overlap falls from 0 / −0.041 /
@@ -506,7 +506,7 @@ away (the walk and parkour waistband stays within 0.14 / 0.26 m of the rigid ski
 0.024 m floor depth is a pinned waistband particle squeezed between the body and the floor at
 frame 89 (the T-001270 value was 0.104 m @ 102).
 
-**Clip failures are unchanged from the b9ca7f7 baseline:** walk 0 (SEQUENCE OK: 3 characters);
+**Clip failures are unchanged from the ad3d879 baseline:** walk 0 (SEQUENCE OK: 3 characters);
 moving_chair 2 mesh floor (Sakurada −0.021 m @ 163, humanis-default −0.036 m @ 118); parkour 15 =
 3 mesh floor + 12 prop margins; pose_puppet 3 mesh floor (Sakurada −0.434 @ 49, Seed-san −0.628 @
 98, humanis-default −0.408 @ 51). Solver steps 1208 / 2720 / 3768 / 2312 (8 substeps × (60 warm-up

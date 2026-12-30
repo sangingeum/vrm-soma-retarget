@@ -67,7 +67,7 @@ throughout this document are from this run.
 | --- | --- |
 | Date | 2026-12-29 |
 | Engine | Unity 6000.7.0f1 (Unity 6.7 LTS) Linux editor, `OpenGLCore` on `llvmpipe (LLVM 20.1.2, 256 bits)` under `xvfb-run` |
-| Data | `tools/unity-visual-check/Assets/VisualCheckData` at commit `266b31d`; the check clip data and `source-clip.json` were last regenerated in commit `719c768` (T-001251) |
+| Data | `tools/unity-visual-check/Assets/VisualCheckData` at commit `a7077e8`; the check clip data and `source-clip.json` were last regenerated in commit `578c4a7` (T-001251) |
 | Command | the `Harness.Run` command under ["What was run"](#what-was-run) (editor binary of Unity 6000.7.0f1) |
 | Result | exit 0, `VISUAL-CHECK OK: 3 characters`, `failures: []`; `report.json` rewritten and committed with this change; the 15 capture PNGs rewritten on disk and left untracked (removed from the repository in T-001246) |
 | Tests | `dotnet test -v q` (SDK 10.0.405): 462 passed, 0 failed, 0 skipped |
@@ -89,7 +89,7 @@ What moved relative to the 2026-12-25 run:
 - Capture character-pixel counts moved with the new rest data (29 281 … 45 456 → 27 392 … 41 330);
   all 15 captures still pass the silhouette, border and magenta checks.
 - The T-001255 `upperChest` change touched `VisualCheckDataDemo/Seed-san` only, and the walk demo
-  data refresh in `266b31d` (`--contact-ik` on, per-clip default) also touches
+  data refresh in `a7077e8` (`--contact-ik` on, per-clip default) also touches
   `VisualCheckDataDemo` only; this harness reads `Assets/VisualCheckData` (`-vcData` defaults to
   it), so the measurement above is unaffected by either.
 
@@ -925,7 +925,7 @@ measured worse).
 Hand-through-skirt: a cloth particle whose centre lies within the 0.042 m hand capsule radius
 (pinned waistband / simulated cloth), samples over the clip, frames, worst depth:
 
-| Clip | Before (2b152cb: 5 capsules, no active collision) | T-001269 (11 capsules, collision active) | T-001270 | T-001271 (dynamic waistband, hand offset 0.016 m) | Simulated worst depth: before → T-001269 → T-001270 → T-001271 |
+| Clip | Before (adc8379: 5 capsules, no active collision) | T-001269 (11 capsules, collision active) | T-001270 | T-001271 (dynamic waistband, hand offset 0.016 m) | Simulated worst depth: before → T-001269 → T-001270 → T-001271 |
 | --- | --- | --- | --- | --- | --- |
 | walk (91 f) | 254 (159 / 95), 91 f, 0.036 m | 165 (159 / 6), 91 f (6), 0.036 m | 167 (159 / 8), 91 f (4), 0.036 m | 0 (0 / 0) | 0.030 → 0.003 → 0.013 → 0 m |
 | moving_chair (280 f) | 894 (298 / 596), 224 f, 0.041 m | 302 (298 / 4), 154 f (4), 0.034 m | 298 (298 / 0), 154 f (0), 0.034 m | 0 (0 / 0) | 0.041 → 0.003 → 0 → 0 m |

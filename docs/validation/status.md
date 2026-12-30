@@ -4,17 +4,17 @@
 doc-type: record
 owner: maintainers
 last-verified: 2026-12-30
-verified-against: 4a4474d7bc7870801f5502b0d01569d55d4949f9
+verified-against: 4a18d56e4f0080ce212f205e9d5f6f0483b16137
 related-code: src/VrmSomaRetarget/, tools/visual-clip-generator/, tools/unity-visual-check/, docs/validation/, .github/workflows/ci.yml
 -->
 
-## Snapshot at 4dddb01 (2026-12-29)
+## Snapshot at 8b79e26 (2026-12-29)
 
 This record reconciles the repository at the tip of `main` with its validation claims, test
 suite and CI history. It is a status snapshot, not a new measurement: every number below was
 read from the cited file, test run or CI record on 2026-12-29.
 
-**Checks run for this record.** Tip `4dddb01530838080c1ebf0e167aa745caa3cfae7`
+**Checks run for this record.** Tip `8b79e265d0a559c3d51314001ea0330b288f2fcd`
 (`fix(retarget): follow the source ankle height on the in-place blend frames (T-001312)`,
 2026-12-29), `main`, clean working tree. `dotnet test -v q` on .NET SDK 10.0.405: **456
 passed, 0 failed, 0 skipped** (total 456). `gh run list -R sangingeum/vrm-soma-retarget`:
@@ -27,14 +27,14 @@ passed, 0 failed, 0 skipped** (total 456). `gh run list -R sangingeum/vrm-soma-r
 | --- | --- |
 | Library, VRM 0.x/1.0 and SOMA adapters, retarget core, VRMA export, 42-pair cross-rig matrix | [cross-rig.md](cross-rig.md) first section; covered by the CI `build-and-test` job |
 | Motion producer readers (MotionBricks 366-value decoder, Kimodo NPZ reader) | [producers.md](producers.md); unit tests in CI |
-| Opt-in foot-contact solve (root-motion path) | T-001257, commit `3ed12b4`; [MATH.md](../MATH.md) section 11.8 (`:1591-1599`); [foot-contact.md](foot-contact.md) `:1-122`; bar tests `tests/VrmSomaRetarget.Tests/FootContactTests.cs:110-181` |
-| `--contact-ik` switch and the four-clip IK-off vs IK-on measurement on the three demo characters | T-001296, commit `1e07d21`; [foot-contact.md](foot-contact.md) `:124-204`; `tools/visual-clip-generator/README.md:166-186`; `VisualClipGeneratorContactIkTests` |
-| In-place ground-frame contact solve | T-001311 `8b773f3` and T-001312 `4dddb01`; [foot-contact.md](foot-contact.md) `:206-264`; [MATH.md](../MATH.md) `:1675-1703`; `ContactIkOptions.InPlace` defaults to `false` (`src/VrmSomaRetarget/Retarget/ContactIkOptions.cs:72`); `InPlaceFootContactTests` (8 facts); fixture `tools/visual-clip-generator/source-clip-demo-inplace.json` |
-| Parkour repaired clip authored and re-measured | T-001295, commit `d73b69f`; [motionbricks-demos.md](motionbricks-demos.md) `:673-775`; [unity-visual.md](unity-visual.md) `:2240-2272`; clip committed as `tools/visual-clip-generator/demo-clips/parkour-repaired.json` |
-| Four validation scenarios pass | T-001275, commit `2788107`; [unity-visual.md](unity-visual.md) `:342-347` (all four PASS), `:363-365`, `:429-490`; committed reports `docs/validation/unity-visual/scenario-*.sequence-report.json` (each has 0 failures) |
-| Tiered acceptance guard model, ratified | T-001294, commits `7d4cc61` and `40b70cf`; [acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md) `:9-13`, `:384-386` |
-| Collision-profile prototype (measured, rejected, default off) | T-001287, commits `e12bf53` and `18e9f1d`; [collision-profile.md](collision-profile.md); recommendation at `:434-438` |
-| Skin-penetration spatial and temporal diagnostics | T-001289, commits `1384883` and `b39cb04`; [penetration-diagnostics.md](penetration-diagnostics.md) `:376-384` |
+| Opt-in foot-contact solve (root-motion path) | T-001257, commit `eb718b0`; [MATH.md](../MATH.md) section 11.8 (`:1591-1599`); [foot-contact.md](foot-contact.md) `:1-122`; bar tests `tests/VrmSomaRetarget.Tests/FootContactTests.cs:110-181` |
+| `--contact-ik` switch and the four-clip IK-off vs IK-on measurement on the three demo characters | T-001296, commit `24bfcc6`; [foot-contact.md](foot-contact.md) `:124-204`; `tools/visual-clip-generator/README.md:166-186`; `VisualClipGeneratorContactIkTests` |
+| In-place ground-frame contact solve | T-001311 `008433f` and T-001312 `8b79e26`; [foot-contact.md](foot-contact.md) `:206-264`; [MATH.md](../MATH.md) `:1675-1703`; `ContactIkOptions.InPlace` defaults to `false` (`src/VrmSomaRetarget/Retarget/ContactIkOptions.cs:72`); `InPlaceFootContactTests` (8 facts); fixture `tools/visual-clip-generator/source-clip-demo-inplace.json` |
+| Parkour repaired clip authored and re-measured | T-001295, commit `c443064`; [motionbricks-demos.md](motionbricks-demos.md) `:673-775`; [unity-visual.md](unity-visual.md) `:2240-2272`; clip committed as `tools/visual-clip-generator/demo-clips/parkour-repaired.json` |
+| Four validation scenarios pass | T-001275, commit `3993b7e`; [unity-visual.md](unity-visual.md) `:342-347` (all four PASS), `:363-365`, `:429-490`; committed reports `docs/validation/unity-visual/scenario-*.sequence-report.json` (each has 0 failures) |
+| Tiered acceptance guard model, ratified | T-001294, commits `739ca75` and `0849c81`; [acceptance-guard-tiers.md](../research/acceptance-guard-tiers.md) `:9-13`, `:384-386` |
+| Collision-profile prototype (measured, rejected, default off) | T-001287, commits `9e37577` and `c417b61`; [collision-profile.md](collision-profile.md); recommendation at `:434-438` |
+| Skin-penetration spatial and temporal diagnostics | T-001289, commits `3dfa2b9` and `12c03a1`; [penetration-diagnostics.md](penetration-diagnostics.md) `:376-384` |
 | Research notes (collision architecture, skinned-mesh detection, proxy calibration, performance, framework, reuse audits, profile contract v2) | T-001278 to T-001282 and T-001291 to T-001293; `docs/research/` |
 | CI: both jobs green over the full history | `.github/workflows/ci.yml:8-44`; 68 runs, 68 `success`; latest run 52467514043 on this commit |
 
@@ -146,13 +146,13 @@ their measurements retained in the validation docs and JSON reports):
 
 | File | Bytes | Source / last refresh |
 | --- | ---: | --- |
-| `docs/media/demo-walk.gif` | 4,787,177 | `266b31d` (T-001322 `--contact-ik`; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/media/demo-walk-poster.png` | 384,054 | `266b31d` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/media/demo-walk-single.gif` | 1,825,780 | `266b31d` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/media/demo-walk.mp4` | 712,005 | `266b31d` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,948,549 | T-001337 tip rebuild (2026-12-30; 385 frames, `--floor-clamp`, Obi skirt on `humanis-default`) |
-| `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,764,776 | `0747e18` (T-001272 unclamped; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,820,639 | T-001334 (2026-12-30; 411 frames, `--floor-clamp`, VRM spring-bone skirt) |
+| `docs/media/demo-walk.gif` | 4,787,177 | `a7077e8` (T-001322 `--contact-ik`; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/media/demo-walk-poster.png` | 384,054 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/media/demo-walk-single.gif` | 1,825,780 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/media/demo-walk.mp4` | 712,005 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,948,549 | `4171339` (T-001337 tip rebuild, 2026-12-30; 385 frames, `--floor-clamp`, Obi skirt on `humanis-default`) |
+| `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,764,776 | `d7368cb` (T-001272 unclamped; reproduced byte-identically in T-001337, 2026-12-30) |
+| `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,820,639 | `a8ee9a0` (T-001334, 2026-12-30; 411 frames, `--floor-clamp`, VRM spring-bone skirt) |
 
 The committed media follow the recorded per-clip defaults: `soma_walk_demo` uses `--contact-ik`,
 `pose_puppet` and `parkour` use `--floor-clamp` (clamp alone, IK off), and `moving_chair` stays
@@ -257,7 +257,7 @@ the framework note's matrix sizing (250 cells at 1.3-2.16 s per frame,
 
 ## Reconciliation at tip (2026-12-30)
 
-The `4dddb01` snapshot above is preserved as the 2026-12-29 audit record. Between `4dddb01` and
+The `8b79e26` snapshot above is preserved as the 2026-12-29 audit record. Between `8b79e26` and
 the 2026-12-30 stabilization pass (T-001334), the P0 and P1 milestone items, the P2-a pelvis/hip
 sweep and the seated-garment behaviour track landed:
 
@@ -270,15 +270,15 @@ sweep and the seated-garment behaviour track landed:
 
 | Item | Disposition | Evidence |
 | --- | --- | --- |
-| P0-a Stale statements and validation report sync | **Completed.** Initial doc fixes landed in T-001318 (`b8a43fe`); in T-001334 [source-metrics.md](source-metrics.md) was regenerated from the current 91 / 385 / 280 / 411-frame clips (fixing the stale 99 / 148 / 144 table and the generator prose in `SourceRelativeMetricsTests`), [foot-contact.md](foot-contact.md) `Method [SPEC]` was synced to the sole-plane clamp formula, and [MATH-EVIDENCE.md](../MATH-EVIDENCE.md) §§11.2, 11.5, 11.7, 11.8 and T7/T9 were updated and pinned by `ValidationTests.OwnedClips_ContactEvidenceAndRoundTripBounds_MatchCurrentClips`. | `b8a43fe`, T-001334 |
-| P0-b Memory field and quiet-host rule (T-001297) | **Completed.** Per-clip memory fields added to the sequence report; quiet-host rule documented. | `8c84033` (T-001297) |
-| P0-c Parkour baseline decision (T-001298) | **Completed.** Recorded the two parkour baseline defects as accepted and kept `parkour.json` (with `-vcSkirtCloth off` spring-bone skirt on the parkour demo render). | `003f403` (T-001298), `be35482` (T-001326) |
-| P0-d CI and reproducibility matrix | **Completed.** CI-covered vs local-only layers documented in `README.md` (`Validation coverage`). | `b8a43fe` (T-001318) |
-| P1-a Extended foot-contact tables | **Completed.** Scenario clips (`sit_on_floor`, `stand_up`), three-character in-place fixture and `parkour-repaired.json` measured and committed in [foot-contact.md](foot-contact.md). | `f8470d7` (T-001319) |
-| P1-b / P1-c Per-clip contact-solve default and demo media refresh | **Completed.** `--contact-ik` adopted for `soma_walk_demo` (3/3 demo characters pass all four bars; walk demo data and `docs/media/demo-walk.*` refreshed in `266b31d`); the three MotionBricks clips stay IK-off, with `pose_puppet` adopting the sole-plane `--floor-clamp` pass (`46c8f9c`, `49897dc`) and smoother knees-up/recline intermediate keyframes (`d687b5d`, `7232532`, max frame-to-frame rotation `154.5° -> 10.1°`), and `parkour` adopting `--floor-clamp` in T-001334 (sole penetration `17.67–28.36 mm -> 0.10–0.15 mm`, `Seed-san` and `humanis-default` skinned-mesh floor-dip failures eliminated, sequence failures `15 -> 13`, `motionbricks-parkour.{gif,mp4,sequence-report.json}` refreshed; `moving_chair` `--floor-clamp` measured and rejected because lifting the seated feet raises the thighs into the Obi skirt cloth: free proxy `> 1 cm` `43 -> 181`, skin-layer inside `3 229 -> 5 530`). | `aa9b61c` (T-001320), `266b31d` (T-001322), `46c8f9c`..`7232532` (T-001328, T-001329), T-001334 |
-| P1-d Unity visual check re-run | **Completed.** `Harness.Run` re-run on 2026-12-29 against the current `Assets/VisualCheckData`; `report.json` and [unity-visual.md](unity-visual.md) updated. | `39f3f8e` (T-001323) |
-| P2-a / P2-b Pelvis/hip skin-envelope candidate | **Measured and not adopted.** Fitted pelvis/hip box candidate swept under the ratified tiered guard in `e4e79a5` (T-001321); failed the drape guard (`collision-profile.md`), so production capsules remain unchanged. | `e4e79a5` (T-001321) |
-| Seated-skirt garment behaviour track | **Active research & harness switches.** Seated lap/floor contact diagnostic, skin-constraint compliance/radius sweep, separated cloth/body collision-material friction, per-vertex garment behaviour map and region-limited thigh sticking added in `bf0fe1e`..`7ff82d8` (T-001330..T-001333), followed in T-001334 by single-variable tuning of leash radius/compliance, ramp band, soft-pin and compression-slack ablations, fine-mesh bend sagitta scaling (`(2/3) L <= 0.0173 m`, waking bend from `0.00 %` to `7.39–22.00 %` active particles) and sticking release (`0.030 / 0.035 / 0.040 m`). Cleanest point (`-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002`: `18.72x` stretch, `0` free samples `> 1 cm`, `0.00 %` conflict, `17 898` skin inside, `48.6 ms` quiet solve) still misses `drapeLap` (`19.07 % < 35 %`), total proxy `> 1 cm` (`4 -> 11`) and `skinWorst` (`+1.6 mm`), so all Obi cloth overrides remain default-off; recorded in [garment-behavior.md](../research/garment-behavior.md) §7.7 and [unity-visual.md](unity-visual.md). | `bf0fe1e`..`7ff82d8` (T-001330..T-001333), T-001334 |
+| P0-a Stale statements and validation report sync | **Completed.** Initial doc fixes landed in T-001318 (`1c0800f`); in T-001334 [source-metrics.md](source-metrics.md) was regenerated from the current 91 / 385 / 280 / 411-frame clips (fixing the stale 99 / 148 / 144 table and the generator prose in `SourceRelativeMetricsTests`), [foot-contact.md](foot-contact.md) `Method [SPEC]` was synced to the sole-plane clamp formula, and [MATH-EVIDENCE.md](../MATH-EVIDENCE.md) §§11.2, 11.5, 11.7, 11.8 and T7/T9 were updated and pinned by `ValidationTests.OwnedClips_ContactEvidenceAndRoundTripBounds_MatchCurrentClips`. | `1c0800f`, T-001334 |
+| P0-b Memory field and quiet-host rule (T-001297) | **Completed.** Per-clip memory fields added to the sequence report; quiet-host rule documented. | `bba2eff` (T-001297) |
+| P0-c Parkour baseline decision (T-001298) | **Completed.** Recorded the two parkour baseline defects as accepted and kept `parkour.json` (with `-vcSkirtCloth off` spring-bone skirt on the parkour demo render). | `945e133` (T-001298), `8a73ff8` (T-001326) |
+| P0-d CI and reproducibility matrix | **Completed.** CI-covered vs local-only layers documented in `README.md` (`Validation coverage`). | `1c0800f` (T-001318) |
+| P1-a Extended foot-contact tables | **Completed.** Scenario clips (`sit_on_floor`, `stand_up`), three-character in-place fixture and `parkour-repaired.json` measured and committed in [foot-contact.md](foot-contact.md). | `a129233` (T-001319) |
+| P1-b / P1-c Per-clip contact-solve default and demo media refresh | **Completed.** `--contact-ik` adopted for `soma_walk_demo` (3/3 demo characters pass all four bars; walk demo data and `docs/media/demo-walk.*` refreshed in `a7077e8`); the three MotionBricks clips stay IK-off, with `pose_puppet` adopting the sole-plane `--floor-clamp` pass (`9b37eee`, `1a72dc2`) and smoother knees-up/recline intermediate keyframes (`6b547b7`, `27c1e0c`, max frame-to-frame rotation `154.5° -> 10.1°`), and `parkour` adopting `--floor-clamp` in T-001334 (sole penetration `17.67–28.36 mm -> 0.10–0.15 mm`, `Seed-san` and `humanis-default` skinned-mesh floor-dip failures eliminated, sequence failures `15 -> 13`, `motionbricks-parkour.{gif,mp4,sequence-report.json}` refreshed; `moving_chair` `--floor-clamp` measured and rejected because lifting the seated feet raises the thighs into the Obi skirt cloth: free proxy `> 1 cm` `43 -> 181`, skin-layer inside `3 229 -> 5 530`). | `805ac7f` (T-001320), `a7077e8` (T-001322), `9b37eee`..`27c1e0c` (T-001328, T-001329), T-001334 |
+| P1-d Unity visual check re-run | **Completed.** `Harness.Run` re-run on 2026-12-29 against the current `Assets/VisualCheckData`; `report.json` and [unity-visual.md](unity-visual.md) updated. | `fdabc36` (T-001323) |
+| P2-a / P2-b Pelvis/hip skin-envelope candidate | **Measured and not adopted.** Fitted pelvis/hip box candidate swept under the ratified tiered guard in `3efddd2` (T-001321); failed the drape guard (`collision-profile.md`), so production capsules remain unchanged. | `3efddd2` (T-001321) |
+| Seated-skirt garment behaviour track | **Active research & harness switches.** Seated lap/floor contact diagnostic, skin-constraint compliance/radius sweep, separated cloth/body collision-material friction, per-vertex garment behaviour map and region-limited thigh sticking added in `d512e53`..`c0e0c9c` (T-001330..T-001333), followed in T-001334 by single-variable tuning of leash radius/compliance, ramp band, soft-pin and compression-slack ablations, fine-mesh bend sagitta scaling (`(2/3) L <= 0.0173 m`, waking bend from `0.00 %` to `7.39–22.00 %` active particles) and sticking release (`0.030 / 0.035 / 0.040 m`). Cleanest point (`-vcBehaviourMap ramp -vcBehaviourLeashCompliance 0.002`: `18.72x` stretch, `0` free samples `> 1 cm`, `0.00 %` conflict, `17 898` skin inside, `48.6 ms` quiet solve) still misses `drapeLap` (`19.07 % < 35 %`), total proxy `> 1 cm` (`4 -> 11`) and `skinWorst` (`+1.6 mm`), so all Obi cloth overrides remain default-off; recorded in [garment-behavior.md](../research/garment-behavior.md) §7.7 and [unity-visual.md](unity-visual.md). | `d512e53`..`c0e0c9c` (T-001330..T-001333), T-001334 |
 | Input hardening and boundary stabilization | **Completed.** Nine boundary defects fixed and pinned in `InputHardeningAndSolverBoundaryTests` (non-finite VRMA channels, non-finite exporter sample rate, `FootContactSolver` on partial-leg rigs, non-finite `Contact.Classify`, undefined `SomaRestReference`, non-finite MotionBricks endpoint guides, `SourceClip` zero-axis/short-vector validation, duplicate node indices in VRM 0.x/1.0 `humanBones`, and CLI keyframe failure report options), plus GLB chunk alignment, accessor byte offset and cycle detection in Unity's `VrmaClipData`. | T-001334 |
 | README demo media rebuild, stale imagery prune and history shrink | **Completed.** Re-rendered walk (`--contact-ik`), `pose_puppet` (`--floor-clamp`) and `moving_chair` (unclamped) at the tip (walk and `moving_chair` reproduced byte-identically; `pose_puppet` refreshed to `4,948,549` bytes; sequence reports updated); removed all 32 non-README media files and `shader-compare/README.md`, leaving only the 7 README media files under `docs/`. | T-001337 |
 
