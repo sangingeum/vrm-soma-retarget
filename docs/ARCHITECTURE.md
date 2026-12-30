@@ -21,7 +21,7 @@ flowchart TD
     Producers["Producers<br/>SomaMotionBricksDecoder, KimodoNpzReader, NpzArchive"]
     Clips["Clips<br/>SourceClip (keyframe JSON)"]
     Vrma["Vrma<br/>VrmaExporter (.vrma GLB writer)"]
-    Retarget["Retarget<br/>RetargetCore, TransferClip, RuntimePoseBuffer, RuntimeClipPlayer, RuntimeClipCrossfader, RuntimeDiagnosticsCollector, CharacterRetargetProfile, FootContactSolver, HandContactSolver"]
+    Retarget["Retarget<br/>RetargetCore, TransferClip, RuntimePoseBuffer, RuntimeClipPlayer, RuntimeClipCrossfader, RuntimeDiagnosticsCollector, CharacterRetargetProfile, FootContactSolver, HandContactSolver, JointLimitSolver"]
     Validation["Validation<br/>ValidationMetrics, SourceRelativeMetrics, Contact"]
     Vrm["Vrm<br/>VrmAdapter (1.0 / 0.x), VrmaReader"]
     Soma["Soma<br/>SomaAdapter (30), Soma77Adapter (77), Rotation6D, SomaAlignment"]
@@ -59,7 +59,7 @@ flowchart TD
 | **`Producers`** | Zero-dependency `.npz`/`.npy` reader (`NpzArchive`, `NpyArray`), MotionBricks 366-float tensor decoder (`SomaMotionBricksDecoder`), and Kimodo `somaskel77` / 30-joint NPZ reader (`KimodoNpzReader`, `KimodoSkeleton`). | `Canonical`, `Soma`, `Mapping` |
 | **`Clips`** | Keyframe JSON clip loader (`SourceClip`) producing `SomaClip` with phases, planted contact labels, and captures. | `Canonical`, `Mapping`, `Soma` |
 | **`Validation`** | Within-rig round-trip regression metrics (`ValidationMetrics`, `ValidationReport`), cross-rig source-relative metrics (`SourceRelativeMetrics`, `SourceRelativeReport`), E31/E32 contact classification (`Contact`), and two-layer mesh penetration accounting (`BodyMeshLayerAccounting`). | `Canonical` |
-| **`Retarget`** | Single-pose rest-normalized rotation transfer + hip-height-scaled root motion (`RetargetCore`), clip-level sign-continuous transfer with deduplicated diagnostics (`TransferClip`), reusable zero-allocation real-time playback, pose blending, and crossfading (`RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`), severity-filtered runtime diagnostics (`RuntimeDiagnosticsCollector`), per-character rest-pose caching and configuration (`CharacterRetargetProfile`, `CharacterRetargetConfig`), opt-in analytic two-bone leg IK / floor-clamp post-pass (`FootContactSolver`, `ContactIkOptions`), and opt-in analytic two-bone arm IK & two-hand coordination (`HandContactSolver`, `HandContactOptions`, `HandContactTarget`, `TwoHandConstraint`). | `Canonical`, `Mapping`, `Soma`, `Vrm`, `Validation` |
+| **`Retarget`** | Single-pose rest-normalized rotation transfer + hip-height-scaled root motion (`RetargetCore`), clip-level sign-continuous transfer with deduplicated diagnostics (`TransferClip`), reusable zero-allocation real-time playback, pose blending, and crossfading (`RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`), severity-filtered runtime diagnostics (`RuntimeDiagnosticsCollector`), per-character rest-pose caching and configuration (`CharacterRetargetProfile`, `CharacterRetargetConfig`), opt-in analytic two-bone leg IK / floor-clamp post-pass (`FootContactSolver`, `ContactIkOptions`), and opt-in analytic two-bone arm IK & two-hand coordination (`HandContactSolver`, `HandContactOptions`, `HandContactTarget`, `TwoHandConstraint`), and opt-in canonical swing-twist joint limits (`JointLimitSolver`, `JointLimitOptions`, `JointLimit`, `JointLimitKind`). | `Canonical`, `Mapping`, `Soma`, `Vrm`, `Validation` |
 | **`Vrma`** | Minimal VRM Animation 1.0 GLB exporter (`VrmaExporter`) writing node hierarchy, rotation channels, hips translation channel, and `VRMC_vrm_animation` extension with sign-continuity repair on export. | `Canonical`, `Mapping`, `Retarget`, `Vrm` |
 | **`Collision`** | Standalone bone-local character collision profile schema (`character-collision-profile/1`), vertex-cloud fitter (capsules, oriented boxes, convex hulls), closed-primitive SDF geometry, and glTF-to-Unity coordinate conversion. | `System.Numerics`, `System.Text.Json` |
 
@@ -154,7 +154,7 @@ flowchart LR
 - **Engine-independent & deterministic:** Zero Unity dependency; `Deterministic=true`; on
   `net10.0` the library has zero third-party runtime dependencies (`netstandard2.1` references only
   `System.Text.Json`).
-- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 85 public types and
+- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 89 public types and
   signatures, verified in CI by `PublicApiContractTests` and `AssemblyVersionTests`.
 - **Diagnostics over exceptions for untrusted inputs:** Malformed GLB/glTF files, missing bones,
   non-finite poses, bad NPZ shapes, and unsupported VRMA interpolation modes return structured
@@ -164,10 +164,10 @@ flowchart LR
 - **No silent mirroring or infinite scaling:** Handedness (`det = +1`), forward-axis (`toes.z > ankle.z`),
   and positive finite hip height are explicitly validated; invalid hip heights yield `RootScale = 0`
   and `RETARGET_NON_POSITIVE_HIP_HEIGHT`.
-- **Opt-in foot and hand contact IK:** `TransferClip.Transfer(clip, target)` without `ContactIkOptions`
-  or `HandContactOptions` performs pure FK retargeting; foot-contact IK (`Enable` / `FloorClamp`)
-  and hand-contact IK (`HandContactOptions` / `HandContactSolver`) are strictly opt-in and
-  bit-identical when disabled.
+- **Opt-in foot/hand contact IK and joint limits:** `TransferClip.Transfer(clip, target)` without
+  `ContactIkOptions`, `HandContactOptions`, or `JointLimitOptions` performs pure FK retargeting;
+  foot-contact IK (`Enable` / `FloorClamp`), hand-contact IK / two-hand constraints, and anatomical
+  joint limits (run last after all IK passes) are strictly opt-in and bit-identical when disabled.
 
 ## 5. Extension Points
 

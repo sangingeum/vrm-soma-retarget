@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (16 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (20 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -99,6 +99,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string Handedness = "VRM_HANDEDNESS"` |  |
 | `public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT"` |  |
 | `public const string InvalidGlb = "GLB_INVALID_CONTAINER"` |  |
+| `public const string JointLimitClamped = "RETARGET_JOINT_LIMIT_CLAMPED"` |  |
 | `public const string KimodoArrayShape = "KIMODO_ARRAY_SHAPE"` |  |
 | `public const string KimodoContactsUnsupported = "KIMODO_CONTACTS_UNSUPPORTED"` |  |
 | `public const string KimodoJointLayout = "KIMODO_JOINT_LAYOUT"` |  |
@@ -989,6 +990,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
 | `public CharacterRetargetConfig()` |  |
 | `public ContactIkOptions? ContactIk { get; init; }` | Optional foot-contact IK / in-place / sole-plane floor-clamp options. `null` keeps pure forward-kinematics retargeting. |
 | `public HandContactOptions? HandContactIk { get; init; }` | Optional hand-contact IK options (analytic two-bone arm IK for table rests, armrests, props, or two-handed holds). `null` (default) leaves arms on pure FK retargeting. |
+| `public JointLimitOptions? JointLimits { get; init; }` | Optional anatomical joint-limit pass (`JointLimitSolver`) applied after retargeting and additive IK passes. `null` (default) leaves poses unclamped. |
 | `public SomaRestReference? RestReferenceOverride { get; init; }` | Optional override for the SOMA rest reference used when interpreting 30-joint `SomaClip` frames. `null` honours each clip's own `SomaClip.RestReference`. |
 | `public bool ApplyRootMotion { get; init; }` | When `true` (default), root horizontal translation from the clip is preserved (scaled by hip-height ratio). When `false`, horizontal root X/Z is locked to the character's rest hips X/Z while preserving vertical root height (Y) and all joint rotations. |
 | `public bool UseSoma77Expansion { get; init; }` | When `true`, 30-joint `SomaClip` inputs are expanded onto the 77-joint SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate. Defaults to `false`. |
@@ -1130,6 +1132,74 @@ public sealed class VrmSomaRetarget.Retarget.HandContactTarget
 | `public int? EndFrame { get; init; }` | Optional inclusive end frame index when used inside `HandContactOptions.Targets` over a clip (`null` means the last frame of the clip). |
 | `public int? StartFrame { get; init; }` | Optional inclusive start frame index when used inside `HandContactOptions.Targets` over a clip (`null` means frame 0). |
 
+### `JointLimit`
+
+Anatomical rotation bounds for a single humanoid joint expressed in canonical T-pose model axes (`+X` left, `+Y` up, `+Z` forward) relative to the joint's rest orientation.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.JointLimit
+```
+
+| Member | Summary |
+| --- | --- |
+| `public JointLimit()` |  |
+| `public JointLimitKind Kind { get; init; }` | Whether the swing component is bounded by an isotropic cone or a directional hinge. |
+| `public Vector3 HingeAxis { get; init; }` | Canonical T-pose primary flexion hinge axis (used when `JointLimit.Kind` is `JointLimitKind.HingeTwist`; must not be collinear with `JointLimit.TwistAxis`). |
+| `public Vector3 TwistAxis { get; init; }` | Canonical T-pose longitudinal twist axis of the bone segment (must be non-zero). |
+| `public float MaxHingeDegrees { get; init; }` | Maximum allowed hinge angle around `JointLimit.HingeAxis` in degrees (`[-180, 180]`, used for `JointLimitKind.HingeTwist`). |
+| `public float MaxOffAxisDegrees { get; init; }` | Maximum allowed off-axis bend perpendicular to both `JointLimit.TwistAxis` and `JointLimit.HingeAxis` in degrees (`[0, 90]`, used for `JointLimitKind.HingeTwist`). |
+| `public float MaxSwingDegrees { get; init; }` | Maximum allowed swing cone half-angle in degrees (`[0, 180]`, used for `JointLimitKind.ConeTwist`). |
+| `public float MaxTwistDegrees { get; init; }` | Maximum allowed axial twist angle around `JointLimit.TwistAxis` in degrees (`[0, 180]`). |
+| `public float MinHingeDegrees { get; init; }` | Minimum allowed hinge angle around `JointLimit.HingeAxis` in degrees (`[-180, 180]`, used for `JointLimitKind.HingeTwist`). |
+| `public float MinTwistDegrees { get; init; }` | Minimum allowed axial twist angle around `JointLimit.TwistAxis` in degrees (`[-180, 0]`). |
+| `public static JointLimit Cone(Vector3 twistAxis, float maxSwingDegrees, float minTwistDegrees, float maxTwistDegrees)` | Creates a cone-plus-twist limit for ball-and-socket or multi-axis joints (shoulders, hips, spine, neck, head, wrists, ankles). |
+| `public static JointLimit Hinge(Vector3 twistAxis, Vector3 hingeAxis, float minHingeDegrees, float maxHingeDegrees, float maxOffAxisDegrees, float minTwistDegrees, float maxTwistDegrees)` | Creates a hinge-plus-twist limit for flexion joints (knees, elbows, toes). |
+
+### `JointLimitKind`
+
+Parameterization of an anatomical joint-rotation limit in canonical T-pose axes (`+X` left, `+Y` up, `+Z` forward).
+
+```csharp
+public enum VrmSomaRetarget.Retarget.JointLimitKind
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `ConeTwist` | `0` | Isotropic swing cone around `JointLimit.TwistAxis` plus axial twist bounds (ball-and-socket / multi-axis joints). |
+| `HingeTwist` | `1` | Primary flexion hinge around `JointLimit.HingeAxis` plus tight off-axis and axial twist bounds (knees, elbows, toes). |
+
+### `JointLimitOptions`
+
+Options for the opt-in anatomical joint-limit pass (`JointLimitSolver`).
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.JointLimitOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public JointLimitOptions()` |  |
+| `public IReadOnlyDictionary<HumanoidJoint, JointLimit>? Overrides { get; init; }` | Optional per-joint limit overrides (replaces or adds to the default anatomical table). |
+| `public bool Enable { get; init; }` | Master switch for joint-limit clamping. When `false`, poses are left untouched. |
+| `public bool UseDefaultTable { get; init; }` | When `true` (default), starts from `JointLimitSolver.DefaultLimits` and applies any entries in `JointLimitOptions.Overrides` on top. When `false`, only joints present in `JointLimitOptions.Overrides` are clamped. |
+| `public float DiagnosticToleranceDegrees { get; init; }` | Minimum angular excess in degrees before `DiagnosticCodes.JointLimitClamped` is emitted (avoids noisy warnings on sub-degree numerical boundary jitter). Defaults to `0.5`°. |
+| `public static JointLimitOptions Default { get; }` | Default joint-limit options using `JointLimitSolver.DefaultLimits`. |
+
+### `JointLimitSolver`
+
+Deterministic opt-in anatomical joint-limit solver using canonical rest-relative swing-twist clamping (`q_rel(b) = O(p) * A(b) * O(b)^-1`). Works identically across VRM 1.0, VRM 0.x, and SOMA skeletons regardless of per-rig authoring bone orientations.
+
+```csharp
+public static class VrmSomaRetarget.Retarget.JointLimitSolver
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static IReadOnlyDictionary<HumanoidJoint, JointLimit> DefaultLimits { get; }` | Auditable default anatomical joint-limit table (21 core humanoid joints: spine/chest/upperChest, neck/head, shoulders, upper/lower arms, hands, upper/lower legs, feet, and toes). |
+| `public static IReadOnlyList<Pose> ClampClip(Skeleton target, IReadOnlyList<Pose> poses, JointLimitOptions? options, IList<ClipDiagnostic>? diagnostics = null)` | Applies opt-in anatomical joint-limit clamping across every frame of `poses`. When `options` is `null` or disabled, returns `poses` unchanged. Aggregates per-joint `DiagnosticCodes.JointLimitClamped` entries into `diagnostics` (recording the first clamped frame and total occurrence count). |
+| `public static Pose ClampPose(Skeleton target, Pose pose, JointLimitOptions? options = null, IList<Diagnostic>? diagnostics = null)` | Clamps any joint in `pose` whose canonical rest-relative rotation exceeds its configured `JointLimit`, returning the clamped `Pose`. When `options` is disabled or every joint is already within limits, returns `pose` unchanged. Emits `DiagnosticCodes.JointLimitClamped` (`DiagnosticSeverity.Warning`) to `diagnostics` for each joint exceeding its limit by more than `JointLimitOptions.DiagnosticToleranceDegrees`. |
+| `public static bool ClampBuffer(RuntimePoseBuffer buffer, JointLimitOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)` | Clamps joint rotations directly in place on a live `RuntimePoseBuffer` (refreshing cached FK kinematics only when at least one joint was clamped) with zero heap allocations on legal frames. Returns `true` if any joint was clamped. |
+
 ### `RetargetCore`
 
 Transfers a pose between two canonical skeletons: VRM 1.0 to SOMA, SOMA to VRM, or any two humanoid rigs described in the canonical model.
@@ -1213,6 +1283,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public TransferClipResult? TransferResult { get; }` | The underlying clip transfer result produced once at bind time, or `null` when created from an imported `VrmaClip` via `RuntimeClipPlayer.FromVrmaClip(VrmSomaRetarget.Vrm.VrmaClip)`. |
 | `public bool ContactIkApplied { get; }` | Whether opt-in foot-contact IK or floor clamping was applied during retargeting. |
 | `public bool HandContactIkApplied { get; }` | Whether opt-in hand-contact IK was applied during retargeting. |
+| `public bool JointLimitsApplied { get; }` | Whether opt-in anatomical joint limits were applied during retargeting. |
 | `public bool Soma77Applied { get; }` | Whether the 77-joint SOMA finger path was used during retargeting. |
 | `public float DurationSeconds { get; }` | Clip duration in seconds (`(FrameCount - 1) / Fps`, or 0 for a single-frame clip). |
 | `public float Fps { get; }` | Source frame rate in frames per second (average sample rate for non-uniform VRMA clips). |
@@ -1225,8 +1296,10 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
 | `public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)` | Creates a `RuntimeClipPlayer` for a native 77-joint `Soma77Clip` using `profile`'s cached skeleton and `CharacterRetargetConfig`. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
+| `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Retargets a native 77-joint `Soma77Clip` onto `target` once with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
 | `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player. |
+| `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Retargets a 30-joint `SomaClip` onto `target` once with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 | `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
 | `public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)` | Wraps an imported `VrmaClip` (from `VrmaReader`) so it can be sampled, blended, and crossfaded through the same `RuntimePoseBuffer` pipeline. |
 | `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` scaled by `playbackSpeed` (supports slow motion, fast forward, or reverse playback when negative) and writes the interpolated pose into `destination` without allocating. |
@@ -1329,11 +1402,14 @@ public static class VrmSomaRetarget.Retarget.TransferClip
 | --- | --- |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Transfers every frame of `clip` onto `target` without the foot-contact solve; the result is identical to the transfer without a contact step. |
 | `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of `clip` onto `target` and, when `contactIk` is given with `ContactIkOptions.Enable` or `ContactIkOptions.FloorClamp` set, applies the opt-in foot-contact solve of `FootContactSolver` to the transferred poses before the sign continuity pass. Without options (or with `Enable = false` and `FloorClamp = false`) the poses are unchanged. |
-| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`) and opt-in hand-contact IK (`handContact`). When `handContact` is `null`, disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload. |
+| `public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`) and opt-in hand-contact IK (`handContact`). When `handContact` is `null`, disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload. |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target)` | Transfers every frame of `clip` onto `target` with optional foot-contact IK (`contactIk`), opt-in hand-contact IK (`handContact`), and opt-in anatomical joint limits (`jointLimits`, run last after all IK passes so impossible rotations from either raw retargeting or IK are clamped). Disabled passes leave poses bit-identical. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` using the canonical 77-tree T-pose rest skeleton (`Soma77Adapter.Skeleton`), driving the 30 VRM finger bones directly from the 77-joint finger chains, with optional foot-contact IK or floor clamping. |
 | `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone curls attached to the solved hand orientation). |
+| `public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Transfers every frame of a 77-joint `Soma77Clip` onto `target` with optional foot-contact IK, opt-in hand-contact IK, and opt-in anatomical joint limits. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton via `Soma77Adapter.ExpandClip(VrmSomaRetarget.Soma.SomaClip)` (relaxed-hands template + 30-joint overwrite + 77-tree FK) and transfers every frame onto `target`, driving all 30 canonical finger bones directly. |
 | `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK and opt-in hand-contact IK. |
+| `public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)` | Expands a 30-joint `SomaClip` onto the 77-joint SOMA skeleton and transfers every frame onto `target` with optional foot-contact IK, hand-contact IK, and anatomical joint limits. |
 
 ### `TransferClipResult`
 
@@ -1352,6 +1428,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
 | `public SomaClip Clip { get; }` | The source clip that was transferred. |
 | `public bool ContactIkApplied { get; }` | Whether the optional foot-contact solve was applied to `TransferClipResult.Poses`. |
 | `public bool HandContactIkApplied { get; }` | Whether the optional hand-contact IK solve was applied to `TransferClipResult.Poses`. |
+| `public bool JointLimitsApplied { get; }` | Whether the optional anatomical joint-limit pass was applied to `TransferClipResult.Poses`. |
 | `public bool Soma77Applied { get; }` | Whether the transfer ran through the 77-joint SOMA skeleton (driving the articulated finger chains). |
 | `public float Fps { get; }` | Frame rate of the source clip, Hz. |
 | `public float RootScale { get; }` | The target-to-source hip height ratio used to scale the root displacement. |

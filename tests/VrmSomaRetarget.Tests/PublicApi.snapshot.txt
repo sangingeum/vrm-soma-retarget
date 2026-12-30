@@ -41,6 +41,7 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string Handedness = "VRM_HANDEDNESS"
   public const string InterpolatedJoint = "RETARGET_INTERPOLATED_JOINT"
   public const string InvalidGlb = "GLB_INVALID_CONTAINER"
+  public const string JointLimitClamped = "RETARGET_JOINT_LIMIT_CLAMPED"
   public const string KimodoArrayShape = "KIMODO_ARRAY_SHAPE"
   public const string KimodoContactsUnsupported = "KIMODO_CONTACTS_UNSUPPORTED"
   public const string KimodoJointLayout = "KIMODO_JOINT_LAYOUT"
@@ -552,6 +553,7 @@ public sealed class VrmSomaRetarget.Retarget.CharacterRetargetConfig
   public CharacterRetargetConfig()
   public ContactIkOptions? ContactIk { get; init; }
   public HandContactOptions? HandContactIk { get; init; }
+  public JointLimitOptions? JointLimits { get; init; }
   public SomaRestReference? RestReferenceOverride { get; init; }
   public bool ApplyRootMotion { get; init; }
   public bool UseSoma77Expansion { get; init; }
@@ -639,6 +641,38 @@ public sealed class VrmSomaRetarget.Retarget.HandContactTarget
   public int? EndFrame { get; init; }
   public int? StartFrame { get; init; }
 
+public sealed class VrmSomaRetarget.Retarget.JointLimit
+  public JointLimit()
+  public JointLimitKind Kind { get; init; }
+  public Vector3 HingeAxis { get; init; }
+  public Vector3 TwistAxis { get; init; }
+  public float MaxHingeDegrees { get; init; }
+  public float MaxOffAxisDegrees { get; init; }
+  public float MaxSwingDegrees { get; init; }
+  public float MaxTwistDegrees { get; init; }
+  public float MinHingeDegrees { get; init; }
+  public float MinTwistDegrees { get; init; }
+  public static JointLimit Cone(Vector3 twistAxis, float maxSwingDegrees, float minTwistDegrees, float maxTwistDegrees)
+  public static JointLimit Hinge(Vector3 twistAxis, Vector3 hingeAxis, float minHingeDegrees, float maxHingeDegrees, float maxOffAxisDegrees, float minTwistDegrees, float maxTwistDegrees)
+
+public enum VrmSomaRetarget.Retarget.JointLimitKind
+  ConeTwist = 0
+  HingeTwist = 1
+
+public sealed class VrmSomaRetarget.Retarget.JointLimitOptions
+  public JointLimitOptions()
+  public IReadOnlyDictionary<HumanoidJoint, JointLimit>? Overrides { get; init; }
+  public bool Enable { get; init; }
+  public bool UseDefaultTable { get; init; }
+  public float DiagnosticToleranceDegrees { get; init; }
+  public static JointLimitOptions Default { get; }
+
+public static class VrmSomaRetarget.Retarget.JointLimitSolver
+  public static IReadOnlyDictionary<HumanoidJoint, JointLimit> DefaultLimits { get; }
+  public static IReadOnlyList<Pose> ClampClip(Skeleton target, IReadOnlyList<Pose> poses, JointLimitOptions? options, IList<ClipDiagnostic>? diagnostics = null)
+  public static Pose ClampPose(Skeleton target, Pose pose, JointLimitOptions? options = null, IList<Diagnostic>? diagnostics = null)
+  public static bool ClampBuffer(RuntimePoseBuffer buffer, JointLimitOptions? options = null, RuntimeDiagnosticsCollector? diagnostics = null)
+
 public static class VrmSomaRetarget.Retarget.RetargetCore
   public static RetargetResult Transfer(Pose sourcePose, Skeleton source, Skeleton target)
 
@@ -675,6 +709,7 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public TransferClipResult? TransferResult { get; }
   public bool ContactIkApplied { get; }
   public bool HandContactIkApplied { get; }
+  public bool JointLimitsApplied { get; }
   public bool Soma77Applied { get; }
   public float DurationSeconds { get; }
   public float Fps { get; }
@@ -687,8 +722,10 @@ public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
   public static RuntimeClipPlayer FromProfile(CharacterRetargetProfile profile, SomaClip clip, CharacterRetargetConfig? configOverride = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
+  public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
   public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact)
+  public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, bool useSoma77Expansion, HandContactOptions? handContact, JointLimitOptions? jointLimits)
   public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)
   public static RuntimeClipPlayer FromVrmaClip(VrmaClip vrmaClip)
   public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
@@ -745,11 +782,14 @@ public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
 public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
+  public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
+  public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact)
+  public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk, HandContactOptions? handContact, JointLimitOptions? jointLimits)
 
 public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
@@ -759,6 +799,7 @@ public sealed class VrmSomaRetarget.Retarget.TransferClipResult
   public SomaClip Clip { get; }
   public bool ContactIkApplied { get; }
   public bool HandContactIkApplied { get; }
+  public bool JointLimitsApplied { get; }
   public bool Soma77Applied { get; }
   public float Fps { get; }
   public float RootScale { get; }

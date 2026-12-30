@@ -1137,6 +1137,12 @@
             props, or two-handed holds). <c>null</c> (default) leaves arms on pure FK retargeting.
             </summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.JointLimits">
+            <summary>
+            Optional anatomical joint-limit pass (<see cref="T:VrmSomaRetarget.Retarget.JointLimitSolver"/>) applied after
+            retargeting and additive IK passes. <c>null</c> (default) leaves poses unclamped.
+            </summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.CharacterRetargetConfig.UseSoma77Expansion">
             <summary>
             When <c>true</c>, 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> inputs are expanded onto the 77-joint
@@ -1709,6 +1715,139 @@
             over a clip (<c>null</c> means the last frame of the clip).
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.JointLimitKind">
+            <summary>
+            Parameterization of an anatomical joint-rotation limit in canonical T-pose axes
+            (<c>+X</c> left, <c>+Y</c> up, <c>+Z</c> forward).
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.JointLimitKind.ConeTwist">
+            <summary>Isotropic swing cone around <see cref="P:VrmSomaRetarget.Retarget.JointLimit.TwistAxis"/> plus axial twist bounds (ball-and-socket / multi-axis joints).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Retarget.JointLimitKind.HingeTwist">
+            <summary>Primary flexion hinge around <see cref="P:VrmSomaRetarget.Retarget.JointLimit.HingeAxis"/> plus tight off-axis and axial twist bounds (knees, elbows, toes).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.JointLimit">
+            <summary>
+            Anatomical rotation bounds for a single humanoid joint expressed in canonical T-pose model axes
+            (<c>+X</c> left, <c>+Y</c> up, <c>+Z</c> forward) relative to the joint's rest orientation.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.Kind">
+            <summary>Whether the swing component is bounded by an isotropic cone or a directional hinge.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.TwistAxis">
+            <summary>Canonical T-pose longitudinal twist axis of the bone segment (must be non-zero).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.HingeAxis">
+            <summary>Canonical T-pose primary flexion hinge axis (used when <see cref="P:VrmSomaRetarget.Retarget.JointLimit.Kind"/> is <see cref="F:VrmSomaRetarget.Retarget.JointLimitKind.HingeTwist"/>; must not be collinear with <see cref="P:VrmSomaRetarget.Retarget.JointLimit.TwistAxis"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.MinTwistDegrees">
+            <summary>Minimum allowed axial twist angle around <see cref="P:VrmSomaRetarget.Retarget.JointLimit.TwistAxis"/> in degrees (<c>[-180, 0]</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.MaxTwistDegrees">
+            <summary>Maximum allowed axial twist angle around <see cref="P:VrmSomaRetarget.Retarget.JointLimit.TwistAxis"/> in degrees (<c>[0, 180]</c>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.MaxSwingDegrees">
+            <summary>Maximum allowed swing cone half-angle in degrees (<c>[0, 180]</c>, used for <see cref="F:VrmSomaRetarget.Retarget.JointLimitKind.ConeTwist"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.MinHingeDegrees">
+            <summary>Minimum allowed hinge angle around <see cref="P:VrmSomaRetarget.Retarget.JointLimit.HingeAxis"/> in degrees (<c>[-180, 180]</c>, used for <see cref="F:VrmSomaRetarget.Retarget.JointLimitKind.HingeTwist"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.MaxHingeDegrees">
+            <summary>Maximum allowed hinge angle around <see cref="P:VrmSomaRetarget.Retarget.JointLimit.HingeAxis"/> in degrees (<c>[-180, 180]</c>, used for <see cref="F:VrmSomaRetarget.Retarget.JointLimitKind.HingeTwist"/>).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimit.MaxOffAxisDegrees">
+            <summary>Maximum allowed off-axis bend perpendicular to both <see cref="P:VrmSomaRetarget.Retarget.JointLimit.TwistAxis"/> and <see cref="P:VrmSomaRetarget.Retarget.JointLimit.HingeAxis"/> in degrees (<c>[0, 90]</c>, used for <see cref="F:VrmSomaRetarget.Retarget.JointLimitKind.HingeTwist"/>).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.JointLimit.Cone(System.Numerics.Vector3,System.Single,System.Single,System.Single)">
+            <summary>Creates a cone-plus-twist limit for ball-and-socket or multi-axis joints (shoulders, hips, spine, neck, head, wrists, ankles).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.JointLimit.Hinge(System.Numerics.Vector3,System.Numerics.Vector3,System.Single,System.Single,System.Single,System.Single,System.Single)">
+            <summary>Creates a hinge-plus-twist limit for flexion joints (knees, elbows, toes).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.JointLimitOptions">
+            <summary>
+            Options for the opt-in anatomical joint-limit pass (<see cref="T:VrmSomaRetarget.Retarget.JointLimitSolver"/>).
+            </summary>
+            <remarks>
+            Disabled by default: passing <c>null</c> or setting <see cref="P:VrmSomaRetarget.Retarget.JointLimitOptions.Enable"/> to <c>false</c>
+            leaves retargeted poses bit-identical to the unclamped path. When enabled in
+            <see cref="T:VrmSomaRetarget.Retarget.TransferClip"/>, joint limits run last (after foot-contact IK and hand-contact IK)
+            so impossible rotations from either raw retargeting or additive IK passes are caught and
+            clamped deterministically.
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimitOptions.Enable">
+            <summary>Master switch for joint-limit clamping. When <c>false</c>, poses are left untouched.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimitOptions.UseDefaultTable">
+            <summary>
+            When <c>true</c> (default), starts from <see cref="P:VrmSomaRetarget.Retarget.JointLimitSolver.DefaultLimits"/> and
+            applies any entries in <see cref="P:VrmSomaRetarget.Retarget.JointLimitOptions.Overrides"/> on top. When <c>false</c>, only joints
+            present in <see cref="P:VrmSomaRetarget.Retarget.JointLimitOptions.Overrides"/> are clamped.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimitOptions.Overrides">
+            <summary>Optional per-joint limit overrides (replaces or adds to the default anatomical table).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimitOptions.DiagnosticToleranceDegrees">
+            <summary>
+            Minimum angular excess in degrees before <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.JointLimitClamped"/> is
+            emitted (avoids noisy warnings on sub-degree numerical boundary jitter). Defaults to <c>0.5</c>°.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimitOptions.Default">
+            <summary>Default joint-limit options using <see cref="P:VrmSomaRetarget.Retarget.JointLimitSolver.DefaultLimits"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.JointLimitSolver">
+            <summary>
+            Deterministic opt-in anatomical joint-limit solver using canonical rest-relative swing-twist
+            clamping (<c>q_rel(b) = O(p) * A(b) * O(b)^-1</c>). Works identically across VRM 1.0, VRM 0.x,
+            and SOMA skeletons regardless of per-rig authoring bone orientations.
+            </summary>
+            <remarks>
+            <para>
+            Default anatomical ranges in <see cref="P:VrmSomaRetarget.Retarget.JointLimitSolver.DefaultLimits"/> are animation-safe approximations
+            adapted from standard clinical joint range-of-motion tables (American Academy of Orthopaedic
+            Surgeons, <em>Joint Motion: Method of Measuring and Recording</em>; Norkin &amp; White,
+            <em>Measurement of Joint Motion</em>) expressed in canonical right-handed T-pose coordinates
+            (<c>+X</c> left, <c>+Y</c> up, <c>+Z</c> forward). They are documented engineering limits for
+            preventing impossible humanoid rotations, not a medical standard.
+            </para>
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.JointLimitSolver.DefaultLimits">
+            <summary>
+            Auditable default anatomical joint-limit table (21 core humanoid joints: spine/chest/upperChest,
+            neck/head, shoulders, upper/lower arms, hands, upper/lower legs, feet, and toes).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.JointLimitSolver.ClampPose(VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Retarget.JointLimitOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.Diagnostic})">
+            <summary>
+            Clamps any joint in <paramref name="pose"/> whose canonical rest-relative rotation exceeds
+            its configured <see cref="T:VrmSomaRetarget.Retarget.JointLimit"/>, returning the clamped <see cref="T:VrmSomaRetarget.Canonical.Pose"/>. When
+            <paramref name="options"/> is disabled or every joint is already within limits, returns
+            <paramref name="pose"/> unchanged. Emits <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.JointLimitClamped"/>
+            (<see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Warning"/>) to <paramref name="diagnostics"/> for each joint
+            exceeding its limit by more than <see cref="P:VrmSomaRetarget.Retarget.JointLimitOptions.DiagnosticToleranceDegrees"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.JointLimitSolver.ClampBuffer(VrmSomaRetarget.Retarget.RuntimePoseBuffer,VrmSomaRetarget.Retarget.JointLimitOptions,VrmSomaRetarget.Retarget.RuntimeDiagnosticsCollector)">
+            <summary>
+            Clamps joint rotations directly in place on a live <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>
+            (refreshing cached FK kinematics only when at least one joint was clamped) with zero heap
+            allocations on legal frames. Returns <c>true</c> if any joint was clamped.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.JointLimitSolver.ClampClip(VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Pose},VrmSomaRetarget.Retarget.JointLimitOptions,System.Collections.Generic.IList{VrmSomaRetarget.Canonical.ClipDiagnostic})">
+            <summary>
+            Applies opt-in anatomical joint-limit clamping across every frame of <paramref name="poses"/>.
+            When <paramref name="options"/> is <c>null</c> or disabled, returns <paramref name="poses"/>
+            unchanged. Aggregates per-joint <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.JointLimitClamped"/> entries into
+            <paramref name="diagnostics"/> (recording the first clamped frame and total occurrence count).
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.RetargetCore">
             <summary>
             Transfers a pose between two canonical skeletons: VRM 1.0 to SOMA, SOMA to VRM, or any two
@@ -1933,6 +2072,9 @@
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.HandContactIkApplied">
             <summary>Whether opt-in hand-contact IK was applied during retargeting.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.JointLimitsApplied">
+            <summary>Whether opt-in anatomical joint limits were applied during retargeting.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Soma77Applied">
             <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
         </member>
@@ -1957,6 +2099,12 @@
             optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSomaClip(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,System.Boolean,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto <paramref name="target"/> once with
+            optional foot-contact IK, hand-contact IK, and anatomical joint limits.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
@@ -1967,6 +2115,12 @@
             <summary>
             Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
             with optional foot-contact IK and opt-in hand-contact IK, returning a direct runtime player.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
+            with optional foot-contact IK, hand-contact IK, and anatomical joint limits.
             </summary>
         </member>
         <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromTransferResult(VrmSomaRetarget.Retarget.TransferClipResult)">
@@ -2300,6 +2454,9 @@
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.HandContactIkApplied">
             <summary>Whether the optional hand-contact IK solve was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
         </member>
+        <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.JointLimitsApplied">
+            <summary>Whether the optional anatomical joint-limit pass was applied to <see cref="P:VrmSomaRetarget.Retarget.TransferClipResult.Poses"/>.</summary>
+        </member>
         <member name="P:VrmSomaRetarget.Retarget.TransferClipResult.Name">
             <summary>Optional name of the source clip.</summary>
         </member>
@@ -2341,6 +2498,15 @@
             disabled, or carries no targets, the output is bit-identical to the non-hand-IK overload.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions)">
+            <summary>
+            Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+            optional foot-contact IK (<paramref name="contactIk"/>), opt-in hand-contact IK
+            (<paramref name="handContact"/>), and opt-in anatomical joint limits
+            (<paramref name="jointLimits"/>, run last after all IK passes so impossible rotations from
+            either raw retargeting or IK are clamped). Disabled passes leave poses bit-identical.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton via
@@ -2356,6 +2522,13 @@
             hand-contact IK.
             </summary>
         </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.TransferExpanded(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions)">
+            <summary>
+            Expands a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+            every frame onto <paramref name="target"/> with optional foot-contact IK, hand-contact IK,
+            and anatomical joint limits.
+            </summary>
+        </member>
         <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
             <summary>
             Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
@@ -2369,6 +2542,12 @@
             Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
             with optional foot-contact IK and opt-in hand-contact IK (preserving all 30 finger bone
             curls attached to the solved hand orientation).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.TransferClip.Transfer(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,VrmSomaRetarget.Retarget.HandContactOptions,VrmSomaRetarget.Retarget.JointLimitOptions)">
+            <summary>
+            Transfers every frame of a 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/>
+            with optional foot-contact IK, opt-in hand-contact IK, and opt-in anatomical joint limits.
             </summary>
         </member>
         <member name="T:VrmSomaRetarget.Retarget.TwoHandConstraint">

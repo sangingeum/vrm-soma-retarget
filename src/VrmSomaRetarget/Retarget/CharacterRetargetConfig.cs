@@ -24,6 +24,12 @@ public sealed class CharacterRetargetConfig
     public HandContactOptions? HandContactIk { get; init; }
 
     /// <summary>
+    /// Optional anatomical joint-limit pass (<see cref="JointLimitSolver"/>) applied after
+    /// retargeting and additive IK passes. <c>null</c> (default) leaves poses unclamped.
+    /// </summary>
+    public JointLimitOptions? JointLimits { get; init; }
+
+    /// <summary>
     /// When <c>true</c>, 30-joint <see cref="SomaClip"/> inputs are expanded onto the 77-joint
     /// SOMA skeleton using the relaxed-hands template so all 30 VRM finger bones articulate.
     /// Defaults to <c>false</c>.

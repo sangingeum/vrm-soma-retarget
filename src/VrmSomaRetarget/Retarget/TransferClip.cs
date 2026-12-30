@@ -17,7 +17,8 @@ public sealed class TransferClipResult
         float rootScale,
         bool contactIkApplied = false,
         Soma77Clip? expandedClip = null,
-        bool handContactIkApplied = false)
+        bool handContactIkApplied = false,
+        bool jointLimitsApplied = false)
     {
         Clip = clip;
         Poses = poses;
@@ -27,6 +28,7 @@ public sealed class TransferClipResult
         ContactIkApplied = contactIkApplied;
         ExpandedClip = expandedClip;
         HandContactIkApplied = handContactIkApplied;
+        JointLimitsApplied = jointLimitsApplied;
     }
 
     /// <summary>The source clip that was transferred.</summary>
@@ -62,6 +64,9 @@ public sealed class TransferClipResult
     /// <summary>Whether the optional hand-contact IK solve was applied to <see cref="Poses"/>.</summary>
     public bool HandContactIkApplied { get; }
 
+    /// <summary>Whether the optional anatomical joint-limit pass was applied to <see cref="Poses"/>.</summary>
+    public bool JointLimitsApplied { get; }
+
     /// <summary>Optional name of the source clip.</summary>
     public string? Name => Clip.Name;
 
@@ -85,7 +90,7 @@ public static class TransferClip
     /// foot-contact solve; the result is identical to the transfer without a contact step.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target)
-        => Transfer(clip, target, null, null);
+        => Transfer(clip, target, null, null, null);
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> and, when
@@ -96,7 +101,7 @@ public static class TransferClip
     /// unchanged.
     /// </summary>
     public static TransferClipResult Transfer(SomaClip clip, Skeleton target, ContactIkOptions? contactIk)
-        => Transfer(clip, target, contactIk, null);
+        => Transfer(clip, target, contactIk, null, null);
 
     /// <summary>
     /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
@@ -109,6 +114,21 @@ public static class TransferClip
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
+        => Transfer(clip, target, contactIk, handContact, null);
+
+    /// <summary>
+    /// Transfers every frame of <paramref name="clip"/> onto <paramref name="target"/> with
+    /// optional foot-contact IK (<paramref name="contactIk"/>), opt-in hand-contact IK
+    /// (<paramref name="handContact"/>), and opt-in anatomical joint limits
+    /// (<paramref name="jointLimits"/>, run last after all IK passes so impossible rotations from
+    /// either raw retargeting or IK are clamped). Disabled passes leave poses bit-identical.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -123,6 +143,12 @@ public static class TransferClip
         if (handContact is not null)
         {
             handContact.Validate(clip.FrameCount);
+        }
+
+        var jointLimitsEnabled = jointLimits is not null && jointLimits.Enable;
+        if (jointLimits is not null)
+        {
+            jointLimits.Validate();
         }
 
         var source = SomaAdapter.GetSkeleton(clip.RestReference);
@@ -178,7 +204,28 @@ public static class TransferClip
             MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
         }
 
-        return new TransferClipResult(clip, poses, target, diagnostics, rootScale, contactIkEnabled, expandedClip: null, handContactIkApplied: handContactEnabled);
+        if (jointLimitsEnabled)
+        {
+            var limitDiagnostics = new List<ClipDiagnostic>();
+            var clamped = JointLimitSolver.ClampClip(target, poses, jointLimits, limitDiagnostics);
+            if (!ReferenceEquals(clamped, poses))
+            {
+                poses = QuaternionSignContinuity.Apply(clamped);
+            }
+
+            MergeClipDiagnostics(diagnostics, indexByKey, limitDiagnostics);
+        }
+
+        return new TransferClipResult(
+            clip,
+            poses,
+            target,
+            diagnostics,
+            rootScale,
+            contactIkEnabled,
+            expandedClip: null,
+            handContactIkApplied: handContactEnabled,
+            jointLimitsApplied: jointLimitsEnabled);
     }
 
     /// <summary>
@@ -188,7 +235,7 @@ public static class TransferClip
     /// canonical finger bones directly.
     /// </summary>
     public static TransferClipResult TransferExpanded(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null)
-        => TransferExpanded(clip, target, contactIk, null);
+        => TransferExpanded(clip, target, contactIk, null, null);
 
     /// <summary>
     /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
@@ -200,10 +247,23 @@ public static class TransferClip
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
+        => TransferExpanded(clip, target, contactIk, handContact, null);
+
+    /// <summary>
+    /// Expands a 30-joint <see cref="SomaClip"/> onto the 77-joint SOMA skeleton and transfers
+    /// every frame onto <paramref name="target"/> with optional foot-contact IK, hand-contact IK,
+    /// and anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult TransferExpanded(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact);
+        return Transfer(Soma77Adapter.ExpandClip(clip), target, contactIk, handContact, jointLimits);
     }
 
     /// <summary>
@@ -213,7 +273,7 @@ public static class TransferClip
     /// foot-contact IK or floor clamping.
     /// </summary>
     public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
-        => Transfer(clip, target, contactIk, null);
+        => Transfer(clip, target, contactIk, null, null);
 
     /// <summary>
     /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
@@ -225,6 +285,18 @@ public static class TransferClip
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
+        => Transfer(clip, target, contactIk, handContact, null);
+
+    /// <summary>
+    /// Transfers every frame of a 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/>
+    /// with optional foot-contact IK, opt-in hand-contact IK, and opt-in anatomical joint limits.
+    /// </summary>
+    public static TransferClipResult Transfer(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
@@ -239,6 +311,12 @@ public static class TransferClip
         if (handContact is not null)
         {
             handContact.Validate(clip.FrameCount);
+        }
+
+        var jointLimitsEnabled = jointLimits is not null && jointLimits.Enable;
+        if (jointLimits is not null)
+        {
+            jointLimits.Validate();
         }
 
         var source = Soma77Adapter.Skeleton;
@@ -291,7 +369,28 @@ public static class TransferClip
             MergeClipDiagnostics(diagnostics, indexByKey, handDiagnostics);
         }
 
-        return new TransferClipResult(soma30Clip, poses, target, diagnostics, rootScale, contactIkEnabled, clip, handContactEnabled);
+        if (jointLimitsEnabled)
+        {
+            var limitDiagnostics = new List<ClipDiagnostic>();
+            var clamped = JointLimitSolver.ClampClip(target, poses, jointLimits, limitDiagnostics);
+            if (!ReferenceEquals(clamped, poses))
+            {
+                poses = QuaternionSignContinuity.Apply(clamped);
+            }
+
+            MergeClipDiagnostics(diagnostics, indexByKey, limitDiagnostics);
+        }
+
+        return new TransferClipResult(
+            soma30Clip,
+            poses,
+            target,
+            diagnostics,
+            rootScale,
+            contactIkEnabled,
+            clip,
+            handContactEnabled,
+            jointLimitsEnabled);
     }
 
     private static void AddDiagnostic(

@@ -1843,6 +1843,73 @@ Available offline via `HandContactOptions.TwoHandConstraints` / `TwoHandConstrai
 (with smooth-step `BlendFrames` ramps) and live without allocations via
 `HandContactSolver.SolveTwoHandBuffer`.
 
+### 11.11 Anatomical joint limits and canonical swing-twist clamping [SPEC]
+
+`JointLimitSolver` (`src/VrmSomaRetarget/Retarget/JointLimitSolver.cs`) provides a deterministic,
+opt-in anatomical joint-limit pass that prevents impossible joint rotations (knee/elbow
+hyperextension, over-flexion, shoulder/hip dislocation, or extreme axial twists) across VRM 1.0,
+VRM 0.x, and SOMA skeletons.
+
+**Pipeline order and opt-in guarantee [SPEC].** Disabled by default (`jointLimits: null` or
+`JointLimitOptions.Enable = false` leaves output bit-identical). When enabled in `TransferClip`,
+joint limits execute **last** — after `RetargetCore.Transfer`, `FootContactSolver`, and
+`HandContactSolver` — so impossible rotations from either raw motion transfer or additive IK
+passes are caught consistently.
+
+**Rig-independent canonical rest-relative space [DERIVED].** Different VRM avatars author bones
+with arbitrary local rest orientations `O(b)`. To apply one anatomical table uniformly across all
+rigs, the local rotation `A(b)` of joint `b` with parent `p` is transformed into canonical T-pose
+model axes (`+X` left, `+Y` up, `+Z` forward):
+
+- `q_rel(b) = O(p) · A(b) · O(b)⁻¹` (equals identity `I` at rest regardless of authoring frame).
+- After clamping `q_rel(b) -> q_clamped(b)`, the rig-local rotation is recovered via
+  `A'(b) = O(p)⁻¹ · q_clamped(b) · O(b)` (sign-aligned to `A(b)`).
+- Legal rotations are returned untouched (zero drift, idempotent on re-evaluation).
+
+**Swing-twist decomposition and clamping [DERIVED].** Given unit longitudinal bone axis `t` in
+canonical T-pose, `q_rel` (sign-normalized with `w >= 0`) factorizes uniquely into
+`q_rel = q_swing · q_twist` by projecting the vector part `v` onto `t`:
+`q_twist = normalize((v · t) t, w)` and `q_swing = q_rel · q_twist⁻¹`.
+
+1. **Twist clamp:** signed twist angle `θ_t = 2 atan2(v_twist · t, w_twist)` is clamped to
+   `[MinTwistDegrees, MaxTwistDegrees]`.
+2. **`ConeTwist` (ball-and-socket / multi-axis joints):** swing angle
+   `θ_s = 2 atan2(||v_swing||, w_swing)` is clamped to `[0, MaxSwingDegrees]` along the same unit
+   swing axis (isotropic cone, zero gimbal lock).
+3. **`HingeTwist` (knees, elbows, toes):** let `h ⊥ t` be the primary flexion axis and
+   `o = normalize(t × h)` the perpendicular off-axis direction. Project the swing rotation vector
+   `ω = θ_s u_swing` onto `(h, o)`, clamp `α_h = ω · h ∈ [MinHingeDegrees, MaxHingeDegrees]` and
+   `α_o = ω · o ∈ [-MaxOffAxisDegrees, +MaxOffAxisDegrees]`, and reconstruct
+   `q_swing' = exp(α_h' h + α_o' o)`.
+
+Whenever the geodesic angular excess `AngleBetweenDegrees(q_rel, q_clamped)` exceeds
+`JointLimitOptions.DiagnosticToleranceDegrees` (default `0.5°`), the solver emits
+`DiagnosticCodes.JointLimitClamped` (`RETARGET_JOINT_LIMIT_CLAMPED`, `Warning`, naming the joint
+and excess degrees).
+
+**Default anatomical limit table (`JointLimitSolver.DefaultLimits`, 21 joints) [SPEC].**
+*Provenance note:* These ranges are animation-safe engineering approximations adapted from
+standard clinical joint range-of-motion references — American Academy of Orthopaedic Surgeons
+(AAOS), *Joint Motion: Method of Measuring and Recording*, and C. C. Norkin & D. J. White,
+*Measurement of Joint Motion: A Guide to Goniometry* — expressed in canonical right-handed T-pose
+coordinates (`+X` left, `+Y` up, `+Z` forward). They are documented approximations for preventing
+impossible character poses, not a medical standard; callers may replace or tighten any entry via
+`JointLimitOptions.Overrides`.
+
+| Joint(s) | Kind | Twist axis `t` | Hinge axis `h` | Swing / Hinge range | Off-axis | Twist range |
+| --- | --- | --- | --- | --- | --- | --- |
+| `Spine`, `Chest`, `UpperChest` | `ConeTwist` | `+Y` | — | `<= 45°` | — | `[-40°, +40°]` |
+| `Neck` | `ConeTwist` | `+Y` | — | `<= 50°` | — | `[-60°, +60°]` |
+| `Head` | `ConeTwist` | `+Y` | — | `<= 45°` | — | `[-50°, +50°]` |
+| `LeftShoulder` / `RightShoulder` | `ConeTwist` | `+X` / `-X` | — | `<= 35°` | — | `[-25°, +25°]` |
+| `LeftUpperArm` / `RightUpperArm` | `ConeTwist` | `+X` / `-X` | — | `<= 135°` | — | `[-95°, +95°]` |
+| `LeftLowerArm` / `RightLowerArm` | `HingeTwist` | `+X` / `-X` | `-Y` / `+Y` | `[0°, 150°]` | `±12°` | `[-95°, +95°]` |
+| `LeftHand` / `RightHand` | `ConeTwist` | `+X` / `-X` | — | `<= 80°` | — | `[-30°, +30°]` |
+| `LeftUpperLeg` / `RightUpperLeg` | `ConeTwist` | `-Y` | — | `<= 135°` | — | `[-60°, +60°]` |
+| `LeftLowerLeg` / `RightLowerLeg` | `HingeTwist` | `-Y` | `+X` | `[0°, 150°]` | `±10°` | `[-20°, +20°]` |
+| `LeftFoot` / `RightFoot` | `ConeTwist` | `+Z` | — | `<= 60°` | — | `[-35°, +35°]` |
+| `LeftToes` / `RightToes` | `HingeTwist` | `+Z` | `-X` | `[-35°, 75°]` | `±15°` | `[-15°, +15°]` |
+
 </br>
 
 ## 12. Implementation contract

@@ -129,6 +129,16 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   disabled) and in headless Unity `6000.7.0f1` (`VerifyTwoHandConstraint`:
   `requiredSpanM=0.34`, `achievedSpanM=0.340000`, `spanErrM=5.96E-008`, `midErrM=4.47E-008`,
   `RETARGET_TWO_HAND_SPAN_UNREACHABLE`) both without UniVRM and with UniVRM `v0.131.4`.
+- **Anatomical joint limits (`JointLimitSolver`):** Added opt-in `JointLimitKind`, `JointLimit`,
+  `JointLimitOptions`, and `JointLimitSolver` (`DefaultLimits` 21-joint anatomical ROM table
+  adapted from AAOS / Norkin & White, canonical rest-relative swing-twist clamping via `ClampPose`,
+  zero-allocation `ClampBuffer`, and `ClampClip`) plus `DiagnosticCodes.JointLimitClamped`
+  (`RETARGET_JOINT_LIMIT_CLAMPED`; 47 codes total, 89 public types across 10 namespaces; updated
+  `PublicApi.snapshot.txt`, `docs/MATH.md` §11.11, `docs/API.md`, `docs/API-REFERENCE.md`,
+  `docs/TROUBLESHOOTING.md`, and synced UPM plugin). Wired last (after foot/hand IK) into
+  `TransferClip`, `CharacterRetargetConfig.JointLimits`, and `RuntimeClipPlayer`. Verified across
+  all 7 VRM fixtures (`JointLimitTests`, 592 xUnit tests passing, 0 bytes allocated on legal
+  `ClampBuffer`, bit-identical when disabled).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

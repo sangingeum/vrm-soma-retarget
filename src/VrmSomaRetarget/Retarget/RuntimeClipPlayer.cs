@@ -38,6 +38,7 @@ public sealed class RuntimeClipPlayer
         RootScale = transferResult.RootScale;
         ContactIkApplied = transferResult.ContactIkApplied;
         HandContactIkApplied = transferResult.HandContactIkApplied;
+        JointLimitsApplied = transferResult.JointLimitsApplied;
         Soma77Applied = transferResult.Soma77Applied;
         Diagnostics = transferResult.Diagnostics;
         _poses = transferResult.Poses;
@@ -70,6 +71,7 @@ public sealed class RuntimeClipPlayer
         RootScale = 1f;
         ContactIkApplied = false;
         HandContactIkApplied = false;
+        JointLimitsApplied = false;
         Soma77Applied = false;
         Diagnostics = ConvertDiagnostics(vrmaClip.Diagnostics);
     }
@@ -103,6 +105,9 @@ public sealed class RuntimeClipPlayer
 
     /// <summary>Whether opt-in hand-contact IK was applied during retargeting.</summary>
     public bool HandContactIkApplied { get; }
+
+    /// <summary>Whether opt-in anatomical joint limits were applied during retargeting.</summary>
+    public bool JointLimitsApplied { get; }
 
     /// <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
     public bool Soma77Applied { get; }
@@ -141,12 +146,25 @@ public sealed class RuntimeClipPlayer
         ContactIkOptions? contactIk,
         bool useSoma77Expansion,
         HandContactOptions? handContact)
+        => FromSomaClip(clip, target, contactIk, useSoma77Expansion, handContact, jointLimits: null);
+
+    /// <summary>
+    /// Retargets a 30-joint <see cref="SomaClip"/> onto <paramref name="target"/> once with
+    /// optional foot-contact IK, hand-contact IK, and anatomical joint limits.
+    /// </summary>
+    public static RuntimeClipPlayer FromSomaClip(
+        SomaClip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        bool useSoma77Expansion,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
         var transfer = useSoma77Expansion
-            ? TransferClip.TransferExpanded(clip, target, contactIk, handContact)
-            : TransferClip.Transfer(clip, target, contactIk, handContact);
+            ? TransferClip.TransferExpanded(clip, target, contactIk, handContact, jointLimits)
+            : TransferClip.Transfer(clip, target, contactIk, handContact, jointLimits);
         return new RuntimeClipPlayer(transfer);
     }
 
@@ -158,7 +176,7 @@ public sealed class RuntimeClipPlayer
         Soma77Clip clip,
         Skeleton target,
         ContactIkOptions? contactIk = null)
-        => FromSoma77Clip(clip, target, contactIk, handContact: null);
+        => FromSoma77Clip(clip, target, contactIk, handContact: null, jointLimits: null);
 
     /// <summary>
     /// Retargets a native 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/> once
@@ -169,10 +187,22 @@ public sealed class RuntimeClipPlayer
         Skeleton target,
         ContactIkOptions? contactIk,
         HandContactOptions? handContact)
+        => FromSoma77Clip(clip, target, contactIk, handContact, jointLimits: null);
+
+    /// <summary>
+    /// Retargets a native 77-joint <see cref="Soma77Clip"/> onto <paramref name="target"/> once
+    /// with optional foot-contact IK, hand-contact IK, and anatomical joint limits.
+    /// </summary>
+    public static RuntimeClipPlayer FromSoma77Clip(
+        Soma77Clip clip,
+        Skeleton target,
+        ContactIkOptions? contactIk,
+        HandContactOptions? handContact,
+        JointLimitOptions? jointLimits)
     {
         Guard.NotNull(clip);
         Guard.NotNull(target);
-        return new RuntimeClipPlayer(TransferClip.Transfer(clip, target, contactIk, handContact));
+        return new RuntimeClipPlayer(TransferClip.Transfer(clip, target, contactIk, handContact, jointLimits));
     }
 
     /// <summary>Wraps an existing <see cref="TransferClipResult"/> for direct runtime sampling.</summary>
