@@ -311,10 +311,10 @@ of gap (E31) and speed over the four contact joints, and the PLANTED frame count
 
 ```
 clip             frames  gap min..max (m)       speed max (m/s)  PLANTED frames (LFoot/LToe/RFoot/RToe)
-source-clip-demo     91  −0.00431 .. +0.11664   2.899            17 / 14 / 14 / 12
-pose_puppet          99  −0.17914 .. +0.45682   2.716             6 /  6 /  1 /  1
-moving_chair        148  −0.05540 .. +0.04953   2.516            90 / 84 / 81 / 77
-parkour             144  −0.01617 .. +0.65072   2.914            37 / 34 / 26 / 29
+source-clip-demo     91  −0.00431 .. +0.11664   2.899            16 / 14 / 14 / 12
+pose_puppet         385  −0.13149 .. +0.33191   1.499            35 / 15 / 33 / 20
+moving_chair        280  −0.01235 .. +0.22585   2.359           129 / 115 / 136 / 139
+parkour             411  −0.01883 .. +0.69946   3.806           119 / 151 / 88 / 85
 ```
 
 (gaps in metres against each clip's own rest heights, gap = y − h_c(j); speed in m/s;
@@ -336,7 +336,7 @@ just below the lower edge (−p_tol−1e-5)  0.03188  −0.03001  0.010   plante
 The owned walk clip is not planted throughout: its contact gaps span −0.0043 … +0.1166 m over the
 91 frames (Hips height 0.97430 m at frame 0 against the producer rest 1.0 m), so the band and the
 motion test separate swing from stance as intended; the MotionBricks demo clips lift the feet up
-to 0.65 m (`parkour`) and have compressed stance frames up to −0.179 m (`pose_puppet`). A clip
+to 0.70 m (`parkour`) and have compressed stance frames down to −0.131 m (`pose_puppet`). A clip
 with real lift-off separates from these thresholds; a producer that uses different tolerances must
 state them. These thresholds are a validation policy proposed here, not a calibrated sole/contact
 model; the model's own contact output is the learned confidence described above, and the two must
@@ -374,7 +374,7 @@ invertibility, not retarget accuracy. The source-relative accuracy figures are i
 | Rest-pose identity (public) | `Seed-san`, `VRM1_Constraint_Twist_Sample`, `Sendagaya_Shibu`, `Sakurada_Fumiriya`, `Sendagaya_Shino` rest → SOMA → back | rotation 7e-6° (Seed-san, LeftThumbMetacarpal) and 1.2e-5° (Sakurada_Fumiriya, LeftIndexDistal), positions 0; **PASS** ≤ 1e-3° |
 | VRM → SOMA → VRM, worked pose (§12.5 T4) | humanis-default + arm/elbow pose | mapped rotation error 1.2e-6° (float floor), mapped position error 0 (2.2e-17 m); **PASS** |
 | VRM → SOMA → VRM, worked pose (§12.5 T4 public) | VRM1_Constraint_Twist_Sample + arm/elbow pose | mapped rotation error 1.3e-5° (LeftThumbDistal), position 0, bone length deviation 8.3e-7; **PASS** |
-| SOMA → VRM → SOMA, owned clips | `source-clip-demo.json` (91 frames), `pose_puppet.json` (99), `moving_chair.json` (148), `parkour.json` (144); default `humanis-default` | 28 mapped joints rotation ≤ 2.8e-5°; `Neck2` local rotation change ≤ 1.120° / 6.528° / 8.098° / 11.914°; `Head` world rotation ≤ 1.7e-5°, `Head` position error ≤ 1.137 / 7.23 / 9.08 / 13.35 mm (mean 1.128 / 3.30 / 5.50 / 9.57 mm); `Jaw` rotation change ≤ 0.00002° / 1.865° / 0.814° / 0.895°; positional bar 1 cm **PASS on the walk clip** (1.14 mm) but exceeded on `parkour` (13.35 mm) and worst-case 3.33 cm at a 60° nod |
+| SOMA → VRM → SOMA, owned clips | `source-clip-demo.json` (91 frames), `pose_puppet.json` (385), `moving_chair.json` (280), `parkour.json` (411); default `humanis-default` | 28 mapped joints rotation ≤ 3.3e-5°; `Neck2` local rotation change ≤ 1.120° / 9.183° / 10.198° / 11.432°; `Head` world rotation ≤ 1.8e-5°, `Head` position error ≤ 1.137 / 10.27 / 11.43 / 12.81 mm (mean 1.128 / 5.07 / 5.43 / 5.47 mm); `Jaw` rotation change ≤ 0.00001° / 2.173° / 1.346° / 1.664°; positional bar 1 cm **PASS on the walk clip** (1.14 mm) but exceeded on the three MotionBricks clips (up to 12.81 mm on `parkour`) and worst-case 3.33 cm at a 60° nod |
 | SOMA → VRM → SOMA (public, complete) | VRM1_Constraint_Twist_Sample, moderate SOMA pose | mapped rotation 2.28e-5°; head position error 1.51 mm; contact 0; **PASS** |
 | SOMA → VRM → SOMA (public, sparse) | Seed-san, moderate SOMA pose | 25 compared rotations ≤ 2.3e-5° (SOMA `Spine2` is the folded joint and returns as SOMA `Chest`'s delta: 4.00° = `angle(N_s(Chest))`, §10.2); every one of the 30 position joints within 6.26 mm (SOMA `Chest` 0.005301 m, predicted 0.005301 m; Head 0.006257 m); bone length deviation 1.4e-6; contact 0; **PASS** |
 | Proportion stress (public) | Seed-san → Sakurada_Fumiriya, 0.30 m root step | root scale 1.44178, scaled root exact to 1e-5 m, bone length deviation 3.0e-6, world deltas ≤ 1e-3°; SOMA → Fumiriya → SOMA 1.86e-5°; **PASS** |
@@ -387,7 +387,7 @@ invertibility, not retarget accuracy. The source-relative accuracy figures are i
 
 Note the bar that fails a strict reading for SOMA → VRM → SOMA: a 60° head nod with `N_Neck2 = I`
 can move the Head joint 3.33 cm (> 1 cm) because of the interpolated `Neck2` rule. On the owned
-walk clip the error is ≤ 1.14 mm, inside the bar (on `parkour` it reaches 13.35 mm; §11.5). A test
+walk clip the error is ≤ 1.14 mm, inside the bar (on `parkour` it reaches 12.81 mm; §11.5). A test
 with a large head rotation should either allow the documented worst case or carry `Neck2`
 separately (Phase 3). The missing-`upperChest` fold no longer moves the upper body out of the bar:
 SOMA `Spine2` is the approximated joint and its 4° bend on the moderate pose moves SOMA `Chest` by
@@ -465,14 +465,14 @@ The four clips are `tools/visual-clip-generator/source-clip-demo.json` and
 `demo-clips/{pose_puppet,moving_chair,parkour}.json`, sampled on the SOMA skeleton and transferred
 with `RetargetCore.Transfer` to all seven fixtures. Measured over the 28 rows **[NUM]**:
 
-- segment direction error: 1.281°–4.740° (worst `soma_walk_demo` on `Sakurada_Fumiriya`, left
+- segment direction error: 1.281°–4.740° (worst `parkour` on `Sakurada_Fumiriya`, left
   forearm), every row inside the 6° bar;
-- planted-foot height error: up to 52.99 mm (`parkour` on `humanis-default`);
-- planted-foot drift: up to 76.16 mm (`parkour` on `Sakurada_Fumiriya`, source drift 47.16 mm);
-- lowest sole gap: from −248.5 mm (`pose_puppet` on `humanis-default`) to +614.9 mm
+- planted-foot height error: up to 101.13 mm (`pose_puppet` on `humanis-default`);
+- planted-foot drift: up to 179.44 mm (`moving_chair` on `Sakurada_Fumiriya`, source drift 101.99 mm);
+- lowest sole gap: from −183.4 mm (`pose_puppet` on `humanis-default`) to +722.0 mm
   (`parkour` on `Sakurada_Fumiriya`);
-- hand position relative to the body: up to 0.161 arm lengths (`moving_chair` on
-  `Sendagaya_Shino`).
+- hand position relative to the body: up to 0.162 arm lengths (`parkour` on `Sendagaya_Shibu`
+  and `Sendagaya_Shino`).
 
 **The 45° A-pose case.** `VRM1_Constraint_Twist_Sample`'s skeleton with the upper arms' rest
 local rotations turned 45° down (offsets unchanged), transferred from the moderate SOMA pose,
@@ -488,13 +488,18 @@ normalisation (§12.5 T5(d)).
 ## 11.8 Foot contact solve — measured results
 
 **Measured [NUM]** (defaults: 5 blend frames, 0.6 smoothing, 4° minimum knee bend, 1 mm /
-0.005 m/s hysteresis): planted-foot drift 0.00–0.32 mm on all 28 rows (IK off 8.38–76.16 mm),
-height error 0.49–4.49 mm (IK off 1.09–52.99 mm), leg segment direction change 1.59–9.00° (bar
-10°), and the largest frame-to-frame jump the solve adds 1.53–4.52° (bar 5°; the clips' own jumps
-are 8.06–12.91°). The source-relative segment-direction error of §11.7 grows from 1.281–4.740°
-(IK off, 28/28 rows inside its 6° bar) to 2.313–9.545° (IK on, 19/28 inside): the solve holds the
-target's feet while the source's own planted feet slide (source drift up to 56.26 mm), so that bar
-is the IK-off bar.
+0.005 m/s hysteresis; full tables in [`docs/validation/foot-contact.md`](validation/foot-contact.md)):
+across the 28 rows (four clips × seven fixtures), planted-foot drift is 0.00–10.15 mm (23/28 rows
+≤ 5 mm; IK off 8.38–179.44 mm, 0/28), height error 0.49–27.12 mm (21/28 ≤ 5 mm; IK off
+1.94–101.13 mm, 6/28), leg segment direction change 1.592–25.396° (14/28 ≤ 10°), and added
+frame-to-frame jump 2.836–21.311° (13/28 ≤ 5°; the clips' own IK-off jumps are 7.141–14.069°). On
+`soma_walk_demo` all seven fixtures pass all four bars (drift 0.00–0.04 mm, height error
+0.49–0.53 mm, leg segment change 1.592–5.760°, added jump 2.836–4.522°); the three MotionBricks
+clips stay IK-off in the demo pipeline, with `pose_puppet` using the sole-plane floor clamp
+(`ContactIkOptions.FloorClamp`, zero sole depth below `y = 0` in every region). The source-relative
+segment-direction error of §11.7 grows from 1.281–4.740° (IK off, 28/28 rows inside its 6° bar) to
+2.567–25.090° (IK on, 6/28 inside): the solve holds the target's feet while the source's own
+planted feet slide (source drift up to 101.99 mm), so that bar is the IK-off bar.
 
 ### 12.5 Acceptance tests (worked numbers from the real fixtures)
 
@@ -601,11 +606,11 @@ float `acos` floor), mapped position error ≤ 1e-9 m (measured 0, 2.2e-17 m). H
 (45° about Y) whose square is `q`; of 180° about Y, `(0, 1, 0, 0)`, gives `(0, 0.70711, 0,
 0.70711)` (90° about Y), squared 180°; `slerp_half` of a rotated sign `−q` gives the other half
 (axis `−u`), whose square is the same 180° rotation. SOMA → VRM → SOMA on
-the owned clips: mapped rotation error ≤ 2.8e-5°; `Neck2` local rotation difference equals
+the owned clips: mapped rotation error ≤ 3.3e-5°; `Neck2` local rotation difference equals
 `angle(N_s(Neck2), slerp(I, N_s(Neck2) N_s(Head), ½))` (walk clip frame 0: 1.118°; max 1.120° on
-the walk clip and 11.914° over the four owned clips); `Head` world rotation error ≤ 1.7e-5°;
+the walk clip and 11.432° over the four owned clips); `Head` world rotation error ≤ 1.8e-5°;
 `Head` position error equals the measured `2 L sin(α/2)` (walk clip frame 0: 0.00114 m; max
-1.137 mm on the walk clip, 13.35 mm on `parkour`). `Jaw` dropped with diagnostic when the VRM
+1.137 mm on the walk clip, 12.81 mm on `parkour`). `Jaw` dropped with diagnostic when the VRM
 has no jaw. With
 `humanis-wick` (no `upperChest`) the VRM `chest` carries the SOMA `Chest` delta and SOMA `Spine2`
 is folded into its local rotation: `N_v(chest) = N_s(Spine2) · N_s(Chest)`; `Chest↔chest`,
@@ -652,8 +657,9 @@ just below the lower edge                0.03188  −0.03001  0.010   PENETRATED
 The one-sided rule this replaces would have returned "planted" for the deeply penetrated row.
 
 (b) The owned walk clip (`source-clip-demo.json`): 91 frames; gaps over the four contact joints span
-[−0.00431, +0.11664] m and speeds reach 2.8988 m/s; PLANTED frames per joint 17 / 14 / 14 / 12
-(LeftFoot / LeftToeBase / RightFoot / RightToeBase); Hips height 0.97430 m at frame 0.
+[−0.00431, +0.11664] m and speeds reach 2.8988 m/s; PLANTED frames per joint 16 / 14 / 14 / 12
+(LeftFoot / LeftToeBase / RightFoot / RightToeBase, using two-point frame-0 speed; 17 on LeftFoot
+at zero frame-0 speed); Hips height 0.97430 m at frame 0.
 
 (c) Ground alignment (E32) on frame 0 of the walk clip: gaps (+0.01513, +0.04375, +0.04252,
 +0.02452) m (left ankle, left toe, right ankle, right toe) → Δ_min = **−0.01513 m** → shifted

@@ -518,9 +518,11 @@ planted-solve `sit_on_floor` clip) is still not applied.
   at 1, planted frames pinned at 1); the world rotations of the upper leg, lower leg and foot are slerped
   between the FK pose and the solved pose with that weight.
 - **Floor clamp** — when `ContactIkOptions.FloorClamp` is true, after the planted-foot loop and
-  before the pose is stored, each foot whose ankle or toe is below its rest height is lifted by
-  `lift = max(0, rest_foot_y - foot_y, rest_toe_y - toe_y)` and the leg is solved at full weight with the
-  foot world orientation kept; the forward kinematics runs again before the second foot. The pass is
+  before the pose is stored, each foot's rest heel and ball sole points on `y = 0` are carried by the
+  current foot world orientation and any foot whose lowest sole point `m` dips below `y = 0` is lifted by
+  `lift = max(0, -m)` and solved at full weight with the foot world orientation kept and an anatomy-safe
+  knee pole (the FK knee side, falling back to the thigh flexion direction when near-straight); forward
+  kinematics runs again before the second foot, and a missing leg chain is skipped. The pass is
   independent of the planted classification and runs with `Enable = false` when only the clamp is wanted.
 - **Scope** — legs only: the two-bone chains `UpperLeg -> LowerLeg -> Foot` on each side. Arms, spine,
   head, fingers and toes keep the FK local rotations; the root is translated only vertically.

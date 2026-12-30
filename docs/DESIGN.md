@@ -541,7 +541,10 @@ transfer is unchanged (MATH §11.8). It classifies contacts from the producer la
 hysteresis fallback, groups them into per-foot planted intervals, anchors the target foot where
 it lands (position and FK orientation), adjusts the root height with the low-pass-filtered E32
 min-gap shift, solves hip-knee-ankle analytically with the knee pole from the FK pose and an
-extension clamp, and blends in and out over 3–5 frames. Its validation note is
+extension clamp, and blends in and out over 3–5 frames (`ContactIkOptions.InPlace` switches the
+rule and anchors to the ground frame for treadmill clips; `ContactIkOptions.FloorClamp` adds an
+independent post-pass that lifts any foot whose sole plane dips below `y = 0` with an anatomy-safe
+knee pole). Its validation note is
 [`docs/validation/foot-contact.md`](validation/foot-contact.md) (four clips × seven fixtures, IK
 off as the baseline): planted-foot drift ≤ 5 mm, height error ≤ 5 mm, leg segment direction
 change ≤ 10° and added frame-to-frame jump ≤ 5°.
@@ -660,7 +663,8 @@ contacts, with the measured differences — in
 the check needs onnxruntime and the model download and is not part of CI. The Unity engine
 visual check — one synthetic SOMA clip retargeted onto `Seed-san`, `humanis-default` and
 `Sakurada_Fumiriya`, applied and rendered in Unity 6000.7.0f1 with UniVRM 0.131.4, with the joint
-positions, foot contact, skinned-mesh penetration and 15 frames measured — is in
+positions, foot contact, skinned-mesh penetration and 15 capture frames measured (re-run
+2026-12-29; capture stills replaced in-tree by the MotionBricks demo GIFs) — is in
 [`docs/validation/unity-visual.md`](validation/unity-visual.md); its data is produced by
 [`tools/visual-clip-generator`](../tools/visual-clip-generator) and run by
 [`tools/unity-visual-check`](../tools/unity-visual-check), and it is the first measurement at

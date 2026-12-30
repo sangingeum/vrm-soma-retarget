@@ -508,6 +508,16 @@ public static class VrmaReader
                                 continue;
                             }
 
+                            if (!AreAllFinite(values))
+                            {
+                                diagnostics.Add(new Diagnostic(
+                                    DiagnosticCodes.MalformedGltf, DiagnosticSeverity.Error,
+                                    $"Animation channel for {joint} contains non-finite output values; the channel is ignored.",
+                                    joint));
+                                channelIndex++;
+                                continue;
+                            }
+
                             var hasTangents = interpolation == VrmaInterpolation.CubicSpline;
                             if (path == "rotation")
                             {
@@ -664,6 +674,19 @@ public static class VrmaReader
         for (var i = 0; i < times.Length; i++)
         {
             if (!float.IsFinite(times[i]) || (i > 0 && !(times[i] > times[i - 1])))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool AreAllFinite(float[] values)
+    {
+        for (var i = 0; i < values.Length; i++)
+        {
+            if (!float.IsFinite(values[i]))
             {
                 return false;
             }

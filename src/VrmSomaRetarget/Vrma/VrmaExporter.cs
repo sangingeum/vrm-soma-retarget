@@ -65,9 +65,9 @@ public static class VrmaExporter
             throw new ArgumentException("A clip needs at least one sample.", nameof(samples));
         }
 
-        if (sampleRateHz <= 0f)
+        if (!(sampleRateHz > 0f) || !float.IsFinite(sampleRateHz))
         {
-            throw new ArgumentOutOfRangeException(nameof(sampleRateHz));
+            throw new ArgumentOutOfRangeException(nameof(sampleRateHz), sampleRateHz, "The sample rate must be a positive finite number.");
         }
 
         var count = vrmSkeleton.Count;

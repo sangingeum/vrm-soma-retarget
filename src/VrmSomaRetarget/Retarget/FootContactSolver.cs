@@ -194,7 +194,11 @@ public static class FootContactSolver
                     var speed = options.InPlace
                         ? GroundSpeed(sourcePositions, index, frame, frameCount, clip.Fps, groundVelocity)
                         : Speed(sourcePositions, index, frame, frameCount, clip.Fps);
-                    if (Contact.Classify(gap, speed, tolerances) == ContactState.Planted)
+                    if (!float.IsFinite(gap) || !float.IsFinite(speed))
+                    {
+                        isPlanted = false;
+                    }
+                    else if (Contact.Classify(gap, speed, tolerances) == ContactState.Planted)
                     {
                         isPlanted = true;
                     }
@@ -811,6 +815,11 @@ public static class FootContactSolver
         int footIndex,
         int toeIndex)
     {
+        if (footIndex < 0)
+        {
+            return default;
+        }
+
         var restFoot = target.RestPosition(footIndex);
         var restFootWorld = target.RestWorldRotation(footIndex);
         var restFootWorldInverse = QuaternionMath.Conjugate(restFootWorld);

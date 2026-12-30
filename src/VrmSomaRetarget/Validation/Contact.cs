@@ -48,6 +48,16 @@ public static class Contact
     /// </summary>
     public static ContactState Classify(float gap, float speed, ContactTolerances? tolerances = null)
     {
+        if (!float.IsFinite(gap))
+        {
+            throw new ArgumentOutOfRangeException(nameof(gap), gap, "The contact gap must be finite.");
+        }
+
+        if (!float.IsFinite(speed) || speed < 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(speed), speed, "The contact speed must be a non-negative finite number.");
+        }
+
         tolerances ??= ContactTolerances.Default;
         if (gap < -tolerances.PenetrationTolerance)
         {

@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Text;
+using VrmSomaRetarget.Clips;
+
 namespace VrmSomaRetarget.Tests;
 
 /// <summary>
@@ -113,6 +117,153 @@ public class ValidationTests
         {
             Assert.True(changes.ContainsKey(joint), $"contact change for {joint}");
             Assert.False(double.IsNaN(changes[joint]));
+        }
+    }
+
+    [Fact]
+    public void OwnedClips_ContactEvidenceAndRoundTripBounds_MatchCurrentClips()
+    {
+        var soma = SomaAdapter.Skeleton;
+        var somaRootRest = soma.RestPosition(soma.RootIndex);
+        var vrm = TestRigs.DefaultSkeleton;
+        var contactJoints = new[]
+        {
+            HumanoidJoint.LeftFoot,
+            HumanoidJoint.LeftToes,
+            HumanoidJoint.RightFoot,
+            HumanoidJoint.RightToes,
+        };
+        var mappedJoints = SomaAdapter.Definition.Joints
+            .Select(j => j.Semantic)
+            .Where(s => s != HumanoidJoint.Neck2 && s != HumanoidJoint.Jaw)
+            .ToArray();
+        var neck2Index = soma.IndexOf(HumanoidJoint.Neck2);
+        var headIndex = soma.IndexOf(HumanoidJoint.Head);
+        var jawIndex = soma.IndexOf(HumanoidJoint.Jaw);
+
+        var summary = new StringBuilder();
+        foreach (var clipFile in new[] { "source-clip-demo.json", "pose_puppet.json", "moving_chair.json", "parkour.json" })
+        {
+            var clipPath = Path.Combine(AppContext.BaseDirectory, "demo-clips", clipFile);
+            var clip = SourceClip.Load(clipPath);
+            var poses = new Pose[clip.FrameCount];
+            var positions = new IReadOnlyList<Vector3>[clip.FrameCount];
+            for (var f = 0; f < clip.FrameCount; f++)
+            {
+                poses[f] = clip.Sample(f, soma, somaRootRest);
+                positions[f] = poses[f].JointPositions ?? soma.JointPositions(poses[f]);
+            }
+
+            if (clipFile == "source-clip-demo.json")
+            {
+                var g0 = contactJoints
+                    .Select(j =>
+                    {
+                        var idx = soma.IndexOf(j);
+                        return Contact.Gap(positions[0][idx].Y, soma.RestPosition(idx).Y);
+                    })
+                    .ToArray();
+                var shift = Contact.MinGapShift(g0);
+                Assert.All(g0, g => Assert.True(g + shift >= -1e-6f));
+                summary.AppendLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "walk_frame0_gaps=({0:F5},{1:F5},{2:F5},{3:F5}) minShift={4:F5} wlsShift={5:F5}",
+                    g0[0], g0[1], g0[2], g0[3], shift, Contact.WeightedLeastSquaresShift(g0)));
+            }
+
+            var gapMin = float.PositiveInfinity;
+            var gapMax = float.NegativeInfinity;
+            var speedMax = 0f;
+            var plantedCounts = new int[4];
+            var maxMappedRot = 0.0;
+            var maxNeck2Local = 0.0;
+            var frame0Neck2Local = 0.0;
+            var maxHeadWorldRot = 0.0;
+            var maxHeadPos = 0.0;
+            var frame0HeadPos = 0.0;
+            var sumHeadPos = 0.0;
+            var maxJawRot = 0.0;
+
+            for (var f = 0; f < clip.FrameCount; f++)
+            {
+                var other = f == 0 ? 1 : f - 1;
+                for (var c = 0; c < contactJoints.Length; c++)
+                {
+                    var idx = soma.IndexOf(contactJoints[c]);
+                    var gap = Contact.Gap(positions[f][idx].Y, soma.RestPosition(idx).Y);
+                    var speed = Vector3.Distance(positions[f][idx], positions[other][idx]) * clip.Fps;
+                    gapMin = MathF.Min(gapMin, gap);
+                    gapMax = MathF.Max(gapMax, gap);
+                    speedMax = MathF.Max(speedMax, speed);
+                    if (Contact.Classify(gap, speed) == ContactState.Planted)
+                    {
+                        plantedCounts[c]++;
+                    }
+                }
+
+                var toVrm = RetargetCore.Transfer(poses[f], soma, vrm);
+                var back = RetargetCore.Transfer(toVrm.Pose, vrm, soma);
+                var report = ValidationMetrics.Compare(soma, poses[f], back.Pose, mappedJoints);
+                maxMappedRot = Math.Max(maxMappedRot, report.MaxRotationErrorDegrees);
+
+                var neck2Diff = QuaternionMath.AngleBetweenDegrees(poses[f].LocalRotations[neck2Index], back.Pose.LocalRotations[neck2Index]);
+                maxNeck2Local = Math.Max(maxNeck2Local, neck2Diff);
+                if (f == 0)
+                {
+                    frame0Neck2Local = neck2Diff;
+                }
+
+                var w0 = soma.WorldRotations(poses[f]);
+                var w1 = soma.WorldRotations(back.Pose);
+                maxHeadWorldRot = Math.Max(maxHeadWorldRot, QuaternionMath.AngleBetweenDegrees(w0[headIndex], w1[headIndex]));
+                maxJawRot = Math.Max(maxJawRot, QuaternionMath.AngleBetweenDegrees(w0[jawIndex], w1[jawIndex]));
+
+                var backPositions = back.Pose.JointPositions ?? soma.JointPositions(back.Pose);
+                var headPosErr = Vector3.Distance(positions[f][headIndex], backPositions[headIndex]);
+                maxHeadPos = Math.Max(maxHeadPos, headPosErr);
+                sumHeadPos += headPosErr;
+                if (f == 0)
+                {
+                    frame0HeadPos = headPosErr;
+                }
+            }
+
+            Assert.True(plantedCounts.Sum() > 0 && plantedCounts.All(count => count < clip.FrameCount), $"{clipFile} must have both planted and non-planted frames");
+            Assert.True(maxMappedRot <= 1e-3, $"{clipFile} mapped rotation error {maxMappedRot}");
+            Assert.True(maxHeadWorldRot <= 1e-3, $"{clipFile} head world rotation error {maxHeadWorldRot}");
+            if (clipFile == "source-clip-demo.json")
+            {
+                Assert.True(maxHeadPos <= ValidationBars.Default.PositionMetres, $"walk head position error {maxHeadPos}");
+            }
+
+            var meanHeadPos = sumHeadPos / clip.FrameCount;
+            summary.AppendLine(string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} frames={1} hips0={2:F5} gap=[{3:F5},{4:F5}] speedMax={5:F4} planted={6}/{7}/{8}/{9} mappedRot={10:E2} neck2Max={11:F3} neck2F0={12:F3} headRot={13:E2} headPosMaxMm={14:F3} headPosMeanMm={15:F3} headPosF0Mm={16:F3} jawMax={17:F5}",
+                clipFile,
+                clip.FrameCount,
+                positions[0][soma.RootIndex].Y,
+                gapMin,
+                gapMax,
+                speedMax,
+                plantedCounts[0],
+                plantedCounts[1],
+                plantedCounts[2],
+                plantedCounts[3],
+                maxMappedRot,
+                maxNeck2Local,
+                frame0Neck2Local,
+                maxHeadWorldRot,
+                maxHeadPos * 1000.0,
+                meanHeadPos * 1000.0,
+                frame0HeadPos * 1000.0,
+                maxJawRot));
+        }
+
+        var outputPath = Environment.GetEnvironmentVariable("VRM_WRITE_OWNED_CLIP_EVIDENCE");
+        if (!string.IsNullOrWhiteSpace(outputPath))
+        {
+            File.WriteAllText(outputPath, summary.ToString());
         }
     }
 }

@@ -448,8 +448,9 @@ public class SourceRelativeMetricsTests
         builder.AppendLine($"- Lowest sole gap: {F(worstSoleMin.LowestSoleMinMetres * 1000.0, 1)} mm on {worstSoleMin.Clip} / {worstSoleMin.Fixture}; highest lowest point {F(worstSoleMax.LowestSoleMaxMetres * 1000.0, 1)} mm on {worstSoleMax.Clip} / {worstSoleMax.Fixture}.");
         builder.AppendLine($"- Hand position relative to the body: {F(worstHand.HandArmLengths, 3)} arm lengths on {worstHand.Clip} / {worstHand.Fixture}.");
         builder.AppendLine();
-        builder.AppendLine("The planted-foot, lowest-sole and hand metrics are measured and reported without a pass bar in v0.1");
-        builder.AppendLine("(the library has no foot contact solver yet); the numbers are the baseline for the contact work.");
+        builder.AppendLine("The planted-foot, lowest-sole and hand metrics are measured and reported without a pass bar in v0.1;");
+        builder.AppendLine("they are the IK-off baseline for the opt-in foot-contact solve, and the IK-off vs IK-on rows in");
+        builder.AppendLine("[foot-contact.md](foot-contact.md) are the post-solve comparison.");
         builder.AppendLine("The 6 degree segment-direction bar is enforced on all 28 rows.");
         builder.AppendLine();
         builder.AppendLine("## The 45 degree A-pose case [NUM]");

@@ -44,29 +44,71 @@ public sealed class SourceClip
     public IReadOnlyList<ClipKeyframe> Keyframes { get; }
     public IReadOnlyList<ClipPhase> Phases { get; }
     public IReadOnlyList<ClipCapture> Captures { get; }
-
     public static SourceClip Load(string path)
     {
         using var document = JsonDocument.Parse(File.ReadAllBytes(path));
         var root = document.RootElement;
         var name = root.GetProperty("name").GetString() ?? "clip";
         var fps = root.GetProperty("fps").GetSingle();
+        if (!(fps > 0f) || !float.IsFinite(fps))
+        {
+            throw new InvalidDataException($"clip '{name}' must have a finite positive fps (got {fps})");
+        }
+
         var frameCount = root.GetProperty("frameCount").GetInt32();
+        if (frameCount < 2)
+        {
+            throw new InvalidDataException($"clip '{name}' must have at least two frames (got {frameCount})");
+        }
 
         var keyframes = new List<ClipKeyframe>();
         foreach (var element in root.GetProperty("keyframes").EnumerateArray())
         {
             var frame = element.GetProperty("frame").GetInt32();
             var offset = element.GetProperty("rootOffset");
+            if (offset.ValueKind != JsonValueKind.Array || offset.GetArrayLength() < 3)
+            {
+                throw new InvalidDataException($"clip '{name}' keyframe {frame} rootOffset must have 3 elements");
+            }
+
             var rootOffset = new Vector3(offset[0].GetSingle(), offset[1].GetSingle(), offset[2].GetSingle());
+            if (!float.IsFinite(rootOffset.X) || !float.IsFinite(rootOffset.Y) || !float.IsFinite(rootOffset.Z))
+            {
+                throw new InvalidDataException($"clip '{name}' keyframe {frame} rootOffset must be finite");
+            }
+
             var rotations = new Dictionary<HumanoidJoint, Quaternion>();
             foreach (var joint in element.GetProperty("rotations").EnumerateObject())
             {
                 var semantic = ParseSomaJoint(joint.Name);
                 var axisElement = joint.Value.GetProperty("axis");
-                var axis = Vector3.Normalize(new Vector3(axisElement[0].GetSingle(), axisElement[1].GetSingle(), axisElement[2].GetSingle()));
-                var radians = joint.Value.GetProperty("degrees").GetSingle() * (MathF.PI / 180f);
-                rotations[semantic] = Quaternion.CreateFromAxisAngle(axis, radians);
+                if (axisElement.ValueKind != JsonValueKind.Array || axisElement.GetArrayLength() < 3)
+                {
+                    throw new InvalidDataException($"clip '{name}' keyframe {frame} joint '{joint.Name}' axis must have 3 elements");
+                }
+
+                var rawAxis = new Vector3(axisElement[0].GetSingle(), axisElement[1].GetSingle(), axisElement[2].GetSingle());
+                var degrees = joint.Value.GetProperty("degrees").GetSingle();
+                if (!float.IsFinite(rawAxis.X) || !float.IsFinite(rawAxis.Y) || !float.IsFinite(rawAxis.Z) || !float.IsFinite(degrees))
+                {
+                    throw new InvalidDataException($"clip '{name}' keyframe {frame} joint '{joint.Name}' rotation must be finite");
+                }
+
+                if (rawAxis.LengthSquared() <= 1e-12f)
+                {
+                    if (MathF.Abs(degrees) > 1e-12f)
+                    {
+                        throw new InvalidDataException($"clip '{name}' keyframe {frame} joint '{joint.Name}' has a zero rotation axis with non-zero angle ({degrees} deg)");
+                    }
+
+                    rotations[semantic] = Quaternion.Identity;
+                }
+                else
+                {
+                    var axis = Vector3.Normalize(rawAxis);
+                    var radians = degrees * (MathF.PI / 180f);
+                    rotations[semantic] = Quaternion.CreateFromAxisAngle(axis, radians);
+                }
             }
 
             keyframes.Add(new ClipKeyframe(frame, rotations, rootOffset));

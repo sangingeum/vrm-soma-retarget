@@ -490,6 +490,7 @@ internal static class VrmHumanoidSkeletonBuilder
         Quaternion WorldRotationOf(int node) => QuaternionMath.Multiply(frameRotation, graph.WorldRotation[node]);
 
         var boneNodes = new Dictionary<HumanoidJoint, int>();
+        var nodeOwners = new Dictionary<int, HumanoidJoint>();
         if (isVrm0)
         {
             // VRM 0.x: extensions.VRM.humanoid.humanBones is an array of { bone, node }.
@@ -547,7 +548,23 @@ internal static class VrmHumanoidSkeletonBuilder
                     continue;
                 }
 
+                if (nodeOwners.TryGetValue(nodeIndex, out var existingOwner) && existingOwner != semantic)
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.MalformedGltf,
+                        DiagnosticSeverity.Error,
+                        $"VRM humanoid bone '{boneName}' shares node {nodeIndex} with '{HumanoidMapping.VrmBoneName(existingOwner)}'; each humanoid bone must reference a distinct node.",
+                        semantic));
+                    continue;
+                }
+
+                if (boneNodes.TryGetValue(semantic, out var previousNode))
+                {
+                    nodeOwners.Remove(previousNode);
+                }
+
                 boneNodes[semantic] = nodeIndex;
+                nodeOwners[nodeIndex] = semantic;
             }
         }
         else
@@ -595,7 +612,23 @@ internal static class VrmHumanoidSkeletonBuilder
                     continue;
                 }
 
+                if (nodeOwners.TryGetValue(nodeIndex, out var existingOwner) && existingOwner != semantic)
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticCodes.MalformedGltf,
+                        DiagnosticSeverity.Error,
+                        $"VRM humanoid bone '{property.Name}' shares node {nodeIndex} with '{HumanoidMapping.VrmBoneName(existingOwner)}'; each humanoid bone must reference a distinct node.",
+                        semantic));
+                    continue;
+                }
+
+                if (boneNodes.TryGetValue(semantic, out var previousNode))
+                {
+                    nodeOwners.Remove(previousNode);
+                }
+
                 boneNodes[semantic] = nodeIndex;
+                nodeOwners[nodeIndex] = semantic;
             }
         }
 

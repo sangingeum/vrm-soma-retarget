@@ -1213,9 +1213,11 @@ public class FootContactTests
         builder.AppendLine("  at 1, planted frames pinned at 1); the world rotations of the upper leg, lower leg and foot are slerped");
         builder.AppendLine("  between the FK pose and the solved pose with that weight.");
         builder.AppendLine("- **Floor clamp** — when `ContactIkOptions.FloorClamp` is true, after the planted-foot loop and");
-        builder.AppendLine("  before the pose is stored, each foot whose ankle or toe is below its rest height is lifted by");
-        builder.AppendLine("  `lift = max(0, rest_foot_y - foot_y, rest_toe_y - toe_y)` and the leg is solved at full weight with the");
-        builder.AppendLine("  foot world orientation kept; the forward kinematics runs again before the second foot. The pass is");
+        builder.AppendLine("  before the pose is stored, each foot's rest heel and ball sole points on `y = 0` are carried by the");
+        builder.AppendLine("  current foot world orientation and any foot whose lowest sole point `m` dips below `y = 0` is lifted by");
+        builder.AppendLine("  `lift = max(0, -m)` and solved at full weight with the foot world orientation kept and an anatomy-safe");
+        builder.AppendLine("  knee pole (the FK knee side, falling back to the thigh flexion direction when near-straight); forward");
+        builder.AppendLine("  kinematics runs again before the second foot, and a missing leg chain is skipped. The pass is");
         builder.AppendLine("  independent of the planted classification and runs with `Enable = false` when only the clamp is wanted.");
         builder.AppendLine("- **Scope** — legs only: the two-bone chains `UpperLeg -> LowerLeg -> Foot` on each side. Arms, spine,");
         builder.AppendLine("  head, fingers and toes keep the FK local rotations; the root is translated only vertically.");

@@ -101,6 +101,11 @@ public sealed class SomaClip
             throw new ArgumentOutOfRangeException(nameof(rotationConvention), rotationConvention, "Unknown SOMA rotation convention.");
         }
 
+        if (restReference != SomaRestReference.ProducerTpose && restReference != SomaRestReference.SomaXv020)
+        {
+            throw new ArgumentOutOfRangeException(nameof(restReference), restReference, "Unknown SOMA rest reference.");
+        }
+
         Name = name;
         Fps = fps;
         Frames = frames;

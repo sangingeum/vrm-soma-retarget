@@ -99,7 +99,7 @@ internal static class MotionSourceLoader
                 },
             };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException or FormatException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException or IndexOutOfRangeException)
         {
             return Fail(
                 LoadedMotion.KeyframeJson,
@@ -131,7 +131,7 @@ internal static class MotionSourceLoader
 
         if (archive.TryGet(KimodoNpzReader.GlobalRotationsArray, out _))
         {
-            return LoadKimodo(path, archive);
+            return LoadKimodo(path);
         }
 
         return Fail(
@@ -216,18 +216,16 @@ internal static class MotionSourceLoader
         };
     }
 
-    private static LoadedMotion LoadKimodo(string path, NpzArchive archive)
+    private static LoadedMotion LoadKimodo(string path)
     {
         var name = Path.GetFileNameWithoutExtension(path);
         var result = KimodoNpzReader.ReadFile(path);
-        var diagnostics = new List<Diagnostic>(archive.Diagnostics);
-        diagnostics.AddRange(result.Diagnostics);
         return new LoadedMotion
         {
             Clip = result.IsValid ? result.Clip : null,
             Format = LoadedMotion.KimodoNpz,
             Name = name,
-            Diagnostics = diagnostics,
+            Diagnostics = result.Diagnostics,
             Details = new MotionSourceDetails
             {
                 SourceJointCount = result.SourceJointCount,

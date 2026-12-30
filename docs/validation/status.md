@@ -1,12 +1,14 @@
-# Validation status at 4dddb01
+# Validation status
 
 <!--
 doc-type: record
 owner: maintainers
-last-verified: 2026-12-29
-verified-against: 4dddb01530838080c1ebf0e167aa745caa3cfae7
+last-verified: 2026-12-30
+verified-against: 7ff82d8a1467ffea75de00ce2b1b04bbd86299e6
 related-code: src/VrmSomaRetarget/, tools/visual-clip-generator/, tools/unity-visual-check/, docs/validation/, .github/workflows/ci.yml
 -->
+
+## Snapshot at 4dddb01 (2026-12-29)
 
 This record reconciles the repository at the tip of `main` with its validation claims, test
 suite and CI history. It is a status snapshot, not a new measurement: every number below was
@@ -256,7 +258,35 @@ the framework note's matrix sizing (250 cells at 1.3-2.16 s per frame,
 | --- | ---: | --- |
 | P3-a Adopt a profile contract version and the engine-independent/host boundary | research only (not costed) | P2 decision, an owner call on scope |
 
+## Reconciliation at tip (2026-12-30)
+
+The `4dddb01` snapshot above is preserved as the 2026-12-29 audit record. Between `4dddb01` and
+the 2026-12-30 stabilization pass (T-001334), the P0 and P1 milestone items, the P2-a pelvis/hip
+sweep and the seated-garment behaviour track landed:
+
+**Checks run on 2026-12-30.**
+- `dotnet test -c Release -v q` (.NET SDK 10.0.405): **479 passed, 0 failed, 0 skipped** (warn-clean with `TreatWarningsAsErrors`).
+- `(cd tools/gltf-validate && node validate.mjs)`: **6/6 `.vrma` files valid** (0 errors, 0 warnings).
+- `(cd tools/three-vrm-check && node check.mjs)`: **6/6 `.vrma` files pass** three-vrm playback against `.expected.json` (worst joint error `2.49e-6 m`, bar `1e-5 m`).
+
+### Milestone and stale-statement disposition
+
+| Item | Disposition | Evidence |
+| --- | --- | --- |
+| P0-a Stale statements and validation report sync | **Completed.** Initial doc fixes landed in T-001318 (`b8a43fe`); in T-001334 [source-metrics.md](source-metrics.md) was regenerated from the current 91 / 385 / 280 / 411-frame clips (fixing the stale 99 / 148 / 144 table and the generator prose in `SourceRelativeMetricsTests`), [foot-contact.md](foot-contact.md) `Method [SPEC]` was synced to the sole-plane clamp formula, and [MATH-EVIDENCE.md](../MATH-EVIDENCE.md) §§11.2, 11.5, 11.7, 11.8 and T7/T9 were updated and pinned by `ValidationTests.OwnedClips_ContactEvidenceAndRoundTripBounds_MatchCurrentClips`. | `b8a43fe`, T-001334 |
+| P0-b Memory field and quiet-host rule (T-001297) | **Completed.** Per-clip memory fields added to the sequence report; quiet-host rule documented. | `8c84033` (T-001297) |
+| P0-c Parkour baseline decision (T-001298) | **Completed.** Recorded the two parkour baseline defects as accepted and kept `parkour.json` (with `-vcSkirtCloth off` spring-bone skirt on the parkour demo render). | `003f403` (T-001298), `be35482` (T-001326) |
+| P0-d CI and reproducibility matrix | **Completed.** CI-covered vs local-only layers documented in `README.md` (`Validation coverage`). | `b8a43fe` (T-001318) |
+| P1-a Extended foot-contact tables | **Completed.** Scenario clips (`sit_on_floor`, `stand_up`), three-character in-place fixture and `parkour-repaired.json` measured and committed in [foot-contact.md](foot-contact.md). | `f8470d7` (T-001319) |
+| P1-b / P1-c Per-clip contact-solve default and demo media refresh | **Completed.** `--contact-ik` adopted for `soma_walk_demo` (3/3 demo characters pass all four bars; walk demo data and `docs/media/demo-walk.*` refreshed in `266b31d`); the three MotionBricks clips stay IK-off, with `pose_puppet` adopting the sole-plane `--floor-clamp` pass (`46c8f9c`, `49897dc`) and smoother knees-up/recline intermediate keyframes (`d687b5d`, `7232532`, max frame-to-frame rotation `154.5° -> 10.1°`). | `aa9b61c` (T-001320), `266b31d` (T-001322), `46c8f9c`..`7232532` (T-001328, T-001329) |
+| P1-d Unity visual check re-run | **Completed.** `Harness.Run` re-run on 2026-12-29 against the current `Assets/VisualCheckData`; `report.json` and [unity-visual.md](unity-visual.md) updated. | `39f3f8e` (T-001323) |
+| P2-a / P2-b Pelvis/hip skin-envelope candidate | **Measured and not adopted.** Fitted pelvis/hip box candidate swept under the ratified tiered guard in `e4e79a5` (T-001321); failed the drape guard (`collision-profile.md`), so production capsules remain unchanged. | `e4e79a5` (T-001321) |
+| Seated-skirt garment behaviour track | **Active research & harness switches.** Seated lap/floor contact diagnostic, skin-constraint compliance/radius sweep, separated cloth/body collision-material friction, per-vertex garment behaviour map and region-limited thigh sticking added in `bf0fe1e`..`7ff82d8` (T-001330..T-001333); recorded in [garment-behavior.md](../research/garment-behavior.md) and [unity-visual.md](unity-visual.md). | `bf0fe1e`..`7ff82d8` (T-001330..T-001333) |
+| Input hardening and boundary stabilization | **Completed.** Nine boundary defects fixed and pinned in `InputHardeningAndSolverBoundaryTests` (non-finite VRMA channels, non-finite exporter sample rate, `FootContactSolver` on partial-leg rigs, non-finite `Contact.Classify`, undefined `SomaRestReference`, non-finite MotionBricks endpoint guides, `SourceClip` zero-axis/short-vector validation, duplicate node indices in VRM 0.x/1.0 `humanBones`, and CLI keyframe failure report options), plus GLB chunk alignment, accessor byte offset and cycle detection in Unity's `VrmaClipData`. | T-001334 |
+
 ## Related documents
+
+- [garment-behavior.md](../research/garment-behavior.md) - seated-skirt drape mechanisms, per-vertex behaviour map and region sticking
 
 - [foot-contact.md](foot-contact.md) - opt-in foot-contact solve and in-place ground-frame rows
 - [unity-visual.md](unity-visual.md) - Unity visual validation, scenarios, sweeps

@@ -117,7 +117,7 @@ VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOM
 - **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
 - **Motion producer readers** — a MotionBricks `pred_global_motions` decoder (366-value frames, the engine's boundary trim, clamped contacts, optional endpoint correction) and a Kimodo NPZ reader (`somaskel77` → SOMA-30 subset by joint name, the T-pose-relative convention). Each turns one producer output into a `SomaClip` and a valid `.vrma` ([docs/validation/producers.md](docs/validation/producers.md)).
 - **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
-- **Foot-contact solve (opt-in)** — a second pass over a transferred clip (`TransferClip.Transfer(clip, target, new ContactIkOptions())`): planted-foot anchors, E32 root-height correction, analytic two-bone leg IK and a 5-frame blend (MATH §11.8; [docs/validation/foot-contact.md](docs/validation/foot-contact.md)). The in-place ground-frame mode (`ContactIkOptions.InPlace`, default `false`) moves the rule and the anchors into the ground frame for treadmill clips whose root stays fixed horizontally.
+- **Foot-contact solve (opt-in)** — a second pass over a transferred clip (`TransferClip.Transfer(clip, target, new ContactIkOptions())`): planted-foot anchors, E32 root-height correction, analytic two-bone leg IK and a 5-frame blend (MATH §11.8; [docs/validation/foot-contact.md](docs/validation/foot-contact.md)). The in-place ground-frame mode (`ContactIkOptions.InPlace`, default `false`) moves the rule and the anchors into the ground frame for treadmill clips whose root stays fixed horizontally; the sole-plane floor clamp (`ContactIkOptions.FloorClamp`, default `false`, independent of `Enable`) lifts any foot whose rest heel or ball sole point dips below `y = 0` with an anatomy-safe knee pole.
 - **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
 - **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
 
@@ -144,7 +144,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 
@@ -179,7 +179,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  462-test suite.
+  479-test suite.
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 

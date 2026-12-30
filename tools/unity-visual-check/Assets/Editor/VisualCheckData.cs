@@ -168,6 +168,7 @@ namespace UnityVisualCheck.Editor
     public class VrmaAccessorJson
     {
         public int bufferView;
+        public int byteOffset;
         public int componentType;
         public int count;
         public string type;
@@ -227,6 +228,11 @@ namespace UnityVisualCheck.Editor
             while (offset + 8 <= bytes.Length)
             {
                 var length = BitConverter.ToInt32(bytes, offset);
+                if (length < 0 || offset + 8 + length > bytes.Length)
+                {
+                    throw new InvalidDataException("truncated GLB chunk: " + path);
+                }
+
                 var type = Encoding.ASCII.GetString(bytes, offset + 4, 4);
                 if (type == "JSON")
                 {
@@ -238,7 +244,7 @@ namespace UnityVisualCheck.Editor
                     Buffer.BlockCopy(bytes, offset + 8, bin, 0, length);
                 }
 
-                offset += 8 + length;
+                offset = (offset + 8 + length + 3) & ~3;
             }
 
             if (json == null || bin == null)
@@ -276,7 +282,6 @@ namespace UnityVisualCheck.Editor
             }
 
             var animation = gltf.animations[0];
-            var samplerOfChannel = new int[animation.channels.Length];
             for (var c = 0; c < animation.channels.Length; c++)
             {
                 var channel = animation.channels[c];
@@ -367,18 +372,24 @@ namespace UnityVisualCheck.Editor
 
         private static void Visit(int node, int[] parent, int[] state, List<int> order)
         {
-            if (state[node] != 0)
+            if (state[node] == 2)
             {
                 return;
             }
 
+            if (state[node] == 1)
+            {
+                throw new InvalidDataException("cycle in VRMA node hierarchy at node " + node);
+            }
+
+            state[node] = 1;
             var p = parent[node];
             if (p >= 0)
             {
                 Visit(p, parent, state, order);
             }
 
-            state[node] = 1;
+            state[node] = 2;
             order.Add(node);
         }
 
@@ -387,7 +398,7 @@ namespace UnityVisualCheck.Editor
             var accessor = gltf.accessors[accessorIndex];
             var view = gltf.bufferViews[accessor.bufferView];
             var values = new float[accessor.count * components];
-            Buffer.BlockCopy(bin, view.byteOffset, values, 0, values.Length * 4);
+            Buffer.BlockCopy(bin, view.byteOffset + accessor.byteOffset, values, 0, values.Length * 4);
             return values;
         }
     }

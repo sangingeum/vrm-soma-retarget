@@ -312,6 +312,11 @@ public static class SomaMotionBricksDecoder
             throw new ArgumentException("StartGuide and EndGuide must be given together, or neither.", nameof(options));
         }
 
+        if (options.StartGuide is not null && (!IsFiniteGuide(options.StartGuide) || !IsFiniteGuide(options.EndGuide!)))
+        {
+            throw new ArgumentException("StartGuide and EndGuide must have finite root positions and global rotations.", nameof(options));
+        }
+
         if (!(options.ContactThreshold >= 0f && options.ContactThreshold <= 1f))
         {
             throw new ArgumentOutOfRangeException(nameof(options), options.ContactThreshold, "The contact threshold must lie in [0, 1].");
@@ -519,5 +524,26 @@ public static class SomaMotionBricksDecoder
         }
 
         return corrected;
+    }
+
+    private static bool IsFiniteGuide(SomaPose pose)
+    {
+        for (var i = 0; i < SomaPose.JointCount; i++)
+        {
+            var p = pose.Positions[i];
+            if (!float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z))
+            {
+                return false;
+            }
+
+            var q = pose.GlobalRotations[i];
+            if (!float.IsFinite(q.X) || !float.IsFinite(q.Y) || !float.IsFinite(q.Z) || !float.IsFinite(q.W)
+                || q.LengthSquared() <= 1e-12f)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

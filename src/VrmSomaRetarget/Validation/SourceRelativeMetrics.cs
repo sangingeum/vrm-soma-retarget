@@ -581,7 +581,8 @@ public static class SourceRelativeMetrics
                         }
                     }
 
-                    planted = Contact.Classify(gap, speed) == ContactState.Planted;
+                    planted = float.IsFinite(gap) && float.IsFinite(speed)
+                        && Contact.Classify(gap, speed) == ContactState.Planted;
                 }
 
                 var state = intervalState[joint];
