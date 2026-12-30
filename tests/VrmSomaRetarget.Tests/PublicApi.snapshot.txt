@@ -104,6 +104,10 @@ public readonly struct VrmSomaRetarget.Canonical.Diagnostic : IEquatable<Diagnos
   public void Deconstruct(out string Code, out DiagnosticSeverity Severity, out string Message, out HumanoidJoint? Joint)
 
 public static class VrmSomaRetarget.Canonical.DiagnosticCodes
+  public const string AutoMapAmbiguousJoint = "AUTO_MAP_AMBIGUOUS_JOINT"
+  public const string AutoMapLowConfidence = "AUTO_MAP_LOW_CONFIDENCE"
+  public const string AutoMapMirroredHandedness = "AUTO_MAP_MIRRORED_HANDEDNESS"
+  public const string AutoMapMissingRequiredJoint = "AUTO_MAP_MISSING_REQUIRED_JOINT"
   public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"
   public const string BvhMalformed = "BVH_MALFORMED"
   public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE"
@@ -559,6 +563,42 @@ public enum VrmSomaRetarget.Collision.EnvironmentObstacleKind
   Box = 1
   Capsule = 2
 
+public static class VrmSomaRetarget.Custom.AutoBoneMapper
+  public static AutoBoneMappingResult Infer(CustomSkeletonInput skeleton, AutoBoneMappingOptions? options = null)
+  public static AutoBoneMappingResult InferFromBvh(BvhDocument document, AutoBoneMappingOptions? options = null)
+  public static AutoBoneMappingResult InferFromMixamo(MixamoSkeletonInput skeleton, AutoBoneMappingOptions? options = null)
+
+public sealed class VrmSomaRetarget.Custom.AutoBoneMappingOptions
+  public AutoBoneMappingOptions()
+  public CustomCoordinateSpace? CoordinateSpace { get; init; }
+  public bool NormalizeRestPose { get; init; }
+  public bool UseHierarchyAndRestPoseCues { get; init; }
+  public float AmbiguityMargin { get; init; }
+  public float MinimumConfidence { get; init; }
+  public float RestPoseThresholdDegrees { get; init; }
+  public float? UnitScale { get; init; }
+  public static AutoBoneMappingOptions Default { get; }
+
+public sealed class VrmSomaRetarget.Custom.AutoBoneMappingResult
+  public CustomCoordinateSpace DetectedCoordinateSpace { get; }
+  public CustomSkeletonMapping Mapping { get; }
+  public IReadOnlyDictionary<HumanoidJoint, InferredBoneMatch> Matches { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<HumanoidJoint> AmbiguousJoints { get; }
+  public IReadOnlyList<HumanoidJoint> MissingRequiredJoints { get; }
+  public IReadOnlyList<string> UnmappedBones { get; }
+  public bool IsComplete { get; }
+  public float DetectedUnitScale { get; }
+  public BoneMappingOverride ToOverride()
+  public CustomSkeletonMapping WithManualOverride(BoneMappingOverride manualOverride, out IReadOnlyList<Diagnostic> diagnostics, CustomSkeletonInput? skeleton = null)
+  public string ToJson()
+
+public enum VrmSomaRetarget.Custom.AutoBoneMappingSource
+  NameExact = 0
+  NameHeuristic = 1
+  HierarchyAndRestPose = 2
+  Combined = 3
+
 public sealed class VrmSomaRetarget.Custom.CustomBoneDefinition
   public CustomBoneDefinition()
   public Quaternion LocalRestRotation { get; init; }
@@ -652,6 +692,13 @@ public sealed class VrmSomaRetarget.Custom.CustomSkeletonValidationResult
   public IReadOnlyList<string> MissingSourceBones { get; }
   public IReadOnlyList<string> UnmappedSourceBones { get; }
   public bool IsValid { get; }
+
+public sealed class VrmSomaRetarget.Custom.InferredBoneMatch
+  public AutoBoneMappingSource Source { get; }
+  public HumanoidJoint Joint { get; }
+  public float Confidence { get; }
+  public string BoneName { get; }
+  public string Reason { get; }
 
 public sealed class VrmSomaRetarget.Mapping.BoneMappingOverride
   public const string CurrentSchemaVersion = "bone-mapping-override/1"

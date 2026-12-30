@@ -308,10 +308,14 @@ public sealed class RuntimeDiagnosticsTests
         // before measuring per-frame playback allocations and diagnostics.
         collector.Clear();
 
-        // Warm up JIT and verify healthy per-frame playback emits 0 diagnostics.
-        crossfader.Advance(0.016f, buffer);
-        Assert.True(buffer.TryValidate(collector));
-        Assert.True(buffer.CheckSoleFloorPenetration(collector));
+        // Warm up Tier-0/Tier-1 JIT and verify healthy per-frame playback emits 0 diagnostics.
+        for (var w = 0; w < 64; w++)
+        {
+            crossfader.Advance(0.001f, buffer);
+            Assert.True(buffer.TryValidate(collector));
+            Assert.True(buffer.CheckSoleFloorPenetration(collector));
+        }
+
         Assert.Empty(collector.Diagnostics);
 
         var before = GC.GetAllocatedBytesForCurrentThread();

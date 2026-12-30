@@ -20,7 +20,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (12 types)
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
-- [`VrmSomaRetarget.Custom`](#vrmsomaretargetcustom) (10 types)
+- [`VrmSomaRetarget.Custom`](#vrmsomaretargetcustom) (15 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (4 types)
 - [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
@@ -239,6 +239,10 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 
 | Member | Summary |
 | --- | --- |
+| `public const string AutoMapAmbiguousJoint = "AUTO_MAP_AMBIGUOUS_JOINT"` |  |
+| `public const string AutoMapLowConfidence = "AUTO_MAP_LOW_CONFIDENCE"` |  |
+| `public const string AutoMapMirroredHandedness = "AUTO_MAP_MIRRORED_HANDEDNESS"` |  |
+| `public const string AutoMapMissingRequiredJoint = "AUTO_MAP_MISSING_REQUIRED_JOINT"` |  |
 | `public const string BoneNotInNodeTree = "VRM_BONE_NOT_IN_NODE_TREE"` |  |
 | `public const string BvhMalformed = "BVH_MALFORMED"` |  |
 | `public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE"` |  |
@@ -961,6 +965,93 @@ public enum VrmSomaRetarget.Collision.EnvironmentObstacleKind
 
 ## `VrmSomaRetarget.Custom`
 
+### `AutoBoneMapper`
+
+Infers a `CustomSkeletonMapping` automatically from an arbitrary skeleton's bone names, parent hierarchy, and rest-pose geometry, reporting per-joint confidences and leaving ambiguous or low-confidence joints unmapped rather than guessing silently.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Custom;
+using VrmSomaRetarget.Mapping;
+
+var inferred = AutoBoneMapper.Infer(customSkeleton);
+foreach (var match in inferred.Matches.Values)
+    Console.WriteLine($"{match.Joint} <- {match.BoneName} ({match.Confidence:F2}, {match.Source})");
+
+// Recover any ambiguous or missing joint with a manual BoneMappingOverride:
+var mapping = inferred.WithManualOverride(manualFix, out var ovDiags, customSkeleton);
+var rig = CustomSkeletonAdapter.BuildRig(customSkeleton, mapping);
+```
+
+```csharp
+public static class VrmSomaRetarget.Custom.AutoBoneMapper
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static AutoBoneMappingResult Infer(CustomSkeletonInput skeleton, AutoBoneMappingOptions? options = null)` | Infers a canonical humanoid mapping for `skeleton` using name normalization and synonym heuristics combined with hierarchy and rest-pose geometric cues. |
+| `public static AutoBoneMappingResult InferFromBvh(BvhDocument document, AutoBoneMappingOptions? options = null)` | Converts a parsed `BvhDocument` hierarchy into a `CustomSkeletonInput` and runs `AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)` on it. |
+| `public static AutoBoneMappingResult InferFromMixamo(MixamoSkeletonInput skeleton, AutoBoneMappingOptions? options = null)` | Converts a `MixamoSkeletonInput` into a `CustomSkeletonInput` and runs `AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)` on it. |
+
+### `AutoBoneMappingOptions`
+
+Configuration options for `AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)`.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.AutoBoneMappingOptions
+```
+
+| Member | Summary |
+| --- | --- |
+| `public AutoBoneMappingOptions()` |  |
+| `public CustomCoordinateSpace? CoordinateSpace { get; init; }` | Optional explicit coordinate-space convention. When `null` (default), detects mirrored left/right X handedness (`CustomCoordinateSpace.LeftHandedYUpZForward`) when side-named bones consistently place Left on `-X` and Right on `+X`, otherwise defaults to `CustomCoordinateSpace.RightHandedYUpZForward`. |
+| `public bool NormalizeRestPose { get; init; }` | Propagated to the resulting `CustomSkeletonMapping.NormalizeRestPose`. Default: `true`. |
+| `public bool UseHierarchyAndRestPoseCues { get; init; }` | When `true` (default), uses hierarchy and rest-pose geometric cues (hips branching node, symmetric limb chains, limb lengths, and X-sign side disambiguation) alongside name heuristics. |
+| `public float AmbiguityMargin { get; init; }` | Minimum score separation required between the top two distinct candidate bones for a joint. When two candidates both pass `AutoBoneMappingOptions.MinimumConfidence` within this margin, the joint is left unmapped and emits `DiagnosticCodes.AutoMapAmbiguousJoint`. Default: `0.08`. |
+| `public float MinimumConfidence { get; init; }` | Minimum confidence in `[0, 1]` required to accept an inferred joint binding. Candidates below this threshold are left unmapped and emit `DiagnosticCodes.AutoMapLowConfidence`. Default: `0.50`. |
+| `public float RestPoseThresholdDegrees { get; init; }` | Propagated to `CustomSkeletonMapping.RestPoseThresholdDegrees`. Default: `10.0`. |
+| `public float? UnitScale { get; init; }` | Optional explicit unit scale converting source positions to metres. When `null` (default), auto-detects centimetres (`0.01`) when raw rest hip height exceeds `10` units and metres (`1.0`) otherwise. |
+| `public static AutoBoneMappingOptions Default { get; }` | Default automatic bone-mapping options. |
+
+### `AutoBoneMappingResult`
+
+Inspectable, serialisable outcome of `AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)`: holds the generated `CustomSkeletonMapping`, per-joint confidences and explanations, ambiguous or missing required joints, and diagnostics. Feed into `CustomSkeletonAdapter.BuildRig(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.CustomSkeletonMapping,VrmSomaRetarget.Mapping.BoneMappingOverride)` or apply a manual `BoneMappingOverride` via `AutoBoneMappingResult.WithManualOverride(VrmSomaRetarget.Mapping.BoneMappingOverride,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@,VrmSomaRetarget.Custom.CustomSkeletonInput)` to recover from any ambiguous or incorrect inference.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.AutoBoneMappingResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CustomCoordinateSpace DetectedCoordinateSpace { get; }` | Detected or configured coordinate space of the source skeleton. |
+| `public CustomSkeletonMapping Mapping { get; }` | Generated `CustomSkeletonMapping` ready to inspect, serialize, override, or pass to `CustomSkeletonAdapter`. |
+| `public IReadOnlyDictionary<HumanoidJoint, InferredBoneMatch> Matches { get; }` | Per-joint inferred matches with confidence scores, sources, and reasons. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | Diagnostics recorded during inference (ambiguities, low confidence, missing required joints, mirrored handedness). |
+| `public IReadOnlyList<HumanoidJoint> AmbiguousJoints { get; }` | Canonical joints left unmapped because multiple candidate bones tied within `AutoBoneMappingOptions.AmbiguityMargin`. |
+| `public IReadOnlyList<HumanoidJoint> MissingRequiredJoints { get; }` | Required humanoid joints that could not be inferred automatically. |
+| `public IReadOnlyList<string> UnmappedBones { get; }` | Source skeleton bones not assigned to any canonical joint. |
+| `public bool IsComplete { get; }` | True when all 15 required humanoid joints were inferred with zero error diagnostics. |
+| `public float DetectedUnitScale { get; }` | Detected or configured scale converting source coordinates to metres. |
+| `public BoneMappingOverride ToOverride()` | Exports the inferred bone bindings as a versioned `BoneMappingOverride` (`bone-mapping-override/1`). |
+| `public CustomSkeletonMapping WithManualOverride(BoneMappingOverride manualOverride, out IReadOnlyList<Diagnostic> diagnostics, CustomSkeletonInput? skeleton = null)` | Applies a manual `BoneMappingOverride` on top of `AutoBoneMappingResult.Mapping` to fix any ambiguous, missing, or misinferred joint. |
+| `public string ToJson()` | Serializes the inferred `AutoBoneMappingResult.Mapping` using the versioned `custom-skeleton-mapping/1` JSON schema. |
+
+### `AutoBoneMappingSource`
+
+Evidence source used by `AutoBoneMapper` to infer a bone-to-joint binding.
+
+```csharp
+public enum VrmSomaRetarget.Custom.AutoBoneMappingSource
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `NameExact` | `0` | Exact match against canonical VRM, Mixamo, BVH, or SOMA bone names. |
+| `NameHeuristic` | `1` | Normalized prefix/separator and synonym token match (e.g. Bip01, DEF-, thigh/calf/forearm). |
+| `HierarchyAndRestPose` | `2` | Inferred purely from skeleton topology and rest-pose geometry (hips root, limb chains, X side). |
+| `Combined` | `3` | Supported by both name matching and hierarchy/rest-pose verification. |
+
 ### `CustomBoneDefinition`
 
 Rest-pose definition of one bone in a user-supplied custom skeleton hierarchy.
@@ -1158,6 +1249,22 @@ public sealed class VrmSomaRetarget.Custom.CustomSkeletonValidationResult
 | `public IReadOnlyList<string> MissingSourceBones { get; }` | Source bone names listed in the mapping that were not present in the input skeleton. |
 | `public IReadOnlyList<string> UnmappedSourceBones { get; }` | Source skeleton bones not listed in the mapping (retained as structural intermediates). |
 | `public bool IsValid { get; }` | True when zero `DiagnosticSeverity.Error` diagnostics were produced. |
+
+### `InferredBoneMatch`
+
+One inferred canonical joint match produced by `AutoBoneMapper`, carrying its confidence score, evidence source, and human-readable explanation.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.InferredBoneMatch
+```
+
+| Member | Summary |
+| --- | --- |
+| `public AutoBoneMappingSource Source { get; }` | Which evidence source produced this match. |
+| `public HumanoidJoint Joint { get; }` | The canonical humanoid joint inferred. |
+| `public float Confidence { get; }` | Confidence score in `[0, 1]`. |
+| `public string BoneName { get; }` | The source skeleton bone name matched to `InferredBoneMatch.Joint`. |
+| `public string Reason { get; }` | Human-readable summary of why this bone was matched. |
 
 ## `VrmSomaRetarget.Mapping`
 

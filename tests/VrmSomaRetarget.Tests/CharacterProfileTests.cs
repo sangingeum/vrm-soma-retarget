@@ -128,6 +128,14 @@ public class CharacterProfileTests
         var crossfader = profile.CreateCrossfader();
         var buffer = profile.CreatePoseBuffer();
 
+        // Warm up Tier-0/Tier-1 JIT before measuring per-frame crossfade allocations.
+        crossfader.PlayClip(profile, "idle", loop: true);
+        crossfader.CrossfadeToClip(profile, "walk", durationSeconds: 10.0f, loop: true);
+        for (var w = 0; w < 64; w++)
+        {
+            crossfader.Advance(0.001f, buffer);
+        }
+
         crossfader.PlayClip(profile, "idle", loop: true);
         crossfader.CrossfadeToClip(profile, "walk", durationSeconds: 0.5f, loop: true);
         crossfader.Advance(0.016f, buffer);

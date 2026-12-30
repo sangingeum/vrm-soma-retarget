@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 77 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 81 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -246,6 +246,15 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `MappingOverrideUnknownJoint` | `MAPPING_OVERRIDE_UNKNOWN_JOINT` | Error | A canonical joint name in `overrides` or `absent` is neither a VRM 1.0 bone name nor a valid `HumanoidJoint` enum value. Fix the joint spelling. |
 | `MappingOverrideMalformedJson` | `MAPPING_OVERRIDE_MALFORMED_JSON` | Error | Malformed JSON syntax, missing file, or invalid field types when reading a `BoneMappingOverride` file (`docs/CUSTOM-SKELETON-MAPPING.md` §5). |
 | `MappingOverrideUnsupportedSchemaVersion` | `MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION` | Error | `schemaVersion` is missing or does not equal `"bone-mapping-override/1"`. Update the override JSON to the supported schema version. |
+
+### 2.11 Automatic Bone-Mapping Inference (4 codes)
+
+| Constant | Code string | Typical severity | Meaning and remedy |
+| --- | --- | --- | --- |
+| `AutoMapAmbiguousJoint` | `AUTO_MAP_AMBIGUOUS_JOINT` | Warning | Two or more candidate bones scored within `AutoBoneMappingOptions.AmbiguityMargin` (default `0.08`) for a canonical joint; left unmapped rather than guessing silently. Inspect the reported candidates and resolve via `BoneMappingOverride`. |
+| `AutoMapLowConfidence` | `AUTO_MAP_LOW_CONFIDENCE` | Warning | The best candidate bone for a canonical joint scored below `AutoBoneMappingOptions.MinimumConfidence` (default `0.50`); left unmapped. Assign manually via `BoneMappingOverride` or adjust `MinimumConfidence`. |
+| `AutoMapMissingRequiredJoint` | `AUTO_MAP_MISSING_REQUIRED_JOINT` | Warning | One of the 15 required humanoid joints could not be inferred automatically. Supply a `BoneMappingOverride` (assigning the bone or marking non-`Hips` absent limbs via `AbsentJoints`) before calling `CustomSkeletonAdapter.BuildRig`. |
+| `AutoMapMirroredHandedness` | `AUTO_MAP_MIRRORED_HANDEDNESS` | Info | Side-named bones consistently place Left on `-X` and Right on `+X`; `AutoBoneMapper` selected `CustomCoordinateSpace.LeftHandedYUpZForward` and adjusted geometric side inference accordingly. |
 
 ## 3. Known Limits (1.0 Scope)
 

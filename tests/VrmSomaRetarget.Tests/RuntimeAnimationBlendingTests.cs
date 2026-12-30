@@ -199,11 +199,16 @@ public class RuntimeAnimationBlendingTests
         var crossfader = new RuntimeClipCrossfader(target);
         var dest = new RuntimePoseBuffer(target);
 
-        // Warm up JIT.
+        // Warm up Tier-0/Tier-1 JIT.
         crossfader.Play(playerA, loop: true);
         crossfader.CrossfadeTo(playerB, durationSeconds: 2.0f, loop: true);
-        crossfader.Advance(0.016f, dest);
-        crossfader.Advance(0.016f, dest);
+        for (var w = 0; w < 64; w++)
+        {
+            crossfader.Advance(0.001f, dest);
+        }
+
+        crossfader.Play(playerA, loop: true);
+        crossfader.CrossfadeTo(playerB, durationSeconds: 2.0f, loop: true);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var step = 0; step < 200; step++)

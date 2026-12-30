@@ -965,6 +965,167 @@
             exceptions, with the same parameter name, as the modern BCL helpers they replace.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Custom.AutoBoneMappingSource">
+            <summary>
+            Evidence source used by <see cref="T:VrmSomaRetarget.Custom.AutoBoneMapper"/> to infer a bone-to-joint binding.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.AutoBoneMappingSource.NameExact">
+            <summary>Exact match against canonical VRM, Mixamo, BVH, or SOMA bone names.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.AutoBoneMappingSource.NameHeuristic">
+            <summary>Normalized prefix/separator and synonym token match (e.g. Bip01, DEF-, thigh/calf/forearm).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.AutoBoneMappingSource.HierarchyAndRestPose">
+            <summary>Inferred purely from skeleton topology and rest-pose geometry (hips root, limb chains, X side).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.AutoBoneMappingSource.Combined">
+            <summary>Supported by both name matching and hierarchy/rest-pose verification.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.AutoBoneMappingOptions">
+            <summary>
+            Configuration options for <see cref="M:VrmSomaRetarget.Custom.AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.Default">
+            <summary>Default automatic bone-mapping options.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.UnitScale">
+            <summary>
+            Optional explicit unit scale converting source positions to metres. When <c>null</c>
+            (default), auto-detects centimetres (<c>0.01</c>) when raw rest hip height exceeds <c>10</c>
+            units and metres (<c>1.0</c>) otherwise.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.CoordinateSpace">
+            <summary>
+            Optional explicit coordinate-space convention. When <c>null</c> (default), detects
+            mirrored left/right X handedness (<see cref="F:VrmSomaRetarget.Custom.CustomCoordinateSpace.LeftHandedYUpZForward"/>)
+            when side-named bones consistently place Left on <c>-X</c> and Right on <c>+X</c>,
+            otherwise defaults to <see cref="F:VrmSomaRetarget.Custom.CustomCoordinateSpace.RightHandedYUpZForward"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.MinimumConfidence">
+            <summary>
+            Minimum confidence in <c>[0, 1]</c> required to accept an inferred joint binding. Candidates
+            below this threshold are left unmapped and emit <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.AutoMapLowConfidence"/>.
+            Default: <c>0.50</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.AmbiguityMargin">
+            <summary>
+            Minimum score separation required between the top two distinct candidate bones for a joint.
+            When two candidates both pass <see cref="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.MinimumConfidence"/> within this margin, the joint
+            is left unmapped and emits <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.AutoMapAmbiguousJoint"/>. Default: <c>0.08</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.UseHierarchyAndRestPoseCues">
+            <summary>
+            When <c>true</c> (default), uses hierarchy and rest-pose geometric cues (hips branching
+            node, symmetric limb chains, limb lengths, and X-sign side disambiguation) alongside name
+            heuristics.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.NormalizeRestPose">
+            <summary>Propagated to the resulting <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.NormalizeRestPose"/>. Default: <c>true</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.RestPoseThresholdDegrees">
+            <summary>Propagated to <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.RestPoseThresholdDegrees"/>. Default: <c>10.0</c>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.InferredBoneMatch">
+            <summary>
+            One inferred canonical joint match produced by <see cref="T:VrmSomaRetarget.Custom.AutoBoneMapper"/>, carrying its
+            confidence score, evidence source, and human-readable explanation.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.InferredBoneMatch.Joint">
+            <summary>The canonical humanoid joint inferred.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.InferredBoneMatch.BoneName">
+            <summary>The source skeleton bone name matched to <see cref="P:VrmSomaRetarget.Custom.InferredBoneMatch.Joint"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.InferredBoneMatch.Confidence">
+            <summary>Confidence score in <c>[0, 1]</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.InferredBoneMatch.Source">
+            <summary>Which evidence source produced this match.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.InferredBoneMatch.Reason">
+            <summary>Human-readable summary of why this bone was matched.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.AutoBoneMappingResult">
+            <summary>
+            Inspectable, serialisable outcome of <see cref="M:VrmSomaRetarget.Custom.AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)"/>: holds the generated
+            <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/>, per-joint confidences and explanations, ambiguous or
+            missing required joints, and diagnostics. Feed into <see cref="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.BuildRig(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.CustomSkeletonMapping,VrmSomaRetarget.Mapping.BoneMappingOverride)"/>
+            or apply a manual <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> via <see cref="M:VrmSomaRetarget.Custom.AutoBoneMappingResult.WithManualOverride(VrmSomaRetarget.Mapping.BoneMappingOverride,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@,VrmSomaRetarget.Custom.CustomSkeletonInput)"/> to
+            recover from any ambiguous or incorrect inference.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.Mapping">
+            <summary>Generated <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> ready to inspect, serialize, override, or pass to <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonAdapter"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.Matches">
+            <summary>Per-joint inferred matches with confidence scores, sources, and reasons.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.AmbiguousJoints">
+            <summary>Canonical joints left unmapped because multiple candidate bones tied within <see cref="P:VrmSomaRetarget.Custom.AutoBoneMappingOptions.AmbiguityMargin"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.MissingRequiredJoints">
+            <summary>Required humanoid joints that could not be inferred automatically.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.UnmappedBones">
+            <summary>Source skeleton bones not assigned to any canonical joint.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.DetectedUnitScale">
+            <summary>Detected or configured scale converting source coordinates to metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.DetectedCoordinateSpace">
+            <summary>Detected or configured coordinate space of the source skeleton.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.Diagnostics">
+            <summary>Diagnostics recorded during inference (ambiguities, low confidence, missing required joints, mirrored handedness).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.IsComplete">
+            <summary>True when all 15 required humanoid joints were inferred with zero error diagnostics.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.AutoBoneMappingResult.ToJson">
+            <summary>Serializes the inferred <see cref="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.Mapping"/> using the versioned <c>custom-skeleton-mapping/1</c> JSON schema.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.AutoBoneMappingResult.ToOverride">
+            <summary>Exports the inferred bone bindings as a versioned <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> (<c>bone-mapping-override/1</c>).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.AutoBoneMappingResult.WithManualOverride(VrmSomaRetarget.Mapping.BoneMappingOverride,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@,VrmSomaRetarget.Custom.CustomSkeletonInput)">
+            <summary>
+            Applies a manual <see cref="T:VrmSomaRetarget.Mapping.BoneMappingOverride"/> on top of <see cref="P:VrmSomaRetarget.Custom.AutoBoneMappingResult.Mapping"/> to fix
+            any ambiguous, missing, or misinferred joint.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.AutoBoneMapper">
+            <summary>
+            Infers a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> automatically from an arbitrary skeleton's bone
+            names, parent hierarchy, and rest-pose geometry, reporting per-joint confidences and leaving
+            ambiguous or low-confidence joints unmapped rather than guessing silently.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)">
+            <summary>
+            Infers a canonical humanoid mapping for <paramref name="skeleton"/> using name normalization
+            and synonym heuristics combined with hierarchy and rest-pose geometric cues.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.AutoBoneMapper.InferFromBvh(VrmSomaRetarget.Bvh.BvhDocument,VrmSomaRetarget.Custom.AutoBoneMappingOptions)">
+            <summary>
+            Converts a parsed <see cref="T:VrmSomaRetarget.Bvh.BvhDocument"/> hierarchy into a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonInput"/>
+            and runs <see cref="M:VrmSomaRetarget.Custom.AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)"/> on it.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.AutoBoneMapper.InferFromMixamo(VrmSomaRetarget.Mixamo.MixamoSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)">
+            <summary>
+            Converts a <see cref="T:VrmSomaRetarget.Mixamo.MixamoSkeletonInput"/> into a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonInput"/> and
+            runs <see cref="M:VrmSomaRetarget.Custom.AutoBoneMapper.Infer(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.AutoBoneMappingOptions)"/> on it.
+            </summary>
+        </member>
         <member name="T:VrmSomaRetarget.Custom.CustomSkeletonAdapter">
             <summary>
             Validates user-supplied <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/>s against arbitrary

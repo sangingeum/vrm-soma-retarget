@@ -135,3 +135,40 @@ of the built-in adapter without rewriting the source asset:
   - **BVH:** `BvhReader.ToCanonical(doc, new BvhConvertOptions { MappingOverride = override })`
   - **Custom:** `CustomSkeletonMapping.WithOverride(override, out diags, skeleton)` / `CustomSkeletonAdapter.BuildRig(skeleton, mapping, override)`
 
+## 6. Automatic Bone Mapping (`AutoBoneMapper`)
+
+When onboarding an unfamiliar skeleton, `AutoBoneMapper.Infer(skeleton, options)` (or
+`InferFromBvh` / `InferFromMixamo`) automatically infers a `CustomSkeletonMapping` together with
+per-joint confidences, evidence sources (`NameExact`, `NameHeuristic`, `HierarchyAndRestPose`,
+`Combined`), and honest diagnostics:
+
+- **Name normalization & synonyms:** Strips namespaces (`mixamorig:`, `Armature:`) and common DCC
+  prefixes (`Bip01`, `Bip001`, `DEF-`, `ORG-`, `J_Bip_`, `CC_Base_`, `SK_`, `bn_`), extracts
+  standalone left/right tokens, handles VRM 1.0 / 0.x, Mixamo, SOMA/Kimodo (`Spine1`/`Spine2`/`Chest`,
+  `LeftLeg`/`LeftShin`), and common synonyms (`thigh`/`upleg`, `calf`/`shin`, `forearm`/`lowerarm`,
+  `hand`/`wrist`, `clavicle`, `pelvis`, `cranium`, and all 30 finger bones) while ignoring leaf end
+  markers (`*_End`, `*Nub`, `*4`).
+- **Hierarchy & rest-pose cues:** Identifies the pelvis branching root (`>= 2` downward leg subtrees
+  + upward trunk), symmetric leg chains vs lateral arm chains, trunk spine/chest/neck/head order,
+  centimetre vs metre unit scale, and mirrored left/right X-axis handedness
+  (`AUTO_MAP_MIRRORED_HANDEDNESS`).
+- **Honest failure over silent guessing:** Competing candidates within `AmbiguityMargin` (`0.08`)
+  are left unmapped with `AUTO_MAP_AMBIGUOUS_JOINT`; weak matches below `MinimumConfidence` (`0.50`)
+  emit `AUTO_MAP_LOW_CONFIDENCE`; uninferred required joints emit `AUTO_MAP_MISSING_REQUIRED_JOINT`.
+- **Recovery via manual override:** Inspect `result.Matches` / `result.Mapping.ToJson()` (or
+  `result.ToOverride()`), then pass a `BoneMappingOverride` to `result.WithManualOverride(...)`
+  before calling `CustomSkeletonAdapter.BuildRig`.
+
+```csharp
+using VrmSomaRetarget.Custom;
+using VrmSomaRetarget.Mapping;
+
+var inferred = AutoBoneMapper.Infer(customSkeleton);
+var fixedMapping = inferred.WithManualOverride(
+    new BoneMappingOverride { AbsentJoints = new[] { HumanoidJoint.LeftHand } },
+    out var ovDiags,
+    customSkeleton);
+var rig = CustomSkeletonAdapter.BuildRig(customSkeleton, fixedMapping);
+```
+
+

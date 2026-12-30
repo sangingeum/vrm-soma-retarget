@@ -126,4 +126,10 @@ public static class DiagnosticCodes
     public const string MappingOverrideUnknownJoint = "MAPPING_OVERRIDE_UNKNOWN_JOINT";
     public const string MappingOverrideMalformedJson = "MAPPING_OVERRIDE_MALFORMED_JSON";
     public const string MappingOverrideUnsupportedSchemaVersion = "MAPPING_OVERRIDE_UNSUPPORTED_SCHEMA_VERSION";
+
+    // Automatic bone-mapping inference.
+    public const string AutoMapAmbiguousJoint = "AUTO_MAP_AMBIGUOUS_JOINT";
+    public const string AutoMapLowConfidence = "AUTO_MAP_LOW_CONFIDENCE";
+    public const string AutoMapMissingRequiredJoint = "AUTO_MAP_MISSING_REQUIRED_JOINT";
+    public const string AutoMapMirroredHandedness = "AUTO_MAP_MIRRORED_HANDEDNESS";
 }

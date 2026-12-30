@@ -227,6 +227,21 @@ var rig = MixamoAdapter.BuildRig(mixamoSkeleton, ov);
 string json = ov.ToJson(); // schemaVersion: "bone-mapping-override/1"
 ```""",
     ),
+    "VrmSomaRetarget.Custom.AutoBoneMapper": (
+        "Automatically infers a `CustomSkeletonMapping` from bone names, hierarchy, and rest-pose cues, returning per-joint confidences and diagnostics with `BoneMappingOverride` as the recovery path.",
+        """```csharp
+using VrmSomaRetarget.Custom;
+using VrmSomaRetarget.Mapping;
+
+var inferred = AutoBoneMapper.Infer(customSkeleton);
+foreach (var match in inferred.Matches.Values)
+    Console.WriteLine($"{match.Joint} <- {match.BoneName} ({match.Confidence:F2}, {match.Source})");
+
+// Recover any ambiguous or missing joint with a manual BoneMappingOverride:
+var mapping = inferred.WithManualOverride(manualFix, out var ovDiags, customSkeleton);
+var rig = CustomSkeletonAdapter.BuildRig(customSkeleton, mapping);
+```""",
+    ),
 }
 
 

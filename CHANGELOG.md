@@ -15,6 +15,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Automatic bone mapping (`VrmSomaRetarget.Custom.AutoBoneMapper`):** Added deterministic
+  automatic bone-mapping inference (`AutoBoneMapper`, `AutoBoneMappingOptions`,
+  `AutoBoneMappingResult`, `InferredBoneMatch`, `AutoBoneMappingSource`; 4 `AUTO_MAP_*` diagnostic
+  codes → 81 codes total; 135 public types across 13 namespaces; updated `PublicApi.snapshot.txt`,
+  `docs/API.md`, `docs/API-REFERENCE.md`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`,
+  `docs/CUSTOM-SKELETON-MAPPING.md` §6, and synced UPM plugin). Combines prefix/separator
+  normalization (`mixamorig:`, `Bip01`, `DEF-`, `J_Bip_`, etc.) and synonym heuristics (VRM,
+  Mixamo, SOMA/Kimodo, Bip01, 30 finger bones) with hierarchy and rest-pose geometric cues
+  (pelvis branching root, downward leg vs lateral arm chains, centimetre/metre unit detection,
+  mirrored X handedness via `AUTO_MAP_MIRRORED_HANDEDNESS`). Reports per-joint confidences and
+  honestly leaves ambiguous (`AUTO_MAP_AMBIGUOUS_JOINT`), low-confidence (`AUTO_MAP_LOW_CONFIDENCE`),
+  or missing required (`AUTO_MAP_MISSING_REQUIRED_JOINT`) joints unmapped for recovery via
+  `BoneMappingOverride`. Verified in `.NET` xUnit (`AutoBoneMapperTests`, 643 tests total).
 - **Manual bone-mapping override (`VrmSomaRetarget.Mapping.BoneMappingOverride`):** Added a
   versioned, AOT-safe JSON manual bone-mapping override layer (`"schemaVersion": "bone-mapping-override/1"`,
   `BoneMappingOverride`, `BoneMappingOverrideAction`, `BoneMappingOverrideApplication`; 6
