@@ -229,12 +229,10 @@ Every intentional change to the public surface must follow this procedure:
 
 ## 6. Next Steps (Release Hardening Roadmap)
 
-This API freeze and the SemVer release procedure ([`docs/RELEASING.md`](RELEASING.md), `T-001346`)
-are the foundation for the remaining release-hardening milestones:
+This API freeze, the SemVer release procedure ([`docs/RELEASING.md`](RELEASING.md), `T-001346`),
+and dual-TFM NuGet packaging with the external-project smoke test (`tools/nuget-smoke.sh`,
+`T-001347`) are the foundation for the remaining release-hardening milestones:
 
-- **NuGet packaging (`T-001347`)** — package metadata, symbol/source-link configuration, and
-  consumer smoke-test validation against the packed `.nupkg` for both `netstandard2.1` and
-  `net10.0`.
 - **CI additions (`T-001349`)** — automated release/package checks in CI.
 - **Release documentation (`T-001350`)** — consumer-facing release notes, upgrade/migration guide,
   and distribution instructions referencing this frozen 1.0 contract.

@@ -4,10 +4,25 @@
     <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
     <RootNamespace>VrmSomaRetarget</RootNamespace>
     <AssemblyName>VrmSomaRetarget</AssemblyName>
+    <PackageId>VrmSomaRetarget</PackageId>
+    <Authors>sangingeum</Authors>
+    <Company>sangingeum</Company>
+    <Copyright>Copyright (c) 2026 sangingeum</Copyright>
     <Description>Bidirectional pose retargeting between VRM 1.0 and 0.x humanoid avatars and the NVIDIA SOMA 30-joint motion representation.</Description>
+    <PackageTags>vrm;soma;vrma;retargeting;humanoid;animation;gltf;motionbricks;kimodo</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/sangingeum/vrm-soma-retarget</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/sangingeum/vrm-soma-retarget</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See CHANGELOG.md at https://github.com/sangingeum/vrm-soma-retarget/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
     <PackageReference Include="System.Text.Json" Version="10.0.16" />

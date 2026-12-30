@@ -37,6 +37,12 @@ Check the committed `.vrma` exports the way CI does (needs Node):
 (cd tools/three-vrm-check && npm ci && node check.mjs)
 ```
 
+Verify dual-TFM NuGet packaging and an isolated external-project consumer reference:
+
+```bash
+./tools/nuget-smoke.sh
+```
+
 CI runs two jobs: `build-and-test` (.NET 10.0.x restore, build and the unit-test suite) and
 `validate-exports` (Node 22: the Khronos glTF Validator and three-vrm playback over every
 committed `.vrma`). Validation that needs Unity, the MotionBricks ONNX model or the local Obi

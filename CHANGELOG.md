@@ -13,6 +13,14 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ## [Unreleased]
 
+### Added
+
+- **NuGet packaging & external consumer smoke test:** Complete NuGet package metadata in
+  [`src/VrmSomaRetarget/VrmSomaRetarget.csproj`](src/VrmSomaRetarget/VrmSomaRetarget.csproj)
+  (dual-TFM `netstandard2.1` + `net10.0`, `README.md`, `LICENSE`, SPDX `Apache-2.0`, repository
+  and release-notes metadata) and isolated external-project verification script
+  ([`tools/nuget-smoke.sh`](tools/nuget-smoke.sh)).
+
 ## [0.1.0] - 2026-12-30
 
 Pre-1.0 release-hardening baseline establishing the frozen 1.0 public API surface, dual-target

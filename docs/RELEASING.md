@@ -72,6 +72,13 @@ Run both `.vrma` export validation checks (the exact CI `validate-exports` job, 
 (cd tools/three-vrm-check && npm ci && node check.mjs)
 ```
 
+Verify dual-TFM NuGet packaging and the isolated external-project consumer smoke test:
+
+```bash
+dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg
+./tools/nuget-smoke.sh
+```
+
 All commands above must pass with 0 errors and 0 warnings before proceeding.
 
 ## 3. Release Steps
@@ -88,11 +95,14 @@ Let `X.Y.Z` be the target release version (for example `1.0.0` or `1.1.0-rc.1`).
    - Leave an empty `## [Unreleased]` heading above it for future work.
    - If the release includes a public API change, verify it matches `docs/API.md` and
      `tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`.
-3. **Rebuild and re-run the test suite** so `AssemblyVersionTests` confirms the new version flows
-   into both `net10.0` and `netstandard2.1`:
+3. **Rebuild, re-run the test suite, and pack the `.nupkg`** so `AssemblyVersionTests` confirms
+   the new version flows into both `net10.0` and `netstandard2.1` and the external-project NuGet
+   smoke check passes:
    ```bash
    dotnet build -c Release --no-restore
    dotnet test -c Release --no-build --logger "console;verbosity=normal"
+   dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg
+   ./tools/nuget-smoke.sh
    ```
 4. **Commit the release bump** on `main` with a signed Conventional Commit:
    ```bash
@@ -117,20 +127,25 @@ Let `X.Y.Z` be the target release version (for example `1.0.0` or `1.1.0-rc.1`).
    git push origin main
    git push origin "vX.Y.Z"
    ```
-9. **Create the GitHub Release** for tag `vX.Y.Z`:
+9. **Create the GitHub Release** for tag `vX.Y.Z` (attaching `artifacts/nupkg/VrmSomaRetarget.X.Y.Z.nupkg`):
    - Using the GitHub CLI (add `--prerelease` if `X.Y.Z` contains a `-` suffix):
      ```bash
-     gh release create "vX.Y.Z" --title "vX.Y.Z" --notes "<paste CHANGELOG.md section for X.Y.Z>"
+     gh release create "vX.Y.Z" "artifacts/nupkg/VrmSomaRetarget.X.Y.Z.nupkg" \
+       --title "vX.Y.Z" --notes "<paste CHANGELOG.md section for X.Y.Z>"
      ```
-   - Or via the GitHub web UI under **Releases → Draft a new release**, selecting tag `vX.Y.Z` and
-     copying the matching section from `CHANGELOG.md`.
+   - Or via the GitHub web UI under **Releases → Draft a new release**, selecting tag `vX.Y.Z`,
+     attaching `VrmSomaRetarget.X.Y.Z.nupkg`, and copying the matching section from `CHANGELOG.md`.
+10. **Publish to NuGet.org (optional, once a NuGet.org API key is configured):**
+    ```bash
+    dotnet nuget push "artifacts/nupkg/VrmSomaRetarget.X.Y.Z.nupkg" \
+      --api-key "${NUGET_API_KEY}" \
+      --source https://api.nuget.org/v3/index.json
+    ```
 
 ## 4. Follow-Up Automation
 
 Subsequent release-hardening milestones will extend this procedure without changing the single
-source of truth or SemVer rules:
+source of truth, SemVer rules, or `.nupkg` layout (`T-001347`):
 
-- **NuGet packaging (`T-001347`):** `dotnet pack -c Release` verification and `.nupkg` consumer
-  smoke tests.
-- **CI additions (`T-001349`):** automated tag/release workflow checks.
+- **CI additions (`T-001349`):** automated pack, NuGet smoke-test, and tag/release workflow checks.
 - **Release documentation (`T-001350`):** consumer upgrade guide and distribution notes.

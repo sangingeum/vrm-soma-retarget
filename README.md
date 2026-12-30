@@ -231,14 +231,27 @@ section 2.5).
 
 ## Quick start
 
-Use the library from another project with a project reference (a NuGet package is planned next;
-the frozen public API surface and SemVer stability policy are documented in
-[docs/API.md](docs/API.md)):
+### Installation
 
-```xml
-<ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
-```
+The frozen public API surface and SemVer stability policy are documented in
+[docs/API.md](docs/API.md). The library packs as a single dual-target NuGet package
+(`netstandard2.1` + `net10.0`):
 
+- **Once published to NuGet.org:**
+  ```bash
+  dotnet add package VrmSomaRetarget
+  ```
+- **From a local NuGet feed (available now):**
+  ```bash
+  dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg
+  dotnet add package VrmSomaRetarget --source path/to/artifacts/nupkg
+  ```
+  Run `./tools/nuget-smoke.sh` to verify an isolated external console project referencing only the
+  packed `.nupkg` end to end.
+- **Direct project reference (source checkout):**
+  ```xml
+  <ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
+  ```
 ### A SOMA pose on a VRM avatar, written as a VRMA clip
 
 ```csharp
