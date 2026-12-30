@@ -24,6 +24,20 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Dynamic multi-action MotionBricks demo showcase (`dynamic`):** Added a new 10-step, 257-frame
+  (8.57 s at 30 fps) continuous MotionBricks showcase clip in `tools/motionbricks-demo/generate.py`
+  (`tools/visual-clip-generator/demo-clips/dynamic.json` + `dynamic.props.json`) chaining
+  sprint-lean approach, deep pre-jump coil crouch, explosive tuck jump cleanly over a `0.36 m`
+  hurdle, diagonal landing lunge balance catch, 180° pivot spin, floor-level hero kneel, curved
+  recovery sweep around the hurdle, and angled seated rest on a stage bench — a full 360° heading
+  tour with **0 prop-centreline collisions across all four subjects** (enforced in
+  `DemoClipPropsTests`), SOMA ballistic air time (`1.18× <= 1.20×`), `--floor-clamp --soma77` sole
+  depth `<= 0.08 mm` (`0` knee hyper-extension, `FloorClampTests`), and `0` Unity sequence failures
+  on `humanis-default` (`3` total across 3 characters, `0` magenta pixels). Committed 1080p→GIF
+  media (`docs/media/motionbricks-dynamic.gif`), sequence report
+  (`docs/validation/unity-visual/motionbricks-dynamic.sequence-report.json`), per-demo validation
+  record (`docs/validation/dynamic.md`), unit tests (`688` `.NET`, `24` Python), and
+  `tools/unity-repro.sh --mode dynamic` / `tools/onnx-repro.sh` support.
 - **Per-demo validation records:** Created `docs/validation/walk.md`, `docs/validation/pose-puppet.md`, `docs/validation/moving-chair.md`, and `docs/validation/parkour.md` documenting authored pose intent, generation/render parameters, before/after geometric/foot-contact/Unity metrics, honest pass/fail analysis, and media links.
 
 - **NVIDIA humanoid & SOMA ecosystem technical survey (`docs/research/nvidia-humanoid-works.md`):**

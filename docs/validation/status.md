@@ -149,6 +149,7 @@ their measurements retained in the validation docs and JSON reports):
 | `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,794,124 | 2026-12-31 re-authored `pose_puppet` (365 f, `--floor-clamp --soma77`, Obi skirt on `humanis-default`; [pose-puppet.md](pose-puppet.md)) |
 | `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,683,805 | 2026-12-31 re-authored `moving_chair` (276 f, `--soma77` unclamped, Obi skirt on `humanis-default`; [moving-chair.md](moving-chair.md)) |
 | `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,841,585 | 2026-12-31 re-authored `parkour` (422 f, `--floor-clamp --soma77`, VRM spring-bone skirt; [parkour.md](parkour.md)) |
+| `docs/media/motionbricks-dynamic.gif` | 4,846,138 | 2026-12-31 new multi-action `dynamic` showcase (257 f, `--floor-clamp --soma77`, VRM spring-bone skirt; [dynamic.md](dynamic.md)) |
 
 The committed media follow the recorded per-clip defaults: `soma_walk_demo` uses `--contact-ik`,
 `pose_puppet` and `parkour` use `--floor-clamp` (clamp alone, IK off), and `moving_chair` stays
@@ -282,7 +283,7 @@ sweep and the seated-garment behaviour track landed:
 
 ## Related documents
 
-- [walk.md](walk.md), [pose-puppet.md](pose-puppet.md), [moving-chair.md](moving-chair.md), [parkour.md](parkour.md) - per-demo validation records (2026-12-31 re-authored target poses, before/after checks, Unity renders)
+- [walk.md](walk.md), [pose-puppet.md](pose-puppet.md), [moving-chair.md](moving-chair.md), [parkour.md](parkour.md), [dynamic.md](dynamic.md) - per-demo validation records (2026-12-31 re-authored target poses, multi-action showcase, before/after checks, Unity renders)
 - [garment-behavior.md](../research/garment-behavior.md) - seated-skirt drape mechanisms, per-vertex behaviour map and region sticking
 
 - [foot-contact.md](foot-contact.md) - opt-in foot-contact solve and in-place ground-frame rows

@@ -3361,6 +3361,7 @@ Detailed per-demo before/after records live in
 | [`pose_puppet`](pose-puppet.md) (365 f) | `--floor-clamp --soma77`, `-vcSkirtCloth obi`, 5.6 m | `1` / `3` floor | `-0.6143 @ 182` / `-0.0555 @ 235` / `-0.0442 @ 211` | `0.1252` / `0.1140` / `0.1025` | `0` | **`22`** proxy overlaps (was `84`, **`0 > 1 cm`**, worst `0.0029 m @ 34`), **`0`** arm overlaps (was `25`, `0` crossings), prop free **`37`** (`0.0042 m @ 90`, was `745`), stretch **`3.57×`** (was `12.22×`), skin inside `324,428` (`312,437` both layers), drape `94` f (`28.20%` lap / `57.00%` floor), solve `44.65 ms/f`, `syncStaleReads 0` |
 | [`moving_chair`](moving-chair.md) (276 f) | `--soma77` (unclamped), `-vcSkirtCloth obi`, 5.1 m | `1` / `3` floor | `-0.0205 @ 163` / `-0.0381 @ 117` / `-0.0227 @ 162` | `0.0832` / `0.0864` / `0.0746` | `0` | `1,495` proxy overlaps (`486 > 1 cm`, free `83`, worst `0.0299 m @ 122`), arm overlaps `738` (run `27`, `2` crossings), prop free `5,228` (`0.0273 m @ 95`), skin inside `3,593` (`0.0138 m @ 219`), stretch `11.91×`, solve `41.18 ms/f`, `syncStaleReads 0`; `0` chair-leg centreline collisions on all 4 subjects |
 | [`parkour`](parkour.md) (422 f) | `--floor-clamp --soma77`, `-vcSkirtCloth off`, 5.1 m | `1` / `14` (`2` floor + `12` far-prop) | `-0.0245 @ 154` / `-0.0130 @ 146` / `-0.0488 @ 154` | `0.1351` / `0.1391` / `0.0555` | `0` | VRM spring-bone skirt: `68.39° @ 115`, tail displacement `0.246 m @ 115` |
+| [`dynamic`](dynamic.md) (257 f) | `--floor-clamp --soma77`, `-vcSkirtCloth off`, 6.4 m (`xz`) | `1` / `3` (`2` floor + `1` hurdle margin `0.0069`) | `-0.0403 @ 190` / `-0.0108 @ 188` / `-0.0411 @ 189` | `0.1779` / `0.1791` / `0.1099` | `0` | VRM spring-bone skirt: `120.61° @ 94`, tail displacement `0.360 m @ 80`; `0` failures on `humanis-default` |
 
 ### Refreshed committed media and reports (2026-12-31)
 
@@ -3376,5 +3377,7 @@ Detailed per-demo before/after records live in
 | `docs/validation/unity-visual/motionbricks-pose-puppet.sequence-report.json` | `1,078,860` | 365 frames | `f3efaa5cb5f488048c8bb843d1812b60211fe2e9f8f9942f379d6fa52350390a` |
 | `docs/validation/unity-visual/motionbricks-moving-chair.sequence-report.json` | `730,281` | 276 frames | `54c47035451ed9f4a3570b0501a11332e26074fba094a7754fedb9541f2874f9` |
 | `docs/validation/unity-visual/motionbricks-parkour.sequence-report.json` | `178,876` | 422 frames | `e53517842fd5f2b3c1efa1209b763099359485ab67bdcc90862f16266b27db21` |
+| `docs/media/motionbricks-dynamic.gif` | `4,846,138` | `960 × 480`, 171 f @ 20 fps, 64 colours, crop `x = 600` | `709643953a3060239590eb40d82be4c728a4f82e23e5f07af5fb72d3fb260bd1` |
+| `docs/validation/unity-visual/motionbricks-dynamic.sequence-report.json` | `178,334` | 257 frames | `5e70d5e5ce566ffa77e986d334484c217daf0384046fec9b2b572c25567ad794` |
 
 

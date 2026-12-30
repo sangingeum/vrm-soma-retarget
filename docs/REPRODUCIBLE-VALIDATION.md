@@ -16,7 +16,7 @@ split across [`tools/unity-visual-check/README.md`](../tools/unity-visual-check/
 | `.NET` build (`netstandard2.1` + `net10.0`), 663 xUnit tests (incl. public-API contract, version coherence, README smoke, 7-fixture golden regression dataset, runtime playback / blending / crossfade / character profile / runtime diagnostics, body orientation coordination, foot-contact locomotion stabilization, hand contact IK & two-hand coordination, contact-aware blending, body–environment collision awareness, Mixamo source adapter, BVH reader, custom skeleton mapping, manual bone-mapping override, automatic bone mapping, batch retargeting, portable SIMD math, joint limits, motion smoothing, producer slice fixtures) | **Yes** (`build-and-test`) | Clean checkout, no external models or Unity required. |
 | Khronos glTF Validator (`tools/gltf-validate`) + `@pixiv/three-vrm-animation` playback (`tools/three-vrm-check`) | **Yes** (`validate-exports`) | Pure Node 22 over the committed `.vrma` files. |
 | NuGet dual-TFM pack & external-project smoke (`tools/nuget-smoke.sh`) | **Yes** (`pack-and-nuget-smoke`) | Pure `.NET` SDK + Python stdlib, offline-safe; uploads `.nupkg` artifact. |
-| MotionBricks demo unit tests (`tools/motionbricks-demo/test_generate.py`) | **Yes** (`python-tool-tests`) | `uv` + `pytest` + `numpy` only (22 tests); does **not** require the ONNX model. |
+| MotionBricks demo unit tests (`tools/motionbricks-demo/test_generate.py`) | **Yes** (`python-tool-tests`) | `uv` + `pytest` + `numpy` only (24 tests); does **not** require the ONNX model. |
 | Tracked Markdown links, SemVer/CHANGELOG hygiene & Unity project pins | **Yes** (`docs-and-release-hygiene`) | `tools/check-markdown-links.py`, `tools/release-check.sh --allow-branch`, `tools/unity-repro.sh --check-only`. |
 | **MotionBricks SOMA ONNX** (`motionbricks_check.py`, `tools/motionbricks-demo/generate.py`) | **Local-only** | Requires a 758 MB external ONNX model (`NVIDIA Open Model Agreement`, not redistributed in this repository). |
 | **Unity visual harness & demo sequence renders** (`tools/unity-visual-check`) | **Local-only** | Requires a licensed Unity 6000.7.0f1 Linux editor and OpenGL display (`xvfb-run` + `llvmpipe`). |
@@ -123,7 +123,7 @@ The wrapper never downloads a model, refuses a SHA-256 mismatch, and writes only
 
 ### 4.3 Raw Commands (In Order)
 
-1. **Model-free generator unit tests** (~1 s, 22 tests):
+1. **Model-free generator unit tests** (~1 s, 24 tests):
    ```bash
    uv run --with numpy python -m unittest discover -s tools/motionbricks-demo -p "test_*.py" -v
    ```
@@ -168,6 +168,7 @@ Compare generated JSON files against the committed baselines in
 | `moving_chair.json` | 276 | `2a81a6dd3062b1d5f6280bcc2648e2e6df52598a7c8ed96379a2d2939e4f97a8` |
 | `parkour.json` | 422 | `79bb7fe1df1b103a785acf607ab8fb6bb7d6048c690275fe3cbeee8749e92660` |
 | `pose_puppet.json` | 365 | `665e472f26e5ee14a730cf80e330596ca769c14c8c11a9b5f11d34d17938b67a` |
+| `dynamic.json` | 257 | `38b2ad77c170b2c5e007dce48132435678b7b7a0240f2ff44e76015782a70d67` |
 
 - **Fail conditions:** frame-count change, conversion readback error reported by `generate.py`, or
   unexplained SHA-256 drift when running the same ONNX Runtime version on CPU (minor float32
@@ -200,6 +201,7 @@ export UNITY_BIN=/path/to/Unity/Hub/Editor/6000.7.0f1/Editor/Unity
 ./tools/unity-repro.sh --mode pose_puppet --cloth off     # or --cloth obi
 ./tools/unity-repro.sh --mode moving_chair --cloth off    # or --cloth obi
 ./tools/unity-repro.sh --mode parkour --cloth off
+./tools/unity-repro.sh --mode dynamic --cloth off
 ```
 
 The wrapper checks `ProjectVersion.txt` (`6000.7.0f1`), `manifest.json` (`UniVRM v0.131.4`),
@@ -257,6 +259,7 @@ checkout without Obi 7.2; pass `-vcSkirtCloth obi` only when Obi 7.2 is installe
 | `pose_puppet` (`demo-clips/pose_puppet.json`) | 365 | `--floor-clamp --soma77` | `0.80,0.10,0.60` / `5.6` / `xz` | `-vcStripes off` | `obi` (`off` without Obi) |
 | `moving_chair` (`demo-clips/moving_chair.json`) | 276 | `--soma77` (unclamped) | `0.90,0.10,0.44` / `5.1` / `fixed` | `-vcProps tools/visual-clip-generator/demo-clips/moving_chair.props.json` | `obi` (`off` without Obi) |
 | `parkour` (`demo-clips/parkour.json`) | 422 | `--floor-clamp --soma77` | `1.00,0.10,0.00` / `5.1` / `z` | `-vcStripes off -vcProps tools/visual-clip-generator/demo-clips/parkour.props.json` | `off` (VRM spring bones) |
+| `dynamic` (`demo-clips/dynamic.json`) | 257 | `--floor-clamp --soma77` | `0.80,0.14,0.59` / `6.4` / `xz` | `-vcStripes off -vcProps tools/visual-clip-generator/demo-clips/dynamic.props.json` | `off` (VRM spring bones) |
 
 Example raw sequence for `walk` (into `artifacts/unity-repro/walk`):
 
@@ -306,6 +309,10 @@ Inspect `sequence-report.json` against the committed reports under
   - `parkour`: exit `1` with only the 14 expected entries (2 deep-duck floor dips on `Seed-san` /
     `Sakurada_Fumiriya` at `-0.0245` / `-0.0488 m` + 12 far-prop margin entries as props
     enter/leave view over the 7 m run; [parkour.md](validation/parkour.md)).
+  - `dynamic`: exit `1` with only the 3 expected entries (2 steep toe-off floor dips on
+    `Seed-san` / `Sakurada_Fumiriya` at `-0.0403` / `-0.0411 m` + 1 `hurdle_block` margin
+    `+0.0069` on `Sakurada_Fumiriya` at frame 253; `0` failures on `humanis-default`;
+    [dynamic.md](validation/dynamic.md)).
 - **Fail conditions:** exit code `2` (crash, missing Obi when `-vcSkirtCloth obi` requested, or
   non-Linear colour space), any `magentaPixels > 0`, character `minViewportMargin < 0.02`,
   `syncStaleReads > 0`, `meanFrameDelta == 0`, or unexpected new entries in `failures`.

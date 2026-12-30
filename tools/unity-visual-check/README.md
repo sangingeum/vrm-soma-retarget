@@ -2100,9 +2100,11 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
 
 The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.79 MB,
 4,794,124 bytes, 243 encoded frames at 20 fps, 960 x 480, 48 colours),
-`motionbricks-moving-chair.gif` (4.68 MB, 4,683,805 bytes, 183 frames at 20 fps, 960 x 480, 48 colours) and
+`motionbricks-moving-chair.gif` (4.68 MB, 4,683,805 bytes, 183 frames at 20 fps, 960 x 480, 48 colours),
 `motionbricks-parkour.gif` (4.84 MB, 4,841,585 bytes, 281 frames at 20 fps, 720 x 360, 40
-colours); their measured report numbers are in
+colours), and `docs/media/motionbricks-dynamic.gif` (4.85 MB, 4,846,138 bytes, 171 frames at 20 fps,
+960 x 480, 64 colours, 257 source frames, `-vcFollow xz -vcDirection 0.80,0.14,0.59 -vcDistance 6.4 -vcSkirtCloth off`,
+crop `x = 600`); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)
 and the 2026-12-30 re-renders in its T-001326, T-001329, T-001334, T-001337, T-001338 and SOMA-77
 sections (all four demos regenerated with `--soma77` for natural relaxed finger curls). They were rendered with the spring-bone
