@@ -194,6 +194,20 @@ SourceClip source = SourceClip.Load("source-clip-demo.json");
 SomaClip clip = source.ToSomaClip();
 ```""",
     ),
+    "VrmSomaRetarget.Custom.CustomSkeletonAdapter": (
+        "Validates a versioned `CustomSkeletonMapping` (`custom-skeleton-mapping/1`) against an arbitrary skeleton, builds a canonical `Skeleton`, and retargets poses or clips onto any VRM or SOMA target.",
+        """```csharp
+using VrmSomaRetarget.Custom;
+using VrmSomaRetarget.Vrm;
+
+var mapping = CustomSkeletonMapping.ReadFile("fixtures/custom/synthetic-stylized-biped.mapping.json", out var mapDiags)!;
+var clip = CustomSkeletonClip.FromJson(File.ReadAllText("fixtures/custom/synthetic-stylized-biped.clip.json"), out var clipDiags)!;
+var rig = CustomSkeletonAdapter.BuildRig(clip.Skeleton, mapping);
+var vrm = VrmAdapter.ReadFile("avatar.vrm").Skeleton!;
+
+var poses = CustomSkeletonAdapter.RetargetClip(rig, clip, vrm, out var diagnostics);
+```""",
+    ),
 }
 
 

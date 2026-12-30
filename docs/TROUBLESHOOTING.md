@@ -4,7 +4,7 @@
 (single-frame) or `ClipDiagnostic` (clip-deduplicated) values with stable string codes in
 `VrmSomaRetarget.Canonical.DiagnosticCodes`.
 
-This guide catalogues **all 60 diagnostic codes**, explains the most common consumer failure modes
+This guide catalogues **all 71 diagnostic codes**, explains the most common consumer failure modes
 and fixes, and states the library's known limits.
 
 ## 1. Common Failure Modes and Fixes
@@ -219,6 +219,22 @@ Every constant in `VrmSomaRetarget.Canonical.DiagnosticCodes`, grouped by subsys
 | `BvhMissingOptionalBone` | `BVH_MISSING_OPTIONAL_BONE` | Info | An optional humanoid body bone (`Chest`, `UpperChest`, `Neck`, shoulders, toes, `Jaw`, eyes) is absent from the BVH hierarchy. |
 | `BvhUnmappedJoint` | `BVH_UNMAPPED_JOINT` | Info | A non-end-site BVH joint had no canonical mapping and is retained as a structural intermediate/auxiliary node. Provide a `CustomBoneMap` entry if it should drive a canonical joint. |
 | `BvhRestPoseNormalized` | `BVH_REST_POSE_NORMALIZED` | Warning | A BVH limb segment rested more than `RestPoseThresholdDegrees` (default `10°`) from canonical T-pose and was automatically normalized into T-pose. |
+
+### 2.9 Custom Skeleton Mapping (11 codes)
+
+| Constant | Code string | Typical severity | Meaning and remedy |
+| --- | --- | --- | --- |
+| `CustomMalformedJson` | `CUSTOM_MALFORMED_JSON` | Error | Malformed JSON syntax, missing file, wrong property types, or invalid numeric values when parsing a `CustomSkeletonMapping`, `CustomSkeletonInput`, or `CustomSkeletonClip`. Inspect the reported field name and schema ([`docs/CUSTOM-SKELETON-MAPPING.md`](CUSTOM-SKELETON-MAPPING.md)). |
+| `CustomUnsupportedSchemaVersion` | `CUSTOM_UNSUPPORTED_SCHEMA_VERSION` | Error | `schemaVersion` is missing or does not equal `"custom-skeleton-mapping/1"`. Update the mapping file to the current schema version. |
+| `CustomUnknownJointName` | `CUSTOM_UNKNOWN_JOINT_NAME` | Error | A canonical joint target in `bones` or `explicitlyAbsent` is neither a VRM 1.0 bone name (`leftUpperArm`) nor a `HumanoidJoint` enum name (`LeftUpperArm`). Fix the spelling. |
+| `CustomDuplicateJointMapping` | `CUSTOM_DUPLICATE_JOINT_MAPPING` | Error | Duplicate source bone key, two source bones mapped to the same canonical `HumanoidJoint`, or a joint listed in both `bones` and `explicitlyAbsent`. Keep a 1:1 mapping per canonical joint. |
+| `CustomMappedBoneNotFound` | `CUSTOM_MAPPED_BONE_NOT_FOUND` | Error | A source bone name listed in `CustomSkeletonMapping.BoneToJoint` does not exist in `CustomSkeletonInput.Bones`. Verify spelling or check `CaseSensitive`. |
+| `CustomMissingRequiredBone` | `CUSTOM_MISSING_REQUIRED_BONE` | Error | One of the 15 required humanoid joints is neither mapped nor listed in `ExplicitlyAbsentJoints` (or `Hips` is missing/declared absent, since `Hips` is always required as the canonical root). Map the bone or add non-`Hips` absent limbs to `ExplicitlyAbsentJoints`. |
+| `CustomMissingOptionalBone` | `CUSTOM_MISSING_OPTIONAL_BONE` | Info | An optional body joint (`Chest`, `UpperChest`, `Neck`, `Jaw`, eyes, shoulders, toes) is absent from the custom mapping. |
+| `CustomExplicitlyAbsentBone` | `CUSTOM_EXPLICITLY_ABSENT_BONE` | Info | A canonical joint was explicitly declared absent in `ExplicitlyAbsentJoints`; the partial rig remains valid and `RetargetCore` holds that joint at rest on full targets. |
+| `CustomInvalidHierarchy` | `CUSTOM_INVALID_HIERARCHY` | Error | Invalid `UnitScale`, `RestPoseThresholdDegrees`, empty/duplicate bone names, missing parent, parent cycle, non-finite rest transform, mapped bone outside the `Hips` subtree, or non-positive rest hip height. |
+| `CustomNonFinitePose` | `CUSTOM_NON_FINITE_POSE` | Error | A `CustomSkeletonPose` contains `NaN`/`±Infinity` or a zero-length quaternion; `CustomSkeletonAdapter.DecodePose` returns the rig's rest pose instead of crashing. |
+| `CustomRestPoseNormalized` | `CUSTOM_REST_POSE_NORMALIZED` | Warning | A custom skeleton limb rested more than `RestPoseThresholdDegrees` (default `10°`) from canonical T-pose and was automatically normalized into T-pose. |
 
 ## 3. Known Limits (1.0 Scope)
 

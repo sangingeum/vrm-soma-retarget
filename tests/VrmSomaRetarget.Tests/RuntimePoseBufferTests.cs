@@ -155,9 +155,12 @@ public class RuntimePoseBufferTests
         var player = RuntimeClipPlayer.FromSomaClip(clip, target);
         var buffer = new RuntimePoseBuffer(target);
 
-        // Warm up JIT before measuring per-frame allocations.
-        player.Sample(0.123f, buffer, loop: true);
-        player.Sample(0.456f, buffer, loop: false);
+        // Warm up Tier-0/Tier-1 JIT before measuring per-frame allocations.
+        for (var i = 0; i < 64; i++)
+        {
+            player.Sample(0.123f, buffer, loop: true);
+            player.Sample(0.456f, buffer, loop: false);
+        }
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var step = 0; step < 200; step++)

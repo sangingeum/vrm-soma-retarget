@@ -1,0 +1,156 @@
+{
+  "name": "synthetic-stylized-biped-wave",
+  "fps": 30,
+  "skeleton": {
+    "name": "SyntheticStylizedBipedPartial",
+    "bones": [
+      {
+        "name": "rig_origin",
+        "parent": null,
+        "localRestPosition": [0, 0, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "pelvis_root",
+        "parent": "rig_origin",
+        "localRestPosition": [0, 0.92, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "torso_low",
+        "parent": "pelvis_root",
+        "localRestPosition": [0, 0.14, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "torso_helper",
+        "parent": "torso_low",
+        "localRestPosition": [0, 0.06, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "torso_mid",
+        "parent": "torso_helper",
+        "localRestPosition": [0, 0.12, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "neck_base",
+        "parent": "torso_mid",
+        "localRestPosition": [0, 0.16, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "cranium",
+        "parent": "neck_base",
+        "localRestPosition": [0, 0.10, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "l_clavicle",
+        "parent": "torso_mid",
+        "localRestPosition": [0.06, 0.12, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "l_bicep",
+        "parent": "l_clavicle",
+        "localRestPosition": [0.10, 0, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "l_forearm",
+        "parent": "l_bicep",
+        "localRestPosition": [0.26, 0, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_clavicle",
+        "parent": "torso_mid",
+        "localRestPosition": [-0.06, 0.12, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_bicep",
+        "parent": "r_clavicle",
+        "localRestPosition": [-0.10, 0, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_forearm",
+        "parent": "r_bicep",
+        "localRestPosition": [-0.26, 0, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_wrist",
+        "parent": "r_forearm",
+        "localRestPosition": [-0.24, 0, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "l_thigh",
+        "parent": "pelvis_root",
+        "localRestPosition": [0.10, -0.04, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "l_shin",
+        "parent": "l_thigh",
+        "localRestPosition": [0, -0.42, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "l_ankle",
+        "parent": "l_shin",
+        "localRestPosition": [0, -0.40, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_thigh",
+        "parent": "pelvis_root",
+        "localRestPosition": [-0.10, -0.04, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_shin",
+        "parent": "r_thigh",
+        "localRestPosition": [0, -0.42, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      },
+      {
+        "name": "r_ankle",
+        "parent": "r_shin",
+        "localRestPosition": [0, -0.40, 0],
+        "localRestRotation": [0, 0, 0, 1]
+      }
+    ]
+  },
+  "frames": [
+    {
+      "rootMotionMode": "HipsAbsolute",
+      "hipsTranslation": [0, 0.92, 0],
+      "localRotations": {}
+    },
+    {
+      "rootMotionMode": "HipsAbsolute",
+      "hipsTranslation": [0.05, 0.95, 0.14],
+      "localRotations": {
+        "pelvis_root": [0, 0.1305, 0, 0.9914],
+        "torso_helper": [0, 0.0872, 0, 0.9962],
+        "l_bicep": [0, 0, 0.3827, 0.9239],
+        "r_bicep": [0, 0, -0.3827, 0.9239],
+        "r_forearm": [0, 0.2588, 0, 0.9659],
+        "r_thigh": [-0.1736, 0, 0, 0.9848],
+        "r_shin": [0.2588, 0, 0, 0.9659]
+      }
+    },
+    {
+      "rootMotionMode": "HipsAbsolute",
+      "hipsTranslation": [0, 0.92, 0.24],
+      "localRotations": {
+        "pelvis_root": [0, 0, 0, 1]
+      }
+    }
+  ]
+}

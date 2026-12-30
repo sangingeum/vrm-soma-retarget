@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "custom-skeleton-mapping/1",
+  "name": "SyntheticStylizedBipedPartial",
+  "unitScale": 1,
+  "coordinateSpace": "RightHandedYUpZForward",
+  "caseSensitive": false,
+  "normalizeRestPose": true,
+  "restPoseThresholdDegrees": 10,
+  "bones": {
+    "cranium": "head",
+    "l_ankle": "leftFoot",
+    "l_bicep": "leftUpperArm",
+    "l_clavicle": "leftShoulder",
+    "l_forearm": "leftLowerArm",
+    "l_shin": "leftLowerLeg",
+    "l_thigh": "leftUpperLeg",
+    "neck_base": "neck",
+    "pelvis_root": "hips",
+    "r_ankle": "rightFoot",
+    "r_bicep": "rightUpperArm",
+    "r_clavicle": "rightShoulder",
+    "r_forearm": "rightLowerArm",
+    "r_shin": "rightLowerLeg",
+    "r_thigh": "rightUpperLeg",
+    "r_wrist": "rightHand",
+    "torso_low": "spine",
+    "torso_mid": "chest"
+  },
+  "explicitlyAbsent": [
+    "upperChest",
+    "leftHand",
+    "leftToes",
+    "rightToes"
+  ]
+}

@@ -958,6 +958,326 @@
             exceptions, with the same parameter name, as the modern BCL helpers they replace.
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonAdapter">
+            <summary>
+            Validates user-supplied <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/>s against arbitrary
+            <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonInput"/> hierarchies, builds canonical <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>s (with
+            coordinate/unit conversion, intermediate node folding, and T-pose limb normalization), and
+            decodes / retargets poses and clips through <see cref="T:VrmSomaRetarget.Retarget.RetargetCore"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.ValidateMapping(VrmSomaRetarget.Custom.CustomSkeletonMapping,VrmSomaRetarget.Custom.CustomSkeletonInput)">
+            <summary>
+            Validates <paramref name="mapping"/> on its own and, when <paramref name="skeleton"/> is
+            provided, checks that every mapped source bone exists in the skeleton, no duplicate bone or
+            canonical target exists, and every required canonical joint is either mapped or explicitly
+            declared absent (with <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.Hips"/> always required).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.BuildRig(VrmSomaRetarget.Custom.CustomSkeletonInput,VrmSomaRetarget.Custom.CustomSkeletonMapping)">
+            <summary>
+            Validates <paramref name="mapping"/> against <paramref name="skeleton"/>, converts the rest
+            hierarchy into canonical glTF space and metres, folds intervening unmapped bones, optionally
+            normalizes non-T-pose limbs, and returns a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonRig"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.DecodePose(VrmSomaRetarget.Custom.CustomSkeletonRig,VrmSomaRetarget.Custom.CustomSkeletonPose,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Decodes a single <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonPose"/> into a canonical <see cref="T:VrmSomaRetarget.Canonical.Pose"/> on
+            <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Skeleton"/>. Non-finite or zero-length inputs emit
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.CustomNonFinitePose"/> and return the rig's rest pose instead of
+            crashing.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.RetargetPose(VrmSomaRetarget.Custom.CustomSkeletonRig,VrmSomaRetarget.Custom.CustomSkeletonPose,VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>
+            Decodes a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonPose"/> into canonical space and transfers it onto
+            <paramref name="target"/> via <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.DecodeClip(VrmSomaRetarget.Custom.CustomSkeletonRig,VrmSomaRetarget.Custom.CustomSkeletonClip,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)">
+            <summary>
+            Decodes every frame of a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonClip"/> into sign-continuous canonical
+            poses on <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Skeleton"/> with clip-deduplicated diagnostics.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.RetargetClip(VrmSomaRetarget.Custom.CustomSkeletonRig,VrmSomaRetarget.Custom.CustomSkeletonClip,VrmSomaRetarget.Canonical.Skeleton,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.ClipDiagnostic}@)">
+            <summary>
+            Decodes every frame of a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonClip"/> and transfers it onto
+            <paramref name="target"/> with cross-frame quaternion sign continuity and clip-deduplicated
+            diagnostics.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonAdapter.CreateSyntheticStylizedBiped(VrmSomaRetarget.Custom.CustomSkeletonMapping@,System.Boolean)">
+            <summary>
+            Builds a synthetic non-VRM stylized biped skeleton (arbitrary custom bone names, an
+            unmapped intermediate torso node, no toes/fingers/eyes/jaw, and optionally omitting
+            <c>LeftHand</c> as an explicitly absent joint) together with its matching
+            <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> for testing and documentation.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonMapping">
+            <summary>
+            User-authored mapping from an arbitrary skeleton's bone names to the canonical
+            <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> vocabulary, with versioned AOT-safe JSON serialization and
+            validation against a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonInput"/>.
+            </summary>
+            <remarks>
+            Reuses <see cref="T:VrmSomaRetarget.Mapping.HumanoidMapping"/> for canonical VRM 1.0 bone names without duplicating the
+            bone vocabulary. Required canonical joints not present on a partial/stylized rig may be listed
+            in <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.ExplicitlyAbsentJoints"/> (except <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.Hips"/>, which is
+            always required as the canonical skeleton root).
+            </remarks>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomSkeletonMapping.CurrentSchemaVersion">
+            <summary>Current JSON schema version string (<c>"custom-skeleton-mapping/1"</c>).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomSkeletonMapping.DefaultRestPoseThresholdDegrees">
+            <summary>Default limb rest-pose deviation threshold in degrees above which T-pose normalization triggers.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.RequiredJoints">
+            <summary>The 15 standard required humanoid joints (Hips, Spine, Head, 6 arm joints, 6 leg joints).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.OptionalBodyJoints">
+            <summary>The 10 optional non-finger body joints (Chest, UpperChest, Neck, face, shoulders, toes).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.SchemaVersion">
+            <summary>Schema version string. Must equal <see cref="F:VrmSomaRetarget.Custom.CustomSkeletonMapping.CurrentSchemaVersion"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.Name">
+            <summary>Human-readable name for this custom mapping profile.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.UnitScale">
+            <summary>Scale factor converting source skeleton positions to metres (e.g. <c>1.0</c> for metres, <c>0.01</c> for cm).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.CoordinateSpace">
+            <summary>Coordinate-system convention of the source skeleton. Default: <see cref="F:VrmSomaRetarget.Custom.CustomCoordinateSpace.RightHandedYUpZForward"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.CaseSensitive">
+            <summary>Whether source bone name lookup is case-sensitive. Default: <c>false</c> (ordinal case-insensitive).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.NormalizeRestPose">
+            <summary>When <c>true</c> (default), limbs resting more than <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.RestPoseThresholdDegrees"/> from T-pose are normalized.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.RestPoseThresholdDegrees">
+            <summary>Deviation threshold in degrees above which limb T-pose normalization triggers. Default: <c>10.0</c>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.BoneToJoint">
+            <summary>User-supplied map from source skeleton bone names to canonical <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> semantics.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonMapping.ExplicitlyAbsentJoints">
+            <summary>
+            Canonical joints the author explicitly declares absent on this rig (allowing partial
+            skeletons without failing required-joint validation, except <see cref="F:VrmSomaRetarget.Canonical.HumanoidJoint.Hips"/>).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.TryParseCanonicalJointName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)">
+            <summary>
+            Parses a canonical joint name in either VRM 1.0 camelCase (<c>"leftUpperArm"</c>, via
+            <see cref="M:VrmSomaRetarget.Mapping.HumanoidMapping.TryParseVrmBoneName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)"/>) or <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> enum
+            spelling (<c>"LeftUpperArm"</c>, case-insensitive).
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.FormatCanonicalJointName(VrmSomaRetarget.Canonical.HumanoidJoint)">
+            <summary>
+            Formats a <see cref="T:VrmSomaRetarget.Canonical.HumanoidJoint"/> using its canonical VRM 1.0 name via
+            <see cref="M:VrmSomaRetarget.Mapping.HumanoidMapping.VrmBoneName(VrmSomaRetarget.Canonical.HumanoidJoint)"/> when in the VRM 1.0 vocabulary, or its enum name
+            otherwise.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.Validate(VrmSomaRetarget.Custom.CustomSkeletonInput)">
+            <summary>
+            Validates this mapping's settings, duplicate targets, required/absent joint coverage, and
+            (when <paramref name="skeleton"/> is supplied) verifies that every mapped source bone exists
+            in the skeleton.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.ToJson">
+            <summary>Serializes this mapping to deterministic, human-readable versioned JSON (AOT/IL2CPP-safe).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.WriteFile(System.String)">
+            <summary>Writes this mapping as JSON to <paramref name="path"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.ReadFile(System.String,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>Reads and parses a versioned <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> JSON file from disk.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonMapping.FromJson(System.String,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Parses a versioned <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> from JSON using AOT-safe
+            <see cref="T:System.Text.Json.JsonDocument"/>. Returns <c>null</c> and populates <paramref name="diagnostics"/>
+            on malformed JSON, unsupported schema version, unknown canonical joint names, or duplicate
+            bone/joint bindings.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomCoordinateSpace">
+            <summary>
+            Coordinate-system convention of an arbitrary source skeleton passed to
+            <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonAdapter"/>.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomCoordinateSpace.RightHandedYUpZForward">
+            <summary>Right-handed, +Y up, +Z forward (canonical glTF 2.0 / VRM 1.0 / SOMA space).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomCoordinateSpace.RightHandedYUpNegZForward">
+            <summary>Right-handed, +Y up, -Z forward; rotated 180 degrees about +Y at root nodes.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomCoordinateSpace.LeftHandedYUpZForward">
+            <summary>Left-handed, +Y up, +Z forward (Unity space); converted by X-mirror conjugation.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomRootMotionMode">
+            <summary>
+            How hips translation on a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonPose"/> is interpreted.
+            </summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomRootMotionMode.HipsAbsolute">
+            <summary>Full hips position in the parent bone's frame (or character root frame when hips is root).</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomRootMotionMode.HipsDeltaFromRest">
+            <summary>Translation offset added to the hips rest position.</summary>
+        </member>
+        <member name="F:VrmSomaRetarget.Custom.CustomRootMotionMode.InPlace">
+            <summary>Locks horizontal X/Z to rest hips while preserving vertical Y motion.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomBoneDefinition">
+            <summary>
+            Rest-pose definition of one bone in a user-supplied custom skeleton hierarchy.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomBoneDefinition.Name">
+            <summary>Exact bone name in the source skeleton (unique within the skeleton).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomBoneDefinition.ParentName">
+            <summary>Parent bone name, or <c>null</c> / empty for a root node.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomBoneDefinition.LocalRestPosition">
+            <summary>Rest local position relative to <see cref="P:VrmSomaRetarget.Custom.CustomBoneDefinition.ParentName"/>, in the source skeleton's units.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomBoneDefinition.LocalRestRotation">
+            <summary>Rest local rotation relative to <see cref="P:VrmSomaRetarget.Custom.CustomBoneDefinition.ParentName"/> (unit quaternion).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonInput">
+            <summary>
+            Rest hierarchy of an arbitrary source skeleton (bone names, parents, and local rest transforms).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonInput.Name">
+            <summary>Human-readable skeleton name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonInput.Bones">
+            <summary>All bones in the source skeleton (humanoid and auxiliary/intermediate nodes).</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonInput.ToJson">
+            <summary>Serializes this skeleton input to deterministic, human-readable JSON.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonInput.FromJson(System.String,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Deserializes a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonInput"/> from JSON. Returns <c>null</c> and records
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.CustomMalformedJson"/> on malformed input without throwing.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonPose">
+            <summary>
+            A single pose frame expressed in the source skeleton's own bone names and coordinate space.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonPose.LocalRotations">
+            <summary>Local rotations keyed by source bone name. Omitted bones remain at their rest rotation.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonPose.HipsTranslation">
+            <summary>Optional hips translation in source units and coordinate space.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonPose.RootMotionMode">
+            <summary>Root-motion interpretation for <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonPose.HipsTranslation"/>. Default: <see cref="F:VrmSomaRetarget.Custom.CustomRootMotionMode.HipsAbsolute"/>.</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonClip">
+            <summary>
+            An animation clip on an arbitrary custom skeleton (skeleton rest hierarchy + sampled frames).
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonClip.Name">
+            <summary>Clip name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonClip.Fps">
+            <summary>Sample rate in frames per second.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonClip.Skeleton">
+            <summary>Source skeleton rest hierarchy.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonClip.Frames">
+            <summary>Sequence of poses in source bone coordinates.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonClip.ToJson">
+            <summary>Serializes this clip (skeleton + frames) to deterministic JSON.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Custom.CustomSkeletonClip.FromJson(System.String,System.Collections.Generic.IReadOnlyList{VrmSomaRetarget.Canonical.Diagnostic}@)">
+            <summary>
+            Deserializes a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonClip"/> from JSON. Returns <c>null</c> with
+            <see cref="F:VrmSomaRetarget.Canonical.DiagnosticCodes.CustomMalformedJson"/> diagnostics on malformed input.
+            </summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonValidationResult">
+            <summary>
+            Structured outcome of validating a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> on its own or against a
+            <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonInput"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.IsValid">
+            <summary>True when zero <see cref="F:VrmSomaRetarget.Canonical.DiagnosticSeverity.Error"/> diagnostics were produced.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.Diagnostics">
+            <summary>All diagnostics produced during validation.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.MappedBones">
+            <summary>Canonical joints successfully bound to source bone names.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.MissingRequiredJoints">
+            <summary>Required humanoid joints that were neither mapped nor explicitly declared absent.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.ExplicitlyAbsentJoints">
+            <summary>Canonical joints explicitly declared absent on this custom rig.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.MissingSourceBones">
+            <summary>Source bone names listed in the mapping that were not present in the input skeleton.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.DuplicateJointTargets">
+            <summary>Canonical joints targeted by more than one bone (or both mapped and marked absent).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonValidationResult.UnmappedSourceBones">
+            <summary>Source skeleton bones not listed in the mapping (retained as structural intermediates).</summary>
+        </member>
+        <member name="T:VrmSomaRetarget.Custom.CustomSkeletonRig">
+            <summary>
+            A validated custom skeleton bound to a <see cref="T:VrmSomaRetarget.Custom.CustomSkeletonMapping"/> and its canonical
+            <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/> ready for pose decoding and <see cref="M:VrmSomaRetarget.Retarget.RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)"/>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Name">
+            <summary>Rig name.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.IsValid">
+            <summary>True when validation and hierarchy construction succeeded and <see cref="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Skeleton"/> is non-null.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Skeleton">
+            <summary>Canonical right-handed glTF humanoid skeleton, or <c>null</c> when invalid.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Mapping">
+            <summary>The mapping used to build this rig.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Validation">
+            <summary>Validation report for the mapping against the source skeleton.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.MappedBones">
+            <summary>Canonical joints mapped to source bone names.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.UnmappedBones">
+            <summary>Source skeleton bones not mapped to canonical joints (composed as structural intermediates).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.ExplicitlyAbsentJoints">
+            <summary>Canonical joints explicitly declared absent on this rig.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Custom.CustomSkeletonRig.Diagnostics">
+            <summary>All diagnostics produced during validation and canonical skeleton construction.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Mapping.HumanoidMapping">
             <summary>
             The VRM 1.0 humanoid bone vocabulary, the SOMA 30-joint layout and the mapping table

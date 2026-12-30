@@ -15,6 +15,19 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Custom skeleton mapping (`VrmSomaRetarget.Custom`):** Added user-authored custom skeleton
+  mapping, validation, versioned AOT-safe JSON serialization (`"schemaVersion": "custom-skeleton-mapping/1"`),
+  and source adapter (`CustomSkeletonMapping`, `CustomSkeletonValidationResult`,
+  `CustomSkeletonAdapter`, `CustomSkeletonRig`, `CustomSkeletonInput`, `CustomBoneDefinition`,
+  `CustomSkeletonPose`, `CustomSkeletonClip`, `CustomCoordinateSpace`, `CustomRootMotionMode`;
+  11 `CUSTOM_*` diagnostic codes → 71 codes total; 127 public types across 13 namespaces; updated
+  `PublicApi.snapshot.txt`, `docs/API.md`, `docs/API-REFERENCE.md`, `docs/ARCHITECTURE.md`,
+  `docs/TROUBLESHOOTING.md`, added `docs/CUSTOM-SKELETON-MAPPING.md`, and synced UPM plugin).
+  Validates source bone existence, duplicate target joints, and required or explicitly-absent
+  humanoid joints (allowing partial skeletons while requiring `Hips`), composes unmapped
+  intermediate nodes, normalizes A-pose limbs, and transfers poses/clips onto any VRM or SOMA
+  target. Added synthetic non-VRM partial-biped fixture (`fixtures/custom/synthetic-stylized-biped.*`)
+  and xUnit coverage (`CustomSkeletonMappingTests`, 633 tests total; verified in .NET xUnit).
 - **Unity Humanoid adapter (`VrmSomaRetarget.Unity` UPM Runtime):** Added `UnityHumanoidAdapter`,
   `UnityHumanoidRig`, and `UnityHumanoidOptions` in `unity/com.sangingeum.vrm-soma-retarget/Runtime/`
   (keeping `src/VrmSomaRetarget` 100% engine-agnostic at 117 public types), reusing and extending

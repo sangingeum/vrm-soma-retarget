@@ -105,4 +105,17 @@ public static class DiagnosticCodes
     public const string BvhMissingOptionalBone = "BVH_MISSING_OPTIONAL_BONE";
     public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT";
     public const string BvhRestPoseNormalized = "BVH_REST_POSE_NORMALIZED";
+
+    // Custom skeleton mapping and adapter.
+    public const string CustomMalformedJson = "CUSTOM_MALFORMED_JSON";
+    public const string CustomUnsupportedSchemaVersion = "CUSTOM_UNSUPPORTED_SCHEMA_VERSION";
+    public const string CustomUnknownJointName = "CUSTOM_UNKNOWN_JOINT_NAME";
+    public const string CustomDuplicateJointMapping = "CUSTOM_DUPLICATE_JOINT_MAPPING";
+    public const string CustomMappedBoneNotFound = "CUSTOM_MAPPED_BONE_NOT_FOUND";
+    public const string CustomMissingRequiredBone = "CUSTOM_MISSING_REQUIRED_BONE";
+    public const string CustomMissingOptionalBone = "CUSTOM_MISSING_OPTIONAL_BONE";
+    public const string CustomExplicitlyAbsentBone = "CUSTOM_EXPLICITLY_ABSENT_BONE";
+    public const string CustomInvalidHierarchy = "CUSTOM_INVALID_HIERARCHY";
+    public const string CustomNonFinitePose = "CUSTOM_NON_FINITE_POSE";
+    public const string CustomRestPoseNormalized = "CUSTOM_REST_POSE_NORMALIZED";
 }

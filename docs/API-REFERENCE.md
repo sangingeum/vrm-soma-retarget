@@ -20,6 +20,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Canonical`](#vrmsomaretargetcanonical) (12 types)
 - [`VrmSomaRetarget.Clips`](#vrmsomaretargetclips) (4 types)
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (14 types)
+- [`VrmSomaRetarget.Custom`](#vrmsomaretargetcustom) (10 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Mixamo`](#vrmsomaretargetmixamo) (9 types)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
@@ -245,6 +246,17 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
 | `public const string BvhRestPoseNormalized = "BVH_REST_POSE_NORMALIZED"` |  |
 | `public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT"` |  |
 | `public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL"` |  |
+| `public const string CustomDuplicateJointMapping = "CUSTOM_DUPLICATE_JOINT_MAPPING"` |  |
+| `public const string CustomExplicitlyAbsentBone = "CUSTOM_EXPLICITLY_ABSENT_BONE"` |  |
+| `public const string CustomInvalidHierarchy = "CUSTOM_INVALID_HIERARCHY"` |  |
+| `public const string CustomMalformedJson = "CUSTOM_MALFORMED_JSON"` |  |
+| `public const string CustomMappedBoneNotFound = "CUSTOM_MAPPED_BONE_NOT_FOUND"` |  |
+| `public const string CustomMissingOptionalBone = "CUSTOM_MISSING_OPTIONAL_BONE"` |  |
+| `public const string CustomMissingRequiredBone = "CUSTOM_MISSING_REQUIRED_BONE"` |  |
+| `public const string CustomNonFinitePose = "CUSTOM_NON_FINITE_POSE"` |  |
+| `public const string CustomRestPoseNormalized = "CUSTOM_REST_POSE_NORMALIZED"` |  |
+| `public const string CustomUnknownJointName = "CUSTOM_UNKNOWN_JOINT_NAME"` |  |
+| `public const string CustomUnsupportedSchemaVersion = "CUSTOM_UNSUPPORTED_SCHEMA_VERSION"` |  |
 | `public const string Degenerate6D = "SOMA_DEGENERATE_6D"` |  |
 | `public const string DroppedJoint = "RETARGET_DROPPED_JOINT"` |  |
 | `public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"` |  |
@@ -939,6 +951,204 @@ public enum VrmSomaRetarget.Collision.EnvironmentObstacleKind
 | `Plane` | `0` | Infinite solid half-space bounded by a plane (`EnvironmentObstacle.Center` + outward unit `EnvironmentObstacle.SecondaryPoint`). |
 | `Box` | `1` | Oriented bounding box (OBB) defined by `EnvironmentObstacle.Center`, half extents (`EnvironmentObstacle.SecondaryPoint`), and world `EnvironmentObstacle.Rotation`. |
 | `Capsule` | `2` | World-space capsule defined by segment endpoints `EnvironmentObstacle.Center` and `EnvironmentObstacle.SecondaryPoint` and `EnvironmentObstacle.Radius`. |
+
+## `VrmSomaRetarget.Custom`
+
+### `CustomBoneDefinition`
+
+Rest-pose definition of one bone in a user-supplied custom skeleton hierarchy.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomBoneDefinition
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CustomBoneDefinition()` |  |
+| `public Quaternion LocalRestRotation { get; init; }` | Rest local rotation relative to `CustomBoneDefinition.ParentName` (unit quaternion). |
+| `public Vector3 LocalRestPosition { get; init; }` | Rest local position relative to `CustomBoneDefinition.ParentName`, in the source skeleton's units. |
+| `public string Name { get; init; }` | Exact bone name in the source skeleton (unique within the skeleton). |
+| `public string? ParentName { get; init; }` | Parent bone name, or `null` / empty for a root node. |
+
+### `CustomCoordinateSpace`
+
+Coordinate-system convention of an arbitrary source skeleton passed to `CustomSkeletonAdapter`.
+
+```csharp
+public enum VrmSomaRetarget.Custom.CustomCoordinateSpace
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `RightHandedYUpZForward` | `0` | Right-handed, +Y up, +Z forward (canonical glTF 2.0 / VRM 1.0 / SOMA space). |
+| `RightHandedYUpNegZForward` | `1` | Right-handed, +Y up, -Z forward; rotated 180 degrees about +Y at root nodes. |
+| `LeftHandedYUpZForward` | `2` | Left-handed, +Y up, +Z forward (Unity space); converted by X-mirror conjugation. |
+
+### `CustomRootMotionMode`
+
+How hips translation on a `CustomSkeletonPose` is interpreted.
+
+```csharp
+public enum VrmSomaRetarget.Custom.CustomRootMotionMode
+```
+
+| Value | Numeric | Notes |
+| --- | ---: | --- |
+| `HipsAbsolute` | `0` | Full hips position in the parent bone's frame (or character root frame when hips is root). |
+| `HipsDeltaFromRest` | `1` | Translation offset added to the hips rest position. |
+| `InPlace` | `2` | Locks horizontal X/Z to rest hips while preserving vertical Y motion. |
+
+### `CustomSkeletonAdapter`
+
+Validates user-supplied `CustomSkeletonMapping`s against arbitrary `CustomSkeletonInput` hierarchies, builds canonical `Skeleton`s (with coordinate/unit conversion, intermediate node folding, and T-pose limb normalization), and decodes / retargets poses and clips through `RetargetCore`.
+
+**Usage**
+
+```csharp
+using VrmSomaRetarget.Custom;
+using VrmSomaRetarget.Vrm;
+
+var mapping = CustomSkeletonMapping.ReadFile("fixtures/custom/synthetic-stylized-biped.mapping.json", out var mapDiags)!;
+var clip = CustomSkeletonClip.FromJson(File.ReadAllText("fixtures/custom/synthetic-stylized-biped.clip.json"), out var clipDiags)!;
+var rig = CustomSkeletonAdapter.BuildRig(clip.Skeleton, mapping);
+var vrm = VrmAdapter.ReadFile("avatar.vrm").Skeleton!;
+
+var poses = CustomSkeletonAdapter.RetargetClip(rig, clip, vrm, out var diagnostics);
+```
+
+```csharp
+public static class VrmSomaRetarget.Custom.CustomSkeletonAdapter
+```
+
+| Member | Summary |
+| --- | --- |
+| `public static CustomSkeletonInput CreateSyntheticStylizedBiped(out CustomSkeletonMapping mapping, bool omitLeftHand = false)` | Builds a synthetic non-VRM stylized biped skeleton (arbitrary custom bone names, an unmapped intermediate torso node, no toes/fingers/eyes/jaw, and optionally omitting `LeftHand` as an explicitly absent joint) together with its matching `CustomSkeletonMapping` for testing and documentation. |
+| `public static CustomSkeletonRig BuildRig(CustomSkeletonInput skeleton, CustomSkeletonMapping mapping)` | Validates `mapping` against `skeleton`, converts the rest hierarchy into canonical glTF space and metres, folds intervening unmapped bones, optionally normalizes non-T-pose limbs, and returns a `CustomSkeletonRig`. |
+| `public static CustomSkeletonValidationResult ValidateMapping(CustomSkeletonMapping mapping, CustomSkeletonInput? skeleton = null)` | Validates `mapping` on its own and, when `skeleton` is provided, checks that every mapped source bone exists in the skeleton, no duplicate bone or canonical target exists, and every required canonical joint is either mapped or explicitly declared absent (with `HumanoidJoint.Hips` always required). |
+| `public static IReadOnlyList<Pose> DecodeClip(CustomSkeletonRig rig, CustomSkeletonClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `CustomSkeletonClip` into sign-continuous canonical poses on `CustomSkeletonRig.Skeleton` with clip-deduplicated diagnostics. |
+| `public static IReadOnlyList<Pose> RetargetClip(CustomSkeletonRig rig, CustomSkeletonClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)` | Decodes every frame of a `CustomSkeletonClip` and transfers it onto `target` with cross-frame quaternion sign continuity and clip-deduplicated diagnostics. |
+| `public static Pose DecodePose(CustomSkeletonRig rig, CustomSkeletonPose pose, out IReadOnlyList<Diagnostic> diagnostics)` | Decodes a single `CustomSkeletonPose` into a canonical `Pose` on `CustomSkeletonRig.Skeleton`. Non-finite or zero-length inputs emit `DiagnosticCodes.CustomNonFinitePose` and return the rig's rest pose instead of crashing. |
+| `public static RetargetResult RetargetPose(CustomSkeletonRig rig, CustomSkeletonPose pose, Skeleton target)` | Decodes a `CustomSkeletonPose` into canonical space and transfers it onto `target` via `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`. |
+
+### `CustomSkeletonClip`
+
+An animation clip on an arbitrary custom skeleton (skeleton rest hierarchy + sampled frames).
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonClip
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CustomSkeletonClip()` |  |
+| `public CustomSkeletonInput Skeleton { get; init; }` | Source skeleton rest hierarchy. |
+| `public IReadOnlyList<CustomSkeletonPose> Frames { get; init; }` | Sequence of poses in source bone coordinates. |
+| `public float Fps { get; init; }` | Sample rate in frames per second. |
+| `public string Name { get; init; }` | Clip name. |
+| `public static CustomSkeletonClip? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)` | Deserializes a `CustomSkeletonClip` from JSON. Returns `null` with `DiagnosticCodes.CustomMalformedJson` diagnostics on malformed input. |
+| `public string ToJson()` | Serializes this clip (skeleton + frames) to deterministic JSON. |
+
+### `CustomSkeletonInput`
+
+Rest hierarchy of an arbitrary source skeleton (bone names, parents, and local rest transforms).
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonInput
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CustomSkeletonInput()` |  |
+| `public IReadOnlyList<CustomBoneDefinition> Bones { get; init; }` | All bones in the source skeleton (humanoid and auxiliary/intermediate nodes). |
+| `public string Name { get; init; }` | Human-readable skeleton name. |
+| `public static CustomSkeletonInput? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)` | Deserializes a `CustomSkeletonInput` from JSON. Returns `null` and records `DiagnosticCodes.CustomMalformedJson` on malformed input without throwing. |
+| `public string ToJson()` | Serializes this skeleton input to deterministic, human-readable JSON. |
+
+### `CustomSkeletonMapping`
+
+User-authored mapping from an arbitrary skeleton's bone names to the canonical `HumanoidJoint` vocabulary, with versioned AOT-safe JSON serialization and validation against a `CustomSkeletonInput`.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonMapping
+```
+
+| Member | Summary |
+| --- | --- |
+| `public const string CurrentSchemaVersion = "custom-skeleton-mapping/1"` | Current JSON schema version string (`"custom-skeleton-mapping/1"`). |
+| `public const float DefaultRestPoseThresholdDegrees = 10f` | Default limb rest-pose deviation threshold in degrees above which T-pose normalization triggers. |
+| `public CustomSkeletonMapping()` |  |
+| `public CustomCoordinateSpace CoordinateSpace { get; init; }` | Coordinate-system convention of the source skeleton. Default: `CustomCoordinateSpace.RightHandedYUpZForward`. |
+| `public IReadOnlyCollection<HumanoidJoint> ExplicitlyAbsentJoints { get; init; }` | Canonical joints the author explicitly declares absent on this rig (allowing partial skeletons without failing required-joint validation, except `HumanoidJoint.Hips`). |
+| `public IReadOnlyDictionary<string, HumanoidJoint> BoneToJoint { get; init; }` | User-supplied map from source skeleton bone names to canonical `HumanoidJoint` semantics. |
+| `public bool CaseSensitive { get; init; }` | Whether source bone name lookup is case-sensitive. Default: `false` (ordinal case-insensitive). |
+| `public bool NormalizeRestPose { get; init; }` | When `true` (default), limbs resting more than `CustomSkeletonMapping.RestPoseThresholdDegrees` from T-pose are normalized. |
+| `public float RestPoseThresholdDegrees { get; init; }` | Deviation threshold in degrees above which limb T-pose normalization triggers. Default: `10.0`. |
+| `public float UnitScale { get; init; }` | Scale factor converting source skeleton positions to metres (e.g. `1.0` for metres, `0.01` for cm). |
+| `public static IReadOnlyList<HumanoidJoint> OptionalBodyJoints { get; }` | The 10 optional non-finger body joints (Chest, UpperChest, Neck, face, shoulders, toes). |
+| `public static IReadOnlyList<HumanoidJoint> RequiredJoints { get; }` | The 15 standard required humanoid joints (Hips, Spine, Head, 6 arm joints, 6 leg joints). |
+| `public string Name { get; init; }` | Human-readable name for this custom mapping profile. |
+| `public string SchemaVersion { get; init; }` | Schema version string. Must equal `CustomSkeletonMapping.CurrentSchemaVersion`. |
+| `public CustomSkeletonValidationResult Validate(CustomSkeletonInput? skeleton = null)` | Validates this mapping's settings, duplicate targets, required/absent joint coverage, and (when `skeleton` is supplied) verifies that every mapped source bone exists in the skeleton. |
+| `public static CustomSkeletonMapping? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)` | Parses a versioned `CustomSkeletonMapping` from JSON using AOT-safe `Text.Json.JsonDocument`. Returns `null` and populates `diagnostics` on malformed JSON, unsupported schema version, unknown canonical joint names, or duplicate bone/joint bindings. |
+| `public static CustomSkeletonMapping? ReadFile(string path, out IReadOnlyList<Diagnostic> diagnostics)` | Reads and parses a versioned `CustomSkeletonMapping` JSON file from disk. |
+| `public static bool TryParseCanonicalJointName(string name, out HumanoidJoint joint)` | Parses a canonical joint name in either VRM 1.0 camelCase (`"leftUpperArm"`, via `HumanoidMapping.TryParseVrmBoneName(System.String,VrmSomaRetarget.Canonical.HumanoidJoint@)`) or `HumanoidJoint` enum spelling (`"LeftUpperArm"`, case-insensitive). |
+| `public static string FormatCanonicalJointName(HumanoidJoint joint)` | Formats a `HumanoidJoint` using its canonical VRM 1.0 name via `HumanoidMapping.VrmBoneName(VrmSomaRetarget.Canonical.HumanoidJoint)` when in the VRM 1.0 vocabulary, or its enum name otherwise. |
+| `public string ToJson()` | Serializes this mapping to deterministic, human-readable versioned JSON (AOT/IL2CPP-safe). |
+| `public void WriteFile(string path)` | Writes this mapping as JSON to `path`. |
+
+### `CustomSkeletonPose`
+
+A single pose frame expressed in the source skeleton's own bone names and coordinate space.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonPose
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CustomSkeletonPose()` |  |
+| `public CustomRootMotionMode RootMotionMode { get; init; }` | Root-motion interpretation for `CustomSkeletonPose.HipsTranslation`. Default: `CustomRootMotionMode.HipsAbsolute`. |
+| `public IReadOnlyDictionary<string, Quaternion> LocalRotations { get; init; }` | Local rotations keyed by source bone name. Omitted bones remain at their rest rotation. |
+| `public Vector3? HipsTranslation { get; init; }` | Optional hips translation in source units and coordinate space. |
+
+### `CustomSkeletonRig`
+
+A validated custom skeleton bound to a `CustomSkeletonMapping` and its canonical `Skeleton` ready for pose decoding and `RetargetCore.Transfer(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Canonical.Skeleton)`.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonRig
+```
+
+| Member | Summary |
+| --- | --- |
+| `public CustomSkeletonMapping Mapping { get; }` | The mapping used to build this rig. |
+| `public CustomSkeletonValidationResult Validation { get; }` | Validation report for the mapping against the source skeleton. |
+| `public IReadOnlyDictionary<HumanoidJoint, string> MappedBones { get; }` | Canonical joints mapped to source bone names. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | All diagnostics produced during validation and canonical skeleton construction. |
+| `public IReadOnlyList<HumanoidJoint> ExplicitlyAbsentJoints { get; }` | Canonical joints explicitly declared absent on this rig. |
+| `public IReadOnlyList<string> UnmappedBones { get; }` | Source skeleton bones not mapped to canonical joints (composed as structural intermediates). |
+| `public Skeleton? Skeleton { get; }` | Canonical right-handed glTF humanoid skeleton, or `null` when invalid. |
+| `public bool IsValid { get; }` | True when validation and hierarchy construction succeeded and `CustomSkeletonRig.Skeleton` is non-null. |
+| `public string Name { get; }` | Rig name. |
+
+### `CustomSkeletonValidationResult`
+
+Structured outcome of validating a `CustomSkeletonMapping` on its own or against a `CustomSkeletonInput`.
+
+```csharp
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonValidationResult
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyDictionary<HumanoidJoint, string> MappedBones { get; }` | Canonical joints successfully bound to source bone names. |
+| `public IReadOnlyList<Diagnostic> Diagnostics { get; }` | All diagnostics produced during validation. |
+| `public IReadOnlyList<HumanoidJoint> DuplicateJointTargets { get; }` | Canonical joints targeted by more than one bone (or both mapped and marked absent). |
+| `public IReadOnlyList<HumanoidJoint> ExplicitlyAbsentJoints { get; }` | Canonical joints explicitly declared absent on this custom rig. |
+| `public IReadOnlyList<HumanoidJoint> MissingRequiredJoints { get; }` | Required humanoid joints that were neither mapped nor explicitly declared absent. |
+| `public IReadOnlyList<string> MissingSourceBones { get; }` | Source bone names listed in the mapping that were not present in the input skeleton. |
+| `public IReadOnlyList<string> UnmappedSourceBones { get; }` | Source skeleton bones not listed in the mapping (retained as structural intermediates). |
+| `public bool IsValid { get; }` | True when zero `DiagnosticSeverity.Error` diagnostics were produced. |
 
 ## `VrmSomaRetarget.Mapping`
 

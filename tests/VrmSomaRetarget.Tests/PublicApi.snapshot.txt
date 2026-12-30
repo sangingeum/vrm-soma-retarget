@@ -111,6 +111,17 @@ public static class VrmSomaRetarget.Canonical.DiagnosticCodes
   public const string BvhRestPoseNormalized = "BVH_REST_POSE_NORMALIZED"
   public const string BvhUnmappedJoint = "BVH_UNMAPPED_JOINT"
   public const string CollisionPenetrationResidual = "RETARGET_COLLISION_PENETRATION_RESIDUAL"
+  public const string CustomDuplicateJointMapping = "CUSTOM_DUPLICATE_JOINT_MAPPING"
+  public const string CustomExplicitlyAbsentBone = "CUSTOM_EXPLICITLY_ABSENT_BONE"
+  public const string CustomInvalidHierarchy = "CUSTOM_INVALID_HIERARCHY"
+  public const string CustomMalformedJson = "CUSTOM_MALFORMED_JSON"
+  public const string CustomMappedBoneNotFound = "CUSTOM_MAPPED_BONE_NOT_FOUND"
+  public const string CustomMissingOptionalBone = "CUSTOM_MISSING_OPTIONAL_BONE"
+  public const string CustomMissingRequiredBone = "CUSTOM_MISSING_REQUIRED_BONE"
+  public const string CustomNonFinitePose = "CUSTOM_NON_FINITE_POSE"
+  public const string CustomRestPoseNormalized = "CUSTOM_REST_POSE_NORMALIZED"
+  public const string CustomUnknownJointName = "CUSTOM_UNKNOWN_JOINT_NAME"
+  public const string CustomUnsupportedSchemaVersion = "CUSTOM_UNSUPPORTED_SCHEMA_VERSION"
   public const string Degenerate6D = "SOMA_DEGENERATE_6D"
   public const string DroppedJoint = "RETARGET_DROPPED_JOINT"
   public const string FeatureFrameSize = "SOMA_FEATURE_FRAME_SIZE"
@@ -540,6 +551,98 @@ public enum VrmSomaRetarget.Collision.EnvironmentObstacleKind
   Plane = 0
   Box = 1
   Capsule = 2
+
+public sealed class VrmSomaRetarget.Custom.CustomBoneDefinition
+  public CustomBoneDefinition()
+  public Quaternion LocalRestRotation { get; init; }
+  public Vector3 LocalRestPosition { get; init; }
+  public string Name { get; init; }
+  public string? ParentName { get; init; }
+
+public enum VrmSomaRetarget.Custom.CustomCoordinateSpace
+  RightHandedYUpZForward = 0
+  RightHandedYUpNegZForward = 1
+  LeftHandedYUpZForward = 2
+
+public enum VrmSomaRetarget.Custom.CustomRootMotionMode
+  HipsAbsolute = 0
+  HipsDeltaFromRest = 1
+  InPlace = 2
+
+public static class VrmSomaRetarget.Custom.CustomSkeletonAdapter
+  public static CustomSkeletonInput CreateSyntheticStylizedBiped(out CustomSkeletonMapping mapping, bool omitLeftHand = false)
+  public static CustomSkeletonRig BuildRig(CustomSkeletonInput skeleton, CustomSkeletonMapping mapping)
+  public static CustomSkeletonValidationResult ValidateMapping(CustomSkeletonMapping mapping, CustomSkeletonInput? skeleton = null)
+  public static IReadOnlyList<Pose> DecodeClip(CustomSkeletonRig rig, CustomSkeletonClip clip, out IReadOnlyList<ClipDiagnostic> diagnostics)
+  public static IReadOnlyList<Pose> RetargetClip(CustomSkeletonRig rig, CustomSkeletonClip clip, Skeleton target, out IReadOnlyList<ClipDiagnostic> diagnostics)
+  public static Pose DecodePose(CustomSkeletonRig rig, CustomSkeletonPose pose, out IReadOnlyList<Diagnostic> diagnostics)
+  public static RetargetResult RetargetPose(CustomSkeletonRig rig, CustomSkeletonPose pose, Skeleton target)
+
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonClip
+  public CustomSkeletonClip()
+  public CustomSkeletonInput Skeleton { get; init; }
+  public IReadOnlyList<CustomSkeletonPose> Frames { get; init; }
+  public float Fps { get; init; }
+  public string Name { get; init; }
+  public static CustomSkeletonClip? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)
+  public string ToJson()
+
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonInput
+  public CustomSkeletonInput()
+  public IReadOnlyList<CustomBoneDefinition> Bones { get; init; }
+  public string Name { get; init; }
+  public static CustomSkeletonInput? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)
+  public string ToJson()
+
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonMapping
+  public const string CurrentSchemaVersion = "custom-skeleton-mapping/1"
+  public const float DefaultRestPoseThresholdDegrees = 10f
+  public CustomSkeletonMapping()
+  public CustomCoordinateSpace CoordinateSpace { get; init; }
+  public IReadOnlyCollection<HumanoidJoint> ExplicitlyAbsentJoints { get; init; }
+  public IReadOnlyDictionary<string, HumanoidJoint> BoneToJoint { get; init; }
+  public bool CaseSensitive { get; init; }
+  public bool NormalizeRestPose { get; init; }
+  public float RestPoseThresholdDegrees { get; init; }
+  public float UnitScale { get; init; }
+  public static IReadOnlyList<HumanoidJoint> OptionalBodyJoints { get; }
+  public static IReadOnlyList<HumanoidJoint> RequiredJoints { get; }
+  public string Name { get; init; }
+  public string SchemaVersion { get; init; }
+  public CustomSkeletonValidationResult Validate(CustomSkeletonInput? skeleton = null)
+  public static CustomSkeletonMapping? FromJson(string json, out IReadOnlyList<Diagnostic> diagnostics)
+  public static CustomSkeletonMapping? ReadFile(string path, out IReadOnlyList<Diagnostic> diagnostics)
+  public static bool TryParseCanonicalJointName(string name, out HumanoidJoint joint)
+  public static string FormatCanonicalJointName(HumanoidJoint joint)
+  public string ToJson()
+  public void WriteFile(string path)
+
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonPose
+  public CustomSkeletonPose()
+  public CustomRootMotionMode RootMotionMode { get; init; }
+  public IReadOnlyDictionary<string, Quaternion> LocalRotations { get; init; }
+  public Vector3? HipsTranslation { get; init; }
+
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonRig
+  public CustomSkeletonMapping Mapping { get; }
+  public CustomSkeletonValidationResult Validation { get; }
+  public IReadOnlyDictionary<HumanoidJoint, string> MappedBones { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<HumanoidJoint> ExplicitlyAbsentJoints { get; }
+  public IReadOnlyList<string> UnmappedBones { get; }
+  public Skeleton? Skeleton { get; }
+  public bool IsValid { get; }
+  public string Name { get; }
+
+public sealed class VrmSomaRetarget.Custom.CustomSkeletonValidationResult
+  public IReadOnlyDictionary<HumanoidJoint, string> MappedBones { get; }
+  public IReadOnlyList<Diagnostic> Diagnostics { get; }
+  public IReadOnlyList<HumanoidJoint> DuplicateJointTargets { get; }
+  public IReadOnlyList<HumanoidJoint> ExplicitlyAbsentJoints { get; }
+  public IReadOnlyList<HumanoidJoint> MissingRequiredJoints { get; }
+  public IReadOnlyList<string> MissingSourceBones { get; }
+  public IReadOnlyList<string> UnmappedSourceBones { get; }
+  public bool IsValid { get; }
 
 public static class VrmSomaRetarget.Mapping.HumanoidMapping
   public const int SomaJointCount = 30
