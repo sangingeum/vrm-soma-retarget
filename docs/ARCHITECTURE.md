@@ -11,10 +11,61 @@ measured evidence, see [`docs/MATH.md`](MATH.md) and [`docs/MATH-EVIDENCE.md`](M
 for the frozen 1.0 surface and SemVer contract, see [`docs/API.md`](API.md) and
 [`docs/API-REFERENCE.md`](API-REFERENCE.md).
 
-## 1. Layered Module Architecture
+## 1. System Layers & Module Architecture
 
-The library is organized into 13 public namespaces inside one assembly (`VrmSomaRetarget`), with
-one-way dependencies flowing downward toward `Canonical`:
+At the repository level, the project is organized into five clean layers with strict one-way
+engine isolation:
+
+```mermaid
+flowchart TB
+    subgraph Tools["Tools & Validation (tools/, tests/, fixtures/)"]
+        T1["retarget-cli · visual-clip-generator · demo-clip-checks · benchmarks"]
+        T2["unity-visual-check · gltf-validate · three-vrm-check · 688 xUnit + 25 pytest"]
+    end
+
+    subgraph Unity["Unity Runtime UPM Package (unity/com.sangingeum.vrm-soma-retarget)"]
+        U1["VrmSomaRetarget.Unity.Runtime (HumanoidBoneBinding, UnityHumanoidAdapter, UnityCharacterProfile, SomaClipPlayerBehaviour, UnityJobPoseSampler)"]
+        U2["VrmSomaRetarget.Unity.UniVrm (optional versionDefines bridge) · VrmSomaRetarget.Unity.Editor"]
+    end
+
+    subgraph Producers["Producers & Source Adapters (src/VrmSomaRetarget)"]
+        P1["Producers (MotionBricks, Kimodo NPZ) · Clips (SourceClip JSON)"]
+        P2["Vrm (1.0/0.x, VrmaReader) · Soma (30/77) · Mixamo · Bvh · Custom (AutoBoneMapper, Mapping)"]
+    end
+
+    subgraph Core["Retarget Core, Quality Passes & Export (src/VrmSomaRetarget)"]
+        R1["RetargetCore · TransferClip · BatchRetargeter · SkeletonCache / RestPoseCache / PoseCache · AnimationCompressor"]
+        R2["RuntimePoseBuffer · RuntimeClipPlayer · RuntimeClipCrossfader · CharacterRetargetProfile · RuntimeDiagnosticsCollector"]
+        R3["Opt-in Quality Passes: FootContact · HandContact · TwoHand · ContactBlender · BodyOrientation · CollisionAwareness · MotionSmoother · JointLimits"]
+        R4["VrmaExporter (.vrma GLB) · Validation (ValidationMetrics, SourceRelativeMetrics, Contact) · Collision"]
+    end
+
+    subgraph Canonical["Canonical Humanoid Layer (src/VrmSomaRetarget/Canonical & Mapping)"]
+        C1["HumanoidJoint (61) · SkeletonDefinition · Skeleton · Pose · Mat3 · QuaternionMath · SimdQuaternionMath · DiagnosticCodes (81) · BoneMappingOverride"]
+    end
+
+    Tools --> Unity
+    Tools --> Producers
+    Tools --> Core
+    Unity --> Core
+    Unity --> Producers
+    Producers --> Core
+    Producers --> Canonical
+    Core --> Canonical
+```
+
+| System Layer | Location | Responsibility | Engine Dependency |
+| --- | --- | --- | --- |
+| **Canonical** | `src/VrmSomaRetarget/Canonical/`, `Mapping/` | Engine-independent 61-joint humanoid model, FK, SIMD quaternion math, diagnostics (`81` codes), and bone-mapping overrides. | None (`System.Numerics`) |
+| **Producers & Source Adapters** | `src/VrmSomaRetarget/{Producers,Clips,Vrm,Soma,Mixamo,Bvh,Custom}/` | Ingests VRM 1.0/0.x, SOMA-30/77, MotionBricks tensors, Kimodo NPZ, keyframe JSON, Mixamo, BVH, and custom/auto-mapped skeletons into canonical skeletons and clips. | None (`System.Text.Json` on `netstandard2.1`) |
+| **Retarget Core & Export** | `src/VrmSomaRetarget/{Retarget,Validation,Collision,Vrma}/` | Rest-normalized rotation transfer, root scaling, opt-in contact/quality passes, batching, caching, animation compression, zero-alloc runtime playback, validation metrics, and `.vrma` export. | None |
+| **Unity Runtime** | `unity/com.sangingeum.vrm-soma-retarget/` | Precompiled `netstandard2.1` plugins, Unity coordinate/transform binding, `UnityHumanoidAdapter`, `UnityCharacterProfile`, `SomaClipPlayerBehaviour`, opt-in `UnityJobPoseSampler`, optional UniVRM 1.0 adapter, and Editor tools. | Unity `6000.0+` (UniVRM optional) |
+| **Tools & Validation** | `tools/`, `tests/`, `fixtures/` | CLI converter, 1–500 character benchmark harness, demo clip generator & geometric checks, glTF/three-vrm validators, headless Unity visual harness, 7 VRM fixtures, golden dataset, and 688 `.NET` + 25 Python tests. | Host-side tooling (Node 22 / Python / Unity optional) |
+
+### Namespace Dependency Graph (`VrmSomaRetarget` Assembly)
+
+Inside the core assembly (`VrmSomaRetarget`, **149 public types** across **13 public namespaces**),
+dependencies flow strictly downward toward `Canonical`:
 
 ```mermaid
 flowchart TD
@@ -208,6 +259,9 @@ flowchart LR
 
 ## 6. Where to Go Next
 
+- **Final validation report:** [`docs/validation/REPORT.md`](validation/REPORT.md)
+- **Project roadmap & deferred scope:** [`docs/ROADMAP.md`](ROADMAP.md)
+- **Presentation & acceptance outline:** [`docs/ACCEPTANCE.md`](ACCEPTANCE.md)
 - **Frozen 1.0 API surface & SemVer policy:** [`docs/API.md`](API.md)
 - **Full type-by-type API reference with snippets:** [`docs/API-REFERENCE.md`](API-REFERENCE.md)
 - **Diagnostic codes & failure remedies:** [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md)

@@ -1,79 +1,43 @@
 # vrm-soma-retarget
 
-Bidirectional skeleton, pose and animation retargeting between **VRM** (1.0 and 0.x) humanoid avatars and the **NVIDIA SOMA** 30-joint motion representation — a reusable, engine-independent humanoid retargeting library.
+Bidirectional skeleton, pose, and animation retargeting between **VRM** (1.0 and 0.x) humanoid
+avatars, **NVIDIA SOMA** (30-joint and 77-joint) motion representations, **Mixamo**, **BVH**,
+**custom skeletons**, and **Unity Humanoid** — a deterministic, engine-independent C# retargeting
+library (`netstandard2.1` + `net10.0`) with a companion Unity Package Manager (UPM) runtime.
 
-> **Status:** early development. The Phase 1-2 slice — canonical humanoid model, VRM 0.x/1.0 and SOMA
-> adapters, retarget core, validation metrics and VRMA export — is implemented and tested against
-> seven fixtures — the home-made humanis pair and five public VRM files (VRM 1.0 and VRM 0.x). Every
-> ordered pair of the seven fixtures (42 cross-rig pairs) transfers a deterministic pose set through
-> the SOMA tensor and meets the measured bars; the matrix is in
-> [docs/validation/cross-rig.md](docs/validation/cross-rig.md). One real inference request of the
-> public MotionBricks SOMA ONNX model was compared field by field with the SOMA feature layout and
-> conventions in [docs/validation/motionbricks.md](docs/validation/motionbricks.md) (the check
-> script needs onnxruntime and the model download; it is not part of CI). One synthetic 30 fps SOMA
-> clip was retargeted onto three characters (Seed-san, humanis-default, Sakurada_Fumiriya), applied
-> and rendered in Unity 6000.7.0f1 with UniVRM 0.131.4, and measured — joint positions, foot
-> contact, skinned-mesh penetration, pose, frames and the demo renders — in
-> [docs/validation/unity-visual.md](docs/validation/unity-visual.md) (the first measurement at
-> Level 3 of the mathematics document §11.0; tools `tools/visual-clip-generator` and
-> `tools/unity-visual-check`). The validation record as a whole — the demo clips, the four
-> scenarios, penetration diagnostics, the collision profile and the opt-in foot-contact solve — is
-> summarised in [docs/validation/status.md](docs/validation/status.md). The design lives in
-> [docs/DESIGN.md](docs/DESIGN.md); the frozen public API contract and stability policy are in
-> [docs/API.md](docs/API.md); the formulas and constants are in [docs/MATH.md](docs/MATH.md) and
-> the measurements, worked numbers and rest-pose tables in
-> [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md).
+## Current status (`0.1.0` milestone complete)
+
+The `0.1.0` release-hardening, Unity runtime integration, advanced retargeting quality, universal
+skeleton adapter, and scalability milestone is complete and ready for downstream integration:
+
+- **Frozen 1.0 public API contract:** **149 public types** across **13 namespaces** and
+  **81 `DiagnosticCodes`** (`netstandard2.1` + `net10.0` dual-TFM parity), enforced by machine-checked
+  signature snapshots and dual-TFM contract tests ([docs/API.md](docs/API.md)).
+- **Automated verification (5 CI jobs):** **688 `.NET` xUnit tests** (80 test files, 0 warnings),
+  **25 Python generator tests**, **6/6** Khronos glTF Validator + `@pixiv/three-vrm-animation`
+  export checks (worst joint error `2.49e-6 m`, bar `1e-5 m`), isolated external NuGet `.nupkg`
+  consumer smoke, and Markdown link + SemVer release hygiene checks.
+- **Proportion & visual validation:** **7 VRM fixtures** (`1.42 m` to `1.92 m`, VRM 1.0 & 0.x),
+  **42 ordered cross-rig pairs** (`<= 3.64e-5°` rotation error, `0.00e+0 m` FK consistency), a
+  committed 7-fixture golden regression dataset, and **5 rendered Unity `6000.7.0f1` 1080p demos**
+  (`walk`, `pose_puppet`, `moving_chair`, `parkour`, `dynamic`).
+- **Full validation report, roadmap, and presentation outline:**
+  [docs/validation/REPORT.md](docs/validation/REPORT.md) ·
+  [docs/ROADMAP.md](docs/ROADMAP.md) ·
+  [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
 
 ## Demo
 
 <img src="docs/media/demo-walk.gif" width="100%" alt="The same SOMA walk clip retargeted onto three VRM characters of different heights (Seed-san 1.58 m, humanis-default 1.70 m, Sakurada_Fumiriya 1.92 m), walking for two strides">
 
-*The same SOMA-space walk clip (`soma_walk_demo`: 3.0 s, 30 fps, two 1.20 m strides) retargeted
-through the library with the opt-in foot-contact solve on (`--contact-ik`, the walk demo's
-per-clip default) — VRM fixtures → `RetargetCore` → `.vrma` → UniVRM in Unity 6000.7.0f1 — onto
-three characters of different proportions, left to right: Seed-san (1.580 m), humanis-default
-(1.703 m) and Sakurada_Fumiriya (1.921 m). Rendered at 1920 × 1080 with the camera 4.2 m from the
-character and encoded to a 960 × 480 GIF; the camera follows the root, so the forward travel shows
-as the walk cycle rather than as motion across the frame. The solve passes all four foot-contact
-bars on all three characters (planted-foot drift 0.00 mm, planted-foot height error 0.50–0.53 mm,
-leg segment direction change 2.164–3.894°, added frame-to-frame jump 2.836–4.522°;
-[docs/validation/foot-contact.md](docs/validation/foot-contact.md)). Higher resolution:
+*Walk (`soma_walk_demo`, 91 frames, 3.0 s at 30 fps, two 1.20 m strides) — authored SOMA-space walk
+cycle retargeted with `--contact-ik --soma77` onto three characters of different proportions, left
+to right: Seed-san (1.580 m, VRM 1.0), humanis-default (1.703 m, VRM 1.0), and Sakurada_Fumiriya
+(1.921 m, VRM 0.x). Passes all four foot-contact bars on all seven fixtures (planted-foot drift
+`0.00 mm`, height error `0.50–0.53 mm`, leg segment change `2.16–3.89°`, added jump
+`2.84–4.52°`) and exits `0` in Unity with `0` failures. Higher resolution:
 [1080p MP4](docs/media/demo-walk.mp4) · [single-character GIF](docs/media/demo-walk-single.gif) ·
 [poster](docs/media/demo-walk-poster.png) · [walk validation](docs/validation/walk.md).*
-
-*What it is: an authored procedural walk cycle (keyframes of rest-normalised SOMA rotations and
-root offsets — not motion capture and not model-generated), retargeted onto the three fixtures and
-rendered with each avatar's own toon materials, the model's own VRM spring-bone simulation
-(sleeves, bust and hair stepped at a fixed 1/30 s per frame), a soft-shadow key light and — in
-this round's media — the **local Obi 7.2 skirt cloth** on humanis-default: the skirt is a real
-cloth simulation there (a uniformly barycentric-subdivided skinned-cloth mesh — 1869 vertices, 3520 triangles, rest edges at most 0.026 m — whose 212 waistband particles are held by soft pin constraints
-that yield to collisions, 11 capsule colliders on the hips, legs, arms and hands — the thigh
-capsule 0.092 m and the hand capsule 0.039 m from the measured limb meshes, contact offsets
-covering the visible limbs (the report proves every frame that the collider transforms were set
-from that frame's animated bones, not the previous frame's: `syncMaxColliderToBoneM` 3.0e-8 m,
-`syncStaleReads` 0) — plus
-the floor and every demo prop box, gravity −9.81 m/s² confirmed by a free-fall probe, 12 substeps
-per frame; the skirt collapses onto the lap and floor when the character lies down, and the
-skirt's own VRM spring chains are held at rest so the two do not fight). Obi is a paid
-package and is **not** distributed with this repository:
-a clean checkout renders the model's VRM spring-bone skirt (the repo default, `-vcSkirtCloth off`),
-and the cloth option needs a local Obi install (`-vcSkirtCloth obi`, see
-[tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed)).
-What it is not: a quality benchmark or a naturalness score — the lighting is deliberately plain,
-and the committed media follow the recorded per-clip default: the walk demo is rendered from the
-retarget with the library's opt-in foot-contact solve on (`--contact-ik`), which holds the planted
-feet and passes all four foot-contact bars on all three characters; the three MotionBricks clips
-stay IK off (their stance foot holds its ground only roughly and slides slightly), with the
-`pose_puppet` and `parkour` media re-rendered from clip data regenerated with the opt-in
-floor-clamp pass (`--floor-clamp`, clamp alone: every foot lifted until its sole points reach the
-floor, the knee kept on the FK side of the hip-to-target line; `moving_chair` stays unclamped
-because lifting its seated feet raises the thighs into the Obi skirt cloth), and `pose_puppet`'s
-transitions split by the knees-up and recline intermediate keyframes (the largest frame-to-frame
-joint rotation fell from 154.5° to 10.1°). The solve
-itself (two-bone leg IK and planted-foot contact, `TransferClip.Transfer(clip, target, new
-ContactIkOptions())`) is measured in
-[docs/validation/foot-contact.md](docs/validation/foot-contact.md); the measurements of these
-renders stay in [docs/validation/unity-visual.md](docs/validation/unity-visual.md).*
 
 <img src="docs/validation/unity-visual/motionbricks-pose-puppet.gif" width="100%" alt="Pose puppet: the same character stands, sits on the floor, lies on its back, sits up again and rises to a one-leg stand, retargeted onto the three VRM characters">
 
@@ -102,168 +66,289 @@ pre-jump coil crouch, explosive tuck jump cleanly over a low hurdle, diagonal lu
 on the stage bench, completing a full 360° heading tour with zero prop-centreline collisions across
 all three characters ([docs/validation/dynamic.md](docs/validation/dynamic.md)).*
 
-*What these three are: clips generated by the public MotionBricks SOMA ONNX model (NVIDIA Open
-Model Agreement; our authored target poses are the only inputs), retargeted onto the same three
-characters (left to right: Seed-san, humanis-default, Sakurada_Fumiriya) and rendered at 1080p with
-the tuned MToon look, the VRM spring-bone simulation (sleeves, bust and hair; on parkour the skirt
-too), the local Obi 7.2 skirt cloth on humanis-default for pose_puppet and moving_chair (local, not
-distributed: a clean checkout renders the model's VRM spring-bone skirt; parkour uses the
-spring-bone skirt, `-vcSkirtCloth off`, because the Obi cloth's hem folds and stretches at the
-vault tuck) and simple primitive props (two
-chairs, a duck bar on two posts, a vault box). The props are placed for orientation only — the
-characters do not grip or push them and no contact assertion is made — but they are solid to the
-local Obi skirt cloth (each prop box and the floor is an Obi collider, so the skirt drapes over
-the chair seats and hits the vault box). They replace the key-frame stills in
-`docs/validation/unity-visual/`; generation, verdicts and props in
-[docs/validation/motionbricks-demos.md](docs/validation/motionbricks-demos.md).*
+*What these renders show:* the walk demo is an authored procedural clip (`--contact-ik --soma77`),
+and the four MotionBricks demos (`pose_puppet`, `moving_chair`, `parkour`, `dynamic`) are
+generated by the public `NVlabs/motionbricks` SOMA ONNX model (NVIDIA Open Model Agreement) from
+authored target poses only, retargeted onto Seed-san, humanis-default, and Sakurada_Fumiriya with
+`--soma77` (`pose_puppet`, `parkour`, and `dynamic` also apply `--floor-clamp`; `moving_chair`
+stays unclamped) and rendered at 1080p in Unity `6000.7.0f1` + UniVRM `0.131.4` with VRM spring
+bones. On `walk`, `pose_puppet`, and `moving_chair`, `humanis-default` uses a local Obi 7.2 skirt
+cloth install (`-vcSkirtCloth obi`; paid package, **not** distributed with this repository — a
+clean checkout renders the avatar's VRM spring-bone skirt via `-vcSkirtCloth off`, which `parkour`
+and `dynamic` use). Props are visual orientation boxes (also solid to the local Obi cloth), not
+physics-simulated grips. See [docs/validation/motionbricks-demos.md](docs/validation/motionbricks-demos.md)
+and [docs/validation/unity-visual.md](docs/validation/unity-visual.md).
 
 ## Why
 
-Two ecosystems are both built on humanoid skeletons and cannot talk to each other:
+Two humanoid ecosystems cannot talk to each other directly:
 
-- **VRM** (VRM 1.0 / VRM 0.x / glTF) ships humanoid avatars with a standard humanoid bone map and VRMA animation clips.
-- **NVIDIA SOMA** is the 30-joint skeleton used by NVIDIA's motion models (e.g. MotionBricks), whose generated motion is expressed as SOMA joint positions and rotations.
+- **VRM** (VRM 1.0 / VRM 0.x / glTF) ships humanoid avatars with a standard bone map and `.vrma`
+  animation clips.
+- **NVIDIA SOMA** (`SOMA-30` / `somaskel77`) is the canonical skeleton used across NVIDIA's motion
+  models (`MotionBricks`, `Kimodo`, `SOMA-X`, `ARDY`, `GEM-X`), while NVIDIA's own SOMA Retargeter
+  targets physical robots rather than VRM avatars.
 
-VRM has no adapter to SOMA, and NVIDIA's SOMA Retargeter goes the other way (SOMA → robots). This project fills that gap: a small, well-tested library that maps a VRM humanoid onto a canonical humanoid representation, retargets poses and animation to and from SOMA, and exports VRM Animation (`.vrma`) clips.
+`vrm-soma-retarget` bridges them through an engine-independent **Canonical Humanoid** intermediate
+layer that also accepts **Mixamo**, **BVH**, **custom skeletons**, and **Unity Humanoid** avatars,
+and outputs either `.vrma` files for storage/exchange or zero-allocation in-memory pose buffers for
+real-time Unity playback.
 
-## Scope (first release)
+## Capabilities
 
-- A **canonical humanoid representation**: joint semantics, hierarchy, rest pose, local/global transform conventions (not one fixed skeleton).
-- **VRM adapter (1.0 and 0.x)** — humanoid bone mapping, metadata and rest pose read straight from the glTF JSON (no Unity dependency in the core); VRM 0.x bone names, the thumb-chain rename and the 180-degree Y frame conversion are handled.
-- **SOMA adapter** — the 30-joint SOMA skeleton and its pose representation.
-- **Motion producer readers** — a MotionBricks `pred_global_motions` decoder (366-value frames, the engine's boundary trim, clamped contacts, optional endpoint correction) and a Kimodo NPZ reader (`somaskel77` → SOMA-30 subset by joint name, the T-pose-relative convention). Each turns one producer output into a `SomaClip` and a valid `.vrma` ([docs/validation/producers.md](docs/validation/producers.md)).
-- **Retargeting core** — rest-pose-normalized quaternion rotation transfer, proportion compensation, root motion; missing-joint handling (SOMA has no finger chains; VRM-only bones are kept out of the way).
-- **Foot-contact solve (opt-in)** — a second pass over a transferred clip (`TransferClip.Transfer(clip, target, new ContactIkOptions())`): planted-foot anchors, E32 root-height correction, analytic two-bone leg IK and a 5-frame blend (MATH §11.8; [docs/validation/foot-contact.md](docs/validation/foot-contact.md)). Includes the in-place ground-frame mode (`ContactIkOptions.InPlace`), the sole-plane floor clamp (`ContactIkOptions.FloorClamp`), and locomotion stabilization for walking, running, and landing (`ContactIkOptions.Stabilized` preset plus `MaxRootReachDropMetres`, `FollowSourceBlendHeight`, `SmoothBlendRamp`, `MinContactFrames`, `MaxGapMergeFrames`, and `AllowFootRoll`).
-- **Hand-contact IK & two-hand coordination (opt-in)** — deterministic analytic two-bone arm IK (`HandContactSolver`, `HandContactOptions`, `HandContactTarget`, `TwoHandConstraint`, MATH §11.9–11.10) for preserving hand-to-surface contacts, seated armrests, and rigid-span two-handed carries in clip transfer (`TransferClip.Transfer(..., handContact)`) and allocation-free live playback (`HandContactSolver.SolveBuffer` / `SolveTwoHandBuffer`), with elbow pole control, optional hand rotation or surface-normal palm alignment, symmetric or biased span conflict distribution, optional clavicle allowance, and reach clamping with `RETARGET_HAND_CONTACT_OUT_OF_REACH` / `RETARGET_TWO_HAND_SPAN_UNREACHABLE` diagnostics.
-- **Anatomical joint limits (opt-in)** — deterministic canonical rest-relative swing-twist joint clamping (`JointLimitSolver`, `JointLimitOptions`, `JointLimit`, `JointLimitKind`, MATH §11.11) covering 21 core humanoid joints (hinge flexion limits on knees/elbows/toes preventing hyperextension, cone+twist bounds on shoulders/hips/spine/neck/head/wrists/ankles), applied last after additive IK passes in `TransferClip` or live without allocations via `JointLimitSolver.ClampBuffer`, emitting `RETARGET_JOINT_LIMIT_CLAMPED` warnings when exceeded.
-- **Temporal motion smoothing (opt-in)** — deterministic contact-safe low-pass quaternion and root-translation smoothing (`MotionSmoother`, `MotionSmoothingOptions`, MATH §11.12) using cutoff-frequency (`Hz`) exponential slerp/lerp with zero-phase forward-backward clip filtering (`SmoothClip`, integrated into `TransferClip`, `CharacterRetargetConfig`, and `RuntimeClipPlayer`) and zero-allocation causal live stepping (`StepBuffer`), automatically locking planted foot chains and solved hand chains on contact frames so contacts never smear.
-- **Contact-aware constraint blending (opt-in)** — deterministic per-chain shortest-arc slerp and root-lerp blending (`ContactBlender`, `ContactBlendOptions`, `ContactBlendCurve`, MATH §11.13) between the raw retargeted pose and contact-resolved poses (Foot IK, Hand IK, two-hand constraints, or external solvers) using onset/release ramps (`Linear`, `SmoothStep`, `Cosine`), region/per-joint weights, optional per-frame confidence signals, and zero-allocation live `BlendBuffer` / `StepWeight` helpers.
-- **Body orientation coordination (opt-in)** — deterministic canonical upper-body and pelvis twist coordination (`BodyOrientationCoordinator`, `BodyOrientationOptions`, MATH §11.14) that distributes axial spine twist across `Spine` / `Chest` / `UpperChest` (auto-normalized on 2-bone rigs), aligns or caps pelvis-to-chest yaw (`DesiredPelvisYawDegrees`, `PelvisFollowUpperBodyWeight`, `MaxTorsoTwistDegrees`) while preserving exact upper-body world facing, optionally caps head-to-chest yaw, and runs with zero allocations on live `RuntimePoseBuffer` streams (`ApplyBuffer`).
-- **Body–environment collision awareness (opt-in)** — deterministic collision evaluation and minimal bounded resolution (`EnvironmentObstacle`, `EnvironmentObstacleKind`, `CollisionAwarenessOptions`, `CollisionAwarenessSolver`, MATH §11.15) supporting world-space planes/floors, oriented boxes, and capsules against either fitted `CollisionProfileDocument` primitives or skeleton-derived body proxies in priority order (root/torso push, arm two-bone IK, non-floor leg two-bone IK) with floor-contact cooperation (`RespectFloorContacts`), residual warnings (`RETARGET_COLLISION_PENETRATION_RESIDUAL`), and zero-allocation live `RuntimePoseBuffer` resolution (`ResolveBuffer`).
-- **Mixamo source adapter (`VrmSomaRetarget.Mixamo`)** — maps standard 52-bone Mixamo hierarchies (`mixamorig:*` and prefix variants, ignoring 13 leaf end markers) into the canonical humanoid model (`MixamoMapping`, `MixamoAdapter`, `MixamoRig`, `MixamoClip`), handling centimetre/metre unit conversion, coordinate spaces (`+Z` / `-Z` / left-handed Unity), non-identity `+Y`-along-bone rest orientations, intermediate node folding, automatic A-pose-to-T-pose limb normalization, and `HipsAbsolute` / `HipsDeltaFromRest` / `InPlace` root motion ([`docs/MIXAMO.md`](docs/MIXAMO.md)).
-- **BVH reader (`VrmSomaRetarget.Bvh`)** — parses BioVision Hierarchy (`.bvh`) `HIERARCHY` + `MOTION` files (`BvhReader`, `BvhDocument`, `BvhMapping`, `BvhCanonicalClip`), composes arbitrary intrinsic Euler rotation channel orders in degrees (`ComposeEulerDegrees`), auto-detects Standard (Mixamo/VRM/CMU) vs SOMA/Kimodo naming and cm/m unit scales, normalizes A-pose limbs, reports unmapped joints honestly, and transfers directly onto VRM/SOMA targets ([`docs/BVH.md`](docs/BVH.md)).
-- **Unity Humanoid adapter & opt-in Unity Job System (`VrmSomaRetarget.Unity` UPM Runtime)** — bidirectional `Animator` / `HumanBodyBones` ↔ canonical humanoid adapter (`UnityHumanoidAdapter`, `UnityHumanoidRig`, `UnityHumanoidOptions`) reusing `HumanoidBoneMap` (all 55 `HumanBodyBones` ↔ `HumanoidJoint` ↔ VRM 1.0 bone names), `UnityCoordinateBridge` (left-handed Unity ↔ right-handed glTF), and `HumanoidBoneBinding`, caching per-character rest poses, folding intermediate non-humanoid transforms, retargeting live poses to VRM / SOMA / Unity Humanoid targets, plugging directly into `UnityCharacterProfile` and `SomaClipPlayerBehaviour` without needing `.vrm` or `.vrma` files, and providing opt-in pure-C# `IJobParallelFor` / `IJob` multi-character pose sampling (`UnityJobPoseSampler`, `SamplePoseParallelJob`, `SampleSinglePoseJob`, `IsBurstCompiled = false`, zero `com.unity.collections` / `com.unity.burst` dependency) ([`unity/README.md`](unity/README.md)).
-- **Custom skeleton mapping, manual override & automatic bone mapping (`VrmSomaRetarget.Custom`, `VrmSomaRetarget.Mapping`)** — user-authored, versioned JSON mapping (`custom-skeleton-mapping/1`) from arbitrary non-VRM bone names to canonical `HumanoidJoint` semantics (`CustomSkeletonMapping`, `CustomSkeletonValidationResult`, `CustomSkeletonAdapter`, `CustomSkeletonRig`, `CustomSkeletonClip`), a versioned manual override layer (`BoneMappingOverride`, `bone-mapping-override/1`) wired across VRM 1.0/0.x, Mixamo, BVH, and custom rigs to replace, add, or mark joints intentionally absent, and confidence-scored automatic bone-mapping inference (`AutoBoneMapper`, `AutoBoneMappingResult`, `InferredBoneMatch`) combining name heuristics with hierarchy/rest-pose cues and honest ambiguity/missing diagnostics ([`docs/CUSTOM-SKELETON-MAPPING.md`](docs/CUSTOM-SKELETON-MAPPING.md)).
-- **Batch retargeting (`VrmSomaRetarget.Retarget.BatchRetargeter`)** — retargets one `SomaClip` or `Soma77Clip` onto N `Skeleton` or `CharacterRetargetProfile` targets in a single call (`BatchRetargeter.Transfer`, `BatchRetargeter.RegisterClipOnProfiles`), decoding each source `(restRef, SOMA-77)` configuration once across the batch, reusing each character's cached rest pose, and supporting optional `Parallel.For` execution with deterministic output ordering bit-identical to single-character `TransferClip`.
-- **Portable SIMD quaternion & vector kernels (`VrmSomaRetarget.Canonical.SimdQuaternionMath`)** — zero-allocation batch operations (`SlerpBatch` via wide `Vector<float>` cancellation-free Chebyshev minimax with max error `1.23e-5 deg` across `0°..180°`, plus 128-bit AoS `Quaternion`/`Vector3` SIMD `NormalizeBatch`, `MultiplyBatch`, `DeltaBatch`, `RelativeBatch`, `RotateBatch`, and `AlignSignBatch` with automatic scalar fallback), wired into `RuntimePoseBuffer` alongside cached `RetargetCore` structural plans and rotation-only FK (`netstandard2.1` + `net10.0`, zero extra dependencies, bit-identical golden regression dataset).
-- **Opt-in skeleton, rest-pose, and pose caches (`SkeletonCache`, `RestPoseCache`, `PoseCache`)** — caller-owned, thread-safe caches with explicit invalidation and observable `CacheStatistics`: `SkeletonCache` (bounded LRU, content-addressed by file/byte SHA-256 + `BoneMappingOverride`), `RestPoseCache` (`ConditionalWeakTable<Skeleton, CachedRestPoseData>` leak-free rest-pose & bone-length reuse), and `PoseCache` (bounded LRU by `MaxEntries` and `MaxEstimatedBytes` for exact-bit `GetOrTransfer` and quantized `GetOrSample` / `SampleInto`).
-- **Opt-in animation compression (`AnimationCompressor`, `CompressedClip`, `CompressionOptions`, MATH §11.16)** — deterministic smallest-three quaternion quantization (`8..16` bits/component, auto-promoted up to exact float32 when required), bounding-box root-translation quantization, constant-track collapsing, and iterative Douglas–Peucker keyframe reduction with per-clip or per-joint angular error guarantees (`max angular error <= bound`), deterministic `VSMC` v1 binary serialization (`ToBytes` / `FromBytes`), and zero-allocation direct runtime playback without full decompression (`RuntimeClipPlayer.FromCompressedClip`; `14.96×` at `0.0995°` / `8.67 bits/joint/frame` on `soma_walk_demo` → `humanis-default`).
-- **Validation framework** — round-trip regression metrics (pose reconstruction error, joint position error, bone length preservation, contact checks, round-trip consistency) and source-relative metrics that compare the target against the source (segment direction error with a 6° bar, planted-foot height and drift, lowest sole gap, body-relative hand position; [docs/validation/source-metrics.md](docs/validation/source-metrics.md)).
-- **VRMA export** — retargeted motion as a `.vrma` clip that a VRM runtime can play.
+### Core, canonical humanoid & adapters
+- **Canonical humanoid (`VrmSomaRetarget.Canonical`, `Mapping`):** 61 `HumanoidJoint` semantics,
+  immutable `SkeletonDefinition`, forward kinematics (`Skeleton`), `Pose`, `Mat3`, `QuaternionMath`,
+  `QuaternionSignContinuity`, and 81 structured `DiagnosticCodes`.
+- **VRM 1.0 & 0.x adapter (`VrmSomaRetarget.Vrm`, `Vrma`):** Reads VRM 1.0 (`VRMC_vrm`) and VRM
+  0.x (`VRM`, thumb-chain rename + 180° Y migration) straight from glTF JSON with no Unity
+  dependency; normalizes non-T-pose rest limbs (> 10°); exports and reads back VRM Animation 1.0
+  (`.vrma`, supporting `LINEAR`, `STEP`, and `CUBICSPLINE`).
+- **SOMA-30 & SOMA-77 adapter (`VrmSomaRetarget.Soma`):** 30-joint SOMA (`ProducerTpose` and
+  `SomaXv020` rest references, `Absolute` and `TposeRelative` conventions, 6D rotations, heading
+  alignment) plus 77-joint `Soma77Adapter` for Kimodo `somaskel77` native finger retargeting and
+  SOMA-30 → SOMA-77 relaxed-hand template expansion (`--soma77`).
+- **Motion producer readers (`VrmSomaRetarget.Producers`, `Clips`):** Zero-dependency `.npz`/`.npy`
+  reader (`NpzArchive`), MotionBricks 366-float `pred_global_motions` decoder (boundary trim,
+  contact clamping, optional endpoint correction), Kimodo `somaskel77`/30-joint NPZ reader, and
+  keyframe JSON `SourceClip` loader ([docs/validation/producers.md](docs/validation/producers.md)).
+- **Mixamo adapter (`VrmSomaRetarget.Mixamo`):** 52-bone `mixamorig:*` mapping (ignoring 13 leaf
+  markers), cm/m and coordinate-space conversion, non-identity `+Y`-along-bone rest frames,
+  intermediate node folding, A-pose normalization, and `HipsAbsolute` / `HipsDeltaFromRest` /
+  `InPlace` root motion ([docs/MIXAMO.md](docs/MIXAMO.md)).
+- **BVH reader (`VrmSomaRetarget.Bvh`):** Parses `HIERARCHY` + `MOTION`, composes arbitrary
+  intrinsic Euler degree orders, auto-detects Standard (Mixamo/VRM/CMU) vs SOMA/Kimodo naming and
+  units, normalizes A-pose limbs, and reports unmapped joints ([docs/BVH.md](docs/BVH.md)).
+- **Custom skeleton mapping, automatic mapping & manual override (`VrmSomaRetarget.Custom`, `Mapping`):**
+  Versioned JSON custom mappings (`custom-skeleton-mapping/1`), confidence-scored automatic bone
+  mapping (`AutoBoneMapper`) using name heuristics plus hierarchy/rest-pose cues with ambiguity
+  guards, and a versioned manual override layer (`BoneMappingOverride`, `bone-mapping-override/1`)
+  wired across VRM, Mixamo, BVH, and custom adapters ([docs/CUSTOM-SKELETON-MAPPING.md](docs/CUSTOM-SKELETON-MAPPING.md)).
 
-## Non-goals
+### Opt-in retargeting quality passes (`VrmSomaRetarget.Retarget`)
+All quality passes are strictly opt-in (disabled by default → bit-identical pure FK transfer):
+- **Foot-contact solve, floor clamp & locomotion stabilization (`FootContactSolver`, `ContactIkOptions`):**
+  Planted-foot anchors, root-height correction, analytic two-bone leg IK, in-place ground-frame
+  mode (`InPlace`), sole-plane floor clamp (`FloorClamp`), and walk/run/landing stabilization
+  (`ContactIkOptions.Stabilized` preset, foot roll, reach guard, contact hysteresis).
+- **Hand-contact IK & two-hand coordination (`HandContactSolver`, `HandContactOptions`, `HandContactTarget`, `TwoHandConstraint`):**
+  Analytic two-bone arm IK with elbow pole control, palm rotation/normal alignment, rigid-span
+  two-hand carry conflict distribution, optional clavicle allowance, and out-of-reach diagnostics.
+- **Anatomical joint limits (`JointLimitSolver`, `JointLimitOptions`):** Rest-relative swing-twist
+  clamping across 21 core joints (hinge flexion on knees/elbows/toes, cone+twist on shoulders, hips,
+  spine, neck, head, wrists, ankles).
+- **Contact-safe temporal motion smoothing (`MotionSmoother`, `MotionSmoothingOptions`):**
+  Cutoff-frequency (`Hz`) low-pass slerp/lerp (zero-phase forward-backward for clips, causal
+  zero-allocation for live buffers) that locks planted feet and solved hands on contact frames.
+- **Contact-aware constraint blending (`ContactBlender`, `ContactBlendOptions`):** Per-chain
+  shortest-arc slerp/lerp with `Linear` / `SmoothStep` / `Cosine` onset/release ramps and optional
+  per-frame confidence weighting.
+- **Body orientation coordination (`BodyOrientationCoordinator`, `BodyOrientationOptions`):**
+  Axial spine twist distribution across `Spine`/`Chest`/`UpperChest` and pelvis-to-chest yaw
+  alignment while preserving upper-body world facing.
+- **Body–environment collision awareness (`CollisionAwarenessSolver`, `CollisionAwarenessOptions`, `EnvironmentObstacle`):**
+  World-space plane/box/capsule obstacles evaluated against `CollisionProfileDocument` or
+  skeleton-derived proxies in priority order (root/torso push, arm IK, non-floor leg IK) with
+  floor-contact cooperation.
 
-- Perfect conversion for *every* VRM character. A round-trip is quantified, not exact: SOMA has no finger chains and VRM rigs carry extra bones, so some information is intentionally lost.
-- A generative motion model. This library moves motion between representations; it does not generate it.
-- Bundling third-party model weights or datasets. No model checkpoints (e.g. MotionBricks weights) are shipped here.
+### Real-time runtime, Unity UPM & scalability
+- **Runtime animation playback (`RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`):**
+  Direct in-memory playback of `SomaClip`, `Soma77Clip`, and `CompressedClip` without `.vrma` file
+  I/O — looping, clamped sampling, speed scaling, weighted pose blending, and smooth crossfades at
+  **0 bytes/frame** sequential steady-state allocation.
+- **Per-character profile & runtime diagnostics (`CharacterRetargetProfile`, `CharacterRetargetConfig`, `RuntimeDiagnosticsCollector`):**
+  Per-character cached rest poses, reusable retarget configuration, and severity-filtered live
+  diagnostics (missing bones, invalid poses, retarget warnings, contact failures).
+- **Batch retargeting, SIMD, caching & animation compression (`BatchRetargeter`, `SimdQuaternionMath`, `SkeletonCache`, `RestPoseCache`, `PoseCache`, `AnimationCompressor`):**
+  Shared source decoding and optional `Parallel.For` across N characters; portable `Vector<float>`
+  Chebyshev minimax `SlerpBatch` (`<= 1.23e-5°`) + 128-bit AoS SIMD kernels; thread-safe SHA-256
+  `SkeletonCache`, weak-referenced `RestPoseCache`, and memory-bounded LRU `PoseCache`; error-bounded
+  smallest-three quaternion quantization + Douglas–Peucker keyframe reduction (`VSMC` v1 binary,
+  `14.96×` at `0.0995°` / `8.67 bits/joint/frame` on `soma_walk_demo` with zero-alloc direct
+  compressed playback).
+- **Unity UPM package (`unity/com.sangingeum.vrm-soma-retarget`):** Clean Runtime / Editor /
+  optional UniVRM 1.0 (`versionDefines`) assembly split, `UnityHumanoidAdapter` (`HumanBodyBones` ↔
+  `HumanoidJoint`), `UnityCharacterProfile`, `SomaClipPlayerBehaviour`, and opt-in pure-C# Unity
+  Job System multi-character sampling (`UnityJobPoseSampler`, `IJobParallelFor` / `IJob`, zero
+  `com.unity.collections` / `com.unity.burst` dependency) ([unity/README.md](unity/README.md)).
 
-## Repository layout
+## Supported inputs & outputs
 
+| Direction | Format / Source | Entry Point | Notes |
+| --- | --- | --- | --- |
+| Avatar / Skeleton in | VRM 1.0 (`.vrm`), VRM 0.x (`.vrm`) | `VrmAdapter.ReadFile` / `Read` | Pure glTF JSON parse; auto-migrates VRM 0.x and normalizes > 10° non-T-pose limbs |
+| Motion in | MotionBricks `pred_global_motions` (`.npz` / tensor) | `SomaMotionBricksDecoder.Decode` | 30-joint SOMA, 3-frame boundary trim, contact clamping; expand fingers via `--soma77` |
+| Motion in | Kimodo `somaskel77` / 30-joint `.npz` | `KimodoNpzReader.ReadFile` | Native 77-joint finger clip (`Clip77`) + 30-joint subset (`Clip`), T-pose-relative |
+| Motion in | Keyframe JSON (`SourceClip`) | `SourceClip.Load` | Authored / generated SOMA clips with phases, contacts, captures |
+| Motion in | Mixamo rigs & clips | `MixamoAdapter` | 52 Mixamo bones, unit/coordinate/A-pose normalization |
+| Motion in | BVH motion capture (`.bvh`) | `BvhReader.ReadFile` | Arbitrary Euler degree orders, Standard & SOMA/Kimodo naming |
+| Motion in | Arbitrary custom skeleton | `CustomSkeletonAdapter`, `AutoBoneMapper`, `BoneMappingOverride` | Versioned JSON schema + confidence-scored inference + manual override |
+| Motion in / out | Unity Humanoid (`Animator` / `HumanBodyBones`) | `UnityHumanoidAdapter` (UPM Runtime) | Bidirectional Unity left-handed ↔ canonical right-handed |
+| Output | VRM Animation 1.0 (`.vrma`) | `VrmaExporter.Export` / `WriteFile` | Storage / interchange format; verified with `VrmaReader`, `gltf-validate`, `three-vrm` |
+| Output | Live in-memory pose stream | `RuntimeClipPlayer`, `RuntimePoseBuffer`, `SomaClipPlayerBehaviour` | Real-time playback, blending, and crossfade with zero `.vrma` I/O |
+| Output | Compact binary clip (`VSMC` v1) | `AnimationCompressor.Compress` / `CompressedClip.ToBytes` | Error-bounded quantized + keyframe-reduced clips playable directly at runtime |
+
+## Honest limitations
+
+1. **SOMA-30 has no finger articulation:** SOMA-30 clips carry only thumb/middle end markers. Passing
+   `--soma77` (`Soma77Adapter.ExpandClip`) fills Kimodo's static Apache-2.0 relaxed-hand template
+   for natural-looking hands, not per-frame finger animation. True animated fingers require a
+   77-joint source (Kimodo `Clip77`, SOMA-77 BVH, Mixamo with fingers, or Unity Humanoid).
+2. **Purely kinematic — no physics, cloth, or generative models in the library:** The library does
+   not simulate rigid-body dynamics, ragdolls, RL controllers, or garment cloth, and ships no neural
+   network weights. In the visual harness, `Obi 7.2` cloth is an optional local paid dependency not
+   distributed here; all six Obi cloth collision-geometry candidates were evaluated and closed as
+   rejected under the tiered acceptance guard.
+3. **Foot-contact IK is opt-in and clip-dependent:** `--contact-ik` passes all four strict bars
+   simultaneously on `soma_walk_demo` across all 7 fixtures, but on unconstrained MotionBricks clips
+   (`pose_puppet`, `moving_chair`, `parkour`) enforcing planted contacts can trade off leg-segment
+   direction or frame-to-frame jump bars. Use `--floor-clamp` when ground penetration alone is the
+   concern, or tune `ContactIkOptions.Stabilized` per clip ([docs/validation/foot-contact.md](docs/validation/foot-contact.md)).
+4. **Proportion extremes on world-space props:** Scaling root motion by hip-height ratio keeps feet
+   grounded across `1.42–1.92 m` characters, but arm lengths do not scale identically with hip
+   height. Exact hand-to-prop placement on arbitrary characters requires explicit
+   `HandContactTarget` anchors rather than root scaling alone.
+5. **Unity environment matrix:** Only **Unity `6000.7.0f1` + UniVRM `0.131.4` + Mono** (Linux
+   headless batch mode) has been executed directly; other Unity `6000.x` versions, older UniVRM
+   releases, and IL2CPP are expected to work on `netstandard2.1` but remain untested
+   ([docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md)).
+6. **Authoring GUIs live outside this repository:** Interactive GUI retarget preview, a visual
+   skeleton-mapping editor, and host-level JSON character-profile persistence are intentionally left
+   to downstream host tooling rather than bundled into this library ([docs/ROADMAP.md](docs/ROADMAP.md)).
+
+## Quick start
+
+### Installation
+
+The library builds for `netstandard2.1` and `net10.0` (on `net10.0` it has zero third-party runtime
+dependencies; on `netstandard2.1` it references only `System.Text.Json`):
+
+- **Local NuGet feed (available now):**
+  ```bash
+  dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg
+  dotnet add package VrmSomaRetarget --source path/to/artifacts/nupkg
+  ./tools/nuget-smoke.sh   # verifies an isolated external consumer project
+  ```
+- **Direct project reference (source checkout):**
+  ```xml
+  <ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
+  ```
+- **Unity Package Manager (UPM, Unity 6000.0+):**
+  Add `https://github.com/sangingeum/vrm-soma-retarget.git?path=/unity/com.sangingeum.vrm-soma-retarget`
+  in Unity Package Manager (or via local `file:` path). See [unity/README.md](unity/README.md).
+
+### Standalone usage (.NET): SOMA / MotionBricks / Kimodo → VRM → `.vrma`
+
+```csharp
+using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Producers;
+using VrmSomaRetarget.Retarget;
+using VrmSomaRetarget.Soma;
+using VrmSomaRetarget.Vrm;
+using VrmSomaRetarget.Vrma;
+
+// 1. Load a VRM 1.0 or 0.x avatar (no Unity required).
+var avatar = VrmAdapter.ReadFile("fixtures/Seed-san/Seed-san.vrm");
+Skeleton vrm = avatar.Skeleton!;
+
+// 2. Load a motion source (Kimodo NPZ, MotionBricks tensor, SourceClip, Mixamo, or BVH).
+KimodoNpzResult kimodo = KimodoNpzReader.ReadFile("fixtures/producers/kimodo-somaskel77.npz");
+SomaClip clip = kimodo.Clip!;   // or kimodo.Clip77! for native 77-joint finger animation
+
+// 3. Retarget (add optional ContactIkOptions, HandContactOptions, JointLimitOptions, etc.).
+TransferClipResult transfer = TransferClip.Transfer(clip, vrm);
+
+// 4a. Storage / exchange: write VRM Animation 1.0 (.vrma).
+byte[] vrmaBytes = VrmaExporter.Export(vrm, transfer);
+
+// 4b. Or real-time in-memory playback with zero .vrma I/O and zero steady-state allocations:
+var player = RuntimeClipPlayer.FromTransferResult(transfer);
+var buffer = new RuntimePoseBuffer(vrm);
+player.Sample(timeSeconds: 0.5f, buffer, loop: true);
 ```
-src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Numerics, no Unity dependency)
-  Canonical/                 HumanoidJoint, JointDefinition, SkeletonDefinition, Pose, Skeleton, Mat3, QuaternionMath, SimdQuaternionMath
-  Clips/                     SourceClip (the keyframe JSON clip format reader)
-  Mapping/                   the VRM 1.0 <-> SOMA mapping table
-  Vrm/                       VrmAdapter (VRM 1.0 and 0.x from the glTF JSON), VrmaReader (a .vrma read back)
-  Soma/                      SomaAdapter (the 30-joint layout, 6D rotations, the feature frame), SomaClip, Soma77Adapter / Soma77Pose / Soma77Clip (SOMA-30 to SOMA-77 template-fill expansion and direct 30-finger retargeting)
-  Producers/                 SomaMotionBricksDecoder (the 366-value pred_global_motions frame), KimodoNpzReader (somaskel77 -> SOMA-30), KimodoSkeleton, NpzArchive
-  Retarget/                  RetargetCore (rotation transfer, proportion compensation, root motion), TransferClip, BatchRetargeter, SkeletonCache / RestPoseCache / PoseCache, AnimationCompressor / CompressedClip
-  Validation/                metrics, pass bars, contact rules, ground alignment
-  Vrma/                      VrmaExporter (a .vrma written)
-tests/VrmSomaRetarget.Tests/ xUnit tests: worked numbers, round trips, VRMA export, public-API snapshot, and GoldenDataset/ (7-fixture regression dataset)
-fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        ARCHITECTURE.md (layers, data flow, invariants and extension points), API.md (frozen 1.0 public API contract and SemVer stability policy), API-REFERENCE.md (generated XML-backed API reference with consumer snippets), TROUBLESHOOTING.md (all 81 diagnostic codes, common failure modes and known limits), RELEASING.md (SemVer versioning and release procedure), REPRODUCIBLE-VALIDATION.md (standard Unity and ONNX validation runbook), DESIGN.md, MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (NVIDIA humanoid & SOMA ecosystem technical survey, Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
-tools/                       retarget-cli (the command-line tool), benchmarks (1–500 character CPU scaling & profiling suite; see tools/benchmarks/README.md), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
-unity/                       com.sangingeum.vrm-soma-retarget UPM package (precompiled netstandard2.1 plugins, Unity Runtime bridge, optional UniVRM 1.0 adapter, and Editor-only tooling; see unity/README.md)
+
+### Unity runtime usage (UPM package)
+
+Attach `SomaClipPlayerBehaviour` to a VRM or Unity Humanoid GameObject (or bind directly in code
+via `UnityCharacterProfile` and `UnityHumanoidAdapter`), avoiding per-frame `.vrma` serialization:
+
+```csharp
+using UnityEngine;
+using VrmSomaRetarget.Retarget;
+using VrmSomaRetarget.Soma;
+using VrmSomaRetarget.Unity;
+
+// Build once per character (caches canonical rest pose, hip height, and Unity bone transforms):
+var config = new CharacterRetargetConfig
+{
+    ContactIk = new ContactIkOptions { FloorClamp = true },
+    UseSoma77Expansion = true,
+};
+var profile = UnityCharacterProfile.FromVrmFileAndAnimator("hero", vrmPath, animator, config);
+profile.RegisterClip("walk", walkSomaClip);
+profile.RegisterClip("idle", idleSomaClip);
+
+// Play and crossfade clips directly without touching .vrma files (0 B steady-state allocation):
+var player = avatarGameObject.AddComponent<SomaClipPlayerBehaviour>();
+player.BindProfile(profile);
+player.PlayRegisteredClip("walk");
+player.CrossfadeToRegisteredClip("idle", durationSeconds: 0.30f);
 ```
 
-## Documentation
+See [unity/README.md](unity/README.md) for `SomaClipPlayerBehaviour`, `RuntimeClipCrossfader`,
+`UnityHumanoidAdapter`, optional UniVRM 1.0 bridge (`UniVrmRetargetBridge`), and opt-in Unity Job
+System batch sampling (`UnityJobPoseSampler`).
 
-| Document | Audience & contents |
-| --- | --- |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Library layers, namespace dependencies, end-to-end data flow, coordinate/rest-pose invariants, and extension points |
-| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (149 types / 13 namespaces), SemVer stability promise, and snapshot update procedure |
-| [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | Generated type-by-type API reference with consumer usage snippets and XML documentation (`tools/generate-api-reference.py`) |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 81 `DiagnosticCodes`, common failure remedies, and known 1.0 limits |
-| [docs/MIXAMO.md](docs/MIXAMO.md) | Mixamo source adapter conventions, 52-bone mapping, coordinate/unit/root-motion handling, and synthetic fixture note |
-| [docs/BVH.md](docs/BVH.md) | BVH reader specification, intrinsic Euler degree convention, auto-detected naming/units, and fixture notes |
-| [docs/CUSTOM-SKELETON-MAPPING.md](docs/CUSTOM-SKELETON-MAPPING.md) | Custom skeleton mapping (`custom-skeleton-mapping/1` JSON schema), validation rules, partial-rig absent joints, and adapter usage |
-| [docs/RELEASING.md](docs/RELEASING.md) | Single-source SemVer versioning, release checklist, and NuGet packaging / publishing steps |
-| [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) | Canonical local runbook for Unity 6000.7.0f1 + UniVRM and MotionBricks ONNX reproduction |
-| [docs/validation/benchmarks.md](docs/validation/benchmarks.md) | Reproducible 1–500 character CPU retargeting, real-time update latency, allocation, and memory scaling record (`tools/benchmarks/`) |
-| [docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md) | Tested-vs-expected compatibility matrix across Unity 6000.x, UniVRM versions, and Mono / IL2CPP |
-| [unity/README.md](unity/README.md) | Unity Package Manager (UPM) installation, Runtime / Editor / optional UniVRM assembly isolation, and plugin sync |
-| [docs/LICENSES.md](docs/LICENSES.md) | Complete licence and provenance audit of all fixtures, producer slices, demo media, and third-party dependencies |
-| [docs/research/nvidia-humanoid-works.md](docs/research/nvidia-humanoid-works.md) | Technical survey of NVIDIA humanoid & SOMA works (SOMA-X, Kimodo, ARDY, MotionBricks, GEM-X, BONES-SEED, ProtoMotions, SOMA Retargeter, GR00T-WholeBodyControl), licence matrix, adoption decisions, and 6–12 month watchlist |
-| [docs/DESIGN.md](docs/DESIGN.md) | Original v0.1 design document, ecosystem licence notes, and VRM ↔ SOMA mapping table |
-| [docs/MATH.md](docs/MATH.md) / [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md) | Normative mathematical specification, rest-pose tables, and worked measurements |
+### Command line (`tools/retarget-cli`)
+
+```bash
+dotnet run --project tools/retarget-cli -c Release -- \
+  fixtures/producers/kimodo-somaskel77.npz \
+  --avatar fixtures/humanis-default/humanis-default.vrm \
+  --out artifacts/kimodo.vrma \
+  --report artifacts/kimodo.report.json \
+  --soma77
+```
+
+Auto-detects MotionBricks `.npz`, Kimodo `.npz`, and keyframe `.json` clips (`--rest-reference
+producer|somax`, `--convention absolute|tpose`, `--soma77`). See
+[tools/retarget-cli/README.md](tools/retarget-cli/README.md).
 
 ## Building
 
-Requirements: .NET 10 SDK. No Unity. The library targets `netstandard2.1` (so it loads in
-Unity's default Mono backend) and `net10.0`. On `netstandard2.1` it takes one third-party
-dependency, `System.Text.Json`, because that API is not part of the .NET Standard 2.1 surface;
-the `net10.0` build uses the framework's copy. No other runtime dependency is used.
+Requirements: **.NET 10 SDK** (no Unity needed).
 
 ```bash
-dotnet build
-dotnet test
+dotnet build -c Release
+dotnet test -c Release
+(cd tools/gltf-validate && npm ci && node validate.mjs)
+(cd tools/three-vrm-check && npm ci && node check.mjs)
 ```
-
-## Validating the exported clips
-
-The committed `.vrma` files are checked two ways, both run in CI with Node 22:
-
-```bash
-(cd tools/gltf-validate && npm ci && node validate.mjs)      # Khronos glTF Validator
-(cd tools/three-vrm-check && npm ci && node check.mjs)       # three-vrm playback against the expected joint positions
-```
-
-The validator fails on any error or warning. The playback check plays every clip through
-`@pixiv/three-vrm-animation`'s own VRM Animation importer and fails when the worst joint error
-exceeds 1e-5 m. Both scripts find the files from their own location, so they run from any
-directory.
 
 ## Validation coverage
 
-CI (`.github/workflows/ci.yml`) runs five jobs on every push to `main` and every pull request:
+CI (`.github/workflows/ci.yml`) runs **five hermetic jobs** on every push to `main` and every PR:
 
-- `build-and-test` — .NET 10.0.x: restore, Release build (`netstandard2.1` + `net10.0`), and the
-  684-test suite (including the dual-TFM public-API contract, assembly-version coherence, README
-  smoke, 7-fixture golden regression dataset, SIMD quaternion math, batch retargeting, caches, animation compression, and runtime playback / blending / crossfade / character profile tests).
-- `validate-exports` — Node 22: the Khronos glTF Validator over every committed `.vrma` file, then
-  three-vrm playback of every `.vrma`.
-- `pack-and-nuget-smoke` — .NET 10.0.x: dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`
-  (external console project referencing only the packed `.nupkg`), uploading the `.nupkg` artifact.
-- `python-tool-tests` — Python 3.12 + `uv`: the 21 model-free unit tests in
-  `tools/motionbricks-demo/test_generate.py`.
-- `docs-and-release-hygiene` — Python 3.12: tracked relative Markdown link and anchor check
-  (`tools/check-markdown-links.py`), SemVer / `CHANGELOG.md` consistency (`tools/release-check.sh --allow-branch`),
-  and Unity project pin check (`tools/unity-repro.sh --check-only`).
+| CI Job | What it verifies |
+| --- | --- |
+| `build-and-test` | `.NET 10` Release build (`netstandard2.1` + `net10.0`, 0 warnings) + **688 xUnit tests** (API contract, golden dataset, 42-pair cross-rig, producers, adapters, quality passes, caches, SIMD, compression, runtime playback) |
+| `validate-exports` | Node 22: Khronos `gltf-validate` (`6/6` `.vrma`, 0 errors/warnings) + `@pixiv/three-vrm-animation` playback (`6/6`, worst `2.49e-6 m <= 1e-5 m`) |
+| `pack-and-nuget-smoke` | Dual-TFM `dotnet pack` + `./tools/nuget-smoke.sh` (isolated external console consumer) |
+| `python-tool-tests` | `uv run --with pytest --with numpy pytest -v tools/motionbricks-demo/test_generate.py` (**25 model-free unit tests**) |
+| `docs-and-release-hygiene` | `tools/check-markdown-links.py`, `./tools/release-check.sh --allow-branch`, `./tools/unity-repro.sh --check-only` |
 
-Local-only (not in CI):
-
-- the Unity 6000.7.0f1 + UniVRM 0.131.4 visual check (`tools/unity-visual-check/`), including the
-  four scenarios and the scenario and demo renders;
-- the Obi 7.2 skirt-cloth option — a paid package, not distributed with this repository (see
-  [tools/unity-visual-check](tools/unity-visual-check/README.md#obi-cloth-local-not-distributed));
-- the MotionBricks demo generator (`tools/motionbricks-demo/generate.py`) and the ONNX inference
-  check (`docs/validation/motionbricks_check.py`, which needs `onnxruntime` and the model);
-- the 1–500 character CPU scaling benchmark suite (`tools/benchmarks/`, local measurement record —
-  CI compiles the tool but does not gate on timings).
+Local-only validation layers (reproducible via [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md)):
+Unity `6000.7.0f1` + UniVRM `0.131.4` visual/sequence harness, optional local Obi 7.2 cloth,
+MotionBricks ONNX generation & inference check, and the 1–500 character benchmark harness.
 
 ## Performance
 
-A standalone profiling harness ([`tools/benchmarks/`](tools/benchmarks/README.md)) measures
-`BatchRetargeter.Transfer` (91-frame `soma_walk_demo` clip) and live `RuntimeClipPlayer.Sample`
-→ `RuntimePoseBuffer` updates across `1 / 10 / 50 / 100 / 500` simultaneous VRM characters
-(cycling all 7 committed fixtures, mean `48.86` joints/character).
+Measured by [`tools/benchmarks/`](tools/benchmarks/README.md) across `1 / 10 / 50 / 100 / 500`
+VRM characters (all 7 fixtures cycled, mean `48.86` joints/character, 91-frame `soma_walk_demo`
+clip, 12-vCPU Ubuntu 24.04 VM, `.NET 10.0.16` Release, AVX2 `Vector<float>.Count=8`; **measurement
+record, not a CI pass/fail bar** — full details in [docs/validation/benchmarks.md](docs/validation/benchmarks.md)):
 
-Measured on a 12-vCPU Ubuntu 24.04 VM (`.NET 10.0.16` `Release`, AVX2 `Vector<float>.Count=8`;
-**measurement record, not a CI pass/fail timing bar** — full tables and JSON in
-[`docs/validation/benchmarks.md`](docs/validation/benchmarks.md)):
-
-| Characters (`N`) | Batch par total (91 frames) | Batch par / char-frame | Rest cache / decode reuse | Live update seq mean (0 B/frame) | Live update par mean | Managed heap peak |
+| Characters (`N`) | Batch par total (91 f) | Batch par / char-frame | Rest cache / decode reuse | Live update seq mean (`0 B/f`) | Live update par mean | Managed heap peak |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | `1.10 ms` | `12.09 µs` | `100%` / `0.00%` | `0.005 ms` | `0.004 ms` | `4.03 MB` |
 | 10 | `2.38 ms` | `2.62 µs` | `100%` / `90.00%` | `0.042 ms` | `0.025 ms` | `11.28 MB` |
@@ -271,213 +356,46 @@ Measured on a 12-vCPU Ubuntu 24.04 VM (`.NET 10.0.16` `Release`, AVX2 `Vector<fl
 | 100 | `18.33 ms` | `2.02 µs` | `100%` / `99.00%` | `0.281 ms` | `0.059 ms` | `32.39 MB` |
 | 500 | `65.50 ms` | `1.44 µs` | `100%` / `99.80%` | `1.258 ms` | `0.824 ms` | `72.92 MB` |
 
-```bash
-dotnet run -c Release --project tools/benchmarks/Benchmarks.csproj
-```
-
-Reproducibility: a clean checkout with the .NET 10 SDK reproduces `dotnet test` and all five CI jobs
-without Git LFS, without the ONNX model, without Unity and without Obi. Git LFS appears only in the
-external provenance sources quoted for the MotionBricks ONNX model (NVlabs/motionbricks) and the
-Kimodo sample (NVlabs/ProtoMotions), documented in
-[docs/validation/motionbricks.md](docs/validation/motionbricks.md) and
-[docs/validation/producers.md](docs/validation/producers.md). The committed producer slice
-`fixtures/producers/motionbricks-pred-global-motions.npz` lets the decoder tests run without the
-model. For reproducing the local-only Unity and ONNX validation layers (pinned versions, model
-SHA-256, exact commands, expected outputs and runnable wrappers `tools/onnx-repro.sh` /
-`tools/unity-repro.sh`), follow
-[docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md). The full validation record is
-in [docs/validation/status.md](docs/validation/status.md); [CONTRIBUTING.md](CONTRIBUTING.md)
-lists the CI commands.
-
-The library's foot-contact solve stays opt-in (`TransferClip.Transfer(clip, target)` passes no
-options) and the generator applies it only with `--contact-ik` or `--contact-ik-inplace`. The
-recorded per-clip default is `--contact-ik` for the walk demo (`source-clip-demo.json`) and the
-`sit_on_floor` scenario clip, `--contact-ik-inplace` for the in-place walk fixture
-(`source-clip-demo-inplace.json`), and IK off for the other demo and scenario clips
-(`pose_puppet`, `moving_chair`, `parkour`, `parkour-repaired`, `stand_up`); the four bars and the
-measured basis are in [docs/validation/foot-contact.md](docs/validation/foot-contact.md).
-Since the 2026-12-29 media refresh the committed walk demo data and media
-(`tools/unity-visual-check/Assets/VisualCheckDataDemo/` and `docs/media/demo-walk.*`) are the
-`--contact-ik` render; the three MotionBricks demo clips stay IK off (`pose_puppet` and `parkour`
-are rendered from `--floor-clamp` clip data; `moving_chair` stays unclamped). All four README demo
-renders now also apply `--soma77` (SOMA-30 → SOMA-77 relaxed-hand expansion via Kimodo's
-`relaxed_hands_rest_pose.npy` template, driving all 30 VRM finger bones by 6.34°–34.22°, mean
-16.33°; see [docs/validation/unity-visual.md](docs/validation/unity-visual.md)).
-
-The Unity sequence report (`sequence-report.json`) records per-character working-set and
-allocation fields from T-001297 on — `workingSetStartBytes`, `workingSetEndBytes`,
-`workingSetRiseBytes`, `peakWorkingSetBytes`, `unityAllocatedBytes`, `unityReservedBytes`,
-`gcTotalMemoryBytes`; reports committed before that change lack them (definitions in
-[tools/unity-visual-check](tools/unity-visual-check/README.md#memory-instrumentation-t-001297)).
-Under the tiered acceptance guard, a solve-time outlier is repeated on a quiet host (no
-concurrent disk scan, build or render) before it counts: only the repeated value is scored and
-both numbers are recorded ([docs/research/acceptance-guard-tiers.md](docs/research/acceptance-guard-tiers.md)
-section 2.5).
-
-## Quick start
-
-### Installation
-
-The frozen public API surface and SemVer stability policy are documented in
-[docs/API.md](docs/API.md). The library packs as a single dual-target NuGet package
-(`netstandard2.1` + `net10.0`):
-
-- **Once published to NuGet.org:**
-  ```bash
-  dotnet add package VrmSomaRetarget
-  ```
-- **From a local NuGet feed (available now):**
-  ```bash
-  dotnet pack src/VrmSomaRetarget -c Release -o artifacts/nupkg
-  dotnet add package VrmSomaRetarget --source path/to/artifacts/nupkg
-  ```
-  Run `./tools/nuget-smoke.sh` to verify an isolated external console project referencing only the
-  packed `.nupkg` end to end.
-- **Direct project reference (source checkout):**
-  ```xml
-  <ProjectReference Include="path/to/src/VrmSomaRetarget/VrmSomaRetarget.csproj" />
-  ```
-- **Unity Package Manager (UPM, Unity 6000.0+):**
-  Add `https://github.com/sangingeum/vrm-soma-retarget.git?path=/unity/com.sangingeum.vrm-soma-retarget`
-  in Package Manager (or via local `file:` path). See [unity/README.md](unity/README.md) for the
-  Runtime / Editor / optional UniVRM assembly layout.
-### A SOMA pose on a VRM avatar, written as a VRMA clip
-
-```csharp
-using System.Numerics;
-using VrmSomaRetarget.Canonical;
-using VrmSomaRetarget.Retarget;
-using VrmSomaRetarget.Soma;
-using VrmSomaRetarget.Vrm;
-using VrmSomaRetarget.Vrma;
-```
-
-For a sequence, wrap the frames in a `SomaClip` (poses at a frame rate, with optional contact
-labels, phases and captures), transfer every frame with `TransferClip.Transfer(clip, vrm)` and
-export the result with `VrmaExporter.Export(vrm, clipResult)`. The clip result keeps every
-joint's quaternion sign continuous across frames and reports diagnostics once per clip, with
-the first frame and occurrence count.
-
-```csharp
-// 1. Read a VRM avatar (1.0 or 0.x): the humanoid bone map and the rest pose become a canonical skeleton.
-var avatar = VrmAdapter.ReadFile("fixtures/Seed-san/Seed-san.vrm");
-Skeleton vrm = avatar.Skeleton!;                      // avatar.Diagnostics names what was missing
-
-// 2. Take a SOMA 30-joint pose: 30 model-space positions and 30 model-space rotations
-//    (6D in the motion format; SomaAdapter.FromRotation6D rebuilds one from 6D values).
-var somaPose = new SomaPose(positions, globalRotations);
-Pose soma = SomaAdapter.Decode(somaPose);
-
-// 3. Retarget onto the avatar. Diagnostics name every joint that was interpolated (SOMA Neck2),
-//    folded (SOMA Spine2 when the avatar has no upperChest) or dropped (a missing jaw, eyes or
-//    finger bones).
-RetargetResult retargeted = RetargetCore.Transfer(soma, SomaAdapter.Skeleton, vrm);
-
-// 4. Write a VRM Animation 1.0 file that a VRM runtime can play.
-byte[] vrma = VrmaExporter.Export(vrm, retargeted.Pose);
-```
-
-Read a `.vrma` back with `VrmaReader.Read(bytes)`. The reader converts every channel through
-the full node chain from the file's node-local values to canonical locals, samples all channels
-on one common time base (the sorted union of their key times), and supports `LINEAR`, `STEP` and
-`CUBICSPLINE` interpolation; anything else is rejected with the error diagnostic
-`VRMA_UNSUPPORTED_INTERPOLATION`. Quantify any conversion with
-`ValidationMetrics.Compare(...)` — a round trip is reported as numbers in degrees and metres
-against the pass bars of [docs/DESIGN.md](docs/DESIGN.md) section 4.5, never asserted identical.
-`SourceRelativeMetrics` measures the target against the source across rigs instead (segment
-direction error, planted-foot height and drift, lowest sole gap, body-relative hand position) —
-the metrics that can see a uniformly wrong retarget; the measured report is
-[docs/validation/source-metrics.md](docs/validation/source-metrics.md).
-
-### From a MotionBricks tensor or a Kimodo NPZ file
-
-Both motion producers become the same `SomaClip`, so the transfer and export path is identical:
-
-```csharp
-using VrmSomaRetarget.Producers;
-
-// MotionBricks: pred_global_motions rows (4 * pred_num_tokens rows of 366 values) + pred_num_tokens.
-var tensor = new SomaMotionBricksTensor(predGlobalMotions, rowCount, predNumTokens);
-SomaMotionBricksDecodeResult decoded = SomaMotionBricksDecoder.Decode(tensor);
-// 3 boundary rows are dropped at each end (14 tokens: 56 -> 50 frames), contacts are clamped
-// to [0, 1] and thresholded into ContactLabelsPerFrame; decoded.ContactConfidences keeps them.
-SomaClip clip = decoded.Clip!;
-
-// Kimodo NPZ: global_rot_mats, posed_joints and foot_contacts; the 30 SOMA joints are taken
-// by name from the 77-joint somaskel77 layout and decoded T-pose-relative.
-KimodoNpzResult kimodo = KimodoNpzReader.ReadFile("motion.npz");
-SomaClip kimodoClip = kimodo.Clip!;
-
-// Either clip goes straight onto the avatar and into a .vrma.
-var transfer = TransferClip.Transfer(kimodoClip, vrm);
-byte[] vrmaBytes = VrmaExporter.Export(vrm, transfer);
-```
-
-An NPZ file is any NumPy archive of `.npy` arrays; `NpzArchive.ReadFile(path)` reads the arrays
-(`pred_global_motions`, `pred_num_tokens`, ...) when you load a tensor from disk. Measured
-results and the producer sources and licences are in
-[docs/validation/producers.md](docs/validation/producers.md).
-
-## Command line
-
-The `retarget` tool runs the whole path from a producer output to a `.vrma` file and a JSON
-report. From a clean checkout, with a fixture avatar and one of the producer fixtures:
-
-```bash
-dotnet run --project tools/retarget-cli -c Release -- fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
-```
-
-Or build once and run the binary:
-
-```bash
-dotnet build -c Release
-./tools/retarget-cli/bin/Release/net10.0/retarget fixtures/producers/kimodo-somaskel77.npz --avatar fixtures/humanis-default/humanis-default.vrm --out artifacts/kimodo.vrma --report artifacts/kimodo.report.json
-```
-
-The command shape is:
+## Repository layout
 
 ```
-retarget <motion> --avatar a.vrm --out a.vrma --report r.json
-         [--rest-reference producer|somax] [--convention absolute|tpose] [--soma77]
+src/VrmSomaRetarget/         Core library (13 namespaces, netstandard2.1 + net10.0, zero Unity dep)
+unity/                       com.sangingeum.vrm-soma-retarget UPM package (Runtime, Editor, optional UniVRM)
+tests/VrmSomaRetarget.Tests/ 80 xUnit test files (688 tests), PublicApi.snapshot.txt, GoldenDataset/
+fixtures/                    7 VRM 1.0 & 0.x avatars + producer/Mixamo/BVH/custom fixtures with licences
+tools/                       retarget-cli, benchmarks, visual-clip-generator, demo-clip-checks,
+                             motionbricks-demo, unity-visual-check, gltf-validate, three-vrm-check
+docs/                        Architecture, API, troubleshooting, roadmap, validation report, presentation
+                             outline, math specs, licences, and research surveys
 ```
 
-`<motion>` is detected from the file (and, inside an `.npz` archive, from the arrays it carries):
+## Documentation
 
-| File | Format | Frames in the fixture |
-| --- | --- | --- |
-| `.npz` with `pred_global_motions` and `pred_num_tokens` | MotionBricks `pred_global_motions` tensor (absolute rotations, 3-frame boundary trim) | 50 from 56 rows, 14 tokens |
-| `.npz` with `global_rot_mats` | Kimodo `somaskel77` NPZ export (T-pose-relative rotations, `foot_contacts` labels) | 32 |
-| `.json` | keyframe JSON clip (the `tools/visual-clip-generator` format) | 91 (`source-clip-demo.json`) |
+| Document | Audience & contents |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 5-layer system overview, 13-namespace module graph, data flow, invariants, and extension points |
+| [docs/API.md](docs/API.md) | Frozen 1.0 public API inventory (149 types / 13 namespaces) and SemVer stability contract |
+| [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | Generated type-by-type API reference with consumer snippets (`tools/generate-api-reference.py`) |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Complete catalogue of all 81 `DiagnosticCodes`, failure remedies, and known 1.0 limits |
+| [docs/validation/REPORT.md](docs/validation/REPORT.md) | **Final validation report** — test layers, 5 demos, 7-fixture proportions, producers, batch/benchmarks, honest limits |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | **Roadmap** — implemented milestone, deferred items, host-studio boundaries, Vivarium integration, NVIDIA watchlist |
+| [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | **5–15 minute presentation outline** — problem, solution, architecture, demos, challenges, validation, future |
+| [docs/validation/status.md](docs/validation/status.md) | Detailed validation audit trail and CI vs local-only coverage matrix |
+| [docs/validation/benchmarks.md](docs/validation/benchmarks.md) | 1–500 character CPU scaling, update latency, allocation, and memory profiling record |
+| [docs/REPRODUCIBLE-VALIDATION.md](docs/REPRODUCIBLE-VALIDATION.md) | Canonical local runbook for Unity `6000.7.0f1` + UniVRM and MotionBricks ONNX reproduction |
+| [docs/UNITY-COMPATIBILITY.md](docs/UNITY-COMPATIBILITY.md) | Tested-vs-expected matrix across Unity `6000.x`, UniVRM versions, and Mono / IL2CPP |
+| [unity/README.md](unity/README.md) | UPM package installation, Runtime / Editor / optional UniVRM split, Job System, and plugin sync |
+| [docs/MIXAMO.md](docs/MIXAMO.md) · [docs/BVH.md](docs/BVH.md) · [docs/CUSTOM-SKELETON-MAPPING.md](docs/CUSTOM-SKELETON-MAPPING.md) | Source adapter conventions, schemas, auto-mapping, and manual bone overrides |
+| [docs/RELEASING.md](docs/RELEASING.md) · [CHANGELOG.md](CHANGELOG.md) | SemVer release procedure, pre-release checks, and milestone release notes |
+| [docs/LICENSES.md](docs/LICENSES.md) | Complete licence and provenance audit of all fixtures, producer slices, and demo media |
+| [docs/research/nvidia-humanoid-works.md](docs/research/nvidia-humanoid-works.md) | Technical survey of NVIDIA humanoid & SOMA works, licence matrix, adoption decisions, and 6–12 month watchlist |
+| [docs/DESIGN.md](docs/DESIGN.md) · [docs/MATH.md](docs/MATH.md) · [docs/MATH-EVIDENCE.md](docs/MATH-EVIDENCE.md) | Design rationale, normative mathematical equations, and worked rest-pose measurements |
 
-The other two committed formats run the same way:
-
-```bash
-dotnet run --project tools/retarget-cli -c Release -- fixtures/producers/motionbricks-pred-global-motions.npz --avatar fixtures/Seed-san/Seed-san.vrm --out artifacts/motionbricks.vrma --report artifacts/motionbricks.report.json
-dotnet run --project tools/retarget-cli -c Release -- tools/visual-clip-generator/source-clip-demo.json --avatar fixtures/Sendagaya_Shibu/Sendagaya_Shibu.vrm --out artifacts/walk.vrma --report artifacts/walk.report.json
-```
-
-Options:
-
-- `--avatar <path>` — a VRM 1.0 or VRM 0.x avatar, read through `VrmAdapter`.
-- `--out <path>` — the VRM Animation 1.0 file, written through `TransferClip` (sign-continuous quaternions) and `VrmaExporter`, and read back with `VrmaReader` before it is written.
-- `--report <path>` — the JSON report: the source format and its details, the clip name, frames, frame rate, rotation convention and rest reference, the target skeleton name, joint count and height, the avatar diagnostics, the per-clip deduplicated transfer diagnostics (code, severity, message, joint, first frame, occurrence count), the source-relative metrics (segment direction error on every limb segment against the 6 degree bar, planted-foot height and drift, lowest sole gap, body-relative hand position), the options used and the exit code.
-- `--rest-reference producer|somax` — the SOMA rest reference the source rotations are interpreted against: `producer` (default, the producer standard T-pose) or `somax` (SOMA-X v0.2.0).
-- `--convention absolute|tpose` — how the source rotations are interpreted: `absolute` (the default for a MotionBricks tensor and a keyframe clip) or `tpose` (T-pose-relative deltas, the default for a Kimodo NPZ). Without the flag the source format's own convention and rest reference apply and the report records `format-default` as their source.
-- `--soma77` — transfer through the 77-joint SOMA skeleton (`Soma77Adapter`): expands SOMA-30 clips with Kimodo's Apache-2.0 `relaxed_hands_rest_pose.npy` template (commit `e1c219c`) or reads a 77-joint Kimodo NPZ natively (`KimodoNpzResult.Clip77`), driving all 30 VRM finger bones directly instead of leaving hands flat at T-pose rest. Off by default, keeping the 30-joint path unchanged.
-
-Exit code 0 on success; 1 on an argument error, a missing or unreadable file, or any error
-diagnostic (a failed run still writes the report and writes no `.vrma`). `retarget --help` prints
-the usage; [tools/retarget-cli/README.md](tools/retarget-cli/README.md) has the details.
-
-## License
+## License & Contributing
 
 Apache-2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party fixture, producer-slice,
 and demo-media licences (including the required VRM Public License 1.0 credit for the `Seed-san`
 character depicted in the demo renders: *Seed-san by VirtualCast, Inc. —
 https://vrm.dev/licenses/1.0/*) are audited in [docs/LICENSES.md](docs/LICENSES.md).
 
-## Contributing
-
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports, design feedback, new adapters, better contact handling and extra test characters are all useful.
-
-New here? Read [docs/DESIGN.md](docs/DESIGN.md) first — it is the reference for the canonical humanoid model, the VRM ↔ SOMA mapping table and the phase plan — then look for a `good first issue`. Release history is tracked in [CHANGELOG.md](CHANGELOG.md), and the SemVer release procedure lives in [docs/RELEASING.md](docs/RELEASING.md).
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
