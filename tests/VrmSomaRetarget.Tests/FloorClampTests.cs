@@ -23,7 +23,7 @@ public class FloorClampTests
     private const double JumpBarDegrees = 5.0;
 
     internal const int StandUpFirstFrame = 306;
-    internal const int StandUpLastFrame = 378;
+    internal const int StandUpLastFrame = 364;
     internal const int SitFloorFirstFrame = 0;
     internal const int SitFloorLastFrame = 98;
     internal const int LyingFirstFrame = 190;
@@ -132,21 +132,19 @@ public class FloorClampTests
         var rows = MeasuredDepths.Value;
         Assert.Equal(DemoFixtures.Length, rows.Count);
 
-        // The measured rest-height depths with the planted solve on (no clamp yet): stand-up
-        // 3.5 / 13.7 / 7.4 cm (Seed-san / humanis-default / Sakurada_Fumiriya) and sit-floor
         // The measured rest-height depths with the planted solve on (no clamp yet) on the
-        // 379-frame re-authored pose_puppet clip.
+        // 365-frame re-authored pose_puppet clip.
         var expectedStandUp = new Dictionary<string, double>
         {
-            ["Seed-san"] = 0.0449,
-            ["humanis-default"] = 0.1433,
-            ["Sakurada_Fumiriya"] = 0.0513,
+            ["Seed-san"] = 0.0804,
+            ["humanis-default"] = 0.1776,
+            ["Sakurada_Fumiriya"] = 0.1069,
         };
         var expectedSitFloor = new Dictionary<string, double>
         {
-            ["Seed-san"] = 0.0777,
-            ["humanis-default"] = 0.1891,
-            ["Sakurada_Fumiriya"] = 0.1048,
+            ["Seed-san"] = 0.0803,
+            ["humanis-default"] = 0.1886,
+            ["Sakurada_Fumiriya"] = 0.1089,
         };
 
         foreach (var row in rows)
@@ -999,6 +997,8 @@ public class FloorClampTests
         builder.AppendLine("culprit was 153.4° at frame 51 `rightLowerLeg`); and the knee flexion side — frames whose solved");
         builder.AppendLine("knee lies on the hyperextension side of the thigh's hinge axis (hip-knee-ankle sign, negative =");
         builder.AppendLine("hyperextended), in the stand-up and sit-floor regions:");
+        builder.AppendLine();
+        builder.AppendLine("| character | lying ankle height min–max (m) | standing ankle rest (m) | lying joint change (deg) | max joint rotation vs on (deg) | knee flexion negative frames stand-up / sit-floor | sit-floor flexion min |");
         builder.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
         foreach (var row in depths)
         {

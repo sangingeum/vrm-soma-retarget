@@ -2077,14 +2077,14 @@ aspect from its width and height, because in batch mode the screen aspect defaul
 these 16:9 frames and scaled every reported x offset.
 
 Encode the three-up GIF (Seed-san | humanis-default | Sakurada_Fumiriya) with the same filter as
-the walk demo, the per-clip crop offset (pose_puppet 672, moving_chair 559, parkour 616; 720 x
+the walk demo, the per-clip crop offset (pose_puppet 699, moving_chair 565, parkour 595; 720 x
 1080 panes) and the resolution, frame rate and colour count each clip needs to stay under 5 MB:
 `pose_puppet` 960 x 480 at 20 fps with 48 colours; `moving_chair` 960 x 480 at 20 fps with 48
 colours; `parkour` 720 x 360 at 20 fps with 40 colours (a larger character changes more pixels
 per frame than the earlier distant framing did):
 
 ```sh
-# $CLIP = pose_puppet | moving_chair | parkour; $N = 385 | 280 | 411; $X = 672 | 559 | 616
+# $CLIP = pose_puppet | moving_chair | parkour; $N = 365 | 276 | 422; $X = 699 | 565 | 595
 # $FPS / $W x $H / $COLORS = 20 / 960 x 480 / 48 | 20 / 960 x 480 / 48 | 20 / 720 x 360 / 40
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
@@ -2098,10 +2098,10 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
   $OUT/motionbricks-$CLIP.mp4
 ```
 
-The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.90 MB,
-4,895,788 bytes, 256 encoded frames at 20 fps, 960 x 480, 48 colours),
-`motionbricks-moving-chair.gif` (4.73 MB, 4,731,032 bytes, 186 frames at 20 fps, 960 x 480, 48 colours) and
-`motionbricks-parkour.gif` (4.80 MB, 4,797,053 bytes, 273 frames at 20 fps, 720 x 360, 40
+The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.79 MB,
+4,794,124 bytes, 243 encoded frames at 20 fps, 960 x 480, 48 colours),
+`motionbricks-moving-chair.gif` (4.68 MB, 4,683,805 bytes, 183 frames at 20 fps, 960 x 480, 48 colours) and
+`motionbricks-parkour.gif` (4.84 MB, 4,841,585 bytes, 281 frames at 20 fps, 720 x 360, 40
 colours); their measured report numbers are in
 [`docs/validation/unity-visual.md`](../../docs/validation/unity-visual.md#motionbricks-demo-gifs)
 and the 2026-12-30 re-renders in its T-001326, T-001329, T-001334, T-001337, T-001338 and SOMA-77

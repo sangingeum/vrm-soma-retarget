@@ -174,17 +174,14 @@ class PlanTests(GeneratorTestCase):
         self.assertEqual([r["has_local_root_values"][0].tolist()[4:] for r in requests],
                          [[1, 1, 1, 0], [0, 0, 0, 0], [1, 1, 1, 0], [1, 1, 1, 0],
                           [1, 1, 1, 0], [1, 1, 1, 0], [0, 0, 0, 0]])
-
     def test_pose_puppet_runs_with_stand_in_generations(self):
-        frames, report, requests = self.run_plan("pose_puppet")
+        # Real MotionBricks generations have at least 26 valid frames (8 tokens -> 32 - 6).
+        frames, report, requests = self.run_plan("pose_puppet", frames=26)
         self.assertEqual(len(requests), 8)
-    def test_pose_puppet_runs_with_stand_in_generations(self):
-        frames, report, requests = self.run_plan("pose_puppet")
-        self.assertEqual(len(requests), 8)
-        # early = [16, 0, 10, 0, 10, 0, 14, 0] on 20-frame stand-in generations
-        self.assertEqual([r["total_frames"] for r in report], [4, 23, 32, 51, 60, 79, 84, 103])
-        self.assertEqual(len(frames), 103)
-
+        # early = [16, 0, 10, 0, 10, 0, 20, 0] on 26-frame stand-in generations
+        # step 0: 26 - 16 = 10; steps 1..7 drop 1 overlap frame -> 25 - early: 25, 15, 25, 15, 25, 5, 25
+        self.assertEqual([r["total_frames"] for r in report], [10, 35, 50, 75, 90, 115, 120, 145])
+        self.assertEqual(len(frames), 145)
     def test_parkour_runs_with_stand_in_generations(self):
         frames, report, requests = self.run_plan("parkour")
         self.assertEqual(len(requests), 11)
@@ -346,7 +343,7 @@ class PosePuppetPlanTests(GeneratorTestCase):
         self.assertEqual([s["targets"] for s in steps],
                          [["knees_up"], ["sit_floor"], g.window("to_recline"), ["lying"],
                           g.window("to_recover"), ["sit_floor"], ["knees_up"], ["one_leg"]])
-        self.assertEqual([s.get("early", 0) for s in steps], [16, 0, 10, 0, 10, 0, 14, 0])
+        self.assertEqual([s.get("early", 0) for s in steps], [16, 0, 10, 0, 10, 0, 20, 0])
         self.assertEqual(steps[0]["context"], ["stand"] * 4)
         for step in steps[1:]:
             self.assertIsNone(step["context"])

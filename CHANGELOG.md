@@ -13,7 +13,18 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ## [Unreleased]
 
+### Changed
+
+- **Re-authored all four demo target-pose sets, regenerated clips, refreshed README media, and added per-demo validation records:**
+  - `walk` (`tools/visual-clip-generator/DemoClip.cs`, 91 f, `source-clip-demo.json` + `source-clip-demo-inplace.json` + `VisualCheckDataDemo`): added clavicle protraction/counter-rotation, phase-lagged `25°` arm swing with `3°` skirt clearance, asymmetric elbow flexion (`11°..34°`), relaxed wrists, counter-rotating torso roll/yaw, and stabilized head while preserving `0.80 m/s` stance velocity and all four foot-contact bars on all seven fixtures (`0` Unity failures, Obi `> 1 cm` overlaps `19 -> 7`, body-mesh skin-inside `375 -> 158`, `0` arm/skirt crossings).
+  - `pose_puppet` (`tools/motionbricks-demo/generate.py`, 365 f, `--floor-clamp --soma77`): grounded `knees_up`/`sit_floor`/`recline` (`y = -0.840 m`), asymmetric skirt-clear floor sit, engaged propped recline, relaxed supine lie (`y = -0.870 m`), and crane one-leg balance; `Sakurada_Fumiriya` air cleared (`10.71x -> none`), all four step-boundary bars pass (`80.4–87.6%`), and Obi cloth improved across every metric (proxy overlaps `84 -> 22`, `0 > 1 cm`, arm overlaps `25 -> 0`, prop free overlaps `745 -> 37`, max stretch `12.22x -> 3.57x`, `meshMinY` `25–31%` shallower).
+  - `moving_chair` (`tools/motionbricks-demo/generate.py`, 276 f, `--soma77` unclamped): distinct asymmetric Chair A (`sit`) vs Chair B (`sit_b`) postures and leg-clearing `stand_at_a` (`z = 0.21 m`) + `side_step` (`(0.48, 0.24) m`, `14°`), cutting prop-centreline hits to **0 across all four subjects**, clearing `humanis-default` air (`3.01x -> none`), and raising all step boundaries (`82.3–92.9%`).
+  - `parkour` (`tools/motionbricks-demo/generate.py`, 422 f, `--floor-clamp --soma77`, VRM spring-bone skirt): deep staggered `duck` (`headY = 1.075 m`), `30%` sprint-lean run-up windows, two-phase kong vault (`vault_plant` hands calibrated to `0.80 m` box top + `vault_clear` high-tuck apex at `1.43 m`), crouched landing absorption, and poised finish stand; vault-box centreline hits cut up to `36%` (`28 -> 18` SOMA), air ratio nearly halved (`7.78–8.95x / Infinityx -> 4.48–4.92x`), and `Seed-san` foot dip cleared (`1.7 -> 1.0 cm`).
+  - Refreshed all seven README media files (`docs/media/demo-walk.{gif,mp4,poster.png}`, `demo-walk-single.gif`, `docs/validation/unity-visual/motionbricks-{pose-puppet,moving-chair,parkour}.gif`), three sequence reports, golden dataset (`tests/VrmSomaRetarget.Tests/GoldenDataset/soma-to-vrm.json`), `docs/validation/{foot-contact,source-metrics,motionbricks-demos,unity-visual,status}.md`, and `docs/REPRODUCIBLE-VALIDATION.md`.
+
 ### Added
+
+- **Per-demo validation records:** Created `docs/validation/walk.md`, `docs/validation/pose-puppet.md`, `docs/validation/moving-chair.md`, and `docs/validation/parkour.md` documenting authored pose intent, generation/render parameters, before/after geometric/foot-contact/Unity metrics, honest pass/fail analysis, and media links.
 
 - **NVIDIA humanoid & SOMA ecosystem technical survey (`docs/research/nvidia-humanoid-works.md`):**
   Completed the evidence-backed survey covering `NVlabs/SOMA-X`, `nv-tlabs/kimodo`,

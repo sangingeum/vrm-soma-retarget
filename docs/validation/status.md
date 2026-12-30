@@ -142,13 +142,13 @@ their measurements retained in the validation docs and JSON reports):
 
 | File | Bytes | Source / last refresh |
 | --- | ---: | --- |
-| `docs/media/demo-walk.gif` | 4,787,177 | `a7077e8` (T-001322 `--contact-ik`; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/media/demo-walk-poster.png` | 384,054 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/media/demo-walk-single.gif` | 1,825,780 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/media/demo-walk.mp4` | 712,005 | `a7077e8` (T-001322; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,922,407 | T-001338 (2026-12-30; 385 frames, `--floor-clamp` with 6° thigh-rotation guard, Obi skirt on `humanis-default`) |
-| `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,764,776 | `d7368cb` (T-001272 unclamped; reproduced byte-identically in T-001337, 2026-12-30) |
-| `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,820,639 | `a8ee9a0` (T-001334, 2026-12-30; 411 frames, `--floor-clamp`, VRM spring-bone skirt) |
+| `docs/media/demo-walk.gif` | 4,787,020 | 2026-12-31 re-authored walk (`--contact-ik --soma77`, Obi skirt on `humanis-default`; [walk.md](walk.md)) |
+| `docs/media/demo-walk-poster.png` | 384,370 | 2026-12-31 re-authored walk ([walk.md](walk.md)) |
+| `docs/media/demo-walk-single.gif` | 1,822,082 | 2026-12-31 re-authored walk ([walk.md](walk.md)) |
+| `docs/media/demo-walk.mp4` | 703,750 | 2026-12-31 re-authored walk ([walk.md](walk.md)) |
+| `docs/validation/unity-visual/motionbricks-pose-puppet.gif` | 4,794,124 | 2026-12-31 re-authored `pose_puppet` (365 f, `--floor-clamp --soma77`, Obi skirt on `humanis-default`; [pose-puppet.md](pose-puppet.md)) |
+| `docs/validation/unity-visual/motionbricks-moving-chair.gif` | 4,683,805 | 2026-12-31 re-authored `moving_chair` (276 f, `--soma77` unclamped, Obi skirt on `humanis-default`; [moving-chair.md](moving-chair.md)) |
+| `docs/validation/unity-visual/motionbricks-parkour.gif` | 4,841,585 | 2026-12-31 re-authored `parkour` (422 f, `--floor-clamp --soma77`, VRM spring-bone skirt; [parkour.md](parkour.md)) |
 
 The committed media follow the recorded per-clip defaults: `soma_walk_demo` uses `--contact-ik`,
 `pose_puppet` and `parkour` use `--floor-clamp` (clamp alone, IK off), and `moving_chair` stays
@@ -282,6 +282,7 @@ sweep and the seated-garment behaviour track landed:
 
 ## Related documents
 
+- [walk.md](walk.md), [pose-puppet.md](pose-puppet.md), [moving-chair.md](moving-chair.md), [parkour.md](parkour.md) - per-demo validation records (2026-12-31 re-authored target poses, before/after checks, Unity renders)
 - [garment-behavior.md](../research/garment-behavior.md) - seated-skirt drape mechanisms, per-vertex behaviour map and region sticking
 
 - [foot-contact.md](foot-contact.md) - opt-in foot-contact solve and in-place ground-frame rows

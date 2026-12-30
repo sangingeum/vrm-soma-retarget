@@ -605,42 +605,6 @@ def arm_r(down=0.0, forward=0.0):
     return rot_axis((0, 1, 0), forward) @ rot_axis((0, 0, 1), down)
 
 
-def forearm_l(bend=0.0):
-    return rot_axis((0, 1, 0), -bend)
-
-
-def forearm_r(bend=0.0):
-    return rot_axis((0, 1, 0), bend)
-
-
-def arms_on_thighs(swing=-10.0, down=88.0, bend=62.0):
-    """Both arms lowered onto the thighs, for seated poses.
-
-    A lowered arm swings forward about X (the lateral axis), not about Y: at 88 degrees down a
-    turn about the vertical axis only twists the arm about its own length and moves the hand
-    about 2 cm, which left the hands hanging outside the seat.  With this form the left wrist
-    lands at (0.18, 0.61, 0.01) in `sit`, on the thigh.  `arm_l/arm_r(down, forward)` stays
-    for raised arms such as `vault`.
-    """
-    return {
-        "LeftArm": rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), -down),
-        "RightArm": rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), down),
-        "LeftForeArm": forearm_l(bend),
-        "RightForeArm": forearm_r(bend),
-    }
-
-
-def leg(side, hip=0.0, knee=0.0, ankle=0.0):
-    """hip: forward flexion; knee: flexion; ankle: dorsiflexion (all degrees)."""
-def arm_l(down=0.0, forward=0.0):
-    """Left arm from the T-pose: lower by `down` degrees (about Z), swing forward by `forward`."""
-    return rot_axis((0, 1, 0), -forward) @ rot_axis((0, 0, 1), -down)
-
-
-def arm_r(down=0.0, forward=0.0):
-    return rot_axis((0, 1, 0), forward) @ rot_axis((0, 0, 1), down)
-
-
 def arm_swing_l(down=78.0, swing=0.0, yaw=0.0):
     """Left hanging/bracing arm: lower about Z, pitch forward (<0) or back (>0) about X, yaw."""
     return rot_axis((0, 1, 0), yaw) @ rot_axis((1, 0, 0), swing) @ rot_axis((0, 0, 1), -down)
@@ -657,8 +621,6 @@ def forearm_l(bend=0.0):
 
 def forearm_r(bend=0.0):
     return rot_axis((0, 1, 0), bend)
-
-
 def arms_on_thighs(swing_l=-10.0, down_l=86.0, bend_l=62.0, swing_r=None, down_r=None, bend_r=None):
     """Both arms lowered onto the thighs, for seated poses (supports subtle asymmetry)."""
     if swing_r is None:
@@ -854,36 +816,36 @@ def pose_table():
             "Hips": rot_axis((0, 0, 1), -3),
             **spine(lean=3, neck=-2, head=-1, yaw=-6, head_yaw=7),
             "LeftArm": arm_l(down=28, forward=16),
-            "RightArm": arm_r(down=44, forward=26),
-            "LeftForeArm": forearm_l(22), "RightForeArm": forearm_r(30),
+            "RightArm": arm_r(down=34, forward=18),
+            "LeftForeArm": forearm_l(22), "RightForeArm": forearm_r(24),
             **leg("L", hip=3, knee=5, ankle=2, splay=4),
             **leg("R", hip=78, knee=104, ankle=-16, splay=14),
         },
     }
     table["sit_floor"] = {
         "xz": (0.0, 0.0), "ground": False, "y": -0.840,
-        "labels": "grounded relaxed floor sit: pelvis and heels resting near floor, slightly splayed legs, left hand bracing, right arm resting near knee",
+        "labels": "grounded relaxed floor sit: pelvis and heels resting near floor, slightly splayed legs, left hand bracing back, right arm open clear of thigh",
         "spec": {
             "Hips": rot_axis((1, 0, 0), -10),
             **spine(lean=10, neck=-2, head=2, yaw=5, head_yaw=-4),
             **leg("L", hip=88, knee=14, ankle=-4, splay=12),
             **leg("R", hip=90, knee=18, ankle=-6, splay=10),
-            "LeftArm": arm_swing_l(down=64, swing=16),
-            "RightArm": arm_swing_r(down=74, swing=-28),
-            "LeftForeArm": forearm_l(14), "RightForeArm": forearm_r(44),
+            "LeftArm": arm_swing_l(down=62, swing=18),
+            "RightArm": arm_swing_r(down=54, swing=-16),
+            "LeftForeArm": forearm_l(14), "RightForeArm": forearm_r(22),
         },
     }
     table["knees_up"] = {
         "xz": (0.0, 0.0), "ground": False, "y": -0.840,
-        "labels": "grounded floor gather: hips clear of floor, knees up with feet flat near rest height, hands bracing beside hips",
+        "labels": "grounded floor gather: hips clear of floor, knees up with feet flat near rest height, hands bracing wide beside hips",
         "spec": {
             "Hips": rot_axis((1, 0, 0), -10),
             **spine(lean=26, neck=-8, head=-4),
             **leg("L", hip=140, knee=128, ankle=6, splay=10),
             **leg("R", hip=138, knee=126, ankle=6, splay=10),
-            "LeftArm": arm_swing_l(down=68, swing=-10),
-            "RightArm": arm_swing_r(down=68, swing=-8),
-            "LeftForeArm": forearm_l(22), "RightForeArm": forearm_r(22),
+            "LeftArm": arm_swing_l(down=58, swing=-4),
+            "RightArm": arm_swing_r(down=58, swing=-4),
+            "LeftForeArm": forearm_l(18), "RightForeArm": forearm_r(18),
         },
     }
     table["recline"] = {
@@ -1122,7 +1084,7 @@ def build_clips(poses):
                 {"name": "lying", "context": None, "targets": ["lying"]},
                 {"name": "to_recover", "context": None, "targets": window("to_recover"), "early": 10},
                 {"name": "sit_floor_up", "context": None, "targets": ["sit_floor"]},
-                {"name": "to_knees_up", "context": None, "targets": ["knees_up"], "early": 14},
+                {"name": "to_knees_up", "context": None, "targets": ["knees_up"], "early": 20},
                 {"name": "one_leg", "context": None, "targets": ["one_leg"]},
             ],
             "phases": [
