@@ -115,6 +115,40 @@ namespace VrmSomaRetarget.Unity
         }
 
         /// <summary>
+        /// Builds a character profile directly from a valid <see cref="UnityHumanoidRig"/>
+        /// (no <c>.vrm</c> file required), reusing its cached canonical skeleton, rest pose,
+        /// and bone transforms.
+        /// </summary>
+        public static UnityCharacterProfile FromUnityHumanoid(
+            UnityHumanoidRig rig,
+            CharacterRetargetConfig config = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
+        {
+            if (rig == null)
+            {
+                throw new ArgumentNullException(nameof(rig));
+            }
+
+            return rig.CreateCharacterProfile(config, diagnostics);
+        }
+
+        /// <summary>
+        /// Inspects a Unity Humanoid <see cref="Animator"/> directly via
+        /// <see cref="UnityHumanoidAdapter.FromAnimator"/> and builds a
+        /// <see cref="UnityCharacterProfile"/> without requiring a <c>.vrm</c> file on disk.
+        /// </summary>
+        public static UnityCharacterProfile FromUnityAnimator(
+            Animator animator,
+            UnityHumanoidOptions humanoidOptions = null,
+            CharacterRetargetConfig config = null,
+            Transform rootTransform = null,
+            RuntimeDiagnosticsCollector diagnostics = null)
+        {
+            var rig = UnityHumanoidAdapter.FromAnimator(animator, humanoidOptions, rootTransform, diagnostics);
+            return rig.CreateCharacterProfile(config, diagnostics);
+        }
+
+        /// <summary>
         /// Builds a character profile using a custom bone resolver (used by optional adapters such
         /// as UniVRM or synthetic rigs).
         /// </summary>

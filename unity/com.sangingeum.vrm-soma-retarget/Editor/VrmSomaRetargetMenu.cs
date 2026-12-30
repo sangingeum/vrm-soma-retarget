@@ -848,6 +848,303 @@ namespace VrmSomaRetarget.Unity.Editor
             }
         }
 
+        /// <summary>
+        /// Headless verification entry point for <see cref="UnityHumanoidAdapter"/> and
+        /// <see cref="HumanoidBoneMap"/> in Unity 6000.7.0f1: verifies full 55-bone bijection via
+        /// reflection over <see cref="HumanBodyBones"/> and VRM 1.0 bone names, builds a
+        /// <see cref="HumanBodyBones"/>-keyed Unity rig with an intermediate non-humanoid wrapper
+        /// and rotated root, verifies rest and posed round-trips, cross-rig retargeting onto a
+        /// taller Unity Humanoid target and VRM skeleton, direct <see cref="SomaClipPlayerBehaviour"/>
+        /// playback through <see cref="UnityCharacterProfile.FromUnityHumanoid"/>, and missing-bone
+        /// / non-human <see cref="Animator"/> diagnostics.
+        /// </summary>
+        public static void VerifyUnityHumanoidAdapter()
+        {
+            GameObject sourceRoot = null;
+            GameObject targetRoot = null;
+            GameObject nonHumanObj = null;
+            try
+            {
+                // 1. Verify HumanBodyBones <-> HumanoidJoint <-> VRM 1.0 bone name bijection by reflection.
+                var allEnumValues = (HumanBodyBones[])Enum.GetValues(typeof(HumanBodyBones));
+                var reflectedBoneCount = 0;
+                var seenJoints = new HashSet<HumanoidJoint>();
+                var seenVrmNames = new HashSet<string>(StringComparer.Ordinal);
+                for (var i = 0; i < allEnumValues.Length; i++)
+                {
+                    var bone = allEnumValues[i];
+                    if (bone == HumanBodyBones.LastBone || (int)bone < 0)
+                    {
+                        continue;
+                    }
+
+                    reflectedBoneCount++;
+                    if (!HumanoidBoneMap.TryToHumanoidJoint(bone, out var joint) ||
+                        !HumanoidBoneMap.TryToUnityBone(joint, out var roundTripBone) ||
+                        roundTripBone != bone)
+                    {
+                        throw new InvalidOperationException("HumanBodyBones round-trip failed for " + bone);
+                    }
+
+                    if (!HumanoidBoneMap.TryToVrmBoneName(bone, out var vrmName) ||
+                        !HumanoidBoneMap.TryFromVrmBoneName(vrmName, out var vrmRoundTrip) ||
+                        vrmRoundTrip != bone)
+                    {
+                        throw new InvalidOperationException("VRM 1.0 bone name round-trip failed for " + bone);
+                    }
+
+                    seenJoints.Add(joint);
+                    seenVrmNames.Add(vrmName);
+                }
+
+                if (reflectedBoneCount != 55 ||
+                    HumanoidBoneMap.MappedBoneCount != 55 ||
+                    seenJoints.Count != 55 ||
+                    seenVrmNames.Count != 55)
+                {
+                    throw new InvalidOperationException(
+                        "Expected 55 bijection entries over HumanBodyBones; got reflected=" + reflectedBoneCount +
+                        ", mapped=" + HumanoidBoneMap.MappedBoneCount + ", joints=" + seenJoints.Count);
+                }
+
+                // 2. Build a HumanBodyBones-keyed source rig with a rotated root and an intermediate non-humanoid node.
+                var miniVrm = BuildMinimalVrmSkeleton();
+                sourceRoot = new GameObject("UnityHumanoidSourceRig");
+                sourceRoot.transform.position = new Vector3(1.25f, 0f, -0.50f);
+                sourceRoot.transform.rotation = Quaternion.Euler(0f, 35f, 0f);
+
+                var sourceBones = BuildUnityHumanoidHierarchy(sourceRoot.transform, miniVrm, scaleFactor: 1.0f, insertIntermediateWrapper: true);
+                var sourceRig = UnityHumanoidAdapter.FromBones("unity-source", sourceBones, sourceRoot.transform);
+                if (!sourceRig.IsValid || sourceRig.JointCount != miniVrm.Count || sourceRig.MissingRequiredBones.Count != 0)
+                {
+                    throw new InvalidOperationException("Source UnityHumanoidRig invalid: " + string.Join("; ", sourceRig.Diagnostics));
+                }
+
+                // Verify rest pose readback equals cached rest pose.
+                var restRead = sourceRig.ReadPose(includeJointPositions: true);
+                var restMaxDeg = 0.0;
+                for (var i = 0; i < sourceRig.JointCount; i++)
+                {
+                    var d = QuaternionMath.AngleBetweenDegrees(sourceRig.CachedRestPose.LocalRotations[i], restRead.LocalRotations[i]);
+                    if (d > restMaxDeg)
+                    {
+                        restMaxDeg = d;
+                    }
+                }
+
+                var restRootErr = NumVector3.Distance(sourceRig.CachedRestPose.RootTranslation, restRead.RootTranslation);
+                if (restMaxDeg > 1e-4 || restRootErr > 1e-5f)
+                {
+                    throw new InvalidOperationException(
+                        "Rest pose round-trip exceeded tolerance: restMaxDeg=" + restMaxDeg + ", restRootErr=" + restRootErr);
+                }
+
+                // 3. Author a known arm-raise + root-motion pose on the Unity transforms and verify read -> apply round-trip.
+                var hipsTr = sourceBones[HumanBodyBones.Hips];
+                var spineTr = sourceBones[HumanBodyBones.Spine];
+                var leftUpperArmTr = sourceBones[HumanBodyBones.LeftUpperArm];
+                var leftLowerArmTr = sourceBones[HumanBodyBones.LeftLowerArm];
+                var rightUpperLegTr = sourceBones[HumanBodyBones.RightUpperLeg];
+
+                hipsTr.localPosition += new Vector3(0.12f, 0.04f, 0.25f);
+                hipsTr.localRotation = Quaternion.Euler(0f, 18f, 0f) * hipsTr.localRotation;
+                spineTr.localRotation = Quaternion.Euler(8f, 0f, 0f) * spineTr.localRotation;
+                leftUpperArmTr.localRotation = Quaternion.Euler(0f, 0f, 45f) * leftUpperArmTr.localRotation;
+                leftLowerArmTr.localRotation = Quaternion.Euler(0f, -30f, 0f) * leftLowerArmTr.localRotation;
+                rightUpperLegTr.localRotation = Quaternion.Euler(-22f, 0f, 0f) * rightUpperLegTr.localRotation;
+
+                var expectedWorldRots = new Dictionary<HumanBodyBones, Quaternion>(sourceBones.Count);
+                foreach (var kv in sourceBones)
+                {
+                    expectedWorldRots[kv.Key] = kv.Value.rotation;
+                }
+
+                var expectedHipsWorldPos = hipsTr.position;
+
+                var canonicalPose = sourceRig.ReadPose(includeJointPositions: true);
+                var readBuffer = new RuntimePoseBuffer(sourceRig.Skeleton);
+                var readOk = sourceRig.ReadPoseInto(readBuffer, sampleTime: 0.25f);
+                if (!readOk)
+                {
+                    throw new InvalidOperationException("ReadPoseInto returned false on valid posed rig.");
+                }
+
+                // Perturb transforms, then restore via ApplyBuffer and verify exact round-trip.
+                foreach (var kv in sourceBones)
+                {
+                    kv.Value.localRotation = Quaternion.Euler(15f, -25f, 10f);
+                }
+
+                hipsTr.localPosition = Vector3.zero;
+                var appliedCount = sourceRig.ApplyBuffer(readBuffer);
+                var poseMaxDeg = 0.0;
+                foreach (var kv in sourceBones)
+                {
+                    var ang = Quaternion.Angle(expectedWorldRots[kv.Key], kv.Value.rotation);
+                    if (ang > poseMaxDeg)
+                    {
+                        poseMaxDeg = ang;
+                    }
+                }
+
+                var poseRootErr = Vector3.Distance(expectedHipsWorldPos, hipsTr.position);
+                if (appliedCount != sourceRig.JointCount || poseMaxDeg > 1e-3 || poseRootErr > 1e-4f)
+                {
+                    throw new InvalidOperationException(
+                        "Posed round-trip failed: applied=" + appliedCount +
+                        ", poseMaxDeg=" + poseMaxDeg + ", poseRootErr=" + poseRootErr);
+                }
+
+                // 4. Cross-rig transfer: Unity Humanoid source -> taller Unity Humanoid target (1.20x scale) and -> VRM skeleton.
+                targetRoot = new GameObject("UnityHumanoidTargetRig");
+                var targetBones = BuildUnityHumanoidHierarchy(targetRoot.transform, miniVrm, scaleFactor: 1.20f, insertIntermediateWrapper: false);
+                var targetRig = UnityHumanoidAdapter.FromBones("unity-target", targetBones, targetRoot.transform);
+                var transferredApplied = UnityHumanoidAdapter.RetargetToRig(sourceRig, targetRig);
+                var vrmTransfer = UnityHumanoidAdapter.RetargetPose(sourceRig, miniVrm);
+
+                var expectedTargetHipsY = canonicalPose.RootTranslation.Y * (targetRig.HipHeightMetres / sourceRig.HipHeightMetres);
+                var targetHipsYErr = Math.Abs(targetBones[HumanBodyBones.Hips].position.y - expectedTargetHipsY);
+
+                // Verify target arm matches source world delta.
+                var targetRead = targetRig.ReadPose();
+                var srcDeltas = sourceRig.Skeleton.WorldDeltas(canonicalPose);
+                var tgtDeltas = targetRig.Skeleton.WorldDeltas(targetRead);
+                var armDeltaErr = QuaternionMath.AngleBetweenDegrees(
+                    srcDeltas[sourceRig.Skeleton.IndexOf(HumanoidJoint.LeftUpperArm)],
+                    tgtDeltas[targetRig.Skeleton.IndexOf(HumanoidJoint.LeftUpperArm)]);
+
+                if (transferredApplied != targetRig.JointCount ||
+                    vrmTransfer.Pose.JointCount != miniVrm.Count ||
+                    targetHipsYErr > 1e-4f ||
+                    armDeltaErr > 1e-2)
+                {
+                    throw new InvalidOperationException(
+                        "Cross-rig transfer failed: transferredApplied=" + transferredApplied +
+                        ", targetHipsYErr=" + targetHipsYErr + ", armDeltaErr=" + armDeltaErr);
+                }
+
+                // 5. Wire UnityHumanoidRig directly into UnityCharacterProfile + SomaClipPlayerBehaviour (zero .vrm / .vrma files).
+                var profile = UnityCharacterProfile.FromUnityHumanoid(targetRig);
+                var somaClip = BuildAnimatedSomaClip(SomaAdapter.Skeleton);
+                profile.RegisterClip("walk", somaClip);
+                var behaviour = targetRoot.AddComponent<SomaClipPlayerBehaviour>();
+                behaviour.BindProfile(profile);
+                behaviour.PlayRegisteredClip("walk");
+                var playedApplied = behaviour.AdvanceBy(0.25f);
+                if (playedApplied != targetRig.JointCount)
+                {
+                    throw new InvalidOperationException("Profile playback applied " + playedApplied + " bones, expected " + targetRig.JointCount);
+                }
+
+                // 6. Verify diagnostics for non-human Animator and missing required bone.
+                nonHumanObj = new GameObject("NonHumanAnimatorRig");
+                var nonHumanAnimator = nonHumanObj.AddComponent<Animator>();
+                var diagCollector = new RuntimeDiagnosticsCollector(DiagnosticSeverity.Info);
+                var invalidAnimatorRig = UnityHumanoidAdapter.FromAnimator(nonHumanAnimator, diagnostics: diagCollector);
+                var hasNonHumanDiag = diagCollector.Diagnostics.Any(d => d.Code == DiagnosticCodes.RuntimeMissingBone && d.Severity == DiagnosticSeverity.Error);
+
+                var partialBones = new Dictionary<HumanBodyBones, Transform>(sourceBones);
+                partialBones.Remove(HumanBodyBones.LeftHand);
+                var partialRig = UnityHumanoidAdapter.FromBones("missing-hand", partialBones, sourceRoot.transform);
+                if (invalidAnimatorRig.IsValid || !hasNonHumanDiag || partialRig.IsValid ||
+                    !partialRig.MissingRequiredBones.Contains(HumanBodyBones.LeftHand))
+                {
+                    throw new InvalidOperationException("Invalid/missing-bone diagnostics verification failed.");
+                }
+
+                var summary =
+                    "VRM-SOMA-RETARGET UNITY HUMANOID OK: " +
+                    "reflectedBones=" + reflectedBoneCount +
+                    " restMaxDeg=" + restMaxDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                    " poseMaxDeg=" + poseMaxDeg.ToString("E2", CultureInfo.InvariantCulture) +
+                    " poseRootErrM=" + poseRootErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " crossRigArmErrDeg=" + armDeltaErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " crossRigHipsYErrM=" + targetHipsYErr.ToString("E2", CultureInfo.InvariantCulture) +
+                    " profilePlayedBones=" + playedApplied +
+                    " missingBoneDiag=" + DiagnosticCodes.RuntimeMissingBone +
+                    " uniVrmAdapter=" + (IsUniVrmAdapterLoaded() ? "loaded" : "absent");
+
+                EmitSummaryAndExit(summary);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("VRM-SOMA-RETARGET UNITY HUMANOID FAILED: " + ex);
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                if (sourceRoot != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(sourceRoot);
+                }
+
+                if (targetRoot != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(targetRoot);
+                }
+
+                if (nonHumanObj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(nonHumanObj);
+                }
+            }
+        }
+
+        private static Dictionary<HumanBodyBones, Transform> BuildUnityHumanoidHierarchy(
+            Transform rootTransform,
+            Skeleton template,
+            float scaleFactor,
+            bool insertIntermediateWrapper)
+        {
+            var byJoint = new Dictionary<HumanoidJoint, Transform>(template.Count);
+            var byUnityBone = new Dictionary<HumanBodyBones, Transform>(template.Count);
+            Transform chestWrapper = null;
+
+            for (var i = 0; i < template.Count; i++)
+            {
+                var semantic = template.SemanticOf(i);
+                var parentIdx = template.ParentOf(i);
+                var parentTr = parentIdx < 0 ? rootTransform : byJoint[template.SemanticOf(parentIdx)];
+
+                if (insertIntermediateWrapper && semantic == HumanoidJoint.Chest && chestWrapper == null)
+                {
+                    var wrapperGo = new GameObject("NonHumanoidSpineWrapper");
+                    wrapperGo.transform.SetParent(parentTr, false);
+                    wrapperGo.transform.localPosition = new Vector3(0f, 0.05f * scaleFactor, 0f);
+                    wrapperGo.transform.localRotation = Quaternion.Euler(0f, 15f, 0f);
+                    chestWrapper = wrapperGo.transform;
+                    parentTr = chestWrapper;
+                }
+
+                var go = new GameObject(semantic.ToString());
+                go.transform.SetParent(parentTr, false);
+
+                var localPos = UnityCoordinateBridge.ToUnityPosition(template.RestLocalPosition(i)) * scaleFactor;
+                var localRot = UnityCoordinateBridge.ToUnityRotation(template.RestLocalRotation(i));
+                if (insertIntermediateWrapper && semantic == HumanoidJoint.Chest && chestWrapper != null)
+                {
+                    // Place Chest at the same effective rest position & world orientation despite the intermediate rotated wrapper.
+                    var worldOffset = localPos - new Vector3(0f, 0.05f * scaleFactor, 0f);
+                    go.transform.localPosition = Quaternion.Inverse(chestWrapper.localRotation) * worldOffset;
+                    go.transform.localRotation = Quaternion.Inverse(chestWrapper.localRotation) * localRot;
+                }
+                else
+                {
+                    go.transform.localPosition = localPos;
+                    go.transform.localRotation = localRot;
+                }
+
+                byJoint[semantic] = go.transform;
+                if (HumanoidBoneMap.TryToUnityBone(semantic, out var unityBone))
+                {
+                    byUnityBone[unityBone] = go.transform;
+                }
+            }
+
+            return byUnityBone;
+        }
+
         private static double MaxRotationDiffDegrees(RuntimePoseBuffer expected, RuntimePoseBuffer actual)
         {
             double maxDeg = 0.0;

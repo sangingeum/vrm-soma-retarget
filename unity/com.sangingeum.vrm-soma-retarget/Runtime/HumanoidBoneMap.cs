@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Mapping;
 
 namespace VrmSomaRetarget.Unity
 {
     /// <summary>
-    /// Bidirectional mapping between Unity's <see cref="HumanBodyBones"/> and
-    /// <see cref="HumanoidJoint"/> without any UniVRM dependency.
+    /// Bidirectional mapping between Unity's <see cref="HumanBodyBones"/> (all 55 humanoid bones,
+    /// excluding <c>LastBone</c>), canonical <see cref="HumanoidJoint"/> semantics, and VRM 1.0
+    /// humanoid bone names, without any UniVRM dependency.
     /// </summary>
     public static class HumanoidBoneMap
     {
@@ -72,14 +74,105 @@ namespace VrmSomaRetarget.Unity
 
         private static readonly Dictionary<HumanBodyBones, HumanoidJoint> FromUnity = BuildReverse();
 
+        private static readonly HumanBodyBones[] RequiredBonesArray =
+        {
+            HumanBodyBones.Hips,
+            HumanBodyBones.Spine,
+            HumanBodyBones.Head,
+            HumanBodyBones.LeftUpperArm,
+            HumanBodyBones.LeftLowerArm,
+            HumanBodyBones.LeftHand,
+            HumanBodyBones.RightUpperArm,
+            HumanBodyBones.RightLowerArm,
+            HumanBodyBones.RightHand,
+            HumanBodyBones.LeftUpperLeg,
+            HumanBodyBones.LeftLowerLeg,
+            HumanBodyBones.LeftFoot,
+            HumanBodyBones.RightUpperLeg,
+            HumanBodyBones.RightLowerLeg,
+            HumanBodyBones.RightFoot,
+        };
+
+        private static readonly HumanBodyBones[] OptionalBodyBonesArray =
+        {
+            HumanBodyBones.Chest,
+            HumanBodyBones.UpperChest,
+            HumanBodyBones.Neck,
+            HumanBodyBones.Jaw,
+            HumanBodyBones.LeftEye,
+            HumanBodyBones.RightEye,
+            HumanBodyBones.LeftShoulder,
+            HumanBodyBones.RightShoulder,
+            HumanBodyBones.LeftToes,
+            HumanBodyBones.RightToes,
+        };
+
+        private static readonly HashSet<HumanBodyBones> RequiredBoneSet = new HashSet<HumanBodyBones>(RequiredBonesArray);
+
+        /// <summary>Total number of mapped <see cref="HumanBodyBones"/> entries (all 55 VRM 1.0 / Unity humanoid bones).</summary>
+        public static int MappedBoneCount => ToUnity.Count;
+
+        /// <summary>Read-only view of the canonical <see cref="HumanoidJoint"/> to Unity <see cref="HumanBodyBones"/> map.</summary>
+        public static IReadOnlyDictionary<HumanoidJoint, HumanBodyBones> CanonicalToUnity => ToUnity;
+
+        /// <summary>Read-only view of the Unity <see cref="HumanBodyBones"/> to canonical <see cref="HumanoidJoint"/> map.</summary>
+        public static IReadOnlyDictionary<HumanBodyBones, HumanoidJoint> UnityToCanonical => FromUnity;
+
+        /// <summary>The 15 required humanoid bones shared by Unity Humanoid and VRM 1.0.</summary>
+        public static IReadOnlyList<HumanBodyBones> RequiredUnityBones => RequiredBonesArray;
+
+        /// <summary>The 10 optional non-finger body bones (chest, upper chest, neck, face, shoulders, toes).</summary>
+        public static IReadOnlyList<HumanBodyBones> OptionalBodyUnityBones => OptionalBodyBonesArray;
+
+        /// <summary>Returns <c>true</c> if <paramref name="unityBone"/> is one of the 15 required humanoid bones.</summary>
+        public static bool IsRequiredBone(HumanBodyBones unityBone)
+        {
+            return RequiredBoneSet.Contains(unityBone);
+        }
+
+        /// <summary>Maps a canonical <see cref="HumanoidJoint"/> to its Unity <see cref="HumanBodyBones"/> value.</summary>
         public static bool TryToUnityBone(HumanoidJoint joint, out HumanBodyBones unityBone)
         {
             return ToUnity.TryGetValue(joint, out unityBone);
         }
 
+        /// <summary>Maps a Unity <see cref="HumanBodyBones"/> value to its canonical <see cref="HumanoidJoint"/> semantic.</summary>
         public static bool TryToHumanoidJoint(HumanBodyBones unityBone, out HumanoidJoint joint)
         {
             return FromUnity.TryGetValue(unityBone, out joint);
+        }
+
+        /// <summary>
+        /// Maps a Unity <see cref="HumanBodyBones"/> value to its VRM 1.0 humanoid bone name
+        /// (for example, <c>HumanBodyBones.LeftThumbProximal</c> -&gt; <c>"leftThumbMetacarpal"</c>).
+        /// </summary>
+        public static bool TryToVrmBoneName(HumanBodyBones unityBone, out string vrmBoneName)
+        {
+            if (FromUnity.TryGetValue(unityBone, out var joint) && HumanoidMapping.IsVrmVocabulary(joint))
+            {
+                vrmBoneName = HumanoidMapping.VrmBoneName(joint);
+                return true;
+            }
+
+            vrmBoneName = null;
+            return false;
+        }
+
+        /// <summary>
+        /// Parses a VRM 1.0 humanoid bone name (for example, <c>"leftThumbMetacarpal"</c>) into its
+        /// corresponding Unity <see cref="HumanBodyBones"/> value (<c>HumanBodyBones.LeftThumbProximal</c>).
+        /// </summary>
+        public static bool TryFromVrmBoneName(string vrmBoneName, out HumanBodyBones unityBone)
+        {
+            if (!string.IsNullOrEmpty(vrmBoneName) &&
+                HumanoidMapping.TryParseVrmBoneName(vrmBoneName, out var joint) &&
+                ToUnity.TryGetValue(joint, out unityBone))
+            {
+                return true;
+            }
+
+            unityBone = default;
+            return false;
         }
 
         private static Dictionary<HumanBodyBones, HumanoidJoint> BuildReverse()

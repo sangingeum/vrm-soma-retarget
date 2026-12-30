@@ -194,7 +194,9 @@ flowchart LR
   using `HumanoidJoint` semantics in parent-before-child order (right-handed, `+Y` up, `+Z`
   forward, metres, T-pose rest) and wrap it in `new Skeleton(definition)`. Because `RetargetCore`
   depends only on `Skeleton` and `HumanoidMapping`, any canonical rig can retarget to or from VRM
-  and SOMA.
+  and SOMA. `MixamoAdapter` and `BvhReader` live in the engine-agnostic library;
+  `UnityHumanoidAdapter` / `UnityHumanoidRig` live in `VrmSomaRetarget.Unity.Runtime` inside the
+  UPM package so `src/VrmSomaRetarget` keeps zero `UnityEngine` dependency.
 - **Custom validation bars or contact options:** Construct `ValidationBars`, `SourceRelativeBars`,
   `ContactTolerances`, or `ContactIkOptions` with `init`-only overrides without modifying library
   defaults.

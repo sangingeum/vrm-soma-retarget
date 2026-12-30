@@ -15,6 +15,24 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
 
 ### Added
 
+- **Unity Humanoid adapter (`VrmSomaRetarget.Unity` UPM Runtime):** Added `UnityHumanoidAdapter`,
+  `UnityHumanoidRig`, and `UnityHumanoidOptions` in `unity/com.sangingeum.vrm-soma-retarget/Runtime/`
+  (keeping `src/VrmSomaRetarget` 100% engine-agnostic at 117 public types), reusing and extending
+  `HumanoidBoneMap` (all 55 `HumanBodyBones` ↔ `HumanoidJoint` ↔ VRM 1.0 bone names via
+  `TryToVrmBoneName` / `TryFromVrmBoneName`, plus `RequiredUnityBones` / `OptionalBodyUnityBones`),
+  `UnityCoordinateBridge`, and `HumanoidBoneBinding`. Extracts and caches per-character canonical
+  `Skeleton` + `CachedRestPose` directly from a Unity `Animator` (`FromAnimator`) or
+  `HumanBodyBones` transform map (`FromBones` / `FromResolver`) while folding intermediate
+  non-humanoid transforms and normalizing A-pose limbs; reads live Unity poses (`ReadPose` /
+  `ReadPoseInto`), applies canonical poses/buffers (`ApplyPose` / `ApplyBuffer` with rotated-root
+  support), retargets live poses (`RetargetPose` / `RetargetToRig`), and adds
+  `UnityCharacterProfile.FromUnityHumanoid` / `FromUnityAnimator` for direct
+  `SomaClipPlayerBehaviour` playback without `.vrm` or `.vrma` files. Verified in Unity `6000.7.0f1`
+  headless (`VerifyUnityHumanoidAdapter`, both `uniVrmAdapter=absent` and `uniVrmAdapter=loaded`,
+  0 CS errors): 55-bone reflection bijection, `0.00 deg` / `0.00 m` rest and posed round-trip with
+  rotated root and intermediate wrapper, `9.08e-6 deg` cross-rig arm delta / `0.00 m` hips-Y scale,
+  direct profile playback (`19` bones), and `RUNTIME_MISSING_BONE` diagnostics on non-human
+  `Animator` and incomplete rigs.
 - **NuGet packaging & external consumer smoke test:** Complete NuGet package metadata in
   [`src/VrmSomaRetarget/VrmSomaRetarget.csproj`](src/VrmSomaRetarget/VrmSomaRetarget.csproj)
   (dual-TFM `netstandard2.1` + `net10.0`, `README.md`, `LICENSE`, SPDX `Apache-2.0`, repository

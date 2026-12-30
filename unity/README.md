@@ -41,9 +41,9 @@ into four distinct assembly boundaries:
 | Assembly / Plugin | Path | Depends on | Purpose |
 | --- | --- | --- | --- |
 | `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `MixamoAdapter`, `BvhReader`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `RuntimeClipCrossfader`, `RuntimeDiagnosticsCollector`, `CharacterRetargetProfile`, `CharacterRetargetConfig`, `BodyOrientationCoordinator`, `FootContactSolver`, `HandContactSolver`, `ContactBlender`, `CollisionAwarenessSolver`, `MotionSmoother`, `JointLimitSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision incl. `EnvironmentObstacle`). |
-| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge` incl. `ToCanonicalHandTarget` & `ToCanonicalTwoHandConstraint`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
+| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Unity Humanoid adapter (`UnityHumanoidAdapter`, `UnityHumanoidRig`, `UnityHumanoidOptions`), coordinate conversion (`UnityCoordinateBridge` incl. `ToCanonicalHandTarget` & `ToCanonicalTwoHandConstraint`), 55-bone `HumanBodyBones` ↔ `HumanoidJoint` ↔ VRM 1.0 bone-name table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), per-character profile (`UnityCharacterProfile`), Unity log sink (`UnityDiagnosticsSink`), direct playback & crossfade (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
 | `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` (`CreateCharacterProfile`, `CreateBoneBinding`, `ApplyPoseBuffer`, `ApplyRestNormalizedPose`) for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
-| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`, `VerifyHandContactIk`, `VerifyTwoHandConstraint`). |
+| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`, `VerifyCrossfade`, `VerifyCharacterProfile`, `VerifyRuntimeDiagnostics`, `VerifyHandContactIk`, `VerifyTwoHandConstraint`, `VerifyUnityHumanoidAdapter`). |
 
 ### Why Precompiled `netstandard2.1` Plugins Are Shipped
 
@@ -237,11 +237,61 @@ HandContactSolver.SolveTwoHandBuffer(buffer, carry, HandContactOptions.Default, 
 boneBinding.Apply(buffer, avatarRoot, diagnostics);
 ```
 
+## Unity Humanoid Adapter (`Animator` & `HumanBodyBones` Source / Target)
+
+`UnityHumanoidAdapter` and `UnityHumanoidRig` are the Unity-side counterpart to `VrmAdapter` and
+`MixamoAdapter`, living in `VrmSomaRetarget.Unity.Runtime` so the core `VrmSomaRetarget.dll`
+stays completely engine-agnostic:
+
+- **Single shared bone map (no duplication):** Reuses `HumanoidBoneMap` for all 55 Unity
+  `HumanBodyBones` entries (excluding `LastBone`), including the VRM 1.0 thumb-chain mapping
+  (`HumanBodyBones.LeftThumbProximal` ↔ `HumanoidJoint.LeftThumbMetacarpal` ↔ `"leftThumbMetacarpal"`),
+  and chains directly to `HumanoidMapping` for `TryToVrmBoneName` / `TryFromVrmBoneName`.
+- **Cached per-character canonical skeleton & rest pose:** `UnityHumanoidAdapter.FromAnimator`
+  (or `FromBones` / `FromResolver` for non-`Animator` `HumanBodyBones` rigs) inspects the rest
+  transforms once, folds any intervening non-humanoid `Transform` nodes, converts Unity
+  left-handed space to canonical glTF right-handed space via `UnityCoordinateBridge`, optionally
+  normalizes non-T-pose limbs (`> 10 deg`), and caches both the canonical `Skeleton` and
+  `CachedRestPose`.
+- **Bidirectional read, apply, and cross-rig retarget:** Read live Unity transforms into a
+  canonical `Pose` (`ReadPose`) or `RuntimePoseBuffer` (`ReadPoseInto`), apply canonical poses or
+  buffers back onto the rig (`ApplyPose` / `ApplyBuffer`, respecting rotated `RootTransform`s and
+  rejecting invalid poses via `RUNTIME_INVALID_POSE`), transfer live poses onto any VRM, SOMA, or
+  Unity Humanoid target (`RetargetPose` / `RetargetToRig`), or play `SomaClip`s directly through
+  `UnityCharacterProfile.FromUnityHumanoid` / `FromUnityAnimator` and `SomaClipPlayerBehaviour`
+  without needing a `.vrm` or `.vrma` file on disk.
+
+```csharp
+using UnityEngine;
+using VrmSomaRetarget.Unity;
+using VrmSomaRetarget.Vrm;
+
+// 1. Bind a Unity Humanoid Animator once (caches canonical Skeleton, rest pose, and transforms):
+var sourceRig = UnityHumanoidAdapter.FromAnimator(sourceAnimator);
+var targetRig = UnityHumanoidAdapter.FromAnimator(targetAnimator);
+
+// 2. Read a live Unity Humanoid pose and transfer it onto another Unity Humanoid or VRM skeleton:
+var canonicalPose = sourceRig.ReadPose(includeJointPositions: true);
+UnityHumanoidAdapter.RetargetToRig(sourceRig, targetRig);
+
+var vrmTarget = VrmAdapter.ReadFile(vrmPath).Skeleton;
+var vrmTransfer = UnityHumanoidAdapter.RetargetPose(sourceRig, vrmTarget);
+
+// 3. Or play a SomaClip directly on a Unity Humanoid rig (no .vrm or .vrma file needed):
+var profile = UnityCharacterProfile.FromUnityHumanoid(targetRig);
+profile.RegisterClip("walk", walkSomaClip);
+var player = targetAnimator.gameObject.AddComponent<SomaClipPlayerBehaviour>();
+player.BindProfile(profile);
+player.PlayRegisteredClip("walk");
+```
+
 ## Headless Verification
 
 To verify the package compiles, loads `VrmSomaRetarget.dll`, plays a `SomaClip` directly,
 crossfades two clips, runs `UnityCharacterProfile`, exercises all four runtime diagnostic cases,
-and solves two-handed `HandContactSolver` targets in Unity 6000.7.0f1 without creating any `.vrma`
+solves two-handed `HandContactSolver` targets, and verifies `UnityHumanoidAdapter` (55-bone
+reflection bijection, rest + posed round-trip with rotated root and intermediate node, cross-rig
+retarget, profile playback, and diagnostics) in Unity 6000.7.0f1 without creating any `.vrma`
 file:
 
 ```bash
@@ -279,6 +329,11 @@ Unity -batchmode -nographics -quit \
   -projectPath /path/to/unity-project \
   -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyTwoHandConstraint \
   -logFile twohand.log
+
+Unity -batchmode -nographics -quit \
+  -projectPath /path/to/unity-project \
+  -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyUnityHumanoidAdapter \
+  -logFile unity-humanoid.log
 ```
 
 A healthy `VerifyCrossfade` run exits `0` and logs `VRM-SOMA-RETARGET CROSSFADE OK:` confirming
@@ -288,8 +343,10 @@ clip B (`completed=True`), and `vrmaFilesCreated=0`.
 ## What Is In vs Out
 
 - **In:** Precompiled `VrmSomaRetarget` `netstandard2.1` library + XML docs + `link.xml`,
-  `System.Text.Json` BCL plugins, `UnityCoordinateBridge`, `HumanoidBoneMap`,
-  `VrmSomaRetargetRuntimeInfo`, optional `UniVrmRetargetBridge`, and Editor info/smoke tooling.
+  `System.Text.Json` BCL plugins, `UnityHumanoidAdapter` / `UnityHumanoidRig`,
+  `UnityCoordinateBridge`, `HumanoidBoneMap`, `HumanoidBoneBinding`, `UnityCharacterProfile`,
+  `UnityDiagnosticsSink`, `SomaClipPlayerBehaviour`, `VrmSomaRetargetRuntimeInfo`, optional
+  `UniVrmRetargetBridge`, and Editor info/smoke tooling.
 - **Out (kept outside the UPM package):** VRM avatar fixtures (`fixtures/`), producer `.npz`
   slices, demo media, ONNX models, paid Obi Cloth 7.2 assets, and the visual-check harness
   (`tools/unity-visual-check/`).
