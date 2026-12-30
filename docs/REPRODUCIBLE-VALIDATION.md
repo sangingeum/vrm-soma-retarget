@@ -165,8 +165,8 @@ Compare generated JSON files against the committed baselines in
 
 | Clip | Frames | Committed SHA-256 |
 | --- | ---: | --- |
-| `moving_chair.json` | 276 | `2a81a6dd3062b1d5f6280bcc2648e2e6df52598a7c8ed96379a2d2939e4f97a8` |
-| `parkour.json` | 422 | `79bb7fe1df1b103a785acf607ab8fb6bb7d6048c690275fe3cbeee8749e92660` |
+| `moving_chair.json` | 293 | `64a6e4e92e4ca79a849862b4ebbe5ffa260b74eea013e22fac1e1023abc9cccb` |
+| `parkour.json` | 394 | `c0d77cdae298728039f4cecfcc9eb679238b503f5e64afcfd02b183af3269475` |
 | `pose_puppet.json` | 365 | `665e472f26e5ee14a730cf80e330596ca769c14c8c11a9b5f11d34d17938b67a` |
 | `dynamic.json` | 257 | `38b2ad77c170b2c5e007dce48132435678b7b7a0240f2ff44e76015782a70d67` |
 
@@ -257,8 +257,8 @@ checkout without Obi 7.2; pass `-vcSkirtCloth obi` only when Obi 7.2 is installe
 | --- | ---: | --- | --- | --- | --- |
 | `walk` (`source-clip-demo.json`) | 91 | `--contact-ik --soma77` | `0.80,0.10,0.60` / `4.2` / `z` | `-vcStripes off` | `obi` (`off` without Obi) |
 | `pose_puppet` (`demo-clips/pose_puppet.json`) | 365 | `--floor-clamp --soma77` | `0.80,0.10,0.60` / `5.6` / `xz` | `-vcStripes off` | `obi` (`off` without Obi) |
-| `moving_chair` (`demo-clips/moving_chair.json`) | 276 | `--soma77` (unclamped) | `0.90,0.10,0.44` / `5.1` / `fixed` | `-vcProps tools/visual-clip-generator/demo-clips/moving_chair.props.json` | `obi` (`off` without Obi) |
-| `parkour` (`demo-clips/parkour.json`) | 422 | `--floor-clamp --soma77` | `1.00,0.10,0.00` / `5.1` / `z` | `-vcStripes off -vcProps tools/visual-clip-generator/demo-clips/parkour.props.json` | `off` (VRM spring bones) |
+| `moving_chair` (`demo-clips/moving_chair.json`) | 293 | `--soma77` (unclamped) | `0.90,0.10,0.44` / `5.1` / `fixed` | `-vcProps tools/visual-clip-generator/demo-clips/moving_chair.props.json` | `obi` (`off` without Obi) |
+| `parkour` (`demo-clips/parkour.json`) | 394 | `--floor-clamp --soma77` | `1.00,0.10,0.00` / `6.2` / `z` | `-vcStripes off -vcProps tools/visual-clip-generator/demo-clips/parkour.props.json` | `off` (VRM spring bones) |
 | `dynamic` (`demo-clips/dynamic.json`) | 257 | `--floor-clamp --soma77` | `0.80,0.14,0.59` / `6.4` / `xz` | `-vcStripes off -vcProps tools/visual-clip-generator/demo-clips/dynamic.props.json` | `off` (VRM spring bones) |
 
 Example raw sequence for `walk` (into `artifacts/unity-repro/walk`):
@@ -305,10 +305,11 @@ Inspect `sequence-report.json` against the committed reports under
   - `pose_puppet`: exit `1` with only the 3 expected lying-pose floor-dip entries (`meshMinY`
     `-0.6143` / `-0.0555` / `-0.0442 m`; [pose-puppet.md](validation/pose-puppet.md)).
   - `moving_chair`: exit `1` with only the 3 expected unclamped seated floor-dip entries
-    (`meshMinY` `-0.0205` / `-0.0381` / `-0.0227 m`; [moving-chair.md](validation/moving-chair.md)).
+    (`meshMinY` `-0.0202` / `-0.0408` / `-0.0224 m`; [moving-chair.md](validation/moving-chair.md)).
   - `parkour`: exit `1` with only the 14 expected entries (2 deep-duck floor dips on `Seed-san` /
     `Sakurada_Fumiriya` at `-0.0245` / `-0.0488 m` + 12 far-prop margin entries as props
-    enter/leave view over the 7 m run; [parkour.md](validation/parkour.md)).
+    enter/leave view over the 7 m run; `0` character framing failures at `-vcDistance 6.2`;
+    [parkour.md](validation/parkour.md)).
   - `dynamic`: exit `1` with only the 3 expected entries (2 steep toe-off floor dips on
     `Seed-san` / `Sakurada_Fumiriya` at `-0.0403` / `-0.0411 m` + 1 `hurdle_block` margin
     `+0.0069` on `Sakurada_Fumiriya` at frame 253; `0` failures on `humanis-default`;

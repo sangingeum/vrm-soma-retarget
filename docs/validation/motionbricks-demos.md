@@ -22,8 +22,8 @@ The generator is [`tools/motionbricks-demo/generate.py`](../../tools/motionbrick
 
 | Clip | Frames | Seconds | File SHA-256 (2026-12-31) | Per-demo validation |
 | --- | ---: | ---: | --- | --- |
-| `moving_chair.json` | 276 | 9.20 | `2a81a6dd3062b1d5f6280bcc2648e2e6df52598a7c8ed96379a2d2939e4f97a8` | [moving-chair.md](moving-chair.md) |
-| `parkour.json` | 422 | 14.07 | `79bb7fe1df1b103a785acf607ab8fb6bb7d6048c690275fe3cbeee8749e92660` | [parkour.md](parkour.md) |
+| `moving_chair.json` | 293 | 9.77 | `64a6e4e92e4ca79a849862b4ebbe5ffa260b74eea013e22fac1e1023abc9cccb` | [moving-chair.md](moving-chair.md) |
+| `parkour.json` | 394 | 13.13 | `c0d77cdae298728039f4cecfcc9eb679238b503f5e64afcfd02b183af3269475` | [parkour.md](parkour.md) |
 | `pose_puppet.json` | 365 | 12.17 | `665e472f26e5ee14a730cf80e330596ca769c14c8c11a9b5f11d34d17938b67a` | [pose-puppet.md](pose-puppet.md) |
 | `dynamic.json` | 257 | 8.57 | `38b2ad77c170b2c5e007dce48132435678b7b7a0240f2ff44e76015782a70d67` | [dynamic.md](dynamic.md) |
 

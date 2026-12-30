@@ -184,7 +184,7 @@ else
             ;;
         parkour)
             GEN_ARGS=(--clip tools/visual-clip-generator/demo-clips/parkour.json --out "${DATA_DIR}" --floor-clamp --soma77)
-            CAM_ARGS=(-vcDirection 1.00,0.10,0.00 -vcDistance 5.1 -vcFollow z -vcStripes off -vcProps "${REPO_ROOT}/tools/visual-clip-generator/demo-clips/parkour.props.json")
+            CAM_ARGS=(-vcDirection 1.00,0.10,0.00 -vcDistance 6.2 -vcFollow z -vcStripes off -vcProps "${REPO_ROOT}/tools/visual-clip-generator/demo-clips/parkour.props.json")
             ;;
         dynamic)
             GEN_ARGS=(--clip tools/visual-clip-generator/demo-clips/dynamic.json --out "${DATA_DIR}" --floor-clamp --soma77)

@@ -2038,7 +2038,7 @@ run() {  # clip distance direction follow stripes [props]
     -vcOut "$BASE/frames/$1"
 }
 run moving_chair 5.1 0.90,0.10,0.44 fixed on props
-run parkour 5.1 1,0.10,0 z off props
+run parkour 6.2 1,0.10,0 z off props
 run pose_puppet 5.6 0.80,0.10,0.60 xz off
 ```
 
@@ -2077,15 +2077,15 @@ aspect from its width and height, because in batch mode the screen aspect defaul
 these 16:9 frames and scaled every reported x offset.
 
 Encode the three-up GIF (Seed-san | humanis-default | Sakurada_Fumiriya) with the same filter as
-the walk demo, the per-clip crop offset (pose_puppet 699, moving_chair 565, parkour 595; 720 x
+the walk demo, the per-clip crop offset (pose_puppet 699, moving_chair 565, parkour 590; 720 x
 1080 panes) and the resolution, frame rate and colour count each clip needs to stay under 5 MB:
-`pose_puppet` 960 x 480 at 20 fps with 48 colours; `moving_chair` 960 x 480 at 20 fps with 48
+`pose_puppet` 960 x 480 at 20 fps with 48 colours; `moving_chair` 960 x 480 at 20 fps with 40
 colours; `parkour` 720 x 360 at 20 fps with 40 colours (a larger character changes more pixels
 per frame than the earlier distant framing did):
 
 ```sh
-# $CLIP = pose_puppet | moving_chair | parkour; $N = 365 | 276 | 422; $X = 699 | 565 | 595
-# $FPS / $W x $H / $COLORS = 20 / 960 x 480 / 48 | 20 / 960 x 480 / 48 | 20 / 720 x 360 / 40
+# $CLIP = pose_puppet | moving_chair | parkour; $N = 365 | 293 | 394; $X = 699 | 565 | 590
+# $FPS / $W x $H / $COLORS = 20 / 960 x 480 / 48 | 20 / 960 x 480 / 40 | 20 / 720 x 360 / 40
 ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/Seed-san/Seed-san_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-default_%04d.png \
   -framerate 30 -start_number 0 -i $OUT/$CLIP/Sakurada_Fumiriya/Sakurada_Fumiriya_%04d.png \
@@ -2100,8 +2100,8 @@ ffmpeg -y -framerate 30 -start_number 0 -i $OUT/$CLIP/humanis-default/humanis-de
 
 The committed GIFs are `docs/validation/unity-visual/motionbricks-pose-puppet.gif` (4.79 MB,
 4,794,124 bytes, 243 encoded frames at 20 fps, 960 x 480, 48 colours),
-`motionbricks-moving-chair.gif` (4.68 MB, 4,683,805 bytes, 183 frames at 20 fps, 960 x 480, 48 colours),
-`motionbricks-parkour.gif` (4.84 MB, 4,841,585 bytes, 281 frames at 20 fps, 720 x 360, 40
+`motionbricks-moving-chair.gif` (5.00 MB, 4,995,456 bytes, 195 frames at 20 fps, 960 x 480, 40 colours),
+`motionbricks-parkour.gif` (3.71 MB, 3,713,814 bytes, 262 frames at 20 fps, 720 x 360, 40
 colours), and `docs/media/motionbricks-dynamic.gif` (4.85 MB, 4,846,138 bytes, 171 frames at 20 fps,
 960 x 480, 64 colours, 257 source frames, `-vcFollow xz -vcDirection 0.80,0.14,0.59 -vcDistance 6.4 -vcSkirtCloth off`,
 crop `x = 600`); their measured report numbers are in

@@ -83,16 +83,16 @@ one-leg balance ([docs/validation/pose-puppet.md](docs/validation/pose-puppet.md
 
 <img src="docs/validation/unity-visual/motionbricks-moving-chair.gif" width="100%" alt="Moving chair: the same character stands, sits on chair A, stands up, side-steps to chair B and sits again, seen from a three-quarter front-right view">
 
-*Moving chair (276 frames) — stand, attentive sit on chair A, stand and side-step cleanly past
-chair A's legs to chair B, and settle into a distinct upright sit on chair B; three-quarter
-front-right view with both chairs visible throughout
-([docs/validation/moving-chair.md](docs/validation/moving-chair.md)).*
+*Moving chair (293 frames) — stand, glance back-down at chair A before sitting, attentive sit on
+chair A, stand and side-step cleanly past chair A's legs to chair B, glance back-down at chair B,
+and settle into a distinct upright sit on chair B; three-quarter front-right view with both chairs
+visible throughout ([docs/validation/moving-chair.md](docs/validation/moving-chair.md)).*
 
 <img src="docs/validation/unity-visual/motionbricks-parkour.gif" width="100%" alt="Parkour: the same character walks in, ducks under a bar, runs up and vaults a box, lands and stops">
 
-*Parkour (422 frames) — walk in, deep staggered duck under the bar, sprint-lean run-up, two-phase
-kong vault (hands planted on the box top followed by a high-tuck clearance above it), crouched
-landing absorption, and poised finish stand ([docs/validation/parkour.md](docs/validation/parkour.md)).*
+*Parkour (394 frames) — walk in, deep staggered duck under the bar, sprint-lean run-up, kong-vault
+hand plant on the box top and high-tuck leg-clearing pass cleanly above the box, crouched landing
+absorption, and poised finish stand ([docs/validation/parkour.md](docs/validation/parkour.md)).*
 
 <img src="docs/media/motionbricks-dynamic.gif" width="100%" alt="Dynamic multi-action showcase: the same character sprints in, coils, jumps cleanly over a hurdle, catches balance in a lunge, spins 180 degrees, drops into a low hero kneel, sweeps around the hurdle, and finishes seated on a stage bench">
 
