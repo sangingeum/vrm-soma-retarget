@@ -21,7 +21,7 @@ python3 tools/generate-api-reference.py
 - [`VrmSomaRetarget.Collision`](#vrmsomaretargetcollision) (12 types)
 - [`VrmSomaRetarget.Mapping`](#vrmsomaretargetmapping) (1 type)
 - [`VrmSomaRetarget.Producers`](#vrmsomaretargetproducers) (9 types)
-- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (6 types)
+- [`VrmSomaRetarget.Retarget`](#vrmsomaretargetretarget) (8 types)
 - [`VrmSomaRetarget.Soma`](#vrmsomaretargetsoma) (13 types)
 - [`VrmSomaRetarget.Validation`](#vrmsomaretargetvalidation) (11 types)
 - [`VrmSomaRetarget.Vrm`](#vrmsomaretargetvrm) (6 types)
@@ -1048,6 +1048,59 @@ public sealed class VrmSomaRetarget.Retarget.RetargetResult
 | `public Pose Pose { get; }` | The transferred pose on the target skeleton, with joint positions from forward kinematics. |
 | `public Skeleton Target { get; }` | The target skeleton. |
 | `public float RootScale { get; }` | The scale applied to the root displacement: the target hips rest height divided by the source hips rest height (the VRM Animation guidance, a documented policy choice). |
+
+### `RuntimeClipPlayer`
+
+Plays a retargeted `SomaClip` or `Soma77Clip` directly in memory into a reusable `RuntimePoseBuffer` at any sample time without writing or reading a `.vrma` file.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
+```
+
+| Member | Summary |
+| --- | --- |
+| `public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }` | Clip-level deduplicated diagnostics reported during retargeting. |
+| `public Skeleton Target { get; }` | The target skeleton this player produces poses for. |
+| `public TransferClipResult TransferResult { get; }` | The underlying clip transfer result produced once at bind time. |
+| `public bool ContactIkApplied { get; }` | Whether opt-in foot-contact IK or floor clamping was applied during retargeting. |
+| `public bool Soma77Applied { get; }` | Whether the 77-joint SOMA finger path was used during retargeting. |
+| `public float DurationSeconds { get; }` | Clip duration in seconds (`(FrameCount - 1) / Fps`, or 0 for a single-frame clip). |
+| `public float Fps { get; }` | Source frame rate in frames per second. |
+| `public float RootScale { get; }` | Target-to-source hip height ratio applied to root displacement. |
+| `public int FrameCount { get; }` | Number of retargeted keyframes in the clip. |
+| `public string? ClipName { get; }` | Optional name of the source clip. |
+| `public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)` | Retargets a native 77-joint `Soma77Clip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
+| `public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)` | Retargets a 30-joint `SomaClip` onto `target` once and returns a player that samples directly into a `RuntimePoseBuffer`. |
+| `public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)` | Wraps an existing `TransferClipResult` for direct runtime sampling. |
+| `public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)` | Samples the clip at `timeSeconds` (frame-rate independent) and writes the interpolated pose into `destination` without allocating. |
+
+### `RuntimePoseBuffer`
+
+A flat, reusable, allocation-free per-joint pose store for real-time playback on a target `Skeleton`. Holds local rotations, root translation, and cached forward kinematics (world rotations, world positions, and rest-normalised world deltas) evaluated in place at a given `RuntimePoseBuffer.SampleTime`.
+
+```csharp
+public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
+```
+
+| Member | Summary |
+| --- | --- |
+| `public RuntimePoseBuffer(Skeleton skeleton)` | Allocates the backing joint arrays once for `skeleton` and initializes the buffer to its rest pose at `SampleTime = 0`. |
+| `public ReadOnlySpan<Quaternion> LocalRotations { get; }` | Per-joint local rotations in `RuntimePoseBuffer.Skeleton` joint order. |
+| `public ReadOnlySpan<Quaternion> WorldDeltas { get; }` | Per-joint rest-normalised world deltas `W_m(b) * O(b)^-1` in `RuntimePoseBuffer.Skeleton` joint order. |
+| `public ReadOnlySpan<Quaternion> WorldRotations { get; }` | Per-joint model-space world rotations evaluated from `RuntimePoseBuffer.LocalRotations`. |
+| `public ReadOnlySpan<Vector3> WorldPositions { get; }` | Per-joint model-space world positions in metres. |
+| `public Skeleton Skeleton { get; }` | The target skeleton whose joint ordering this buffer matches. |
+| `public Vector3 RootTranslation { get; }` | Model-space translation of the root joint (`Hips`), in metres. |
+| `public float SampleTime { get; }` | The clip time in seconds represented by the current buffer contents. |
+| `public int JointCount { get; }` | Number of humanoid joints stored in the buffer. |
+| `public Pose ToPose()` | Creates an immutable `Pose` snapshot copying the current buffer state. |
+| `public Quaternion GetLocalRotation(int jointIndex)` | Returns the local rotation of joint `jointIndex`. |
+| `public Quaternion GetWorldDelta(int jointIndex)` | Returns the rest-normalised world delta of joint `jointIndex`. |
+| `public Quaternion GetWorldRotation(int jointIndex)` | Returns the model-space world rotation of joint `jointIndex`. |
+| `public Vector3 GetWorldPosition(int jointIndex)` | Returns the model-space world position of joint `jointIndex`, in metres. |
+| `public void ResetToRest(float sampleTime = 0f)` | Resets all joints to `RuntimePoseBuffer.Skeleton`'s rest pose in place without allocating. |
+| `public void WriteFrom(Pose pose, float sampleTime = 0f)` | Copies `pose` into this buffer and recomputes world rotations, positions, and rest-normalised world deltas in place without allocating. |
+| `public void WriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime)` | Interpolates between `poseA` and `poseB` at fraction `t` (clamped to `[0, 1]`) using shortest-arc quaternion slerp on local rotations and linear interpolation on root translation, updating this buffer in place without allocating. |
 
 ### `TransferClip`
 

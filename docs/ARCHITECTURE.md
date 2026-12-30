@@ -21,7 +21,7 @@ flowchart TD
     Producers["Producers<br/>SomaMotionBricksDecoder, KimodoNpzReader, NpzArchive"]
     Clips["Clips<br/>SourceClip (keyframe JSON)"]
     Vrma["Vrma<br/>VrmaExporter (.vrma GLB writer)"]
-    Retarget["Retarget<br/>RetargetCore, TransferClip, FootContactSolver"]
+    Retarget["Retarget<br/>RetargetCore, TransferClip, RuntimePoseBuffer, RuntimeClipPlayer, FootContactSolver"]
     Validation["Validation<br/>ValidationMetrics, SourceRelativeMetrics, Contact"]
     Vrm["Vrm<br/>VrmAdapter (1.0 / 0.x), VrmaReader"]
     Soma["Soma<br/>SomaAdapter (30), Soma77Adapter (77), Rotation6D, SomaAlignment"]
@@ -59,7 +59,7 @@ flowchart TD
 | **`Producers`** | Zero-dependency `.npz`/`.npy` reader (`NpzArchive`, `NpyArray`), MotionBricks 366-float tensor decoder (`SomaMotionBricksDecoder`), and Kimodo `somaskel77` / 30-joint NPZ reader (`KimodoNpzReader`, `KimodoSkeleton`). | `Canonical`, `Soma`, `Mapping` |
 | **`Clips`** | Keyframe JSON clip loader (`SourceClip`) producing `SomaClip` with phases, planted contact labels, and captures. | `Canonical`, `Mapping`, `Soma` |
 | **`Validation`** | Within-rig round-trip regression metrics (`ValidationMetrics`, `ValidationReport`), cross-rig source-relative metrics (`SourceRelativeMetrics`, `SourceRelativeReport`), E31/E32 contact classification (`Contact`), and two-layer mesh penetration accounting (`BodyMeshLayerAccounting`). | `Canonical` |
-| **`Retarget`** | Single-pose rest-normalized rotation transfer + hip-height-scaled root motion (`RetargetCore`), clip-level sign-continuous transfer with deduplicated diagnostics (`TransferClip`), and opt-in analytic two-bone leg IK / floor-clamp post-pass (`FootContactSolver`, `ContactIkOptions`). | `Canonical`, `Mapping`, `Soma`, `Validation` |
+| **`Retarget`** | Single-pose rest-normalized rotation transfer + hip-height-scaled root motion (`RetargetCore`), clip-level sign-continuous transfer with deduplicated diagnostics (`TransferClip`), reusable zero-allocation real-time playback (`RuntimePoseBuffer`, `RuntimeClipPlayer`), and opt-in analytic two-bone leg IK / floor-clamp post-pass (`FootContactSolver`, `ContactIkOptions`). | `Canonical`, `Mapping`, `Soma`, `Validation` |
 | **`Vrma`** | Minimal VRM Animation 1.0 GLB exporter (`VrmaExporter`) writing node hierarchy, rotation channels, hips translation channel, and `VRMC_vrm_animation` extension with sign-continuity repair on export. | `Canonical`, `Mapping`, `Retarget`, `Vrm` |
 | **`Collision`** | Standalone bone-local character collision profile schema (`character-collision-profile/1`), vertex-cloud fitter (capsules, oriented boxes, convex hulls), closed-primitive SDF geometry, and glTF-to-Unity coordinate conversion. | `System.Numerics`, `System.Text.Json` |
 
@@ -74,12 +74,14 @@ flowchart LR
     VrmFile["VRM 1.0 / 0.x File<br/>VrmAdapter.ReadFile"]
     Canonical["Canonical Skeletons + Poses<br/>Source (SOMA) & Target (VRM)"]
     Transfer["TransferClip / RetargetCore<br/>world-delta rotation transfer + root scale<br/>+ sign continuity + optional ContactIkOptions"]
-    Export["VrmaExporter.Export<br/>VRM Animation 1.0 (.vrma)"]
+    Export["VrmaExporter.Export<br/>VRM Animation 1.0 (.vrma)<br/>(storage / exchange)"]
+    Buffer["RuntimeClipPlayer + RuntimePoseBuffer<br/>(in-memory real-time playback, zero .vrma)"]
     Check["VrmaReader + ValidationMetrics<br/>/ SourceRelativeMetrics"]
 
     Src --> SomaClip --> Canonical
     VrmFile --> Canonical
     Canonical --> Transfer --> Export --> Check
+    Transfer --> Buffer
 ```
 
 1. **Avatar ingest (`VrmAdapter.ReadFile` / `Read`):**
@@ -120,10 +122,17 @@ flowchart LR
      (`dot(q_t, q_{t-1}) >= 0`), deduplicates per-frame diagnostics into `ClipDiagnostic` records
      with `FirstFrame` and `OccurrenceCount`, and runs `FootContactSolver.Solve` when
      `ContactIkOptions` is supplied (`Enable` and/or `FloorClamp`).
-4. **VRMA export (`VrmaExporter.Export` / `WriteFile`):**
-   - Writes a minimal mesh-free glTF 2.0 binary carrying the VRM humanoid T-pose hierarchy (omitting
-     eye bones per the `VRMC_vrm_animation` 1.0 specification), rotation channels for every mapped
-     bone, a single translation channel on `hips`, and sign-continuous normalized quaternions.
+4. **Output paths — two separate responsibilities:**
+   - **Storage / exchange (`VrmaExporter.Export` / `WriteFile`):** Writes a minimal mesh-free glTF
+     2.0 binary carrying the VRM humanoid T-pose hierarchy (omitting eye bones per the
+     `VRMC_vrm_animation` 1.0 specification), rotation channels for every mapped bone, a single
+     translation channel on `hips`, and sign-continuous normalized quaternions.
+   - **Real-time in-memory playback (`RuntimeClipPlayer` + `RuntimePoseBuffer`):** Keeps the
+     retargeted `TransferClipResult` in memory and performs frame-rate-independent shortest-arc
+     slerp / root lerp into a reusable flat `RuntimePoseBuffer` with zero per-frame allocations
+     and zero `.vrma` file I/O. In Unity (`unity/com.sangingeum.vrm-soma-retarget`),
+     `HumanoidBoneBinding` and `SomaClipPlayerBehaviour` apply `RuntimePoseBuffer.WorldDeltas`
+     directly to Unity transforms (matching `.vrma` readback to `< 1e-3 deg` / `< 1e-5 m`).
 5. **Verification (`VrmaReader`, `ValidationMetrics`, `SourceRelativeMetrics`):**
    - `VrmaReader.Read` parses `.vrma` files through full node chains (supporting `LINEAR`, `STEP`,
      and `CUBICSPLINE` on a unified sorted time base) so exports can be round-tripped and
@@ -145,7 +154,7 @@ flowchart LR
 - **Engine-independent & deterministic:** Zero Unity dependency; `Deterministic=true`; on
   `net10.0` the library has zero third-party runtime dependencies (`netstandard2.1` references only
   `System.Text.Json`).
-- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 75 public types and
+- **Dual-TFM parity:** `netstandard2.1` and `net10.0` expose the exact same 77 public types and
   signatures, verified in CI by `PublicApiContractTests` and `AssemblyVersionTests`.
 - **Diagnostics over exceptions for untrusted inputs:** Malformed GLB/glTF files, missing bones,
   non-finite poses, bad NPZ shapes, and unsupported VRMA interpolation modes return structured

@@ -40,10 +40,10 @@ into four distinct assembly boundaries:
 
 | Assembly / Plugin | Path | Depends on | Purpose |
 | --- | --- | --- | --- |
-| `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `FootContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
-| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), `Animator` rest-normalised pose application, and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
-| `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
-| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hook `VrmSomaRetargetMenu.VerifyPackageLoaded`. |
+| `VrmSomaRetarget.dll` (precompiled `netstandard2.1`) | `Runtime/Plugins/` | `System.Numerics`, `System.Text.Json` (zero `UnityEngine` / `UnityEditor` / `UniVRM`) | Complete frozen 1.0 retargeting library (`VrmAdapter`, `SomaAdapter`, `Soma77Adapter`, `RetargetCore`, `TransferClip`, `RuntimePoseBuffer`, `RuntimeClipPlayer`, `FootContactSolver`, `VrmaExporter`, `VrmaReader`, producers, validation, collision). |
+| `VrmSomaRetarget.Unity.Runtime` | `Runtime/VrmSomaRetarget.Unity.Runtime.asmdef` | `VrmSomaRetarget.dll`, `UnityEngine` (`com.unity.modules.animation`) | Coordinate conversion (`UnityCoordinateBridge`), `HumanBodyBones` ↔ `HumanoidJoint` table (`HumanoidBoneMap`), zero-alloc bone cache (`HumanoidBoneBinding`), direct `SomaClip` / `Soma77Clip` playback (`SomaClipPlayerBehaviour`), and runtime metadata (`VrmSomaRetargetRuntimeInfo`). **No `UnityEditor` and no UniVRM dependency.** |
+| `VrmSomaRetarget.Unity.UniVrm` *(optional)* | `Runtime/UniVrm/VrmSomaRetarget.Unity.UniVrm.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `VRM10`, `UniGLTF`, `UniHumanoid` | Guarded by `versionDefines` on `com.vrmc.vrm` (`>= 0.120.0`, symbol `VRM_SOMA_UNIVRM_10`). Compiles **only** when UniVRM 1.0 is installed; provides `UniVrmRetargetBridge` (`CreateBoneBinding`, `ApplyPoseBuffer`, `ApplyRestNormalizedPose`) for `Vrm10Instance` (VRM 1.0 and UniVRM-migrated VRM 0.x). |
+| `VrmSomaRetarget.Unity.Editor` | `Editor/VrmSomaRetarget.Unity.Editor.asmdef` | `VrmSomaRetarget.Unity.Runtime`, `UnityEditor` | Strictly `"includePlatforms": ["Editor"]`. Provides `Tools/VRM SOMA Retarget/Package Info` window and batch-mode verification hooks (`VerifyPackageLoaded`, `VerifyRuntimePlayback`). |
 
 ### Why Precompiled `netstandard2.1` Plugins Are Shipped
 
@@ -70,21 +70,70 @@ into four distinct assembly boundaries:
 `VrmSomaRetargetRuntimeInfo.PackageVersion` track `<Version>` in [`Directory.Build.props`](../Directory.Build.props).
 `./tools/release-check.sh` verifies all three match on every CI run and before every release.
 
+## Direct Runtime Playback (No VRMA Files)
+
+`.vrma` remains the storage and interchange format (`VrmaExporter` / `VrmaReader`). For live
+in-game playback, `RuntimeClipPlayer` + `RuntimePoseBuffer` + `SomaClipPlayerBehaviour` retarget
+a `SomaClip` or `Soma77Clip` once in memory and sample/apply frames directly to Unity transforms
+with **zero per-frame heap allocations** and **zero `.vrma` files created**:
+
+```csharp
+using UnityEngine;
+using VrmSomaRetarget.Retarget;
+using VrmSomaRetarget.Soma;
+using VrmSomaRetarget.Unity;
+using VrmSomaRetarget.Vrm;
+
+// 1. Parse target VRM skeleton once (or reuse a cached Skeleton).
+var target = VrmAdapter.ReadFile(vrmPath).Skeleton;
+
+// 2. Bind a SomaClip (or Soma77Clip) directly to a SomaClipPlayerBehaviour on the avatar.
+var player = avatarGameObject.AddComponent<SomaClipPlayerBehaviour>();
+player.Loop = true;
+player.Bind(
+    somaClip,
+    target,
+    contactIk: new ContactIkOptions { Enable = true }, // optional IK / FloorClamp
+    useSoma77Expansion: true);                         // optional SOMA-77 finger expansion
+
+// Playback advances in Update() into player.CurrentBuffer with zero per-frame allocations.
+// Or step deterministically at any arbitrary timestamp:
+player.SampleAt(0.517f);
+```
+
+When `com.vrmc.vrm` is installed, the optional `VrmSomaRetarget.Unity.UniVrm` assembly binds a
+`Vrm10Instance` directly to the same allocation-free `RuntimePoseBuffer`:
+
+```csharp
+using VrmSomaRetarget.Unity.UniVrm;
+
+var binding = UniVrmRetargetBridge.CreateBoneBinding(vrm10Instance, target);
+player.Bind(somaClip, target, binding: binding, rootReference: vrm10Instance.transform);
+```
+
+Direct runtime playback matches `VrmaExporter` → `VrmaReader` readback within `< 1e-3 deg`
+rotation and `< 1e-5 m` position (verified in xUnit across all 7 fixtures and in headless Unity
+6000.7.0f1 at `~7.95e-16 deg` / `~5.96e-8 m`).
+
 ## Headless Verification
 
-To verify the package compiles and executes `VrmSomaRetarget.dll` end to end in Unity 6000.7.0f1
-(both with and without UniVRM installed):
+To verify the package compiles, loads `VrmSomaRetarget.dll`, and plays a `SomaClip` directly in
+Unity 6000.7.0f1 without creating any `.vrma` file:
 
 ```bash
 Unity -batchmode -nographics -quit \
   -projectPath /path/to/unity-project \
   -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyPackageLoaded \
   -logFile verify.log
+
+Unity -batchmode -nographics -quit \
+  -projectPath /path/to/unity-project \
+  -executeMethod VrmSomaRetarget.Unity.Editor.VrmSomaRetargetMenu.VerifyRuntimePlayback \
+  -logFile playback.log
 ```
 
-A healthy run exits `0` and logs `VRM-SOMA-RETARGET UPM VERIFY OK:` with `vrmaBytes > 0`,
-`readbackSamples=1`, and `uniVrmAdapter=absent` (without UniVRM) or `uniVrmAdapter=loaded` (with
-`com.vrmc.vrm` installed).
+A healthy `VerifyRuntimePlayback` run exits `0` and logs `VRM-SOMA-RETARGET RUNTIME PLAYBACK OK:`
+with `vrmaFilesCreated=0`, `vrmaParityMaxRotDeg <= 1e-3`, and `vrmaParityMaxPosM <= 1e-5`.
 
 ## What Is In vs Out
 

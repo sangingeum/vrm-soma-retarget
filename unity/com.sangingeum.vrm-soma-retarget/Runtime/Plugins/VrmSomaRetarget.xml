@@ -1469,6 +1469,143 @@
             source hips rest height (the VRM Animation guidance, a documented policy choice).
             </summary>
         </member>
+        <member name="T:VrmSomaRetarget.Retarget.RuntimeClipPlayer">
+            <summary>
+            Plays a retargeted <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> or <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> directly in memory into a
+            reusable <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> at any sample time without writing or reading a
+            <c>.vrma</c> file.
+            </summary>
+            <remarks>
+            The clip is retargeted once on construction via <see cref="T:VrmSomaRetarget.Retarget.TransferClip"/> (including optional
+            SOMA-77 finger expansion, foot-contact IK, or floor clamp) so per-frame <see cref="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)"/>
+            calls perform frame-rate-independent shortest-arc interpolation into the caller's
+            <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/> with zero heap allocations.
+            </remarks>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.TransferResult">
+            <summary>The underlying clip transfer result produced once at bind time.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Target">
+            <summary>The target skeleton this player produces poses for.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.ClipName">
+            <summary>Optional name of the source clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Fps">
+            <summary>Source frame rate in frames per second.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FrameCount">
+            <summary>Number of retargeted keyframes in the clip.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.DurationSeconds">
+            <summary>Clip duration in seconds (<c>(FrameCount - 1) / Fps</c>, or 0 for a single-frame clip).</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.RootScale">
+            <summary>Target-to-source hip height ratio applied to root displacement.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.ContactIkApplied">
+            <summary>Whether opt-in foot-contact IK or floor clamping was applied during retargeting.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Soma77Applied">
+            <summary>Whether the 77-joint SOMA finger path was used during retargeting.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Diagnostics">
+            <summary>Clip-level deduplicated diagnostics reported during retargeting.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSomaClip(VrmSomaRetarget.Soma.SomaClip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions,System.Boolean)">
+            <summary>
+            Retargets a 30-joint <see cref="T:VrmSomaRetarget.Soma.SomaClip"/> onto <paramref name="target"/> once and returns
+            a player that samples directly into a <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromSoma77Clip(VrmSomaRetarget.Soma.Soma77Clip,VrmSomaRetarget.Canonical.Skeleton,VrmSomaRetarget.Retarget.ContactIkOptions)">
+            <summary>
+            Retargets a native 77-joint <see cref="T:VrmSomaRetarget.Soma.Soma77Clip"/> onto <paramref name="target"/> once
+            and returns a player that samples directly into a <see cref="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.FromTransferResult(VrmSomaRetarget.Retarget.TransferClipResult)">
+            <summary>Wraps an existing <see cref="T:VrmSomaRetarget.Retarget.TransferClipResult"/> for direct runtime sampling.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Sample(System.Single,VrmSomaRetarget.Retarget.RuntimePoseBuffer,System.Boolean)">
+            <summary>
+            Samples the clip at <paramref name="timeSeconds"/> (frame-rate independent) and writes the
+            interpolated pose into <paramref name="destination"/> without allocating.
+            </summary>
+            <param name="timeSeconds">Playback time in seconds.</param>
+            <param name="destination">Reusable pose buffer matching <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.Target"/>.</param>
+            <param name="loop">When true, wraps times modulo <see cref="P:VrmSomaRetarget.Retarget.RuntimeClipPlayer.DurationSeconds"/>; otherwise clamps to <c>[0, DurationSeconds]</c>.</param>
+        </member>
+        <member name="T:VrmSomaRetarget.Retarget.RuntimePoseBuffer">
+            <summary>
+            A flat, reusable, allocation-free per-joint pose store for real-time playback on a target
+            <see cref="T:VrmSomaRetarget.Canonical.Skeleton"/>. Holds local rotations, root translation, and cached forward
+            kinematics (world rotations, world positions, and rest-normalised world deltas) evaluated in
+            place at a given <see cref="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.SampleTime"/>.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.#ctor(VrmSomaRetarget.Canonical.Skeleton)">
+            <summary>
+            Allocates the backing joint arrays once for <paramref name="skeleton"/> and initializes
+            the buffer to its rest pose at <c>SampleTime = 0</c>.
+            </summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Skeleton">
+            <summary>The target skeleton whose joint ordering this buffer matches.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.JointCount">
+            <summary>Number of humanoid joints stored in the buffer.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.SampleTime">
+            <summary>The clip time in seconds represented by the current buffer contents.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.RootTranslation">
+            <summary>Model-space translation of the root joint (<c>Hips</c>), in metres.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.LocalRotations">
+            <summary>Per-joint local rotations in <see cref="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Skeleton"/> joint order.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.WorldRotations">
+            <summary>Per-joint model-space world rotations evaluated from <see cref="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.LocalRotations"/>.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.WorldDeltas">
+            <summary>Per-joint rest-normalised world deltas <c>W_m(b) * O(b)^-1</c> in <see cref="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Skeleton"/> joint order.</summary>
+        </member>
+        <member name="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.WorldPositions">
+            <summary>Per-joint model-space world positions in metres.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.GetLocalRotation(System.Int32)">
+            <summary>Returns the local rotation of joint <paramref name="jointIndex"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.GetWorldRotation(System.Int32)">
+            <summary>Returns the model-space world rotation of joint <paramref name="jointIndex"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.GetWorldDelta(System.Int32)">
+            <summary>Returns the rest-normalised world delta of joint <paramref name="jointIndex"/>.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.GetWorldPosition(System.Int32)">
+            <summary>Returns the model-space world position of joint <paramref name="jointIndex"/>, in metres.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.ResetToRest(System.Single)">
+            <summary>Resets all joints to <see cref="P:VrmSomaRetarget.Retarget.RuntimePoseBuffer.Skeleton"/>'s rest pose in place without allocating.</summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.WriteFrom(VrmSomaRetarget.Canonical.Pose,System.Single)">
+            <summary>
+            Copies <paramref name="pose"/> into this buffer and recomputes world rotations, positions,
+            and rest-normalised world deltas in place without allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.WriteInterpolated(VrmSomaRetarget.Canonical.Pose,VrmSomaRetarget.Canonical.Pose,System.Single,System.Single)">
+            <summary>
+            Interpolates between <paramref name="poseA"/> and <paramref name="poseB"/> at fraction
+            <paramref name="t"/> (clamped to <c>[0, 1]</c>) using shortest-arc quaternion slerp on local
+            rotations and linear interpolation on root translation, updating this buffer in place without
+            allocating.
+            </summary>
+        </member>
+        <member name="M:VrmSomaRetarget.Retarget.RuntimePoseBuffer.ToPose">
+            <summary>Creates an immutable <see cref="T:VrmSomaRetarget.Canonical.Pose"/> snapshot copying the current buffer state.</summary>
+        </member>
         <member name="T:VrmSomaRetarget.Retarget.TransferClipResult">
             <summary>
             The outcome of a clip transfer: the sign-continuous target poses, the diagnostics aggregated

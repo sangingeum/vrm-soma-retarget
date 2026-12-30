@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Retarget;
 using CanonicalPose = VrmSomaRetarget.Canonical.Pose;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
@@ -135,6 +136,70 @@ namespace VrmSomaRetarget.Unity
                 if (i == skeleton.RootIndex)
                 {
                     var localHipsPos = ToUnityPosition(pose.RootTranslation);
+                    boneTransform.position = rootReference != null
+                        ? rootReference.TransformPoint(localHipsPos)
+                        : localHipsPos;
+                }
+            }
+
+            return appliedCount;
+        }
+
+        /// <summary>
+        /// Applies a pre-evaluated <see cref="RuntimePoseBuffer"/> directly onto a Unity humanoid
+        /// <see cref="Animator"/> using its cached <see cref="RuntimePoseBuffer.WorldDeltas"/>
+        /// without allocating <c>WorldDeltas</c> arrays per frame.
+        /// </summary>
+        public static int ApplyPoseBuffer(
+            Animator animator,
+            RuntimePoseBuffer buffer,
+            IReadOnlyDictionary<HumanoidJoint, Quaternion> restWorldRotations,
+            Transform rootReference = null)
+        {
+            if (animator == null)
+            {
+                throw new ArgumentNullException(nameof(animator));
+            }
+
+            if (buffer == null)
+            {
+                throw new ArgumentNullException(nameof(buffer));
+            }
+
+            if (restWorldRotations == null)
+            {
+                throw new ArgumentNullException(nameof(restWorldRotations));
+            }
+
+            var skeleton = buffer.Skeleton;
+            var appliedCount = 0;
+
+            for (var i = 0; i < skeleton.Count; i++)
+            {
+                var semantic = skeleton.SemanticOf(i);
+                if (!HumanoidBoneMap.TryToUnityBone(semantic, out var unityBone))
+                {
+                    continue;
+                }
+
+                var boneTransform = animator.GetBoneTransform(unityBone);
+                if (boneTransform == null)
+                {
+                    continue;
+                }
+
+                if (!restWorldRotations.TryGetValue(semantic, out var restWorld))
+                {
+                    continue;
+                }
+
+                var unityDelta = ToUnityRotation(buffer.GetWorldDelta(i));
+                boneTransform.rotation = unityDelta * restWorld;
+                appliedCount++;
+
+                if (i == skeleton.RootIndex)
+                {
+                    var localHipsPos = ToUnityPosition(buffer.RootTranslation);
                     boneTransform.position = rootReference != null
                         ? rootReference.TransformPoint(localHipsPos)
                         : localHipsPos;

@@ -43,8 +43,8 @@ Verify dual-TFM NuGet packaging and an isolated external-project consumer refere
 ./tools/nuget-smoke.sh
 ```
 
-CI runs five jobs: `build-and-test` (.NET 10.0.x restore, build and the 518-test suite, including
-the 7-fixture golden regression dataset in `GoldenDatasetTests`),
+CI runs five jobs: `build-and-test` (.NET 10.0.x restore, build and the 529-test suite, including
+the 7-fixture golden regression dataset in `GoldenDatasetTests` and `RuntimePoseBufferTests`),
 `validate-exports` (Node 22: the Khronos glTF Validator and three-vrm playback over every
 committed `.vrma`), `pack-and-nuget-smoke` (dual-TFM `dotnet pack` and `./tools/nuget-smoke.sh`),
 `python-tool-tests` (21 model-free unit tests in `tools/motionbricks-demo/test_generate.py`), and

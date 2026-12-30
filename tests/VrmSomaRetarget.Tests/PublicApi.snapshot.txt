@@ -574,6 +574,41 @@ public sealed class VrmSomaRetarget.Retarget.RetargetResult
   public Skeleton Target { get; }
   public float RootScale { get; }
 
+public sealed class VrmSomaRetarget.Retarget.RuntimeClipPlayer
+  public IReadOnlyList<ClipDiagnostic> Diagnostics { get; }
+  public Skeleton Target { get; }
+  public TransferClipResult TransferResult { get; }
+  public bool ContactIkApplied { get; }
+  public bool Soma77Applied { get; }
+  public float DurationSeconds { get; }
+  public float Fps { get; }
+  public float RootScale { get; }
+  public int FrameCount { get; }
+  public string? ClipName { get; }
+  public static RuntimeClipPlayer FromSoma77Clip(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
+  public static RuntimeClipPlayer FromSomaClip(SomaClip clip, Skeleton target, ContactIkOptions? contactIk = null, bool useSoma77Expansion = false)
+  public static RuntimeClipPlayer FromTransferResult(TransferClipResult transferResult)
+  public void Sample(float timeSeconds, RuntimePoseBuffer destination, bool loop = false)
+
+public sealed class VrmSomaRetarget.Retarget.RuntimePoseBuffer
+  public RuntimePoseBuffer(Skeleton skeleton)
+  public ReadOnlySpan<Quaternion> LocalRotations { get; }
+  public ReadOnlySpan<Quaternion> WorldDeltas { get; }
+  public ReadOnlySpan<Quaternion> WorldRotations { get; }
+  public ReadOnlySpan<Vector3> WorldPositions { get; }
+  public Skeleton Skeleton { get; }
+  public Vector3 RootTranslation { get; }
+  public float SampleTime { get; }
+  public int JointCount { get; }
+  public Pose ToPose()
+  public Quaternion GetLocalRotation(int jointIndex)
+  public Quaternion GetWorldDelta(int jointIndex)
+  public Quaternion GetWorldRotation(int jointIndex)
+  public Vector3 GetWorldPosition(int jointIndex)
+  public void ResetToRest(float sampleTime = 0f)
+  public void WriteFrom(Pose pose, float sampleTime = 0f)
+  public void WriteInterpolated(Pose poseA, Pose poseB, float t, float sampleTime)
+
 public static class VrmSomaRetarget.Retarget.TransferClip
   public static TransferClipResult Transfer(Soma77Clip clip, Skeleton target, ContactIkOptions? contactIk = null)
   public static TransferClipResult Transfer(SomaClip clip, Skeleton target)

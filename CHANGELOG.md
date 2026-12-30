@@ -59,6 +59,17 @@ for the version number is `<Version>` in [`Directory.Build.props`](Directory.Bui
   `tools/sync-unity-plugins.sh` and UPM version-sync enforcement in `tools/release-check.sh`.
   Verified headless compile and end-to-end execution in Unity `6000.7.0f1` both without UniVRM
   and with UniVRM `v0.131.4` (0 compiler errors).
+- **Runtime pose buffer & direct `SomaClip` playback (no `.vrma` files):** Added additive core
+  types `RuntimePoseBuffer` (flat, reusable, zero-allocation per-joint pose store with cached FK
+  world rotations/positions/deltas) and `RuntimeClipPlayer` (direct in-memory `SomaClip` /
+  `Soma77Clip` / `TransferClipResult` frame-rate-independent sampler with optional SOMA-77
+  expansion and `ContactIkOptions`), updated `PublicApi.snapshot.txt` / `docs/API.md` /
+  `docs/API-REFERENCE.md` (77 public types across 10 namespaces), and added Unity Runtime
+  `HumanoidBoneBinding`, `SomaClipPlayerBehaviour`, `UnityCoordinateBridge.ApplyPoseBuffer`,
+  and optional `UniVrmRetargetBridge.CreateBoneBinding` / `ApplyPoseBuffer`. Verified 0 bytes
+  allocated per frame and exact VRMA export/readback parity in both xUnit (`RuntimePoseBufferTests`,
+  all 7 fixtures) and headless Unity `6000.7.0f1` (`VerifyRuntimePlayback`: `vrmaFilesCreated=0`,
+  `vrmaParityMaxRotDeg=7.95e-16`, `vrmaParityMaxPosM=5.96e-8`).
 - **Licence audit decisions (2026-12-30):** the NOMA-derived test/demo outputs are kept with the
   disclosure recorded in [`docs/LICENSES.md`](docs/LICENSES.md) §8 and `NOTICE`; the VRM Public
   License 1.0 English text is archived at

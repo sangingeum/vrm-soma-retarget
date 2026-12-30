@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UniVRM10;
 using VrmSomaRetarget.Canonical;
+using VrmSomaRetarget.Retarget;
 using CanonicalPose = VrmSomaRetarget.Canonical.Pose;
 
 namespace VrmSomaRetarget.Unity.UniVrm
@@ -131,6 +132,60 @@ namespace VrmSomaRetarget.Unity.UniVrm
             }
 
             return appliedCount;
+        }
+
+        /// <summary>
+        /// Creates a pre-bound <see cref="HumanoidBoneBinding"/> for a loaded
+        /// <see cref="Vrm10Instance"/> so subsequent <see cref="ApplyPoseBuffer"/> calls allocate
+        /// zero memory per frame.
+        /// </summary>
+        public static HumanoidBoneBinding CreateBoneBinding(
+            Vrm10Instance instance,
+            Skeleton canonicalSkeleton)
+        {
+            if (instance == null)
+            {
+                throw new ArgumentNullException(nameof(instance));
+            }
+
+            var humanoid = instance.Humanoid;
+            if (humanoid == null)
+            {
+                throw new InvalidOperationException("Vrm10Instance has no Humanoid component.");
+            }
+
+            return HumanoidBoneBinding.FromResolver(canonicalSkeleton, joint =>
+            {
+                if (!HumanoidBoneMap.TryToUnityBone(joint, out var unityBone))
+                {
+                    return null;
+                }
+
+                return humanoid.GetBoneTransform(unityBone);
+            });
+        }
+
+        /// <summary>
+        /// Applies a <see cref="RuntimePoseBuffer"/> directly onto a <see cref="Vrm10Instance"/>
+        /// using a pre-bound <see cref="HumanoidBoneBinding"/> (zero per-frame allocations, no
+        /// <c>.vrma</c> file required).
+        /// </summary>
+        public static int ApplyPoseBuffer(
+            Vrm10Instance instance,
+            RuntimePoseBuffer buffer,
+            HumanoidBoneBinding binding)
+        {
+            if (instance == null)
+            {
+                throw new ArgumentNullException(nameof(instance));
+            }
+
+            if (binding == null)
+            {
+                throw new ArgumentNullException(nameof(binding));
+            }
+
+            return binding.Apply(buffer, instance.transform);
         }
     }
 }
