@@ -49,6 +49,7 @@ Guidelines:
 - Every behaviour change comes with a test. Round-trip tests are first-class: VRM → SOMA → VRM must be quantified, not asserted as identical.
 - Test characters need a provenance record and a licence (CC0, CC-BY or your own); see `fixtures/README.md`.
 - Keep public APIs small and documented.
+- Releases follow Semantic Versioning (`Directory.Build.props` `<Version>` is the single source of truth); see [docs/RELEASING.md](docs/RELEASING.md) and [CHANGELOG.md](CHANGELOG.md).
 - Conventional Commits for messages (`feat:`, `fix:`, `docs:`, `test:` …).
 - By contributing you agree that your contributions are licensed under Apache-2.0 (see [LICENSE](LICENSE)).
 

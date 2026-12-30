@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to `vrm-soma-retarget` are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The single source of truth
+for the version number is `<Version>` in [`Directory.Build.props`](Directory.Build.props).
+
+> **Note on pre-1.0 status:** `0.1.0` records the pre-1.0 baseline whose 1.0 public API surface is
+> frozen and enforced by contract tests ([`docs/API.md`](docs/API.md)). The full SemVer 1.x
+> backwards-compatibility promise takes effect once `1.0.0` is tagged after the remaining Phase 0
+> release-hardening steps (NuGet packaging, CI release checks, and release documentation).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-30
+
+Pre-1.0 release-hardening baseline establishing the frozen 1.0 public API surface, dual-target
+builds (`netstandard2.1` and `net10.0`), and SemVer release workflow.
+
+### Added
+
+- **Public API freeze & contract tests:** Frozen 1.0 surface of 75 public types across 10
+  namespaces in [`docs/API.md`](docs/API.md), machine-verified signature snapshot
+  (`tests/VrmSomaRetarget.Tests/PublicApi.snapshot.txt`), dual-TFM contract tests
+  (`PublicApiContractTests`), and README Quick Start consumer smoke tests
+  (`ReadmeQuickStartContractTests`).
+- **Semantic Versioning & release procedure:** Single-source `<Version>` in
+  [`Directory.Build.props`](Directory.Build.props) with dual-TFM assembly metadata coherence tests
+  (`AssemblyVersionTests`), release guide ([`docs/RELEASING.md`](docs/RELEASING.md)), and
+  pre-release verification script ([`tools/release-check.sh`](tools/release-check.sh)).
+- **SOMA-77 finger retargeting:** `Soma77Adapter`, `Soma77Pose`, `Soma77Clip`, and
+  `TransferClip.TransferExpanded` for SOMA-30 → SOMA-77 relaxed-hand template expansion and direct
+  30-bone VRM finger retargeting (plus `--soma77` in `tools/retarget-cli`).
+- **Canonical humanoid model & adapters:** Engine-independent canonical types
+  (`HumanoidJoint`, `SkeletonDefinition`, `Skeleton`, `Pose`, `Mat3`, `QuaternionMath`,
+  `QuaternionSignContinuity`, `Diagnostic`, `ClipDiagnostic`, `DiagnosticCodes`), `VrmAdapter`
+  (VRM 1.0 and VRM 0.x GLB reader with rest-pose normalization), `SomaAdapter` (30-joint SOMA
+  layout, 6D rotations, feature frames, alignment), `VrmaReader`, and `VrmaExporter`.
+- **Motion producer readers:** `SomaMotionBricksDecoder` (366-float `pred_global_motions` tensors
+  with boundary trim, contact clamping, and endpoint correction), `KimodoNpzReader` (`somaskel77`
+  and 30-joint NPZ files producing both `SomaClip` and `Soma77Clip`), and zero-dependency
+  `NpzArchive`/`NpyArray`.
+- **Retargeting core, foot-contact solve & validation:** `RetargetCore`, `TransferClip`, opt-in
+  `FootContactSolver` / `ContactIkOptions` (two-bone leg IK, in-place ground-frame mode, sole-plane
+  floor clamp), `ValidationMetrics`, `SourceRelativeMetrics`, `BodyMeshLayerAccounting`, and
+  character collision profile schema/fitter (`VrmSomaRetarget.Collision`).
+- **CLI & export validation:** `tools/retarget-cli` end-to-end tool plus CI validation via Khronos
+  glTF Validator (`tools/gltf-validate`) and `@pixiv/three-vrm-animation` playback
+  (`tools/three-vrm-check`).
+
+### Changed
+
+- Regenerated README demo renders with SOMA-77 finger articulation and pruned stale demo imagery.
+
+### Fixed
+
+- Capped floor-clamp thigh rotation with vertical root lift and an anatomy-safe knee pole.
+- Hardened input validation and solver boundaries for malformed GLB/glTF inputs, non-finite poses,
+  and degenerate rotations.
+- Fixed broken documentation links, anchors, `.csproj` metadata, and CLI `--help` text.

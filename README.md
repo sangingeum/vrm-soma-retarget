@@ -146,7 +146,7 @@ src/VrmSomaRetarget/         the library (netstandard2.1 and net10.0, System.Num
   Vrma/                      VrmaExporter (a .vrma written)
 tests/VrmSomaRetarget.Tests/ xUnit tests: the worked numbers, the round trips, the VRMA export
 fixtures/                    the home-made and public VRM 1.0 and 0.x characters with provenance records, licences and measured profiles
-docs/                        DESIGN.md, API.md (frozen 1.0 public API contract and SemVer stability policy), MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
+docs/                        DESIGN.md, API.md (frozen 1.0 public API contract and SemVer stability policy), RELEASING.md (SemVer versioning and release procedure), MATH.md (the specification), MATH-EVIDENCE.md (measurements, worked numbers and rest-pose tables), validation/ (cross-rig matrix, source-relative metrics, foot-contact solve and in-place mode, MotionBricks producer check and demo clips, penetration diagnostics, collision profile, Unity visual check, status audit), research/ (Obi 7.2 collision architecture, skinned-mesh collision detection, collision proxy calibration, performance evaluation, character physics validation framework, profile contract, reuse audits, acceptance guard tiers, dynamic garment behaviour) and media/ (the README demo GIF, MP4 and poster)
 tools/                       retarget-cli (the command-line tool), visual-clip-generator (the synthetic check clip, the authored walk demo clip, the MotionBricks demo clips and their prop specs), demo-clip-checks (the six geometric checks of the demo clips), unity-visual-check (the headless Unity project), gltf-validate (the Khronos glTF Validator over the committed .vrma files) and three-vrm-check (plays the .vrma files in three-vrm against the expected clip data)
 ```
 
@@ -181,7 +181,7 @@ directory.
 CI (`.github/workflows/ci.yml`) runs two jobs on every push to `main` and every pull request:
 
 - `build-and-test` (`.github/workflows/ci.yml:9-26`) — .NET 10.0.x: restore, build and the
-  509-test suite (including the dual-TFM public-API contract and README smoke tests).
+  512-test suite (including the dual-TFM public-API contract, assembly-version coherence, and README smoke tests).
 - `validate-exports` (`.github/workflows/ci.yml:28-44`) — Node 22: the Khronos glTF Validator over
   every committed `.vrma` file, then three-vrm playback of every `.vrma`.
 
@@ -375,4 +375,4 @@ Apache-2.0 — see [LICENSE](LICENSE).
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports, design feedback, new adapters, better contact handling and extra test characters are all useful.
 
-New here? Read [docs/DESIGN.md](docs/DESIGN.md) first — it is the reference for the canonical humanoid model, the VRM ↔ SOMA mapping table and the phase plan — then look for a `good first issue`.
+New here? Read [docs/DESIGN.md](docs/DESIGN.md) first — it is the reference for the canonical humanoid model, the VRM ↔ SOMA mapping table and the phase plan — then look for a `good first issue`. Release history is tracked in [CHANGELOG.md](CHANGELOG.md), and the SemVer release procedure lives in [docs/RELEASING.md](docs/RELEASING.md).

@@ -224,17 +224,17 @@ Every intentional change to the public surface must follow this procedure:
 5. **Update documentation in the same commit**:
    - Update `docs/API.md` (type counts, namespace summaries, and data-contract notes).
    - Update `README.md`, `docs/DESIGN.md`, or `docs/MATH.md` if behavior or examples changed.
-   - Record the API change in `CHANGELOG.md` (introduced in the release-procedure follow-up below)
-     noting whether it is additive (minor) or breaking (major).
+   - Record the API change in [`CHANGELOG.md`](../CHANGELOG.md) noting whether it is additive
+     (minor) or breaking (major), following [`docs/RELEASING.md`](RELEASING.md).
 
 ## 6. Next Steps (Release Hardening Roadmap)
 
-This API freeze and contract-test gate is the foundation for the next release-hardening milestones:
+This API freeze and the SemVer release procedure ([`docs/RELEASING.md`](RELEASING.md), `T-001346`)
+are the foundation for the remaining release-hardening milestones:
 
-- **Semantic versioning and release procedure (`T-001346`)** — tag/version policy, `CHANGELOG.md`,
-  and release checklist built on the SemVer rules in §2.
 - **NuGet packaging (`T-001347`)** — package metadata, symbol/source-link configuration, and
   consumer smoke-test validation against the packed `.nupkg` for both `netstandard2.1` and
   `net10.0`.
+- **CI additions (`T-001349`)** — automated release/package checks in CI.
 - **Release documentation (`T-001350`)** — consumer-facing release notes, upgrade/migration guide,
   and distribution instructions referencing this frozen 1.0 contract.
