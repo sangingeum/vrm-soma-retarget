@@ -5,12 +5,29 @@ bidirectional humanoid skeleton, pose, and animation retargeting between **VRM**
 **NVIDIA SOMA** (`SOMA-30` / `somaskel77`), **Mixamo**, **BVH**, **custom skeletons**, and
 **Unity Humanoid** — outputting either `.vrma` files or zero-allocation live runtime pose buffers.
 
+## Demo
+
 <img src="docs/media/demo-walk.gif" width="100%" alt="The same SOMA walk clip retargeted onto three VRM characters of different heights (Seed-san 1.58 m, humanis-default 1.70 m, Sakurada_Fumiriya 1.92 m), walking for two strides">
 
-*One SOMA walk clip retargeted with `--contact-ik --soma77` onto three VRM avatars of different
-heights and versions: Seed-san (`1.58 m`, VRM 1.0), humanis-default (`1.70 m`, VRM 1.0), and
-Sakurada_Fumiriya (`1.92 m`, VRM 0.x). See **[docs/DEMOS.md](docs/DEMOS.md)** for all 5 rendered
-demos (`walk`, `pose_puppet`, `moving_chair`, `parkour`, `dynamic`).*
+*Walk — authored SOMA walk cycle on three VRM avatars of different heights. [Validation](docs/validation/walk.md) · [1080p MP4](docs/media/demo-walk.mp4)*
+
+<img src="docs/validation/unity-visual/motionbricks-pose-puppet.gif" width="100%" alt="Pose puppet: the same character stands, sits on the floor, lies on its back, sits up again and rises to a one-leg stand, retargeted onto the three VRM characters">
+
+*Pose puppet — stand, floor sit, lie, sit up, one-leg balance. [Validation](docs/validation/pose-puppet.md)*
+
+<img src="docs/validation/unity-visual/motionbricks-moving-chair.gif" width="100%" alt="Moving chair: the same character stands, sits on chair A, stands up, side-steps to chair B and sits again, seen from a three-quarter front-right view">
+
+*Moving chair — glance at chair A, sit, side-step to chair B, glance, sit. [Validation](docs/validation/moving-chair.md)*
+
+<img src="docs/validation/unity-visual/motionbricks-parkour.gif" width="100%" alt="Parkour: the same character walks in, ducks under a bar, runs up and vaults a box, lands and stops">
+
+*Parkour — walk in, duck under the bar, run up, vault the box, land. [Validation](docs/validation/parkour.md)*
+
+<img src="docs/media/motionbricks-dynamic.gif" width="100%" alt="Dynamic multi-action showcase: the same character sprints in, coils, jumps cleanly over a hurdle, catches balance in a lunge, spins 180 degrees, drops into a low hero kneel, sweeps around the hurdle, and finishes seated on a stage bench">
+
+*Dynamic showcase — sprint, coil, hurdle jump, lunge, 180° spin, kneel, sweep, sit (10 chained MotionBricks generations). [Validation](docs/validation/dynamic.md)*
+
+All five 1080p renders (three avatars: Seed-san 1.58 m, humanis-default 1.70 m, Sakurada_Fumiriya 1.92 m) and how they were produced: [docs/DEMOS.md](docs/DEMOS.md).
 
 ## Install
 
